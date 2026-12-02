@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-q2YUqN/ZRBoF5lqbucdZwbasCQUvJ0oDfCd/mICmtO4='; style-src 'unsafe-inline'; img-src data: blob:; worker-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Editor de moléculas simples, executado no navegador.">
+<meta property="og:title" content="Moleculário – Editor molecular">
+<meta property="og:description" content="Editor de moléculas simples, executado no navegador.">
+<meta property="og:image" content="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzOTAgOTYiIHJvbGU9ImltZyIgYXJpYS1sYWJlbGxlZGJ5PSJ0aXRsZSBkZXNjIj4KICA8dGl0bGUgaWQ9InRpdGxlIj5Nb2xlY3Vsw6FyaW88L3RpdGxlPgogIDxkZXNjIGlkPSJkZXNjIj5Mb2dvIGRvIE1vbGVjdWzDoXJpbyBjb20gYSBjw6lsdWxhIGRvIG1vbGliZMOqbmlvLCBuw7ptZXJvIGF0w7RtaWNvIDQyLCBlIHVtYSBwZXF1ZW5hIHJlZGUgZGUgbGlnYcOnw7Vlcy48L2Rlc2M+CiAgPGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNCA0KSI+CiAgICA8cmVjdCB4PSIxIiB5PSIxIiB3aWR0aD0iODYiIGhlaWdodD0iODYiIHJ4PSIyMiIgZmlsbD0iI2U4ZjRlZiIvPgogICAgPHJlY3QgeD0iMTIiIHk9IjgiIHdpZHRoPSI1OSIgaGVpZ2h0PSI2OSIgcng9IjkiIGZpbGw9IiNmZmYiIHN0cm9rZT0iIzI0N2M2OCIgc3Ryb2tlLXdpZHRoPSIyLjUiLz4KICAgIDx0ZXh0IHg9IjE5IiB5PSIyMyIgZmlsbD0iIzI0N2M2OCIgZm9udC1mYW1pbHk9InN5c3RlbS11aSwtYXBwbGUtc3lzdGVtLHNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iMTAiIGZvbnQtd2VpZ2h0PSI3MDAiPjQyPC90ZXh0PgogICAgPHRleHQgeD0iNDEuNSIgeT0iNTQiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZpbGw9IiMxNzRiNDAiIGZvbnQtZmFtaWx5PSJzeXN0ZW0tdWksLWFwcGxlLXN5c3RlbSxzYW5zLXNlcmlmIiBmb250LXNpemU9IjI4IiBmb250LXdlaWdodD0iNzUwIiBsZXR0ZXItc3BhY2luZz0iLTEuNSI+TW88L3RleHQ+CiAgICA8cGF0aCBkPSJNNjcgNjcgNzUgNzYgODMgNjgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzY4YTU5MyIgc3Ryb2tlLXdpZHRoPSIyLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgogICAgPGNpcmNsZSBjeD0iNjciIGN5PSI2NyIgcj0iMy41IiBmaWxsPSIjZThmNGVmIiBzdHJva2U9IiMyNDdjNjgiIHN0cm9rZS13aWR0aD0iMiIvPgogICAgPGNpcmNsZSBjeD0iNzUiIGN5PSI3NiIgcj0iMy41IiBmaWxsPSIjZThmNGVmIiBzdHJva2U9IiMyNDdjNjgiIHN0cm9rZS13aWR0aD0iMiIvPgogICAgPGNpcmNsZSBjeD0iODMiIGN5PSI2OCIgcj0iMy41IiBmaWxsPSIjZThmNGVmIiBzdHJva2U9IiMyNDdjNjgiIHN0cm9rZS13aWR0aD0iMiIvPgogIDwvZz4KICA8dGV4dCB4PSIxMDgiIHk9IjYyIiBmaWxsPSIjMTc0YjQwIiBmb250LWZhbWlseT0ic3lzdGVtLXVpLC1hcHBsZS1zeXN0ZW0sc2Fucy1zZXJpZiIgZm9udC1zaXplPSIzOCIgZm9udC13ZWlnaHQ9IjcwMCIgbGV0dGVyLXNwYWNpbmc9Ii0xLjYiPk1vbGVjdWzDoXJpbzwvdGV4dD4KPC9zdmc+">
+<meta property="og:image:type" content="image/svg+xml">
+<meta property="og:image:alt" content="Logo do Moleculário com o símbolo do molibdênio e uma rede de ligações químicas.">
+<meta name="theme-color" content="#f7faf8">
+<link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTYiIGZpbGw9IiNlOGY0ZWYiLz48cmVjdCB4PSI5IiB5PSI2IiB3aWR0aD0iNDYiIGhlaWdodD0iNTIiIHJ4PSI4IiBmaWxsPSIjZmZmIiBzdHJva2U9IiMyNDdjNjgiIHN0cm9rZS13aWR0aD0iMyIvPjx0ZXh0IHg9IjE2IiB5PSIyMCIgZmlsbD0iIzI0N2M2OCIgZm9udC1mYW1pbHk9InNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iOCIgZm9udC13ZWlnaHQ9IjcwMCI+NDI8L3RleHQ+PHRleHQgeD0iMzIiIHk9IjQzIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmaWxsPSIjMTc0YjQwIiBmb250LWZhbWlseT0ic2Fucy1zZXJpZiIgZm9udC1zaXplPSIyMiIgZm9udC13ZWlnaHQ9IjcwMCI+TW88L3RleHQ+PC9zdmc+">
+<link rel="apple-touch-icon" sizes="180x180" href="data:image/png;base64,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">
+<title>Moleculário – Editor molecular</title>
+<style>
+*{box-sizing:border-box}
+.sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+canvas:focus-visible{outline:3px solid rgba(36,124,104,.8);outline-offset:-3px}
+:root{
+  --ac:#247c68;--tx:#172522;
+  --white:#fff;--text-ui:#34433e;--text-input:#263a32;--text-on-dark:#f3f5f8;
+  --accent-deep:#174b40;--surface-soft:#f7faf8;--surface-subtle:#f8faf9;--surface-input:#fafcfb;--surface-hover:#edf5f1;
+  --border:#dfe8e3;--border-soft:#dfe7e3;--border-input:#dce6e0;--border-hover:#b8cec4;--divider:#e5ece8;--divider-strong:#e6ece9;--toggle-off:#cbd5d1;
+}
+html{scroll-behavior:smooth}html,body{height:100%;min-height:100%;margin:0;font:14px/1.3 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--tx);background:var(--white)}
+body{display:flex;flex-direction:column}
+#potentialControls{display:none;align-items:center;gap:6px;flex-wrap:wrap}
+#potScaleValue{font-variant-numeric:tabular-nums;min-width:30px}
+#potentialLegend{display:none;position:absolute;right:10px;top:10px;width:220px;max-width:calc(100% - 20px);padding:9px 10px;border-radius:8px;background:rgba(18,23,31,.88);color:var(--text-on-dark);z-index:3;pointer-events:none;box-shadow:0 2px 10px rgba(0,0,0,.22);font-size:11px;border:1px solid rgba(255,255,255,.13);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+#potentialLegend .pot-title{font-weight:650;font-size:12px;margin-bottom:7px}
+#potentialLegend .pot-bar{height:12px;border-radius:7px;background:linear-gradient(90deg,#d73027 0%,var(--white) 50%,#4575b4 100%);border:1px solid rgba(255,255,255,.35)}
+#potentialLegend .pot-values{display:flex;justify-content:space-between;margin-top:3px;font-variant-numeric:tabular-nums}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#222;color:var(--white);padding:8px 14px;border-radius:7px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:99;max-width:90vw}
+dialog li{margin:3px 0}
+dialog a{overflow-wrap:anywhere}
+
+header{position:relative;z-index:10;display:flex;gap:14px;align-items:center;padding:11px 20px;background:rgba(255,255,255,.96);color:var(--tx);border-bottom:1px solid var(--border);box-shadow:0 2px 10px rgba(18,52,42,.04);flex-wrap:nowrap}
+.brand{display:flex;align-items:center;gap:8px;white-space:nowrap;color:var(--accent-deep);font-size:19px;font-weight:700;letter-spacing:-.5px;margin:0}
+.brand-mark{display:block;flex:none;width:34px;height:34px}
+#searchForm{flex:1;display:flex;gap:8px;min-width:180px;max-width:760px;margin:0 auto;padding:4px 5px 4px 12px;border:1px solid #e1e9e5;border-radius:12px;background:var(--surface-soft);box-shadow:inset 0 1px 2px rgba(20,48,39,.025)}
+#search{flex:1;min-width:0;padding:7px 4px;border:0;border-radius:0;background:transparent;color:var(--tx);font:inherit;outline:none}
+#search::placeholder{color:#64736d}
+button,select{font:inherit;color:var(--text-ui);background:var(--white);border:1px solid #dce5e0;border-radius:8px;padding:6px 10px;cursor:pointer;transition:background .16s,border-color .16s,box-shadow .16s,transform .16s}
+button{font-weight:550}
+button:hover,select:hover{background:#f4f8f6;border-color:var(--border-hover);box-shadow:0 2px 5px rgba(26,72,57,.06)}
+button:active{transform:translateY(1px)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid rgba(36,124,104,.2);outline-offset:1px}
+#searchForm button,button.on{background:var(--ac);color:var(--white);border-color:var(--ac);box-shadow:0 2px 5px rgba(36,124,104,.16)}
+#searchForm button{display:inline-flex;align-items:center;justify-content:center;width:40px;min-width:40px;padding:7px}
+#searchForm button svg{display:block;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#searchForm button:hover,button.on:hover{background:#1c6c5a}
+header button{padding:7px 11px;background:var(--white);color:#3c4c46;border-color:transparent;border-radius:8px}
+header button:hover{background:#eef5f1;border-color:#e0eae5}
+#btnExport{display:inline-flex;align-items:center;justify-content:center;width:38px;min-width:38px;height:36px;padding:7px}
+#btnExport svg{display:block;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#btnCredits{min-width:36px;height:36px;padding:0 6px;font-size:21px;line-height:1;letter-spacing:1px}
+.export-dropdown{position:relative;flex:none}
+.export-menu{position:absolute;top:calc(100% + 8px);right:0;z-index:20;display:flex;flex-direction:column;gap:5px;min-width:130px;padding:8px;border:1px solid var(--border);border-radius:11px;background:var(--white);box-shadow:0 10px 28px rgba(20,52,41,.16)}
+.export-menu[hidden]{display:none}
+.export-menu button{width:100%;text-align:left;padding:8px 10px;background:var(--white);color:var(--text-ui)}
+.export-menu button:hover{background:#f0f6f3}
+#gifStatus{padding:3px 6px;color:#52606d;font-size:11px;line-height:1.35}
+#gifStatus:empty{display:none}
+main{flex:1;display:flex;gap:0;padding:0;min-height:0;background:var(--white)}
+section{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0;border:0;border-radius:0;overflow:hidden;background:var(--white);box-shadow:none}
+.panel-2d .toolbar button[data-el]{font-weight:700;color:#30443d}
+.panel-2d .toolbar button[data-el="N"]{color:#3157c5}.panel-2d .toolbar button[data-el="O"]{color:#d34444}.panel-2d .toolbar button[data-el="S"]{color:#9e8123}.panel-2d .toolbar button[data-el="F"],.panel-2d .toolbar button[data-el="Cl"]{color:#387c48}.panel-2d .toolbar button[data-el="P"]{color:#d36c25}
+.sep{width:1px;height:20px;background:#e2e9e5;margin:0 2px}
+.panel-2d .canvaswrap{background-color:#fcfdfc;background-image:radial-gradient(var(--divider) .65px,transparent .65px);background-size:18px 18px}
+.canvaswrap{position:relative;flex:1;min-height:0;background:var(--white)}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#c2d.rotate-view-active{cursor:grab}#c2d.is-rotating-view{cursor:grabbing}
+.info{position:absolute;left:12px;bottom:10px;padding:5px 9px;border:1px solid rgba(219,229,224,.8);border-radius:8px;background:rgba(255,255,255,.92);box-shadow:0 2px 7px rgba(18,42,35,.05);font-size:11px;color:#5d6f67;pointer-events:none}
+.info:empty{display:none}
+#info3d{background:rgba(19,31,34,.75);color:#e5eee9;border:0}
+#potScale{width:92px;padding:0;accent-color:var(--ac)}
+#toast{border-radius:10px;box-shadow:0 8px 24px rgba(14,39,31,.22)}
+dialog{max-width:620px;width:92vw;border:1px solid var(--border);border-radius:15px;padding:20px;box-shadow:0 18px 60px rgba(15,41,33,.2)}
+dialog::backdrop{background:rgba(16,36,31,.38);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+dialog h3{margin:0 0 8px;color:#19352c;font-size:18px;letter-spacing:-.3px}
+dialog textarea{width:100%;height:150px;margin:6px 0;padding:10px;border:1px solid var(--border-input);border-radius:8px;color:var(--text-input);background:var(--surface-input);font:12px monospace}
+dialog .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}
+dialog input[type=number]{width:94px;padding:8px;border:1px solid var(--border-input);border-radius:8px;background:var(--surface-input);color:var(--text-input);font:inherit}
+@media(max-width:1120px){header{gap:9px;padding:10px 13px}.brand{font-size:17px}header button{padding:6px 8px}}
+@media(max-width:760px){header{flex-wrap:nowrap;gap:6px;padding:8px}.brand{flex:none;order:0;font-size:14px;letter-spacing:-.6px}.brand-mark{width:27px;height:27px}#searchForm{order:0;flex:1 1 auto;flex-basis:auto;min-width:0;max-width:none;margin:0;padding:2px 3px 2px 7px;gap:4px}#search{min-width:0;padding:5px 2px;font-size:12px}#searchForm button{width:34px;min-width:34px;height:32px;padding:5px}#btnExport{width:34px;min-width:34px;height:32px;padding:6px}#btnCredits{width:32px;min-width:32px;height:32px;padding:0 4px;font-size:18px}}
+@media(max-width:440px){header{gap:5px;padding:7px 8px}.brand{font-size:13px;letter-spacing:-.7px}.brand-mark{width:24px;height:24px}#searchForm{padding:2px 2px 2px 6px;gap:3px}#search{font-size:11px}#searchForm button{width:30px;min-width:30px;height:30px;padding:4px}#btnExport{width:30px;min-width:30px;height:30px;padding:5px}#btnCredits{width:30px;min-width:30px;height:30px;padding:0 3px;font-size:17px}header button{padding:6px 7px;font-size:11px}}
+
+
+/* Separação visual entre os dois editores */
+section.panel-2d{border-right:1px solid var(--divider-strong)}
+
+
+
+.panel-switch-controls{display:none;position:absolute;right:0;bottom:calc(100% + 8px);z-index:6;width:48px;padding:4px;border:1px solid rgba(219,229,224,.9);border-radius:10px;background:rgba(255,255,255,.92);box-shadow:0 4px 14px rgba(18,42,35,.12);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.panel-switch-button{display:flex;align-items:center;justify-content:center;gap:2px;width:40px;height:40px;border:0;border-radius:7px;background:transparent;color:var(--text-ui);font-size:11px;font-weight:700;text-decoration:none;box-shadow:none}
+.panel-switch-button:hover{background:var(--surface-hover);border:0;box-shadow:none}
+.panel-switch-button:focus-visible{outline:3px solid rgba(36,124,104,.35);outline-offset:1px}
+.panel-switch-button svg{display:block;width:15px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+@media(max-width:820px){
+  html,body{height:auto;min-height:100%}
+  body{min-height:100vh}
+  main{display:flex;flex:0 0 auto;flex-direction:column;overflow:visible}
+  section{border-right:0;border-bottom:1px solid var(--divider-strong)}
+  section.panel-2d{border-right:0;border-bottom:1px solid var(--divider-strong)}
+  .panel-3d{border-bottom:0}
+  .panel{flex:0 0 auto;height:min(78vh,680px);min-height:500px}
+  .panel-switch-controls{display:flex}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+.panel-3d #btnReset svg{display:block;width:20px;height:20px}
+.panel-3d #btnReset path{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.panel-3d .viewer-controls{position:absolute;z-index:5;left:50%;bottom:10px;transform:translateX(-50%)}
+.panel-3d .viewer-controls.gif-export-lock{opacity:.55;pointer-events:none}
+.panel-3d .viewer-float-tools{display:flex;flex-direction:row;gap:2px;width:max-content;padding:4px;border:1px solid rgba(219,229,224,.9);border-radius:10px;background:rgba(255,255,255,.92);box-shadow:0 4px 14px rgba(18,42,35,.12);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.panel-3d .viewer-float-tools button{display:inline-flex;align-items:center;justify-content:center;width:40px;min-width:40px;height:40px;min-height:40px;padding:0;border:0;border-radius:7px;background:transparent;color:var(--text-ui);box-shadow:none}
+.panel-3d .viewer-float-tools button:hover{background:var(--surface-hover);border:0;box-shadow:none}
+.panel-3d .viewer-float-tools button.on{background:var(--ac);color:var(--white)}
+.panel-3d .viewer-float-tools svg{display:block;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.panel-3d .viewer-popover{position:absolute;left:50%;right:auto;bottom:calc(100% + 8px);top:auto;transform:translateX(-50%);display:flex;flex-direction:column;align-items:stretch;gap:6px;max-height:calc(100vh - 150px);max-height:calc(100dvh - 150px);overflow-y:auto;padding:8px;border:1px solid var(--border);border-radius:10px;background:rgba(255,255,255,.97);box-shadow:0 8px 22px rgba(18,42,35,.16);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.panel-3d .viewer-controls button:disabled{opacity:.55;cursor:not-allowed}
+.panel-3d .panel-switch-controls{right:10px;bottom:10px}
+.panel-3d #info3d{left:50%;bottom:66px;top:auto;max-width:calc(100% - 20px);transform:translateX(-50%);text-align:center}
+@media(max-width:360px){.panel-3d .viewer-float-tools{gap:1px;padding:3px}.panel-3d .viewer-float-tools button{width:36px;min-width:36px;height:36px;min-height:36px}.panel-3d .viewer-float-tools svg{width:19px;height:19px}}
+.panel-3d .viewer-popover[hidden]{display:none}
+.panel-3d .vibration-panel{width:228px}
+.panel-3d .view-panel{width:min(248px,calc(100vw - 84px))}
+.panel-3d .viewer-popover label{display:flex;align-items:center;gap:8px;min-height:34px;padding:0 10px;border:1px solid var(--border-soft);border-radius:7px;background:var(--white);color:var(--text-ui);font-size:11px;font-weight:550;white-space:normal;cursor:pointer}
+.panel-3d .viewer-popover label:hover{background:var(--surface-hover);border-color:var(--border-hover)}
+.panel-3d .viewer-popover input[type=checkbox]{position:relative;flex:0 0 30px;width:30px;height:17px;margin:0;padding:0;border:0;border-radius:99px;appearance:none;background:var(--toggle-off);cursor:pointer;transition:background .16s}
+.panel-3d .viewer-popover input[type=checkbox]::before{position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:50%;background:var(--white);box-shadow:0 1px 2px rgba(0,0,0,.18);content:"";transition:transform .16s}
+.panel-3d .viewer-popover input[type=checkbox]:checked{background:var(--ac)}
+.panel-3d .viewer-popover input[type=checkbox]:checked::before{transform:translateX(13px)}
+.panel-3d .viewer-popover input[type=checkbox]:disabled{opacity:.55;cursor:not-allowed}
+.panel-3d .viewer-popover .popover-action{display:flex;align-items:center;justify-content:flex-start;width:100%;min-width:0;min-height:34px;padding:0 10px;border:1px solid var(--border-soft);border-radius:7px;background:var(--white);color:var(--text-ui);font-size:11px;text-align:left}
+.panel-3d .viewer-popover .popover-action:hover{background:var(--surface-hover);border-color:var(--border-hover)}
+.panel-3d .viewer-popover .popover-action:disabled{opacity:.55;cursor:not-allowed}
+.panel-3d .view-panel .view-toggle-button{display:flex;align-items:center;justify-content:flex-start;gap:8px;width:100%;min-width:0;min-height:34px;padding:0 10px;border:1px solid var(--border-soft);border-radius:7px;background:var(--white);color:var(--text-ui);font-size:11px;font-weight:550;line-height:1.3;text-align:left;white-space:normal;cursor:pointer}
+.panel-3d .view-panel .view-toggle-button:hover{background:var(--surface-hover);border-color:var(--border-hover);box-shadow:none}
+.panel-3d .view-panel .view-toggle-button:active{transform:none}
+.panel-3d .view-panel .stereo-switch{position:relative;flex:0 0 30px;width:30px;height:17px;border-radius:99px;background:var(--toggle-off);transition:background .16s}
+.panel-3d .view-panel .stereo-switch::before{position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:50%;background:var(--white);box-shadow:0 1px 2px rgba(0,0,0,.18);content:"";transition:transform .16s}
+.panel-3d .view-panel .view-toggle-button[aria-pressed=true] .stereo-switch{background:var(--ac)}
+.panel-3d .view-panel .view-toggle-button[aria-pressed=true] .stereo-switch::before{transform:translateX(13px)}
+.panel-3d .view-panel #potentialControls{flex-direction:column;align-items:stretch;width:100%;padding:7px 9px;border:1px solid var(--border-soft);border-radius:7px;background:var(--surface-subtle)}
+.panel-3d .view-panel #potentialControls label{min-height:0;padding:0;border:0;border-radius:0;background:transparent;font-size:10px;cursor:default}
+.panel-3d .view-panel #potentialControls label:hover{border:0;background:transparent}
+.panel-3d .view-panel #potScale{width:100%}
+.panel-3d .view-panel #potScaleValue{align-self:flex-end}
+.panel-3d .view-panel #potDielectric{width:100%;min-width:0}
+.panel-3d .view-style-dropdown{padding-bottom:6px;border-bottom:1px solid var(--divider)}
+.panel-3d .view-style-toggle{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:34px;padding:0 10px;border:1px solid var(--border-soft);border-radius:7px;background:var(--surface-subtle);color:var(--text-ui);font-size:11px;text-align:left}
+.panel-3d .view-style-toggle:hover{background:var(--surface-hover);border-color:var(--border-hover)}
+.panel-3d .view-style-toggle:disabled{opacity:.55;cursor:not-allowed}
+.panel-3d .view-style-toggle .style-current{margin-left:auto;padding-right:8px;color:#75847d;font-size:10px}
+.panel-3d .view-style-toggle .style-chevron{font-size:14px;line-height:1;transition:transform .16s}
+.panel-3d .view-style-toggle[aria-expanded=true] .style-chevron{transform:rotate(180deg)}
+.panel-3d .view-style-options{display:flex;flex-direction:column;gap:4px;margin-top:6px}
+.panel-3d .view-style-options[hidden]{display:none}
+.panel-3d .view-style-options button{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:31px;padding:4px 9px;border:1px solid var(--border-soft);border-radius:6px;background:var(--white);color:var(--text-ui);font-size:11px;text-align:left}
+.panel-3d .view-style-options button:hover{background:var(--surface-hover);border-color:var(--border-hover)}
+.panel-3d .view-style-options button[aria-pressed=true]{border-color:var(--border-hover);background:var(--surface-hover);color:var(--accent-deep);font-weight:650}
+.panel-3d .view-style-options .style-check{visibility:hidden;color:var(--ac)}
+.panel-3d .view-style-options button[aria-pressed=true] .style-check{visibility:visible}
+.panel-3d #btnCycleBackground svg{display:block;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.panel-3d #btnCycleBackground .bg-icon{display:none}
+.panel-3d #btnCycleBackground[data-bg=light] .bg-icon-light,.panel-3d #btnCycleBackground[data-bg=gray] .bg-icon-gray,.panel-3d #btnCycleBackground[data-bg=dark] .bg-icon-dark{display:inline}
+
+.canvas-float-tools button[data-tool="erase"] svg{display:block;width:16px;height:16px}.canvas-float-tools button[data-tool="erase"] path{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+
+.canvas-float-tools button[data-tool="select"] svg{display:block;width:16px;height:16px}.canvas-float-tools button[data-tool="select"] path{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.canvas-float-tools button[data-tool="rotate"] svg{display:block;width:17px;height:17px}.canvas-float-tools button[data-tool="rotate"] path{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.toolbar button[data-tool="chain"] svg{display:inline-block;vertical-align:middle;width:19px;height:19px}.toolbar button[data-tool="chain"] path{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.panel-2d .toolbar button[data-tool="charge+"] svg,.panel-2d .toolbar button[data-tool="charge-"] svg{display:block;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
+.panel-2d #c2d.chain-tool-active{cursor:crosshair}
+.toolbar button[data-ring="6"] svg,.toolbar button[data-ring="b"] svg{display:block;width:21px;height:21px}
+.toolbar button[data-ring="6"] polygon,.toolbar button[data-ring="b"] polygon,.toolbar button[data-ring="b"] circle{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}
+.panel-2d .toolbar .icon-select{position:relative;display:inline-flex;flex:none;align-items:center;justify-content:center;width:48px;min-width:48px;height:40px;color:var(--text-ui)}
+.panel-2d .toolbar .icon-select svg{position:absolute;left:6px;top:50%;width:20px;height:20px;transform:translateY(-50%);pointer-events:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.panel-2d .toolbar .icon-select.on{background:var(--ac);color:var(--white)}
+.panel-2d .toolbar .icon-select select{position:relative;width:48px;min-width:48px;height:40px;min-height:40px;padding:0;border:0;border-radius:0;box-shadow:none;appearance:none;background:transparent;color:transparent;cursor:pointer}
+.panel-2d .toolbar .icon-select select:hover{background:transparent}
+.panel-2d .toolbar .icon-select select option{background:var(--white);color:var(--text-ui)}
+.panel-2d .toolbar .icon-select:after{position:absolute;right:5px;top:50%;width:5px;height:5px;border-right:1.4px solid currentColor;border-bottom:1.4px solid currentColor;content:"";transform:translateY(-70%) rotate(45deg);pointer-events:none}
+.panel-2d .toolbar #ringMenuWrap.on:after{border-color:var(--white)}
+.panel-2d .toolbar .periodic-icon rect{fill:none;stroke:currentColor;stroke-width:1.5;rx:1}
+.panel-2d .canvas-controls{position:absolute;z-index:5;left:50%;bottom:10px;width:max-content;max-width:calc(100% - 20px);transform:translateX(-50%)}
+.panel-2d .canvas-float-tools{display:flex;flex-direction:row;gap:2px;width:max-content;max-width:100%;overflow-x:auto;overflow-y:hidden;padding:4px;border:1px solid rgba(219,229,224,.9);border-radius:10px;background:rgba(255,255,255,.92);box-shadow:0 4px 14px rgba(18,42,35,.12);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);scrollbar-width:thin;overscroll-behavior-x:contain;touch-action:pan-x}
+.panel-2d .canvas-float-tools button{display:inline-flex;flex:none;align-items:center;justify-content:center;width:40px;min-width:40px;height:40px;min-height:40px;padding:0;border:0;border-radius:7px;background:transparent;color:var(--text-ui);box-shadow:none;font-size:13px}
+.panel-2d .canvas-float-tools button:hover{background:var(--surface-hover);border:0;box-shadow:none}
+.panel-2d .canvas-float-tools button.on{background:var(--ac);color:var(--white)}
+.panel-2d .canvas-float-tools #btnClear svg{display:block;width:20px;height:20px}
+.panel-2d .canvas-float-tools #btnClear svg path{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.panel-2d .canvas-float-tools #btnUndo svg,.panel-2d .canvas-float-tools #btnRedo svg{display:block;width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.35;stroke-linecap:round;stroke-linejoin:round}
+.panel-2d .canvas-controls .extras-panel{position:absolute;left:50%;right:auto;bottom:calc(100% + 8px);transform:translateX(-50%);display:flex;flex-direction:column;align-items:stretch;gap:6px;width:188px;padding:8px;border:1px solid var(--border);border-radius:10px;background:rgba(255,255,255,.97);box-shadow:0 8px 22px rgba(18,42,35,.16);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.panel-2d .canvas-controls .extras-panel[hidden]{display:none}
+.panel-2d .canvas-controls .extras-panel button{display:flex;align-items:center;justify-content:flex-start;width:100%;min-width:0;height:32px;min-height:32px;padding:4px 10px;border:1px solid var(--border-soft);border-radius:7px;background:var(--white);color:var(--text-ui);font-size:11px}
+.panel-2d .canvas-controls .extras-panel button:hover{background:var(--surface-hover);border-color:var(--border-hover)}
+.panel-2d .canvas-controls .extras-panel #btnClean{gap:8px}
+.panel-2d .canvas-controls .extras-panel #btnClean svg{display:block;flex:0 0 18px;width:18px;height:18px}
+.panel-2d .canvas-controls .extras-panel #btnClean svg path,.panel-2d .canvas-controls .extras-panel #btnClean svg circle,.panel-2d .canvas-controls .extras-panel #btnClean svg ellipse{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.panel-2d .canvas-controls .extras-panel #btnClean svg path.sparkle{fill:currentColor;stroke:none}
+.panel-2d .canvas-controls .extras-panel label{display:inline-flex;align-items:center;gap:8px;height:32px;min-height:32px;padding:0 10px;border:1px solid var(--border-soft);border-radius:7px;background:var(--white);color:var(--text-ui);font-size:11px;font-weight:550;cursor:pointer}
+.panel-2d .canvas-controls .extras-panel label:hover{background:var(--surface-hover);border-color:var(--border-hover)}
+.panel-2d .canvas-controls .extras-panel input[type=checkbox]{position:relative;flex:0 0 30px;width:30px;height:17px;margin:0;padding:0;border:0;border-radius:99px;appearance:none;background:var(--toggle-off);cursor:pointer;transition:background .16s}
+.panel-2d .canvas-controls .extras-panel input[type=checkbox]::before{position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:50%;background:var(--white);box-shadow:0 1px 2px rgba(0,0,0,.18);content:"";transition:transform .16s}
+.panel-2d .canvas-controls .extras-panel input[type=checkbox]:checked{background:var(--ac)}
+.panel-2d .canvas-controls .extras-panel input[type=checkbox]:checked::before{transform:translateX(13px)}
+.panel-2d #info2d{left:50%;bottom:66px;max-width:calc(100% - 20px);transform:translateX(-50%);text-align:center}
+.panel-2d .panel-switch-controls{right:10px;bottom:10px}
+@media(max-width:820px){.panel-2d .canvas-controls{max-width:calc(100% - 136px)}}
+@media(max-width:360px){#potentialLegend{width:calc(100% - 116px)}.panel-2d .canvas-float-tools{gap:1px;padding:3px}.panel-2d .canvas-float-tools button{width:36px;min-width:36px;height:36px;min-height:36px}.panel-2d .canvas-float-tools #btnUndo svg,.panel-2d .canvas-float-tools #btnRedo svg{width:19px;height:19px}}
+.toolbar button[data-bond-style] svg{display:inline-block;vertical-align:middle;width:20px;height:20px}
+.toolbar button[data-bond-style="wedge"] path{fill:currentColor;stroke:currentColor;stroke-width:.8;stroke-linejoin:round}
+.toolbar button[data-bond-style="dash"] path{fill:none;stroke:currentColor;stroke-width:1.45;stroke-linecap:round;stroke-linejoin:round}
+
+/* 2D editor controls: larger, flush, borderless buttons */
+.panel-2d .toolbar{position:absolute;z-index:6;top:10px;left:50%;display:flex;flex-wrap:nowrap;align-items:center;align-content:center;width:max-content;max-width:calc(100% - 80px);max-height:48px;overflow-x:auto;overflow-y:hidden;transform:translateX(-50%);gap:0;padding:4px 6px;border:1px solid rgba(219,229,224,.92);border-radius:12px;background:rgba(255,255,255,.94);box-shadow:0 5px 16px rgba(18,42,35,.12);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);scrollbar-width:thin;overscroll-behavior-x:contain;touch-action:pan-x}
+.panel-2d .toolbar>.drawing-row{flex:0 0 auto;padding-right:0;border-right:0}
+.panel-2d .tool-group{display:flex;flex:0 0 auto;align-items:center;flex-wrap:nowrap;gap:0;padding:0;border-right:0}
+.panel-2d .toolbar button{min-height:40px;height:40px;border:0;border-radius:7px;box-shadow:none;background:transparent;font-size:13px}
+.panel-2d .toolbar button:hover{background:var(--surface-hover);border:0;box-shadow:none}
+.panel-2d .toolbar button.on{background:var(--ac);color:var(--white);border:0;box-shadow:none}
+.panel-2d .toolbar button[data-order],.panel-2d .toolbar button[data-bond-style],.panel-2d .toolbar button[data-ring],.panel-2d .toolbar button[data-el],.panel-2d .toolbar button[data-tool]{display:inline-flex;align-items:center;justify-content:center;width:40px;min-width:40px;padding:0}
+.panel-2d #btnExtras svg{display:block;width:19px;height:19px}
+.panel-2d #btnExtras svg circle{fill:currentColor;stroke:none}
+.panel-2d .toolbar select{min-height:40px;height:40px;border:0;border-radius:0;box-shadow:none;background:transparent}
+.panel-2d #moreEl,.panel-2d #ringMenu{width:48px;min-width:48px;padding:0;font-size:11px;text-align:center}
+.panel-2d #moreElWrap .selected-symbol{display:none;position:absolute;z-index:2;left:50%;top:50%;transform:translate(-50%,-50%);font-size:11px;font-weight:750;pointer-events:none}
+.panel-2d #moreElWrap.on .periodic-icon{display:none}
+.panel-2d #moreElWrap.on .selected-symbol{display:block}
+.panel-2d #moreElWrap.on:after{border-color:var(--white)}
+.panel-2d .toolbar select:hover{background:var(--surface-hover);border:0;box-shadow:none}
+.panel-2d .toolbar .sep{height:24px;margin:0;width:1px}
+
+@media(max-width:760px) and (orientation:portrait){.brand-name{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}}
+@media(max-width:820px) and (orientation:portrait){
+  html,body{height:100%;min-height:0;overflow:hidden}
+  body{height:100vh;height:100dvh;min-height:0}
+  header{flex:none}
+  main{flex:1 1 0;min-height:0;overflow:hidden}
+  main>.panel{display:none;flex:1 1 auto;width:100%;height:auto;min-height:0;border:0}
+  main>#panel2d{display:flex}
+  body.mobile-show-3d main>#panel2d{display:none}
+  body.mobile-show-3d main>#panel3d{display:flex}
+}
+
+@media(max-width:820px) and (orientation:landscape){
+  html,body{height:100%;min-height:0;overflow:hidden}
+  body{height:100vh;height:100dvh;min-height:0}
+  header{flex:none}
+  main{flex:1 1 0;min-height:0;overflow:hidden;flex-direction:row}
+  main>.panel{display:none;flex:1 1 auto;width:100%;height:auto;min-height:0;border:0}
+  main>#panel2d{display:flex}
+  body.mobile-show-3d main>#panel2d{display:none}
+  body.mobile-show-3d main>#panel3d{display:flex}
+}
+</style>
+</head>
+<body>
+<noscript><p>O Moleculário precisa de JavaScript habilitado para editar e visualizar moléculas.</p></noscript>
+<header id="pageHeader">
+  <h1 class="brand"><svg class="brand-mark" viewBox="0 0 88 88" aria-hidden="true" focusable="false"><rect x="1" y="1" width="86" height="86" rx="22" fill="#e8f4ef"/><rect x="12" y="8" width="59" height="69" rx="9" fill="#fff" stroke="#247c68" stroke-width="2.5"/><text x="19" y="23" fill="#247c68" font-family="system-ui,-apple-system,sans-serif" font-size="10" font-weight="700">42</text><text x="41.5" y="54" text-anchor="middle" fill="#174b40" font-family="system-ui,-apple-system,sans-serif" font-size="28" font-weight="750" letter-spacing="-1.5">Mo</text><path d="M67 67 75 76 83 68" fill="none" stroke="#68a593" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="67" cy="67" r="3.5" fill="#e8f4ef" stroke="#247c68" stroke-width="2"/><circle cx="75" cy="76" r="3.5" fill="#e8f4ef" stroke="#247c68" stroke-width="2"/><circle cx="83" cy="68" r="3.5" fill="#e8f4ef" stroke="#247c68" stroke-width="2"/></svg><span class="brand-name">Moleculário</span></h1>
+  <form id="searchForm">
+    <label class="sr-only" for="search">Buscar molécula por nome comum, nome IUPAC ou SMILES</label>
+    <input id="search" list="molList" placeholder="Nome comum, IUPAC ou SMILES…" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="2000">
+    <button type="submit" aria-label="Buscar" title="Buscar"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.8" cy="10.8" r="6.5"></circle><path d="m16 16 4.5 4.5"></path></svg></button>
+  </form>
+  <div class="export-dropdown" id="exportDropdown">
+    <button id="btnExport" title="Exportar" aria-label="Exportar" aria-expanded="false" aria-controls="exportMenu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12m0 0 5-5m-5 5-5-5M5 17v4h14v-4"></path></svg></button>
+    <div class="export-menu" id="exportMenu" role="group" aria-label="Opções de exportação" hidden>
+      <button id="expSvg2">2D SVG</button>
+      <button id="expPng2">2D PNG</button>
+      <button id="expPng3">3D PNG</button>
+      <button id="expGif">GIF</button>
+      <div id="gifStatus" role="status" aria-live="polite" style="min-height:1.3em"></div>
+    </div>
+  </div>
+  <button id="btnCredits" title="Créditos" aria-label="Créditos">…</button>
+</header>
+<main>
+  <section class="panel panel-2d" id="panel2d" aria-label="Editor molecular 2D">
+    <div class="canvaswrap">
+    <div class="toolbar" role="group" aria-label="Ferramentas do editor 2D">
+      <div class="tool-group drawing-row">
+      <button data-order="1" title="Ligação simples (1)" aria-label="Ligação simples" aria-pressed="false">—</button>
+      <button data-order="2" title="Ligação dupla (2)" aria-label="Ligação dupla" aria-pressed="false">=</button>
+      <button data-order="3" title="Ligação tripla (3)" aria-label="Ligação tripla" aria-pressed="false">≡</button>
+      <button data-bond-style="wedge" title="Cunha sólida: aponta para o destino ao traçar ou aplica a uma ligação simples" aria-label="Cunha sólida" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12 20 6v12Z"></path></svg></button>
+      <button data-bond-style="dash" title="Cunha tracejada: aponta para o destino ao traçar ou aplica a uma ligação simples" aria-label="Cunha tracejada" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 11.5v1M9 11v2M12 10v4M15 9v6M18 7.5v9"></path></svg></button>
+      <button data-tool="chain" title="Cadeia carbônica: clique no canvas e arraste; comece sobre um átomo para continuar a estrutura" aria-label="Desenhar cadeia carbônica por arraste" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m3 17 6-10 6 10 6-10"></path></svg></button>
+      <span class="sep"></span>
+      <button data-ring="6" title="Ciclohexano" aria-label="Anel de 6, ciclohexano" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><polygon points="12,3 19.5,7.5 19.5,16.5 12,21 4.5,16.5 4.5,7.5"></polygon></svg></button>
+      <button data-ring="b" title="Benzeno" aria-label="Anel benzênico" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><polygon points="12,3 19.5,7.5 19.5,16.5 12,21 4.5,16.5 4.5,7.5"></polygon><circle cx="12" cy="12" r="4.5"></circle></svg></button>
+      <span class="icon-select" id="ringMenuWrap"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,3 19.5,7.5 19.5,16.5 12,21 4.5,16.5 4.5,7.5"></polygon><text x="12" y="14.5" fill="currentColor" stroke="none" font-size="7" font-family="system-ui,sans-serif" font-weight="700" text-anchor="middle">n</text></svg><select id="ringMenu" title="Outros anéis" aria-label="Selecionar outros anéis"><option value=""></option><option value="3">Anel 3</option><option value="4">Anel 4</option><option value="5">Anel 5</option><option value="custom">Anel n…</option></select></span>
+      <span class="sep"></span>
+      <button data-el="H" aria-label="Selecionar hidrogênio" aria-pressed="false">H</button><button data-el="C" aria-label="Selecionar carbono" aria-pressed="false">C</button><button data-el="N" aria-label="Selecionar nitrogênio" aria-pressed="false">N</button><button data-el="O" aria-label="Selecionar oxigênio" aria-pressed="false">O</button>
+      <span class="icon-select" id="moreElWrap"><svg class="periodic-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="2.5" width="4" height="4"></rect><rect x="2.5" y="7.5" width="4" height="4"></rect><rect x="7.5" y="7.5" width="4" height="4"></rect><rect x="2.5" y="12.5" width="4" height="4"></rect><rect x="7.5" y="12.5" width="4" height="4"></rect><rect x="2.5" y="17.5" width="4" height="4"></rect><rect x="7.5" y="17.5" width="4" height="4"></rect><rect x="12.5" y="17.5" width="4" height="4"></rect><rect x="17.5" y="17.5" width="4" height="4"></rect></svg><span id="moreElSymbol" class="selected-symbol" aria-hidden="true"></span><select id="moreEl" title="Selecionar outros elementos" aria-label="Selecionar outros elementos"><option value=""></option>
+        <option>S</option><option>P</option><option>F</option><option>Cl</option><option>Br</option><option>I</option>
+        <option>B</option><option>Si</option><option>Se</option><option>Li</option><option>Na</option><option>K</option>
+        <option>Mg</option><option>Ca</option><option>Fe</option><option>Zn</option><option>Cu</option></select></span>
+      <span class="sep"></span>
+      <button data-tool="charge+" title="Aumentar carga" aria-label="Aumentar carga" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8"></circle><path d="M8.5 12h7M12 8.5v7"></path></svg></button>
+      <button data-tool="charge-" title="Diminuir carga" aria-label="Diminuir carga" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8"></circle><path d="M8.5 12h7"></path></svg></button>
+      </div>
+    </div>
+      <canvas id="c2d" tabindex="0" role="application" aria-label="Editor molecular 2D" aria-describedby="info2d keyboardHelp2d keyboardStatus2d" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Home End Enter Space Delete Backspace Escape"></canvas><div class="info" id="info2d" role="status" aria-live="polite" aria-atomic="true"></div>
+      <p class="sr-only" id="keyboardHelp2d">Editor 2D: use as setas para selecionar átomos próximos, Home e End para selecionar o primeiro ou o último átomo, Enter para aplicar a ferramenta ativa ou adicionar um átomo no centro quando nada estiver selecionado, Espaço para iniciar e concluir uma ligação quando a ferramenta de ligação estiver ativa, Delete para apagar o átomo selecionado e Escape para cancelar uma ligação ou limpar a seleção. Atalhos: D ligação, V seleção, E apagar, 1 a 3 ordem de ligação; C, N, O, S, P, F, L, B, I e H selecionam elementos.</p>
+      <p class="sr-only" id="keyboardStatus2d" role="status" aria-live="polite" aria-atomic="true"></p>
+      <div class="canvas-controls">
+        <div class="canvas-float-tools" role="group" aria-label="Ações do editor 2D">
+          <button data-tool="erase" title="Apagar átomos ou ligações (E / Delete)" aria-label="Apagar átomos ou ligações" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m7 21-4.3-4.3a2.4 2.4 0 0 1 0-3.4l9.9-9.9a2.4 2.4 0 0 1 3.4 0l4.3 4.3a2.4 2.4 0 0 1 0 3.4L10.4 21Z"></path><path d="M22 21H7"></path><path d="m5 12 9 9"></path></svg></button>
+          <button data-tool="select" title="Mover átomos ou deslocar a visualização (V)" aria-label="Mover átomos ou deslocar a visualização" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 9 2 12l3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20"></path></svg></button>
+          <button data-tool="rotate" title="Girar visualização 2D: selecione e arraste horizontalmente no canvas" aria-label="Girar visualização 2D" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 11a8 8 0 0 0-14.7-3L4 10"></path><path d="M4 5v5h5M4 13a8 8 0 0 0 14.7 3L20 14"></path><path d="M20 19v-5h-5"></path></svg></button>
+          <button id="btnUndo" title="Desfazer (Ctrl+Z)" aria-label="Desfazer"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 14 4 9l5-5"></path><path d="M4 9h9a6 6 0 0 1 0 12h-2"></path></svg></button>
+          <button id="btnRedo" title="Refazer (Ctrl+Y)" aria-label="Refazer"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 14 5-5-5-5"></path><path d="M20 9h-9a6 6 0 0 0 0 12h2"></path></svg></button>
+          <button id="btnClear" title="Limpar tudo" aria-label="Limpar tudo"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 14h12l1-14M9 7V4h6v3"></path></svg></button>
+          <button id="btnExtras" title="Opções extras" aria-label="Opções extras" aria-expanded="false" aria-controls="extrasPanel"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.7"></circle><circle cx="12" cy="12" r="1.7"></circle><circle cx="19" cy="12" r="1.7"></circle></svg></button>
+        </div>
+        <div class="extras-panel" id="extrasPanel" hidden>
+          <label title="Inferir algumas cargas formais automaticamente; desative para voltar à edição manual"><input type="checkbox" id="chkAutoCharge" checked> Cargas automáticas</label>
+          <button id="btnClean" title="Reorganizar" aria-label="Reorganizar"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><ellipse cx="11.5" cy="14" rx="7" ry="3.1"></ellipse><ellipse cx="11.5" cy="14" rx="7" ry="3.1" transform="rotate(60 11.5 14)"></ellipse><ellipse cx="11.5" cy="14" rx="7" ry="3.1" transform="rotate(-60 11.5 14)"></ellipse><circle cx="11.5" cy="14" r="1.4"></circle><path class="sparkle" d="M19.5 2.5c.25 1.45.8 2 2.25 2.25-1.45.25-2 .8-2.25 2.25-.25-1.45-.8-2-2.25-2.25 1.45-.25 2-.8 2.25-2.25Z"></path></svg>Reorganizar</button>
+          <button id="btnIUPAC" title="Copiar nome IUPAC para a área de transferência" aria-label="Copiar nome IUPAC">Nome IUPAC</button>
+        </div>
+      </div>
+      <div class="panel-switch-controls" role="group" aria-label="Alternar painel">
+        <a class="panel-switch-button" href="#panel3d" title="Ir para o visualizador 3D" aria-label="Ir para o visualizador 3D"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4v16m0 0 6-6m-6 6-6-6"></path></svg><span>3D</span></a>
+      </div>
+    </div>
+  </section>
+  <section class="panel panel-3d" id="panel3d" aria-label="Visualizador molecular 3D">
+    <div class="canvaswrap"><canvas id="c3d" tabindex="0" role="application" aria-label="Visualizador molecular 3D" aria-describedby="info3d keyboardHelp3d keyboardStatus3d" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Shift+ArrowUp Shift+ArrowDown Shift+ArrowLeft Shift+ArrowRight Home + -"></canvas><div class="info" id="info3d"></div>
+      <p class="sr-only" id="keyboardHelp3d">Visualizador 3D: use as setas para girar a molécula, Shift mais as setas para deslocar a vista, mais e menos para aproximar ou afastar, e Home para reiniciar a vista.</p>
+      <p class="sr-only" id="keyboardStatus3d" role="status" aria-live="polite" aria-atomic="true"></p>
+      <div class="viewer-controls">
+        <div class="viewer-float-tools" role="group" aria-label="Controles do visualizador 3D">
+          <button id="btnReset" title="Reiniciar vista" aria-label="Reiniciar vista"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 11a8.5 8.5 0 1 1 2.4 6M3.5 4.5V11H10"></path></svg></button>
+          <button id="btnVibrationMenu" title="Opções de vibração" aria-label="Opções de vibração" aria-expanded="false" aria-controls="vibrationPanel"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="3.5" r="2.1"></circle><path d="M12 5.8v1.4L9 9l6 2.2-6 2.2 6 2.2-3 1.7v1.2M4 20h16"></path></svg></button>
+          <button id="btnViewMenu" title="Opções de exibição" aria-label="Opções de exibição" aria-expanded="false" aria-controls="viewPanel"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z"></path><circle cx="12" cy="12" r="2.5"></circle></svg></button>
+          <button id="btnCycleBackground" data-bg="dark" title="Fundo escuro; clique para alternar" aria-label="Fundo escuro; clique para alternar"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g class="bg-icon bg-icon-light"><circle cx="12" cy="12" r="3.5"></circle><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4m10.6 10.6 1.4 1.4m0-13.4-1.4 1.4M6.7 17.3l-1.4 1.4"></path></g><g class="bg-icon bg-icon-gray"><path d="M6 14a6 6 0 0 1 12 0M3 14h18M12 4.96v3.04M5.6 7.6l2.15 2.15M18.4 7.6l-2.15 2.15"></path></g><g class="bg-icon bg-icon-dark"><path d="M7 15a5 5 0 0 1 10 0M3 15h18M5 18h14M8 21h8"></path></g></svg></button>
+        </div>
+        <div class="viewer-popover vibration-panel" id="vibrationPanel" role="group" aria-label="Opções de vibração" hidden>
+          <div class="view-style-dropdown vibration-mode-dropdown">
+            <button type="button" class="view-style-toggle" id="btnVibrationMode" aria-expanded="false" aria-controls="vibrationModeOptions" disabled>
+              <span>Animação</span><span class="style-current" id="currentVibrationMode">Desligado</span><span class="style-chevron" aria-hidden="true">⌄</span>
+            </button>
+            <div class="view-style-options" id="vibrationModeOptions" role="group" aria-label="Modo de animação vibracional" hidden>
+              <button type="button" data-vibration-mode="off" aria-pressed="true">Desligado <span class="style-check" aria-hidden="true">✓</span></button>
+              <button type="button" data-vibration-mode="individual" aria-pressed="false">Modos individuais <span class="style-check" aria-hidden="true">✓</span></button>
+              <button type="button" data-vibration-mode="all" aria-pressed="false">Todos os modos <span class="style-check" aria-hidden="true">✓</span></button>
+            </div>
+          </div>
+          <button id="btnRelax3D" class="popover-action" title="Refinar a geometria atual; o cálculo pode levar até 10 segundos" disabled>Relaxar 3D</button>
+        </div>
+        <div class="viewer-popover view-panel" id="viewPanel" role="group" aria-label="Opções de exibição" hidden>
+          <div class="view-style-dropdown">
+            <button type="button" class="view-style-toggle" id="btnStyleMenu" aria-expanded="false" aria-controls="styleOptions">
+              <span>Estilo</span><span class="style-current" id="currentStyle">Bolas e bastões</span><span class="style-chevron" aria-hidden="true">⌄</span>
+            </button>
+            <div class="view-style-options" id="styleOptions" role="group" aria-label="Estilo de representação 3D" hidden>
+              <button type="button" data-style-choice="bs" aria-pressed="true">Bolas e bastões <span class="style-check" aria-hidden="true">✓</span></button>
+              <button type="button" data-style-choice="sticks" aria-pressed="false">Bastões <span class="style-check" aria-hidden="true">✓</span></button>
+              <button type="button" data-style-choice="sf" aria-pressed="false">Esferas (CPK) <span class="style-check" aria-hidden="true">✓</span></button>
+              <button type="button" data-style-choice="wire" aria-pressed="false">Fios <span class="style-check" aria-hidden="true">✓</span></button>
+            </div>
+          </div>
+          <label title="Girar o modelo automaticamente"><input type="checkbox" id="chkAuto"> Girar automaticamente</label>
+          <label title="Mostrar ou ocultar hidrogênios"><input type="checkbox" id="chkH" checked> Hidrogênios</label>
+          <label title="Mostrar os símbolos dos elementos"><input type="checkbox" id="chkLab"> Rótulos</label>
+          <label title="Mostrar os ângulos 3D entre ligações"><input type="checkbox" id="chkAngles"> Ângulos</label>
+          <label title="Mostrar o mapa de potencial eletrostático aproximado"><input type="checkbox" id="chkPotential"> Mapa de potencial</label>
+          <span id="potentialControls">
+            <label for="potScale">Escala</label>
+            <input type="range" id="potScale" min="5" max="60" step="1" value="15" aria-label="Escala do potencial eletrostático">
+            <span id="potScaleValue">±15</span>
+            <select id="potDielectric" title="Triagem dielétrica">
+              <option value="1">ε 1 · vácuo</option><option value="4">ε 4</option><option value="20">ε 20</option><option value="78.4">ε 78,4 · água</option>
+            </select>
+          </span>
+          <label title="Mostrar vetores de dipolo, direcionados ao átomo mais eletronegativo"><input type="checkbox" id="chkDipoles"> Dipolos</label>
+          <button type="button" id="btnStereo" class="view-toggle-button" title="Ativar anaglifo para visualizar com óculos vermelho/ciano" aria-label="Anaglifo vermelho/ciano" aria-pressed="false"><span class="stereo-switch" aria-hidden="true"></span><span>Anaglifo vermelho/ciano</span></button>
+        </div>
+      </div>
+      <div class="panel-switch-controls" role="group" aria-label="Alternar painel">
+        <a class="panel-switch-button" href="#pageHeader" title="Voltar ao editor 2D" aria-label="Voltar ao editor 2D"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20V4m0 0-6 6m6-6 6 6"></path></svg><span>2D</span></a>
+      </div>
+      <div id="potentialLegend" aria-live="polite">
+        <div class="pot-title">Potencial eletrostático (kcal·mol⁻¹·e⁻¹)</div>
+        <div class="pot-bar"></div>
+        <div class="pot-values"><span id="potMin">−15</span><span>0</span><span id="potMax">+15</span></div>
+      </div>
+    </div>
+  </section>
+</main>
+<datalist id="molList"></datalist>
+<div id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+
+<dialog id="dlgCustomRing" aria-labelledby="dlgCustomRingTitle">
+  <h3 id="dlgCustomRingTitle">Anel personalizado</h3>
+  <p>Escolha o número de átomos de carbono. Depois, clique no canvas para posicionar o anel.</p>
+  <div class="row"><label for="ringAtomCount">Átomos de carbono</label><input id="ringAtomCount" type="number" min="3" max="300" step="1" value="8"></div>
+  <div class="row"><button id="btnUseCustomRing">Escolher posição</button><span style="flex:1"></span><button class="close">Cancelar</button></div>
+</dialog>
+<dialog id="dlgCredits" aria-labelledby="dlgCreditsTitle">
+  <h3 id="dlgCreditsTitle">Créditos e referências</h3>
+  <p><b>App:</b> Moleculário<br><b>Versão:</b> 0.9<br><b>Copyright:</b> © 2026 duboso<br><b>Licença:</b> BSD 3-Clause</p>
+  <p>O arquivo distribuído é autocontido e não usa dependências externas em tempo de execução.<br>Os modelos e cálculos são implementações locais e aproximadas. A animação vibracional é, naturalmente, qualitativa.</p>
+  <p><b>Desenvolvimento:</b> este app foi feito pelas mãos do ChatGPT (6.2 Sol e 6 Luna), com alguns toques do Claude (Sonnet 5.5) e do Gemini (4 Hydrogen). Minha contribuição se deu principalmente na interface/layout.</p>
+  <ul>
+    <li><b>SMILES e nomenclatura:</b> <a href="https://opensmiles.org/opensmiles.pdf" target="_blank" rel="noopener noreferrer">OpenSMILES</a> e <a href="https://iupac.qmul.ac.uk/BlueBook/" target="_blank" rel="noopener noreferrer">IUPAC Blue Book</a>.</li>
+    <li><b>Cargas parciais:</b> método de Gasteiger e Marsili, <i>Tetrahedron</i> 36 (1980), 3219–3228 (<a href="https://doi.org/10.1016/0040-4020(80)80168-2" target="_blank" rel="noopener noreferrer">DOI</a>). Os coeficientes usados para H, C, N, O, F, P (sp3), Cl, Br, I, S (incluindo so2 para grupos sulfonila) e Si vêm da tabela Gasteiger do <a href="https://github.com/rdkit/rdkit/blob/master/Code/GraphMol/PartialCharges/GasteigerParams.cpp" target="_blank" rel="noopener noreferrer">RDKit</a>; redistribuídos sob BSD 3-Clause, com aviso abaixo. O cálculo local simplifica o método e distribui por ressonância as cargas formais dos oxigênios equivalentes em carboxilatos e grupos nitro.</li>
+    <li><b>Dipolos e raios:</b> escala de eletronegatividade de Pauling (<a href="https://doi.org/10.1021/ja01348a011" target="_blank" rel="noopener noreferrer">1932</a>); raios de Bondi (<a href="https://doi.org/10.1021/j100785a001" target="_blank" rel="noopener noreferrer">1964</a>) e Cordero et al. (<a href="https://doi.org/10.1039/B801115J" target="_blank" rel="noopener noreferrer">2008</a>). Valores internos selecionados e arredondados.</li>
+    <li><b>Massas atômicas:</b> <a href="https://www.ciaaw.org/atomic-weights.htm" target="_blank" rel="noopener noreferrer">CIAAW, Standard Atomic Weights 2024</a>; valores do app arredondados.</li>
+    <li><b>Cores:</b> convenção CPK, conforme <a href="https://www.rcsb.org/docs/3d-viewers/mol%2A/faqs-scenarios" target="_blank" rel="noopener noreferrer">RCSB PDB</a>; paleta local ajustada.</li>
+    <li><b>Superfície MEP:</b> triangulação tetraédrica de Doi e Koide, <i>IEICE Transactions on Information</i> E74-D(1) (1991), 214–224 (<a href="https://globals.ieice.org/en_transactions/information/10.1587/e74-d_1_214/_p" target="_blank" rel="noopener noreferrer">referência</a>). Cargas e potencial são aproximações locais.</li>
+        <li><b>GIF:</b> <a href="https://www.w3.org/Graphics/GIF/spec-gif89a.txt" target="_blank" rel="noopener noreferrer">GIF89a</a>; LZW, Welch (<a href="https://doi.org/10.1109/MC.1984.1659158" target="_blank" rel="noopener noreferrer">1984</a>); quantização, Heckbert (<a href="https://doi.org/10.1145/965145.801294" target="_blank" rel="noopener noreferrer">1982</a>); dithering, Floyd–Steinberg (<a href="https://jglobal.jst.go.jp/en/detail?JGLOBAL_ID=201002004108891171" target="_blank" rel="noopener noreferrer">1976</a>). Codificador local.</li>
+    <li><b>Sementes determinísticas:</b> Mulberry32, implementação local baseada em <a href="https://github.com/bryc/code/blob/master/jshash/PRNGs.md#mulberry32" target="_blank" rel="noopener noreferrer">Bryc</a> e no original de <a href="https://gist.github.com/tommyettinger/46a874533244883189143505d203312c" target="_blank" rel="noopener noreferrer">Tommy Ettinger</a>; hash FNV-1a conforme a <a href="https://www.rfc-editor.org/rfc/rfc9923.html" target="_blank" rel="noopener noreferrer">RFC 9923</a>. Usados para repetibilidade, não segurança.</li>
+    <li><b>Modos vibracionais:</b> Wilson, Decius e Cross, <i>Molecular Vibrations</i> (1955; <a href="https://books.google.com/books?id=biBRAAAAMAAJ" target="_blank" rel="noopener noreferrer">registro</a>). Animação qualitativa baseada em molas.</li>
+  </ul>
+  <details>
+    <summary>Licença BSD 3-Clause dos parâmetros RDKit</summary>
+    <p>Parâmetros Gasteiger adaptados de <code>GasteigerParams.cpp</code> do RDKit. Copyright (C) 2003-2006 Rational Discovery LLC. A fonte do RDKit descreve os parâmetros adicionais, incluindo Si, como gerados usando cálculo PyBabel.</p>
+    <p><b>BSD 3-Clause License</b></p>
+    <p>Copyright (c) 2006-2015, Rational Discovery LLC, Greg Landrum, and Julie Penzotti and others</p>
+    <p>All rights reserved.</p>
+    <p>Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:</p>
+    <ol>
+      <li>Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.</li>
+      <li>Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.</li>
+      <li>Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.</li>
+    </ol>
+    <p>THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.</p>
+  </details>
+  <div class="row"><span style="flex:1"></span><button class="close">Fechar</button></div>
+</dialog>
+
+<!-- APP_SCRIPT -->
+</body>
+</html>
