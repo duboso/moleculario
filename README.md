@@ -9,6 +9,7 @@ Editor de moléculas simples, executado no navegador.
 - Visualização 3D, refinamento de geometria e animações vibracionais qualitativas.
 - Mapas aproximados de potencial eletrostático e vetores de dipolo.
 - Exportação de imagens 2D e 3D e de animações GIF.
+- Visualização das moléculas 3D com anaglifos vermelho/ciano.
 
 ## Como usar
 
