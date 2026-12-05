@@ -23,6 +23,8 @@ O projeto não coleta, armazena nem envia dados do usuário ou estruturas molecu
 
 A leitura de SMILES e a conversão de nomes IUPAC são parciais. A geometria 3D, as cargas e o potencial eletrostático são aproximações locais. As animações vibracionais são qualitativas e não calculam frequências espectroscópicas. Os resultados não substituem ferramentas de química computacional validadas.
 
+Os limites conhecidos do algoritmo de nomenclatura estão descritos em [IUPAC_BLUE_BOOK_AUDIT.md](IUPAC_BLUE_BOOK_AUDIT.md).
+
 ## Créditos
 
 Consulte a seção **Créditos e referências** no app para fontes, métodos e avisos de terceiros.

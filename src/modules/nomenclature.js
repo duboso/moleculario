@@ -13,12 +13,41 @@ const IUPAC_PREFIXES={
   hidroxi:'hidroxi',hydroxy:'hidroxi',amino:'amino',fluoro:'fluoro',cloro:'cloro',chloro:'cloro',bromo:'bromo',iodo:'iodo',
   oxo:'oxo',metoxi:'metoxi',methoxy:'metoxi',etoxi:'etoxi',ethoxy:'etoxi',propoxi:'propoxi',propoxy:'propoxi',butoxi:'butoxi',butoxy:'butoxi',pentoxi:'pentoxi',pentoxy:'pentoxi',
   sulfanil:'sulfanil',sulfanyl:'sulfanil',sulfinil:'sulfinil',sulfinyl:'sulfinil',sulfonil:'sulfonil',sulfonyl:'sulfonil',sulfo:'sulfo',sulfino:'sulfino',
-  imino:'imino',phosphono:'fosfono',fosfono:'fosfono',nitro:'nitro',acetamido:'acetamido',fenil:'fenil',phenyl:'fenil'
+  hidroperoxi:'hidroperoxi',hydroperoxy:'hidroperoxi',
+  carbonoperoxoil:'carbonoperoxoil',carbonoperoxoyl:'carbonoperoxoil',hydroperoxycarbonyl:'carbonoperoxoil',
+  imino:'imino',phosphono:'fosfono',fosfono:'fosfono',nitro:'nitro',sulfamoil:'sulfamoil',sulfamoyl:'sulfamoil',acetamido:'acetamido',fenil:'fenil',phenyl:'fenil'
 };
+const IUPAC_ENGLISH_STEMS=Object.freeze([
+  ['meth','met'],['eth','et'],['prop','prop'],['but','but'],['pent','pent'],['hex','hex'],['hept','hept'],['oct','oct'],['non','non'],['dec','dec'],
+  ['undec','undec'],['dodec','dodec'],['tridec','tridec'],['tetradec','tetradec'],['pentadec','pentadec'],['hexadec','hexadec'],
+  ['heptadec','heptadec'],['octadec','octadec'],['nonadec','nonadec'],['eicos','icos'],['icos','icos']
+]);
+const IUPAC_ENGLISH_TRANSLATIONS=Object.freeze([
+  ...IUPAC_ENGLISH_STEMS.flatMap(([english,localized])=>[
+    [english+'anoyl',localized+'anoil'],[english+'anamide',localized+'anamida'],
+    [english+'ane',localized+'ano'],[english+'an',localized+'an'],[english+'ene',localized+'eno'],[english+'yne',localized+'ino']
+  ]),
+  ['acetamide','etanamida'],['formamide','metanamida'],['acetyl','etanoil'],['formyl','metanoil'],
+  ['hydroperoxycarbonyl','carbonoperoxoil'],['carbonoperoxoyl','carbonoperoxoil'],['sulfanyl','sulfanil'],['sulfinyl','sulfinil'],['sulfonyl','sulfonil'],['hydroperoxy','hidroperoxi'],['peroxy','peroxi'],['hydroxy','hidroxi'],['methoxy','metoxi'],['ethoxy','etoxi'],
+  ['methyl','metil'],['ethyl','etil'],['propyl','propan-1-il'],['phenyl','fenil'],['phenol','fenol'],['benzene','benzeno'],['cyclo','ciclo'],['thia','tia'],
+  ['carboxylicacid','carboxilico'],['carboperoxoicacid','carboperoxoico'],['peroxoicacid','peroxoico'],['sulfonicacid','sulfonico'],['sulfinicacid','sulfinico'],['phosphonicacid','fosfonico'],['sulfamoyl','sulfamoil'],
+  ['oicacid','oico'],['hydrazide','hidrazida'],['amine','amina'],['amide','amida'],['nitrile','nitrila'],['thiol','tiol'],['one','ona'],['-ene','-eno'],['-yne','-ino']
+].sort((left,right)=>right[0].length-left[0].length));
+function normalizeEnglishIUPACName(name){
+  const source=norm(name).replace(/\s+/g,'').replace(/[’']/g,'′');let normalized='';
+  for(let cursor=0;cursor<source.length;){
+    const translation=IUPAC_ENGLISH_TRANSLATIONS.find(([token])=>source.startsWith(token,cursor));
+    if(translation){normalized+=translation[1];cursor+=translation[0].length;}
+    else normalized+=source[cursor++];
+  }
+  return normalized;
+}
 const IUPAC_AMINO_PREFIXES=Object.create(null);
 const IUPAC_AZANILILIDENO_PREFIXES=Object.create(null);
 const IUPAC_ALKOXY_PREFIXES=Object.create(null);
+const IUPAC_PEROXY_PREFIXES=Object.create(null);
 const IUPAC_SULFUR_SUBSTITUENTS=Object.create(null);
+const IUPAC_SULFUR_ACYL_SUBSTITUENTS=Object.create(null);
 function composeAminoPrefixName(alkylNames){
   const groups=alkylNames.slice().sort(comparePrefixNames),same=groups.every(name=>name===groups[0]);
   const simple=groups.every(name=>name==='metil'||name==='etil');
@@ -40,6 +69,13 @@ function registerAzanililidenoPrefix(alkylName){
 function alkoxyPrefixName(length,attachment){
   const stem=IUPAC_STEMS[length];if(!stem||!Number.isInteger(attachment)||attachment<1||attachment>length)return null;
   return length===1?'metoxi':length===2?'etoxi':attachment===1?stem+'oxi':stem+'an-'+attachment+'-iloxi';
+}
+function registerPeroxyPrefix(alkylName){
+  if(!parseAlkylPrefixName(alkylName))return null;
+  const name=alkylName+'peroxi';
+  IUPAC_PEROXY_PREFIXES[name]=alkylName;
+  IUPAC_PREFIXES[name.replace(/-/g,'')]=name;
+  return name;
 }
 function prefixAlphaKey(name){
   return String(name).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
@@ -63,12 +99,18 @@ for(const[lengthText,stem]of Object.entries(IUPAC_STEMS)){
     const alkoxy=alkoxyPrefixName(length,attachment);
     IUPAC_PREFIXES[alkoxy.replace(/-/g,'')]=alkoxy;
     IUPAC_ALKOXY_PREFIXES[alkoxy]={length,attachment};
+    registerPeroxyPrefix(length===1?'metil':length===2?'etil':name);
     if(attachment===1)IUPAC_PREFIXES[(length===1?'methoxy':length===2?'ethoxy':stem+'oxy')]=alkoxy;
     for(const[oxoCount,suffix]of [[0,'sulfanil'],[1,'sulfinil'],[2,'sulfonil']]){
       const sulfurPrefix=(length===1?'metil':length===2?'etil':name)+suffix;
       IUPAC_PREFIXES[sulfurPrefix.replace(/-/g,'')]=sulfurPrefix;
       IUPAC_SULFUR_SUBSTITUENTS[sulfurPrefix]={length,attachment,oxoCount};
       if(attachment===1){const english=(length===1?'methyl':length===2?'ethyl':stem+'yl')+(oxoCount===0?'sulfanyl':oxoCount===1?'sulfinyl':'sulfonyl');IUPAC_PREFIXES[english]=sulfurPrefix;}
+    }
+    if(attachment<=Math.ceil(length/2))for(const[oxoCount,suffix]of [[1,'sulfinil'],[2,'sulfonil']]){
+      const acylPrefix=stem+'ano'+(attachment===1?'':'-'+attachment)+suffix;
+      IUPAC_PREFIXES[acylPrefix.replace(/-/g,'')]=acylPrefix;
+      IUPAC_SULFUR_ACYL_SUBSTITUENTS[acylPrefix]={length,attachment,oxoCount};
     }
   }
 }
@@ -122,6 +164,22 @@ function parsePrefixNames(raw,allowUnlocated=false){
     complexNames.set(token,registerAminoPrefix(span.groups));
     source=source.slice(0,span.start+1)+token+source.slice(span.close);
   }
+  const peroxySpans=[];
+  for(let start=0;start<source.length;start++)if(source[start]==='('){
+    let depth=1,end=start+1;
+    for(;end<source.length&&depth;end++){if(source[end]==='(')depth++;else if(source[end]===')')depth--;}
+    if(depth)continue;
+    const close=end-1,contents=source.slice(start+1,close);
+    if(contents.includes('(')||contents.includes(')')||!contents.endsWith('peroxi'))continue;
+    const alkylName=contents.slice(0,-'peroxi'.length);
+    if(parseAlkylPrefixName(alkylName))peroxySpans.push({start,close,alkylName});
+  }
+  for(const span of peroxySpans.reverse()){
+    const token='zzcomplex'+complexNames.size+'zz',name=registerPeroxyPrefix(span.alkylName);
+    if(!name)return null;
+    complexNames.set(token,name);
+    source=source.slice(0,span.start)+token+source.slice(span.close+1);
+  }
   const alkylSpans=[];
   for(let start=0;start<source.length;start++)if(source[start]==='('){
     let depth=1,end=start+1;
@@ -129,8 +187,8 @@ function parsePrefixNames(raw,allowUnlocated=false){
     if(depth)continue;
     const close=end-1,contents=source.slice(start+1,close);
     if(contents.includes('(')||contents.includes(')'))continue;
-    const parsed=parseAlkylPrefixName(contents);
-    if(parsed&&parsed.prefixes.length)alkylSpans.push({start,close,contents});
+    const parsed=parseAlkylPrefixName(contents),compoundAlkoxy=parseCompoundAlkoxyPrefixName(contents);
+    if((parsed&&parsed.prefixes.length)||(compoundAlkoxy&&compoundAlkoxy.prefixes.length))alkylSpans.push({start,close,contents});
   }
   for(const span of alkylSpans.reverse()){
     const token='zzcomplex'+complexNames.size+'zz';
@@ -167,13 +225,17 @@ const IUPAC_MULTIPLIERS=Object.freeze({2:'di',3:'tri',4:'tetra',5:'penta',6:'hex
 const IUPAC_MAX_MULTIPLIER_COUNT=Math.max(...Object.keys(IUPAC_MULTIPLIERS).map(Number));
 const IUPAC_SUFFIX_BY_KIND=Object.freeze({
   alcohol:{1:'ol'},thiol:{1:'tiol'},ketone:{1:'ona'},amine:{1:'amina'},imine:{1:'imina'},
-  aldehyde:{1:'al'},polyAldehyde:{1:'carbaldeido'},amide:{1:'amida'},nitrile:{1:'onitrila'},polyacid:{1:'carboxilico'},
-  sulfonicAcid:{1:'sulfonico'},sulfinicAcid:{1:'sulfinico'},phosphonicAcid:{1:'fosfonico'}
+  hydroperoxide:{1:'peroxol'},
+  peroxyAcid:{1:'peroxoico'},
+  aldehyde:{1:'al'},polyAldehyde:{1:'carbaldeido'},amide:{1:'amida'},hydrazide:{1:'hidrazida'},nitrile:{1:'onitrila'},polyacid:{1:'carboxilico'},
+  sulfonicAcid:{1:'sulfonico'},sulfinicAcid:{1:'sulfinico'},phosphonicAcid:{1:'fosfonico'},
+  sulfonamide:{1:'sulfonamida'},sulfinamide:{1:'sulfinamida'}
 });
 for(const[count,multiplier]of Object.entries(IUPAC_MULTIPLIERS)){
   const n=Number(count);
   for(const[kind,suffixes]of Object.entries(IUPAC_SUFFIX_BY_KIND)){
     if(kind==='aldehyde'&&n>2)continue;
+    if(kind==='peroxyAcid'&&n>2)continue;
     suffixes[n]=kind==='alcohol'?multiplier.replace(/a$/,'')+'ol':kind==='nitrile'?multiplier+'nitrila':multiplier+suffixes[1];
   }
 }
@@ -186,8 +248,12 @@ for(const[countText,multiplier]of [[1,''],...Object.entries(IUPAC_MULTIPLIERS)])
 }
 const IUPAC_UNSATURATION_SUFFIXES=Object.keys(IUPAC_UNSATURATION_SUFFIX_INFO).sort((a,b)=>b.length-a.length).join('|');
 const IUPAC_SUFFIXES=Object.keys(IUPAC_SUFFIX_COUNT).sort((a,b)=>b.length-a.length).join('|');
-const IUPAC_FUNCTIONAL_GROUP_SENIORITY=Object.freeze(['acid','sulfonicAcid','sulfinicAcid','phosphonicAcid','anhydride','ester','acidHalide','amide','imide','nitrile','aldehyde','ketone','alcohol','thiol','amine','imine']);
+const IUPAC_FUNCTIONAL_GROUP_SENIORITY=Object.freeze(['acid','peroxyAcid','sulfonicAcid','sulfinicAcid','phosphonicAcid','anhydride','ester','acidHalide','amide','sulfonamide','sulfinamide','hydrazide','imide','nitrile','aldehyde','ketone','alcohol','thiol','hydroperoxide','amine','imine']);
 function suffixKind(suffix){
+  if(suffix.endsWith('peroxol'))return'hydroperoxide';
+  if(suffix.endsWith('peroxoico'))return'peroxyAcid';
+  if(suffix.endsWith('hidrazida'))return'hydrazide';
+  if(suffix.endsWith('sulfonamida'))return'sulfonamide';if(suffix.endsWith('sulfinamida'))return'sulfinamide';
   if(suffix.endsWith('tiol'))return'thiol';if(suffix.endsWith('ol'))return'alcohol';if(suffix.endsWith('ona'))return'ketone';
   if(suffix.endsWith('amina'))return'amine';if(suffix.endsWith('imina'))return'imine';if(suffix.endsWith('sulfonico'))return'sulfonicAcid';if(suffix.endsWith('sulfinico'))return'sulfinicAcid';
   if(suffix.endsWith('fosfonico'))return'phosphonicAcid';if(suffix.endsWith('carboxilico'))return'polyacid';if(suffix.endsWith('carbaldeido'))return'polyAldehyde';
@@ -212,7 +278,7 @@ function parseExtendedUnsaturationTail(tail,n,cyclic){
     kind=suffixKind(locatedSuffix[3]);locants=parseLocantList(locatedSuffix[2],IUPAC_SUFFIX_COUNT[locatedSuffix[3]]);
     if(!kind||!locants)return null;source=locatedSuffix[1];
   }else{
-    const directSuffixes=[['onitrila','nitrile',[1]],['nitrile','nitrile',[1]],['amida','amide',[1]],['oico','acid',[1]],['al','aldehyde',[1]],['ona','ketone',cyclic?[1]:(n===3||n===4)?[2]:null]];
+    const directSuffixes=[['onitrila','nitrile',[1]],['nitrile','nitrile',[1]],['amida','amide',[1]],['peroxoico','peroxyAcid',[1]],['oico','acid',[1]],['al','aldehyde',[1]],['ona','ketone',cyclic?[1]:(n===3||n===4)?[2]:null]];
     let found=false;
     for(const[suffix,candidateKind,defaultLocants]of directSuffixes)if(defaultLocants&&source.endsWith(suffix)){
       kind=candidateKind;locants=defaultLocants;source=source.slice(0,-suffix.length);found=true;break;
@@ -231,7 +297,10 @@ function parseExtendedUnsaturationTail(tail,n,cyclic){
 }
 function parseParentTail(tail,n,cyclic){
   if(tail==='ano'||tail==='ane')return{kind:null,doubles:[],triples:[],locants:[]};
+  if(cyclic&&tail==='anocarbohidrazida')return{kind:'ringHydrazide',doubles:[],triples:[],locants:[1]};
+  if(cyclic&&tail.endsWith('hidrazida'))return null;
   if(cyclic&&tail==='anocarboxilico')return{kind:'ringacid',doubles:[],triples:[],locants:[1]};
+  if(cyclic&&tail==='anocarboperoxoico')return{kind:'ringPeroxyAcid',doubles:[],triples:[],locants:[1]};
   if(cyclic&&tail==='anocarbaldeido')return{kind:'ringaldehyde',doubles:[],triples:[],locants:[1]};
   if(cyclic&&tail==='anocarboxamida')return{kind:'ringamide',doubles:[],triples:[],locants:[1]};
   if(tail==='anossulfonico')return{kind:'sulfonicAcid',doubles:[],triples:[],locants:[1]};
@@ -251,10 +320,16 @@ function parseParentTail(tail,n,cyclic){
   m=new RegExp('^ano-(\\d+(?:,\\d+)*?)-(ol|diol|triol|tetrol|pentol)$').exec(tail);
   if(m){const locants=parseLocantList(m[1],IUPAC_SUFFIX_COUNT[m[2]]);if(!locants)return null;return{kind:'alcohol',doubles:[],triples:[],locants};}
   m=new RegExp('^an(o?)-?('+IUPAC_SUFFIXES+')$').exec(tail);
-  if(m&&IUPAC_SUFFIX_COUNT[m[2]]===1){
-    const kind=suffixKind(m[2]),locants=kind==='ketone'?(cyclic?[1]:(n===3||n===4)?[2]:null):[1];
+  if(m){
+    const kind=suffixKind(m[2]),suffixCount=IUPAC_SUFFIX_COUNT[m[2]];
+    if(suffixCount!==1&&!(kind==='peroxyAcid'&&suffixCount===2))m=null;
+  }
+  if(m){
+    const kind=suffixKind(m[2]),suffixCount=IUPAC_SUFFIX_COUNT[m[2]];
+    const locants=kind==='peroxyAcid'&&suffixCount===2?n>1?[1,n]:null:kind==='ketone'?(cyclic?[1]:(n===3||n===4)?[2]:null):[1];
     const unambiguousOmittedLocant=parentIsVertexTransitive(n,cyclic,[],[],[]);
-    if((!m[1]||kind==='thiol'&&unambiguousOmittedLocant)&&locants)return{kind,doubles:[],triples:[],locants};
+    const omittedLocantAllowed=!m[1]||kind==='thiol'&&unambiguousOmittedLocant||kind==='hydroperoxide'&&unambiguousOmittedLocant||['sulfonamide','sulfinamide'].includes(kind)&&unambiguousOmittedLocant||kind==='hydrazide'||kind==='peroxyAcid';
+    if(omittedLocantAllowed&&locants)return{kind,doubles:[],triples:[],locants};
   }
   m=new RegExp('^(?:a-|-)?(\\d+(?:,\\d+)*?)-('+IUPAC_UNSATURATION_SUFFIXES+')(?:o)?(?:-(\\d+(?:,\\d+)*?)-('+IUPAC_SUFFIXES+'))?$').exec(tail);
   if(m){
@@ -383,6 +458,10 @@ function addNamedPrefix(g,at,name){
     const n=addNameAtom(g,'N'),carbonyl=addNameAtom(g,'C'),oxo=addNameAtom(g,'O'),methyl=addNameAtom(g,'C');
     addNameBond(g,at,n);addNameBond(g,n,carbonyl);addNameBond(g,carbonyl,oxo,2);addNameBond(g,carbonyl,methyl);return;
   }
+  if(name==='sulfamoil'){
+    const sulfur=addNameAtom(g,'S'),nitrogen=addNameAtom(g,'N');addNameBond(g,at,sulfur);addNameBond(g,sulfur,nitrogen);
+    for(let i=0;i<2;i++){const oxo=addNameAtom(g,'O');addNameBond(g,sulfur,oxo,2);}return;
+  }
   if(IUPAC_AMINO_PREFIXES[name]){
     const nitrogen=addNameAtom(g,'N');addNameBond(g,at,nitrogen);
     for(const alkylName of IUPAC_AMINO_PREFIXES[name])addNamedPrefix(g,nitrogen,alkylName);
@@ -391,6 +470,14 @@ function addNamedPrefix(g,at,name){
   if(IUPAC_AZANILILIDENO_PREFIXES[name]){
     const nitrogen=addNameAtom(g,'N');addNameBond(g,at,nitrogen,2);
     addNamedPrefix(g,nitrogen,IUPAC_AZANILILIDENO_PREFIXES[name]);
+    return;
+  }
+  if(IUPAC_PEROXY_PREFIXES[name]){
+    const alkyl=parseAlkylPrefixName(IUPAC_PEROXY_PREFIXES[name]);if(!alkyl)throw new Error('Grupo alquilperoxi inválido.');
+    const first=addNameAtom(g,'O'),second=addNameAtom(g,'O'),chain=Array.from({length:alkyl.length},()=>addNameAtom(g,'C'));
+    addNameBond(g,at,first);addNameBond(g,first,second);addNameBond(g,second,chain[alkyl.attachment-1]);
+    for(let i=1;i<chain.length;i++)addNameBond(g,chain[i-1],chain[i]);
+    for(const prefix of alkyl.prefixes)addNamedPrefix(g,chain[prefix.loc-1],prefix.name);
     return;
   }
   const alkyl=IUPAC_ALKYL_PREFIXES[name];
@@ -416,6 +503,11 @@ function addNamedPrefix(g,at,name){
   if(name==='metil'){const a=addNameAtom(g,'C');addNameBond(g,at,a);return;}
   if(name==='etil'){let prev=at;for(let i=0;i<2;i++){const a=addNameAtom(g,'C');addNameBond(g,prev,a);prev=a;}return;}
   if(name==='hidroxi'){const a=addNameAtom(g,'O');addNameBond(g,at,a);return;}
+  if(name==='hidroperoxi'){const first=addNameAtom(g,'O'),terminal=addNameAtom(g,'O');addNameBond(g,at,first);addNameBond(g,first,terminal);return;}
+  if(name==='carbonoperoxoil'){
+    const carbonyl=addNameAtom(g,'C'),oxo=addNameAtom(g,'O'),proximal=addNameAtom(g,'O'),terminal=addNameAtom(g,'O');
+    addNameBond(g,at,carbonyl);addNameBond(g,carbonyl,oxo,2);addNameBond(g,carbonyl,proximal);addNameBond(g,proximal,terminal);return;
+  }
   if(name==='amino'){const a=addNameAtom(g,'N');addNameBond(g,at,a);return;}
   if(name==='imino'){const a=addNameAtom(g,'N');addNameBond(g,at,a,2);return;}
   if(name==='oxo'){const a=addNameAtom(g,'O');addNameBond(g,at,a,2);return;}
@@ -429,6 +521,14 @@ function addNamedPrefix(g,at,name){
     for(let i=1;i<chain.length;i++)addNameBond(g,chain[i-1],chain[i]);
     return;
   }
+  const compoundAlkoxy=parseCompoundAlkoxyPrefixName(name);
+  if(compoundAlkoxy){
+    const{length,attachment,prefixes}=compoundAlkoxy,o=addNameAtom(g,'O'),chain=Array.from({length},()=>addNameAtom(g,'C'));
+    addNameBond(g,at,o);addNameBond(g,o,chain[attachment-1]);
+    for(let i=1;i<chain.length;i++)addNameBond(g,chain[i-1],chain[i]);
+    for(const prefix of prefixes)addNamedPrefix(g,chain[prefix.loc-1],prefix.name);
+    return;
+  }
   if(name==='sulfanil'){const sulfur=addNameAtom(g,'S');addNameBond(g,at,sulfur);return;}
   if(name==='sulfo'||name==='sulfino'){
     const sulfur=addNameAtom(g,'S'),oxoCount=name==='sulfo'?2:1;addNameBond(g,at,sulfur);
@@ -437,7 +537,14 @@ function addNamedPrefix(g,at,name){
   }
   if(IUPAC_SULFUR_SUBSTITUENTS[name]){
     const{length,attachment,oxoCount}=IUPAC_SULFUR_SUBSTITUENTS[name],sulfur=addNameAtom(g,'S'),chain=Array.from({length},()=>addNameAtom(g,'C'));
-    addNameBond(g,at,sulfur);addNameBond(sulfur,chain[attachment-1]);
+    addNameBond(g,at,sulfur);addNameBond(g,sulfur,chain[attachment-1]);
+    for(let i=1;i<chain.length;i++)addNameBond(g,chain[i-1],chain[i]);
+    for(let i=0;i<oxoCount;i++){const oxygen=addNameAtom(g,'O');addNameBond(g,sulfur,oxygen,2);}
+    return;
+  }
+  if(IUPAC_SULFUR_ACYL_SUBSTITUENTS[name]){
+    const{length,attachment,oxoCount}=IUPAC_SULFUR_ACYL_SUBSTITUENTS[name],sulfur=addNameAtom(g,'S'),chain=Array.from({length},()=>addNameAtom(g,'C'));
+    addNameBond(g,at,sulfur);addNameBond(g,sulfur,chain[attachment-1]);
     for(let i=1;i<chain.length;i++)addNameBond(g,chain[i-1],chain[i]);
     for(let i=0;i<oxoCount;i++){const oxygen=addNameAtom(g,'O');addNameBond(g,sulfur,oxygen,2);}
     return;
@@ -458,6 +565,7 @@ function makeNamedChain(n,cyclic,parent,prefixes){
   const positions=(parent.locants&&parent.locants.length?parent.locants:[1]);
   for(const loc of positions){if(!valid(loc))throw new Error('Locante de grupo funcional fora da cadeia: '+loc+'.');const at=loc-1;
     if(parent.kind==='alcohol'){const o=addNameAtom(g,'O');addNameBond(g,at,o);}
+    else if(parent.kind==='hydroperoxide'){const first=addNameAtom(g,'O'),terminal=addNameAtom(g,'O');addNameBond(g,at,first);addNameBond(g,first,terminal);}
     else if(parent.kind==='thiol'){const s=addNameAtom(g,'S');addNameBond(g,at,s);}
     else if(parent.kind==='amine'){const a=addNameAtom(g,'N');addNameBond(g,at,a);}
     else if(parent.kind==='imine'){const nAtom=addNameAtom(g,'N');addNameBond(g,at,nAtom,2);}
@@ -465,6 +573,12 @@ function makeNamedChain(n,cyclic,parent,prefixes){
       const sulfur=addNameAtom(g,'S'),oxoCount=parent.kind==='sulfonicAcid'?2:1;addNameBond(g,at,sulfur);
       for(let i=0;i<oxoCount;i++){const oxo=addNameAtom(g,'O');addNameBond(g,sulfur,oxo,2);}
       const hydroxy=addNameAtom(g,'O');addNameBond(g,sulfur,hydroxy);
+    }else if(parent.kind==='sulfonamide'||parent.kind==='sulfinamide'){
+      const sulfur=addNameAtom(g,'S'),nitrogen=addNameAtom(g,'N'),oxoCount=parent.kind==='sulfonamide'?2:1;addNameBond(g,at,sulfur);addNameBond(g,sulfur,nitrogen);
+      for(let i=0;i<oxoCount;i++){const oxo=addNameAtom(g,'O');addNameBond(g,sulfur,oxo,2);}
+    }else if(parent.kind==='hydrazide'){
+      const carbonyl=addNameAtom(g,'C'),oxo=addNameAtom(g,'O'),nitrogen=addNameAtom(g,'N'),terminalNitrogen=addNameAtom(g,'N');
+      addNameBond(g,at,carbonyl);addNameBond(g,carbonyl,oxo,2);addNameBond(g,carbonyl,nitrogen);addNameBond(g,nitrogen,terminalNitrogen);
     }
     else if(parent.kind==='phosphonicAcid'){
       const phosphorus=addNameAtom(g,'P'),oxo=addNameAtom(g,'O'),hydroxy1=addNameAtom(g,'O'),hydroxy2=addNameAtom(g,'O');
@@ -475,10 +589,15 @@ function makeNamedChain(n,cyclic,parent,prefixes){
     }else if(parent.kind==='polyAldehyde'){
       const carbonyl=addNameAtom(g,'C'),oxo=addNameAtom(g,'O');addNameBond(g,at,carbonyl);addNameBond(g,carbonyl,oxo,2);
     }
-    else if(parent.kind==='ringacid'||parent.kind==='ringaldehyde'||parent.kind==='ringamide'){
+    else if(parent.kind==='ringacid'||parent.kind==='ringPeroxyAcid'||parent.kind==='ringaldehyde'||parent.kind==='ringamide'||parent.kind==='ringHydrazide'){
       const carbonyl=addNameAtom(g,'C'),oxo=addNameAtom(g,'O');addNameBond(g,at,carbonyl);addNameBond(g,carbonyl,oxo,2);
       if(parent.kind==='ringacid'){const hydroxy=addNameAtom(g,'O');addNameBond(g,carbonyl,hydroxy);}
+      if(parent.kind==='ringPeroxyAcid'){const proximal=addNameAtom(g,'O'),terminal=addNameAtom(g,'O');addNameBond(g,carbonyl,proximal);addNameBond(g,proximal,terminal);}
       if(parent.kind==='ringamide'){const nitrogen=addNameAtom(g,'N');addNameBond(g,carbonyl,nitrogen);}
+      if(parent.kind==='ringHydrazide'){const nitrogen=addNameAtom(g,'N'),terminalNitrogen=addNameAtom(g,'N');addNameBond(g,carbonyl,nitrogen);addNameBond(g,nitrogen,terminalNitrogen);}
+    }else if(parent.kind==='peroxyAcid'){
+      const oxo=addNameAtom(g,'O'),proximal=addNameAtom(g,'O'),terminal=addNameAtom(g,'O');
+      addNameBond(g,at,oxo,2);addNameBond(g,at,proximal);addNameBond(g,proximal,terminal);
     }else if(parent.kind==='ketone'||parent.kind==='aldehyde'||parent.kind==='acid'||parent.kind==='amide'){
       const o=addNameAtom(g,'O');addNameBond(g,at,o,2);
       if(parent.kind==='acid'){const oh=addNameAtom(g,'O');addNameBond(g,at,oh);}
@@ -848,7 +967,7 @@ function applyIUPACStereo(g,descriptors,n,cyclic,parent){
 function parseIUPACName(name){
   if(typeof name!=='string')throw new Error('O nome IUPAC deve ser texto.');
   if(name.length>MAX_SEARCH_CHARS)throw new Error('A entrada excede o limite de '+MAX_SEARCH_CHARS+' caracteres.');
-  let raw=name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,'').replace(/[′’']/g,'');
+  let raw=normalizeEnglishIUPACName(name);
   if(!raw)return null;
   raw=raw.replace(/^acido/i,'');
   const stereo=[];
@@ -857,7 +976,7 @@ function parseIUPACName(name){
   raw=raw.replace(/^acido/i,'');
   let s=norm(raw);
   if(!s)return null;
-  const nSubstituents=[];
+  const nSubstituents=[],nPrimeSubstituents=[];
   let invalidNPrefix=false;
   const nMultiplierCounts={
     ...Object.fromEntries(Object.entries(IUPAC_MULTIPLIERS).map(([count,prefix])=>[prefix,+count])),
@@ -867,20 +986,20 @@ function parseIUPACName(name){
   const nMultiplierPattern=Object.keys(nMultiplierCounts).sort((a,b)=>b.length-a.length).join('|');
   const terminalAlkylNames=[...new Set(Object.values(IUPAC_STEMS).map(stem=>stem+'il'))].sort((a,b)=>b.length-a.length).join('|');
   const nAlkylNamePattern='(?:(?:\\d+(?:,\\d+)*-(?:'+terminalAlkylNames+')(?:-)?)*(?:'+terminalAlkylNames+'|[a-z]+an-\\d+-il))';
-  const nSubstituentPattern=new RegExp('(^|-)((?:n|\\d+)(?:,(?:n|\\d+))*)-('+nMultiplierPattern+')?('+nAlkylNamePattern+'|\\('+nAlkylNamePattern+'\\))(?=-|[a-z])','g');
+  const nSubstituentPattern=new RegExp('(^|-)((?:n(?:′)?|\\d+)(?:,(?:n(?:′)?|\\d+))*)-('+nMultiplierPattern+')?('+nAlkylNamePattern+'|\\('+nAlkylNamePattern+'\\))(?=-|[a-z])','g');
   s=s.replace(nSubstituentPattern,(whole,separator,rawLocants,multiplier,rawSubstituent)=>{
     const locants=rawLocants.split(','),count=nMultiplierCounts[multiplier]||1,substituent=rawSubstituent.replace(/^\(|\)$/g,'');
-    if(!locants.includes('n'))return whole;
+    if(!locants.some(locant=>locant==='n'||locant==='n′'))return whole;
     if(locants.length!==count||!parseAlkylPrefixName(substituent)){invalidNPrefix=true;return whole;}
-    const carbonLocants=locants.filter(locant=>locant!=='n');
-    for(let i=0;i<locants.filter(locant=>locant==='n').length;i++)nSubstituents.push(substituent);
+    const carbonLocants=locants.filter(locant=>locant!=='n'&&locant!=='n′');
+    for(const locant of locants)if(locant==='n')nSubstituents.push(substituent);else if(locant==='n′')nPrimeSubstituents.push(substituent);
     const remainingPrefix=carbonLocants.length?separator+carbonLocants.join(',')+'-'+(nMultiplierByCount[carbonLocants.length]||'')+rawSubstituent:'';
     return remainingPrefix;
   }).replace(/^-+|-+$/g,'').replace(/--+/g,'-');
   if(invalidNPrefix)return null;
   const finish=(g,n,cyclic,parent)=>{
     g=validateNamedGraph(g);
-    if(nSubstituents.length){
+    if(nSubstituents.length||nPrimeSubstituents.length){
       const adj=g.atoms.map(()=>[]);for(const b of g.bonds){adj[b.a].push({i:b.b,o:b.o});adj[b.b].push({i:b.a,o:b.o});}
       const amineParentLocants=parent&&parent.kind==='amine'?(parent.locants&&parent.locants.length?parent.locants:[1]):[];
       const imineParentLocants=parent&&parent.kind==='imine'?(parent.locants&&parent.locants.length?parent.locants:[1]):[];
@@ -889,12 +1008,29 @@ function parseIUPACName(name){
       const amideNs=g.atoms.map((a,i)=>a.el==='N'&&adj[i].some(e=>g.atoms[e.i].el==='C'&&adj[e.i].some(x=>g.atoms[x.i].el==='O'&&x.o>=1.75))?i:-1).filter(i=>i>=0);
       const freeAmineNs=g.atoms.map((a,i)=>a.el==='N'&&!amideNs.includes(i)&&adj[i].filter(e=>g.atoms[e.i].el!=='H').length===1&&adj[i].some(e=>g.atoms[e.i].el==='C'&&e.o===1)?i:-1).filter(i=>i>=0);
       const targets=amineNs.length?amineNs:imineNs.length?imineNs:amideNs.length?amideNs:freeAmineNs;
-      if(targets.length!==1)return null;
-      for(const substituent of nSubstituents)addNamedPrefix(g,targets[0],substituent);
+      const hydrazidePairs=amideNs.flatMap(proximal=>adj[proximal].filter(edge=>edge.o===1&&g.atoms[edge.i].el==='N').map(edge=>({proximal,terminal:edge.i})));
+      if(nSubstituents.length){
+        if(hydrazidePairs.length!==1&&targets.length!==1)return null;
+        const target=hydrazidePairs.length===1?hydrazidePairs[0].proximal:targets[0];
+        for(const substituent of nSubstituents)addNamedPrefix(g,target,substituent);
+      }
+      if(nPrimeSubstituents.length){
+        if(hydrazidePairs.length!==1)return null;
+        for(const substituent of nPrimeSubstituents)addNamedPrefix(g,hydrazidePairs[0].terminal,substituent);
+      }
       g=validateNamedGraph(g);
     }
     return applyIUPACStereo(g,stereo,n,cyclic,parent);
   };
+  if(s==='acetohidrazida'){
+    const parent={kind:'hydrazide',doubles:[],triples:[],locants:[1]};
+    return finish(makeNamedChain(1,false,parent,[]),1,false,parent);
+  }
+  if(s==='formohidrazida'){
+    const graph={atoms:[],bonds:[]},carbonyl=addNameAtom(graph,'C'),oxo=addNameAtom(graph,'O'),nitrogen=addNameAtom(graph,'N'),terminalNitrogen=addNameAtom(graph,'N');
+    addNameBond(graph,carbonyl,oxo,2);addNameBond(graph,carbonyl,nitrogen);addNameBond(graph,nitrogen,terminalNitrogen);
+    return finish(graph,1,false,{kind:null,doubles:[],triples:[],locants:[]});
+  }
   const replacementMultipliers=Object.fromEntries(Object.entries(IUPAC_MULTIPLIERS).map(([count,prefix])=>[prefix,+count]));
   const replacementMultiplierNames=Object.keys(replacementMultipliers).sort((a,b)=>b.length-a.length).join('|');
   const replacementElements={oxa:'O',tia:'S',thia:'S',aza:'N'};
@@ -915,6 +1051,9 @@ function parseIUPACName(name){
     const cyclicMarker='ciclo'+root,cyclicAt=s.lastIndexOf(cyclicMarker);
     if(cyclicAt>=0){
       const replacementText=s.slice(0,cyclicAt),singleUnlocated=/^(oxa|tia|thia|aza)$/.exec(replacementText),replacements=parseReplacementDescriptors(replacementText,n,true)||(singleUnlocated?new Map([[1,replacementElements[singleUnlocated[1]]]]):null),parent=parseParentTail(s.slice(cyclicAt+cyclicMarker.length),n,true);
+      const cyclePrefixes=parsePrefixNames(replacementText,true);
+      if(parent?.kind==='ringHydrazide'&&!stereo.length&&cyclePrefixes&&validNamedParent(parent,n,true)&&hasPreferredNumbering(parent,cyclePrefixes,n,true,false,stereo))
+        return finish(makeNamedChain(n,true,parent,cyclePrefixes),n,true,parent);
       if(replacements&&parent&&!parent.kind){
         const graph={atoms:[],bonds:[]};for(let loc=1;loc<=n;loc++)addNameAtom(graph,replacements.get(loc)||'C');
         for(let loc=1;loc<=n;loc++)addNameBond(graph,loc-1,loc%n,1);
@@ -945,6 +1084,44 @@ function parseIUPACName(name){
       for(const bond of graph.bonds){adjacency[bond.a].push({i:bond.b,o:bond.o});adjacency[bond.b].push({i:bond.a,o:bond.o});}
       if(named&&nameSimpleAcyclicReplacement(graph,graph.atoms,adjacency,graph.atoms.map((_,i)=>i))===s)return named;
     }catch(error){continue;}
+  }
+  /* P-66.1.2: rebuild an N-acyl primary amide by joining its acid-derived acyl fragment to the amide nitrogen. */
+  if(s.startsWith('n-')&&!stereo.length){
+    const body=s.slice(2),imideGraphs=[];
+    for(let cut=1;cut<body.length;cut++){
+      const acylName=body.slice(0,cut),amideName=body.slice(cut);
+      if(!acylName.endsWith('oil')||!amideName.endsWith('amida'))continue;
+      const acidGraph=parseIUPACName('ácido '+acylName.slice(0,-3)+'oico'),amideGraph=parseIUPACName(amideName);
+      if(!acidGraph||!amideGraph)continue;
+      const graphAdj=graph=>{
+        const result=graph.atoms.map(()=>[]);
+        for(const bond of graph.bonds){result[bond.a].push({i:bond.b,o:bond.o});result[bond.b].push({i:bond.a,o:bond.o});}
+        return result;
+      };
+      const acidAdj=graphAdj(acidGraph),amideAdj=graphAdj(amideGraph),acidEnds=[];
+      for(let atom=0;atom<acidGraph.atoms.length;atom++)if(acidGraph.atoms[atom].el==='C'){
+        const oxo=acidAdj[atom].filter(edge=>acidGraph.atoms[edge.i].el==='O'&&edge.o>=1.75),hydroxy=acidAdj[atom].filter(edge=>acidGraph.atoms[edge.i].el==='O'&&edge.o===1&&acidAdj[edge.i].length===1);
+        if(oxo.length===1&&hydroxy.length===1)acidEnds.push({carbonyl:atom,hydroxy:hydroxy[0].i});
+      }
+      const amideNitrogens=[];
+      for(let atom=0;atom<amideGraph.atoms.length;atom++)if(amideGraph.atoms[atom].el==='N'&&(amideGraph.atoms[atom].q||0)===0){
+        const neighbors=amideAdj[atom].filter(edge=>amideGraph.atoms[edge.i].el!=='H');
+        if(neighbors.length===1&&neighbors[0].o===1&&amideGraph.atoms[neighbors[0].i].el==='C'&&amideAdj[neighbors[0].i].some(edge=>amideGraph.atoms[edge.i].el==='O'&&edge.o>=1.75))amideNitrogens.push(atom);
+      }
+      if(acidEnds.length!==1||amideNitrogens.length!==1)continue;
+      const {carbonyl,hydroxy}=acidEnds[0],nitrogen=amideNitrogens[0],joined={
+        atoms:amideGraph.atoms.map((atom,id)=>({...atom,id})),
+        bonds:amideGraph.bonds.map(bond=>({...bond}))
+      },acidMap=new Map();
+      for(let atom=0;atom<acidGraph.atoms.length;atom++)if(atom!==hydroxy){acidMap.set(atom,joined.atoms.length);joined.atoms.push({...acidGraph.atoms[atom],id:joined.atoms.length});}
+      for(const bond of acidGraph.bonds)if(bond.a!==hydroxy&&bond.b!==hydroxy)joined.bonds.push({a:acidMap.get(bond.a),b:acidMap.get(bond.b),o:bond.o,dir:bond.dir,dirFrom:bond.dirFrom===undefined?undefined:acidMap.get(bond.dirFrom)});
+      joined.bonds.push({a:nitrogen,b:acidMap.get(carbonyl),o:1});
+      try{imideGraphs.push(validateNamedGraph(joined));}catch(error){/* invalid valence or unsupported parent combination */}
+    }
+    if(imideGraphs.length){
+      const unique=imideGraphs.filter((graph,index)=>imideGraphs.slice(0,index).every(previous=>!namedGraphsEquivalent(previous,graph)));
+      return unique.length===1?unique[0]:null;
+    }
   }
   if(s.startsWith('anidrido')){
     const parts=s.slice('anidrido'.length),acidPairs=[];
@@ -1057,6 +1234,28 @@ function parseIUPACName(name){
   }
   if(s==='fenol')return finish(makeNamedChain(6,true,{kind:null,doubles:[1,3,5]},[{loc:1,name:'hidroxi'}]),6,true,{doubles:[1,3,5]});
   if(s==='benzenamina'||s==='aminobenzeno')return finish(makeNamedChain(6,true,{kind:null,doubles:[1,3,5]},[{loc:1,name:'amino'}]),6,true,{doubles:[1,3,5]});
+  const benzoHydrazide=s.match(/^(.*?)benzohidrazida$/);
+  if(benzoHydrazide){
+    const prefixes=parsePrefixNames(benzoHydrazide[1],true),parent={kind:'ringHydrazide',doubles:[1,3,5],triples:[],locants:[1]};
+    if(prefixes&&validNamedParent(parent,6,true)&&hasPreferredNumbering(parent,prefixes,6,true,false,stereo))
+      return finish(makeNamedChain(6,true,parent,prefixes),6,true,parent);
+  }
+  const benzenecarbohydrazide=s.match(/^(.*?)benzenocarbohidrazida$/);
+  if(benzenecarbohydrazide){
+    const prefixes=parsePrefixNames(benzenecarbohydrazide[1],true),parent={kind:'ringHydrazide',doubles:[1,3,5],triples:[],locants:[1]};
+    if(prefixes&&validNamedParent(parent,6,true)&&hasPreferredNumbering(parent,prefixes,6,true,false,stereo))
+      return finish(makeNamedChain(6,true,parent,prefixes),6,true,parent);
+  }
+  const benzenecarboperoxoic=s.match(/^(.*?)benzenocarboperoxoico$/);
+  if(benzenecarboperoxoic){
+    const prefixes=parsePrefixNames(benzenecarboperoxoic[1],true),acidParent={kind:null,doubles:[],triples:[],locants:[1]};
+    if(prefixes&&hasPreferredNumbering(acidParent,prefixes,6,true,true,stereo)){
+      const aromaticParent={kind:null,doubles:[1,3,5],triples:[],locants:[]},graph=makeNamedChain(6,true,aromaticParent,prefixes);
+      const carbonyl=addNameAtom(graph,'C'),oxo=addNameAtom(graph,'O'),proximal=addNameAtom(graph,'O'),terminal=addNameAtom(graph,'O');
+      addNameBond(graph,0,carbonyl);addNameBond(graph,carbonyl,oxo,2);addNameBond(graph,carbonyl,proximal);addNameBond(graph,proximal,terminal);
+      return finish(graph,6,true,acidParent);
+    }
+  }
   const benzoic=s.match(/^(.*?)(?:benzoico|benzenocarboxilico)$/);
   if(benzoic){
     const prefixes=parsePrefixNames(benzoic[1],true),acidParent={kind:null,doubles:[],triples:[],locants:[1]};
@@ -1521,6 +1720,7 @@ function hasCyclicAmideOrLactone(atoms,adj){
 
 function nameStructureIUPACCandidate(input){
   if(!input.atoms.length)return null;
+  const sulfurAcylPrefixCache=new Map();
   const atoms=input.atoms.map(atom=>({...atom,stereo:atom.stereo?{...atom.stereo,refs:atom.stereo.refs.slice()}:null})),idx=new Map(atoms.map((a,i)=>[a.id,i])),adj=atoms.map(()=>[]),edges=[];
   for(const b of input.bonds){const a=idx.get(b.a),c=idx.get(b.b);if(a===undefined||c===undefined)continue;adj[a].push({i:c,o:b.o});adj[c].push({i:a,o:b.o});edges.push({a,c,o:b.o,dir:b.dir,dirFrom:b.dirFrom===b.a?a:b.dirFrom===b.b?c:undefined});}
   const cipGraph={atoms,bonds:edges.map(edge=>({a:edge.a,b:edge.c,o:edge.o,dir:edge.dir,dirFrom:edge.dirFrom}))};
@@ -1529,28 +1729,67 @@ function nameStructureIUPACCandidate(input){
   if(heavy.some(i=>atoms[i]._valenceWarning))return null;
   const seen=new Set([heavy[0]]),q=[heavy[0]];for(let h=0;h<q.length;h++)for(const e of adj[q[h]])if(atoms[e.i].el!=='H'&&!seen.has(e.i)){seen.add(e.i);q.push(e.i);}if(seen.size!==heavy.length)return null;
   const anhydrideName=nameSimpleAcidAnhydride(input);if(anhydrideName)return anhydrideName;
+  const acyclicImideName=nameSimpleAcyclicImide(input);if(acyclicImideName)return acyclicImideName;
   const skeletalReplacementName=nameSimpleAcyclicReplacement(input,atoms,adj,heavy);if(skeletalReplacementName)return skeletalReplacementName;
   const heterocycleName=nameSimpleHeterocycle(atoms,adj,heavy,edges);if(heterocycleName)return heterocycleName;
   const cyclicReplacementName=nameSimpleCyclicReplacement(input,atoms,adj,heavy);if(cyclicReplacementName)return cyclicReplacementName;
   if(hasCyclicAmideOrLactone(atoms,adj))return null;
   const simpleNAmine=nameSimpleNAlkylAmine(atoms,adj,heavy);if(simpleNAmine)return simpleNAmine;
+  const retainedHydrazideName=nameSimpleRetainedHydrazide(input);if(retainedHydrazideName)return retainedHydrazideName;
   const coverage=createIUPACCoverageLedger(atoms,edges,adj);
   const allCs=heavy.filter(i=>atoms[i].el==='C');if(!allCs.length||allCs.length>40)return null;
   let cs=allCs,cset=new Set(cs),cadj=new Map(cs.map(i=>[i,[]])),cedges=[];
   for(const e of edges)if(cset.has(e.a)&&cset.has(e.c)){cadj.get(e.a).push({i:e.c,o:e.o});cadj.get(e.c).push({i:e.a,o:e.o});cedges.push(e);}
-  const dblOs=[],nitrileNs=[],thiolGroups=[],sulfurAcids=[],phosphonicAcids=[],imineGroups=[];
+  const dblOs=[],nitrileNs=[],thiolGroups=[],sulfurAcids=[],sulfurAmides=[],phosphonicAcids=[],imineGroups=[],peroxols=[],hydrazideGroups=[];
+  const hydrogenCount=atom=>adj[atom].filter(edge=>atoms[edge.i].el==='H').length+
+    implicitH(atoms[atom].el,atoms[atom].q||0,adj[atom].reduce((sum,edge)=>sum+edge.o,0));
+  for(const carbon of cs)for(const firstEdge of adj[carbon].filter(edge=>atoms[edge.i].el==='O'&&edge.o===1)){
+    const first=firstEdge.i;if((atoms[first].q||0)!==0)continue;
+    const firstNeighbors=adj[first].filter(edge=>atoms[edge.i].el!=='H');
+    if(firstNeighbors.length!==2||firstNeighbors.some(edge=>edge.i!==carbon&&atoms[edge.i].el!=='O'||edge.o!==1)||hydrogenCount(first)!==0)continue;
+    const terminalEdge=firstNeighbors.find(edge=>edge.i!==carbon);if(!terminalEdge)continue;
+    const terminal=terminalEdge.i,terminalNeighbors=adj[terminal].filter(edge=>atoms[edge.i].el!=='H');
+    if((atoms[terminal].q||0)===0&&terminalNeighbors.length===1&&terminalNeighbors[0].i===first&&terminalNeighbors[0].o===1&&hydrogenCount(terminal)===1)
+      peroxols.push({center:carbon,oxygens:[first,terminal]});
+  }
   for(const c of cs){const ns=adj[c],heavyNs=ns.filter(e=>atoms[e.i].el!=='H');
     const dbO=ns.filter(e=>atoms[e.i].el==='O'&&e.o>=1.75),allSingleO=ns.filter(e=>atoms[e.i].el==='O'&&e.o<1.75);
     const singleO=allSingleO.filter(e=>adj[e.i].filter(x=>atoms[x.i].el!=='H').length===1),nSingle=ns.filter(e=>atoms[e.i].el==='N'&&e.o<1.75),nTriple=ns.filter(e=>atoms[e.i].el==='N'&&e.o>=2.75),halides=heavyNs.filter(e=>['F','Cl','Br','I'].includes(atoms[e.i].el)&&e.o===1);
     if(dbO.length){const carbonCount=heavyNs.filter(e=>atoms[e.i].el==='C').length;
       const esterO=allSingleO.filter(e=>{const bonded=adj[e.i].filter(x=>atoms[x.i].el!=='H');return bonded.length===2&&bonded.some(x=>x.i===c)&&bonded.some(x=>atoms[x.i].el==='C'&&x.i!==c);});
+      const peroxyOxygens=allSingleO.flatMap(edge=>{
+        const proximal=edge.i,neighbors=adj[proximal].filter(x=>atoms[x.i].el!=='H');
+        if(edge.o!==1||neighbors.length!==2||!neighbors.some(x=>x.i===c&&x.o===1))return[];
+        const terminalEdge=neighbors.find(x=>x.i!==c&&atoms[x.i].el==='O'&&x.o===1);if(!terminalEdge)return[];
+        const terminalNeighbors=adj[terminalEdge.i].filter(x=>atoms[x.i].el!=='H');
+        if((atoms[proximal].q||0)!==0||(atoms[terminalEdge.i].q||0)!==0||terminalNeighbors.length!==1||terminalNeighbors[0].i!==proximal||terminalNeighbors[0].o!==1||hydrogenCount(terminalEdge.i)!==1)return[];
+        return[proximal,terminalEdge.i];
+      });
       const isAcid=dbO.length===1&&allSingleO.length===1&&singleO.length===1&&!nSingle.length&&heavyNs.length===carbonCount+2;
+      const isPeroxyAcid=dbO.length===1&&allSingleO.length===1&&peroxyOxygens.length===2&&!nSingle.length&&heavyNs.length===carbonCount+2;
       const isEster=dbO.length===1&&esterO.length===1&&!nSingle.length&&carbonCount>=1&&heavyNs.length===carbonCount+2;
-      const isAmide=dbO.length===1&&!allSingleO.length&&nSingle.length===1&&heavyNs.length===carbonCount+2;
+      const hydrazideNitrogen=nSingle.length===1&&nSingle[0].o===1?nSingle[0].i:null;
+      const attachedCarbon=heavyNs.find(edge=>atoms[edge.i].el==='C');
+      const nitrogenNeighbors=hydrazideNitrogen===null?[]:adj[hydrazideNitrogen].filter(edge=>atoms[edge.i].el!=='H');
+      const terminalNitrogenEdge=nitrogenNeighbors.find(edge=>atoms[edge.i].el==='N'&&edge.o===1);
+      const terminalNitrogen=terminalNitrogenEdge?.i;
+      const terminalNitrogenNeighbors=terminalNitrogen===undefined?[]:adj[terminalNitrogen].filter(edge=>atoms[edge.i].el!=='H');
+      const proximalNSubRoots=nitrogenNeighbors.filter(edge=>edge.i!==c&&atoms[edge.i].el==='C'&&edge.o===1).map(edge=>edge.i);
+      const terminalNSubRoots=terminalNitrogenNeighbors.filter(edge=>edge.i!==hydrazideNitrogen&&atoms[edge.i].el==='C'&&edge.o===1).map(edge=>edge.i);
+      const proximalHydrazideBonds=nitrogenNeighbors.filter(edge=>edge.i===c||edge.i===terminalNitrogen);
+      const terminalHydrazideBonds=terminalNitrogenNeighbors.filter(edge=>edge.i===hydrazideNitrogen);
+      const isHydrazide=dbO.length===1&&!allSingleO.length&&nSingle.length===1&&carbonCount===1&&heavyNs.length===3&&attachedCarbon&&
+        (atoms[hydrazideNitrogen].q||0)===0&&proximalNSubRoots.length<=1&&nitrogenNeighbors.length===2+proximalNSubRoots.length&&proximalHydrazideBonds.length===2&&
+        nitrogenNeighbors.every(edge=>proximalHydrazideBonds.includes(edge)||proximalNSubRoots.includes(edge.i))&&terminalNitrogenEdge&&
+        (atoms[terminalNitrogen].q||0)===0&&terminalNSubRoots.length<=2&&terminalNitrogenNeighbors.length===1+terminalNSubRoots.length&&terminalHydrazideBonds.length===1&&
+        terminalNitrogenNeighbors.every(edge=>terminalHydrazideBonds.includes(edge)||terminalNSubRoots.includes(edge.i))&&
+        hydrogenCount(hydrazideNitrogen)===1-proximalNSubRoots.length&&hydrogenCount(terminalNitrogen)===2-terminalNSubRoots.length;
+      if(isHydrazide)hydrazideGroups.push({attachment:attachedCarbon.i,carbonyl:c,ox:dbO[0].i,nitrogen:hydrazideNitrogen,terminalNitrogen,proximalNSubRoots,terminalNSubRoots});
+      const isAmide=dbO.length===1&&!allSingleO.length&&nSingle.length===1&&heavyNs.length===carbonCount+2&&!isHydrazide;
       const isAldehyde=dbO.length===1&&!allSingleO.length&&!nSingle.length&&carbonCount<=1&&heavyNs.length===carbonCount+1;
       const isKetone=dbO.length===1&&!allSingleO.length&&!nSingle.length&&carbonCount>=2&&heavyNs.length===carbonCount+1;
       const isAcidHalide=dbO.length===1&&!allSingleO.length&&!nSingle.length&&halides.length===1&&carbonCount<=1&&heavyNs.length===carbonCount+2;
-      dblOs.push({c,ox:dbO.map(e=>e.i),singleO:singleO.map(e=>e.i),allSingleO:allSingleO.map(e=>e.i),esterO:esterO.map(e=>e.i),nSingle:nSingle.map(e=>e.i),halides:halides.map(e=>e.i),carbonCount,isAcid,isEster,isAmide,isAldehyde,isKetone,isAcidHalide});}
+      dblOs.push({c,ox:dbO.map(e=>e.i),singleO:singleO.map(e=>e.i),allSingleO:allSingleO.map(e=>e.i),peroxyOxygens,esterO:esterO.map(e=>e.i),nSingle:nSingle.map(e=>e.i),halides:halides.map(e=>e.i),carbonCount,isAcid,isPeroxyAcid,isEster,isAmide,isHydrazide,isAldehyde,isKetone,isAcidHalide});}
     if(nTriple.length)nitrileNs.push({c,ns:nTriple.map(e=>e.i)});
     for(const edge of ns.filter(e=>atoms[e.i].el==='N'&&e.o>=1.75)){
       const nitrogenNeighbors=adj[edge.i].filter(x=>atoms[x.i].el!=='H');
@@ -1562,6 +1801,12 @@ function nameStructureIUPACCandidate(input){
     const neighbors=adj[sulfur].filter(e=>atoms[e.i].el!=='H'),carbons=neighbors.filter(e=>atoms[e.i].el==='C'&&e.o===1),oxo=neighbors.filter(e=>atoms[e.i].el==='O'&&e.o>=1.75),hydroxy=neighbors.filter(e=>atoms[e.i].el==='O'&&e.o===1&&adj[e.i].filter(x=>atoms[x.i].el!=='H').length===1);
     if(carbons.length===1&&hydroxy.length===1&&neighbors.length===carbons.length+oxo.length+hydroxy.length&&(oxo.length===1||oxo.length===2))
       sulfurAcids.push({sulfur,center:carbons[0].i,kind:oxo.length===2?'sulfonicAcid':'sulfinicAcid',oxygens:[...oxo.map(e=>e.i),...hydroxy.map(e=>e.i)]});
+    const nitrogens=neighbors.filter(e=>atoms[e.i].el==='N'&&e.o===1);
+    if(carbons.length===1&&nitrogens.length===1&&(oxo.length===1||oxo.length===2)&&neighbors.length===carbons.length+nitrogens.length+oxo.length){
+      const nitrogen=nitrogens[0].i,nitrogenNeighbors=adj[nitrogen].filter(e=>atoms[e.i].el!=='H');
+      if((atoms[nitrogen].q||0)===0&&nitrogenNeighbors.length===1&&nitrogenNeighbors[0].i===sulfur&&hydrogenCount(nitrogen)===2)
+        sulfurAmides.push({sulfur,center:carbons[0].i,nitrogen,oxygens:oxo.map(e=>e.i),kind:oxo.length===2?'sulfonamide':'sulfinamide'});
+    }
     if(carbons.length===1&&neighbors.length===1)thiolGroups.push({sulfur,center:carbons[0].i});
   }
   for(const phosphorus of heavy.filter(i=>atoms[i].el==='P'&&(atoms[i].q||0)===0)){
@@ -1579,7 +1824,9 @@ function nameStructureIUPACCandidate(input){
     ester.alkylRoot=alkylRoot.i;ester.alkylAtoms=alkylAtoms;
   }
   const etherInfo=acyclicEtherLinks(allCs,adj,atoms,new Set(esterGroups.flatMap(group=>group.esterO)));
-  const sulfurLinkInfo=acyclicSulfurLinks(allCs,adj,atoms),linkerLinks=[...etherInfo.links,...sulfurLinkInfo.links];
+  // Linker selection compares component identity, so every bridge family must reuse this map.
+  const sulfurLinkInfo=acyclicSulfurLinks(adj,atoms,etherInfo.componentOf),peroxideLinkInfo=acyclicPeroxideLinks(adj,atoms,etherInfo.componentOf);
+  const linkerLinks=[...etherInfo.links,...sulfurLinkInfo.links,...peroxideLinkInfo.links];
   if(esterAuxCarbons.size){
     cs=allCs.filter(i=>!esterAuxCarbons.has(i));cset=new Set(cs);cadj=new Map(cs.map(i=>[i,[]]));cedges=[];
     for(const e of edges)if(cset.has(e.a)&&cset.has(e.c)){cadj.get(e.a).push({i:e.c,o:e.o});cadj.get(e.c).push({i:e.a,o:e.o});cedges.push(e);}
@@ -1590,7 +1837,7 @@ function nameStructureIUPACCandidate(input){
     const atom=acyclicLeaves[p];if(!cyclicAtoms.delete(atom))continue;
     for(const edge of adj[atom])if(cyclicAtoms.has(edge.i)){const next=skeletalDegree.get(edge.i)-1;skeletalDegree.set(edge.i,next);if(next===1)acyclicLeaves.push(edge.i);}
   }
-  const amideNitrogens=new Set(dblOs.filter(group=>group.isAmide).flatMap(group=>group.nSingle));
+  const amideNitrogens=new Set([...dblOs.filter(group=>group.isAmide).flatMap(group=>group.nSingle),...hydrazideGroups.map(group=>group.nitrogen)]);
   const amineGroups=[];
   for(const nitrogen of heavy)if(atoms[nitrogen].el==='N'&&(atoms[nitrogen].q||0)===0){
     if(cyclicAtoms.has(nitrogen))continue;
@@ -1624,11 +1871,20 @@ function nameStructureIUPACCandidate(input){
   const acids=dblOs.filter(x=>x.isAcid),esters=dblOs.filter(x=>x.isEster),amides=dblOs.filter(x=>x.isAmide),acidHalides=dblOs.filter(x=>x.isAcidHalide),nitriles=nitrileNs;
   const aldehydes=dblOs.filter(x=>x.isAldehyde),ketones=dblOs.filter(x=>x.isKetone);
   const functionalGroupCandidates={
-    acid:acids.map(x=>x.c),sulfonicAcid:sulfurAcids.filter(x=>x.kind==='sulfonicAcid').map(x=>x.center),sulfinicAcid:sulfurAcids.filter(x=>x.kind==='sulfinicAcid').map(x=>x.center),phosphonicAcid:phosphonicAcids.map(x=>x.center),
-    anhydride:[],ester:esters.map(x=>x.c),acidHalide:acidHalides.map(x=>x.c),amide:amides.map(x=>x.c),imide:[],nitrile:nitriles.map(x=>x.c),
-    aldehyde:aldehydes.map(x=>x.c),ketone:ketones.map(x=>x.c),alcohol:oh,thiol:thiolGroups.map(x=>x.center),amine:amines,imine:imineGroups.map(x=>x.c)
+    acid:acids.map(x=>x.c),peroxyAcid:dblOs.filter(x=>x.isPeroxyAcid).map(x=>x.c),sulfonicAcid:sulfurAcids.filter(x=>x.kind==='sulfonicAcid').map(x=>x.center),sulfinicAcid:sulfurAcids.filter(x=>x.kind==='sulfinicAcid').map(x=>x.center),phosphonicAcid:phosphonicAcids.map(x=>x.center),
+    anhydride:[],ester:esters.map(x=>x.c),acidHalide:acidHalides.map(x=>x.c),amide:amides.map(x=>x.c),sulfonamide:sulfurAmides.filter(x=>x.kind==='sulfonamide').map(x=>x.center),sulfinamide:sulfurAmides.filter(x=>x.kind==='sulfinamide').map(x=>x.center),hydrazide:hydrazideGroups.map(x=>x.attachment),imide:[],nitrile:nitriles.map(x=>x.c),
+    aldehyde:aldehydes.map(x=>x.c),ketone:ketones.map(x=>x.c),alcohol:oh,thiol:thiolGroups.map(x=>x.center),
+    hydroperoxide:peroxols.map(x=>x.center),amine:amines,imine:imineGroups.map(x=>x.c)
   };
   for(const group of IUPAC_FUNCTIONAL_GROUP_SENIORITY){if(functionalGroupCandidates[group].length){kind=group;centers=functionalGroupCandidates[group].slice();break;}}
+  let hydrazideParentCarbonNeighbors=[];
+  if(kind==='hydrazide'){
+    if(hydrazideGroups.length!==1)return null;
+    const group=hydrazideGroups[0];hydrazideParentCarbonNeighbors=adj[group.attachment].filter(edge=>atoms[edge.i].el==='C'&&edge.i!==group.carbonyl);
+    if(!centers.includes(group.attachment))return null;
+    cs=cs.filter(i=>i!==group.carbonyl);cset=new Set(cs);cadj=new Map(cs.map(i=>[i,[]]));cedges=[];
+    for(const edge of edges)if(cset.has(edge.a)&&cset.has(edge.c)){cadj.get(edge.a).push({i:edge.c,o:edge.o});cadj.get(edge.c).push({i:edge.a,o:edge.o});cedges.push(edge);}
+  }
   let polycarboxyGroups=[],polyAldehydeGroups=[];
   if(kind==='acid'&&centers.length>2){
     const acidCenters=new Set(centers);
@@ -1655,8 +1911,34 @@ function nameStructureIUPACCandidate(input){
   if(linkerLinks.length){
     let parentComponent=null;
     if(centers.length){
-      const centerComponents=centers.map(center=>etherInfo.componentOf.get(center));
-      if(centerComponents[0]&&centerComponents.every(component=>component===centerComponents[0]))parentComponent=centerComponents[0];
+      // Blue Book parent selection: maximize principal groups, then skeletal atoms (P-44.1/P-44.3).
+      const counts=new Map();
+      for(const center of centers){const component=etherInfo.componentOf.get(center);if(component)counts.set(component,(counts.get(component)||0)+1);}
+      const linked=new Set(linkerLinks.flatMap(link=>link.components)),candidates=[...counts].filter(([component])=>linked.has(component));
+      const componentPathScore=component=>{
+        const carbonAdj=new Map([...component].map(atom=>[atom,adj[atom].filter(edge=>component.has(edge.i)&&atoms[edge.i].el==='C').map(edge=>edge.i)]));
+        const edgeCount=[...carbonAdj.values()].reduce((sum,neighbors)=>sum+neighbors.length,0)/2;
+        if(edgeCount!==component.size-1)return[counts.get(component)||0,component.size,0,0];
+        const leaves=[...carbonAdj].filter(([,neighbors])=>neighbors.length<=1).map(([atom])=>atom),score=[0,0,0,0];
+        for(let i=0;i<leaves.length;i++)for(let j=i;j<leaves.length;j++){
+          const previous=new Map([[leaves[i],-1]]),todo=[leaves[i]];
+          for(let p=0;p<todo.length;p++){const atom=todo[p];if(atom===leaves[j])break;for(const next of carbonAdj.get(atom))if(!previous.has(next)){previous.set(next,atom);todo.push(next);}}
+          if(!previous.has(leaves[j]))continue;
+          const path=[];for(let atom=leaves[j];atom!==-1;atom=previous.get(atom))path.push(atom);path.reverse();
+          const groups=centers.filter(center=>path.includes(center)).length;
+          let multiple=0,doubles=0;for(let p=0;p<path.length-1;p++){const bond=adj[path[p]].find(edge=>edge.i===path[p+1]);if(bond?.o>1){multiple++;if(bond.o<2.75)doubles++;}}
+          const candidate=[groups,path.length,multiple,doubles];
+          for(let p=0;p<candidate.length;p++){if(candidate[p]!==score[p]){if(candidate[p]>score[p])for(let q=0;q<score.length;q++)score[q]=candidate[q];break;}}
+        }
+        return score;
+      };
+      candidates.sort((left,right)=>{
+        const a=componentPathScore(left[0]),b=componentPathScore(right[0]);
+        for(let i=0;i<a.length;i++)if(a[i]!==b[i])return b[i]-a[i];
+        return 0;
+      });
+      if(candidates.length)parentComponent=candidates[0][0];
+      else if(counts.size===1)parentComponent=counts.keys().next().value;
     }else{
       const linkedComponents=[...new Set(linkerLinks.flatMap(link=>link.components))];
       const candidates=linkedComponents.filter(component=>linkedComponents.every(other=>other===component||linkerLinks.some(link=>link.components.includes(component)&&link.components.includes(other))));
@@ -1666,8 +1948,10 @@ function nameStructureIUPACCandidate(input){
       const side=link.components[0]===parentComponent?link.components[1]:link.components[1]===parentComponent?link.components[0]:null;
       if(side)for(const atomIndex of side)etherAuxCarbons.add(atomIndex);
     }
+    if(parentComponent&&centers.length)centers=centers.filter(center=>etherInfo.componentOf.get(center)===parentComponent);
   }
-  const auxiliaryCarbons=new Set([...esterAuxCarbons,...etherAuxCarbons,...polycarboxyGroups.map(group=>group.c),...polyAldehydeGroups.map(group=>group.c)]),secondaryAmideCarbonyls=new Set();
+  const hydrazideAuxiliaryCarbons=kind==='hydrazide'?hydrazideGroups.flatMap(group=>[group.carbonyl,...group.proximalNSubRoots.flatMap(root=>collectAlkylAtoms(root,new Set([group.nitrogen]),adj,atoms)),...group.terminalNSubRoots.flatMap(root=>collectAlkylAtoms(root,new Set([group.terminalNitrogen]),adj,atoms))]):[];
+  const auxiliaryCarbons=new Set([...esterAuxCarbons,...etherAuxCarbons,...polycarboxyGroups.map(group=>group.c),...polyAldehydeGroups.map(group=>group.c),...hydrazideAuxiliaryCarbons]),secondaryAmideCarbonyls=new Set();
   const aminePriority=IUPAC_FUNCTIONAL_GROUP_SENIORITY.indexOf('amine');
   const principalPriority=kind==='polyAldehyde'?'aldehyde':kind;
   if(kind&&centers.length&&IUPAC_FUNCTIONAL_GROUP_SENIORITY.indexOf(principalPriority)<aminePriority){
@@ -1714,12 +1998,20 @@ function nameStructureIUPACCandidate(input){
   }
   let parentPath=null,isCycle=false,sideRingCore=null,sideRingAromatic=false;
   const principalAttachedToRing=centers.length>0&&centers.every(c=>adj[c].some(e=>ringCore.includes(e.i)));
-  const ringIsPrincipal=ring&&(!centers.length||centers.every(c=>ringCore.includes(c))||principalAttachedToRing&&['acid','aldehyde','amide'].includes(kind));
+  const ringIsPrincipal=ring&&(!centers.length||centers.every(c=>ringCore.includes(c))||principalAttachedToRing&&['acid','peroxyAcid','aldehyde','amide'].includes(kind));
   if(ringIsPrincipal){
     isCycle=true;const start=ringCore[0],neighbors=cadj.get(start).filter(e=>ringCore.includes(e.i));
     let cycle=[start],prev=start,cur=neighbors[0].i;
     while(cur!==start&&cycle.length<=ringCore.length){cycle.push(cur);const next=cadj.get(cur).find(e=>ringCore.includes(e.i)&&e.i!==prev);if(!next)break;prev=cur;cur=next.i;}
     if(cycle.length!==ringCore.length)return null;parentPath=cycle;
+    if(kind==='hydrazide'&&centers.length===1&&ringCore.includes(centers[0])){
+      const attachment=centers[0],group=hydrazideGroups[0],startAt=parentPath.indexOf(attachment);if(startAt<0)return null;
+      const forward=[...parentPath.slice(startAt),...parentPath.slice(0,startAt)],reverse=[forward[0],...forward.slice(1).reverse()];
+      const locantScore=path=>path.flatMap((atom,loc)=>adj[atom].some(edge=>atoms[edge.i].el!=='H'&&!path.includes(edge.i)&&edge.i!==group.carbonyl)?[loc+1]:[]).sort((a,b)=>a-b);
+      const left=locantScore(forward),right=locantScore(reverse);let comparison=0;
+      for(let i=0;i<Math.max(left.length,right.length);i++){comparison=(left[i]??Infinity)-(right[i]??Infinity);if(comparison)break;}
+      parentPath=comparison<=0?forward:reverse;
+    }
   }else{
     if(ring){sideRingCore=ringCore;sideRingAromatic=aromatic;aromatic=false;}
     isCycle=false;
@@ -1752,6 +2044,7 @@ function nameStructureIUPACCandidate(input){
     });parentPath=candidates[0];
   }
   let ringAcidCenter=null;
+  if(kind==='alcohol'&&!isCycle)centers=centers.filter(center=>parentPath.includes(center));
   if(centers.some(c=>!parentPath.includes(c))){
     if(isCycle&&centers.length>1&&kind==='acid'&&centers.every(c=>adj[c].some(e=>ringCore.includes(e.i)))){
       const acidCenters=new Set(centers);
@@ -1763,6 +2056,8 @@ function nameStructureIUPACCandidate(input){
       centers=polycarboxyGroups.map(group=>group.attachment);kind='polyacid';
     }else if(isCycle&&centers.length===1&&kind==='acid'&&centers.every(c=>adj[c].some(e=>ringCore.includes(e.i)))){
       ringAcidCenter=centers[0];const attach=adj[centers[0]].find(e=>ringCore.includes(e.i)).i;kind='ringacid';centers=[attach];
+    }else if(isCycle&&centers.length===1&&kind==='peroxyAcid'&&centers.every(c=>adj[c].some(e=>ringCore.includes(e.i)))){
+      ringAcidCenter=centers[0];const attach=adj[centers[0]].find(e=>ringCore.includes(e.i)).i;kind='ringPeroxyAcid';centers=[attach];
     }else if(isCycle&&centers.length>1&&kind==='aldehyde'&&centers.every(c=>adj[c].some(e=>ringCore.includes(e.i)))){
       const aldehydeCenters=new Set(centers);
       polyAldehydeGroups=aldehydes.filter(group=>aldehydeCenters.has(group.c)).map(group=>{
@@ -1777,7 +2072,16 @@ function nameStructureIUPACCandidate(input){
       ringAcidCenter=centers[0];const attach=adj[centers[0]].find(e=>ringCore.includes(e.i)).i;kind='ringamide';centers=[attach];
     }else return null;
   }
+  if(kind==='hydrazide'){
+    const group=hydrazideGroups[0],attachedToRing=isCycle&&ringCore.includes(group.attachment);
+    if(attachedToRing){
+      const ringBonds=cedges.filter(edge=>ringCore.includes(edge.a)&&ringCore.includes(edge.c));
+      if(!aromatic&&ringBonds.some(edge=>edge.o!==1))return null;
+      kind='ringHydrazide';
+    }else if(isCycle||sideRingCore||hydrazideParentCarbonNeighbors.length>1)return null;
+  }
   if(kind==='acid'&&centers.length===2&&(!centers.includes(parentPath[0])||!centers.includes(parentPath[parentPath.length-1])))return null;
+  if(kind==='peroxyAcid'&&(centers.length<1||centers.length>2||!centers.every(center=>center===parentPath[0]||center===parentPath[parentPath.length-1])))return null;
   if(parentPath.length>20)return null;
   function describeArylGroup(root,path){
     if(!sideRingCore||!sideRingAromatic||sideRingCore.length!==6||!sideRingCore.includes(root)||sideRingCore.some(i=>atoms[i].el!=='C'))return null;
@@ -1801,12 +2105,49 @@ function nameStructureIUPACCandidate(input){
     const groups=choices[0].groups,locantPrefix=[...groups].sort((a,b)=>comparePrefixNames(a[0],b[0])).map(([name,locs])=>locs.sort((a,b)=>a-b).join(',')+'-'+name).join('-');
     return locantPrefix+'fenil';
   }
+  function sulfurAcylPrefix(root,sulfur,oxoCount,path,alkylName){
+    const key=sulfur+':'+root+':'+oxoCount;if(sulfurAcylPrefixCache.has(key))return sulfurAcylPrefixCache.get(key);
+    const suffix=oxoCount===1?'sulfinico':'sulfonico',acylSuffix=oxoCount===1?'sulfinil':'sulfonil',side=new Set(collectAlkylAtoms(root,new Set([...path,sulfur]),adj,atoms));
+    const oxoAtoms=adj[sulfur].filter(edge=>atoms[edge.i].el==='O'&&edge.o>=1.75).map(edge=>edge.i);side.add(sulfur);for(const oxygen of oxoAtoms)side.add(oxygen);
+    const fragment={atoms:[],bonds:[]},map=new Map();
+    for(const source of side){map.set(source,fragment.atoms.length);fragment.atoms.push({...atoms[source],id:fragment.atoms.length,stereo:null});}
+    for(const edge of edges)if(side.has(edge.a)&&side.has(edge.c))fragment.bonds.push({a:map.get(edge.a),b:map.get(edge.c),o:edge.o});
+    const hydroxy=fragment.atoms.length;fragment.atoms.push({el:'O',q:0,id:hydroxy,x:0,y:0});fragment.bonds.push({a:map.get(sulfur),b:hydroxy,o:1});
+    const acidName=nameStructureIUPAC(fragment);let prefix=null;
+    if(acidName?.startsWith('ácido ')){
+      let acidBody=acidName.slice('ácido '.length);
+      if(acidBody.endsWith(suffix)){
+        prefix=acidBody.slice(0,-suffix.length)+acylSuffix;
+        prefix=prefix.replace(/-1-(sulfinil|sulfonil)$/,'$1');
+      }
+    }
+    const result=prefix&&IUPAC_SULFUR_ACYL_SUBSTITUENTS[prefix]?prefix:alkylName+acylSuffix;
+    sulfurAcylPrefixCache.set(key,result);return result;
+  }
   function externalLabel(c,e,path){
     const atom=atoms[e.i],el=atom.el;
-    if(el==='C')return e.o===1?(sideRingCore&&sideRingCore.includes(e.i)?describeArylGroup(e.i,path):describeAlkyl(e.i,new Set(path),adj,atoms)):e.o===2?describeAlkylidene(e.i,c,new Set(path),adj,atoms):null;
+    if(el==='C'){
+      if(e.o===1){
+        const peroxyAcid=dblOs.find(group=>group.c===e.i&&group.isPeroxyAcid);
+        const otherCarbonNeighbors=adj[c].filter(edge=>edge.i!==e.i&&atoms[edge.i].el==='C'&&edge.o===1).length;
+        // P-65.1.4.2(1): use this compound prefix for a branch, not to turn
+        // an end-of-chain group into a longer parent (method (2)).
+        if(peroxyAcid&&peroxyAcid.peroxyOxygens.length===2&&(isCycle||otherCarbonNeighbors>=2))return'carbonoperoxoil';
+        return sideRingCore&&sideRingCore.includes(e.i)?describeArylGroup(e.i,path):describeAlkyl(e.i,new Set(path),adj,atoms);
+      }
+      return e.o===2?describeAlkylidene(e.i,c,new Set(path),adj,atoms):null;
+    }
     if(el==='O'){
       if(e.o===2)return'oxo';if(e.o!==1)return null;
       const other=adj[e.i].filter(x=>x.i!==c&&atoms[x.i].el!=='H');if(!other.length)return'hidroxi';
+      if(other.length===1&&atoms[other[0].i].el==='O'&&other[0].o===1){
+        const terminal=other[0].i,terminalNeighbors=adj[terminal].filter(x=>atoms[x.i].el!=='H');
+        if((atom.q||0)===0&&(atoms[terminal].q||0)===0&&terminalNeighbors.length===1&&terminalNeighbors[0].i===e.i&&terminalNeighbors[0].o===1&&hydrogenCount(e.i)===0&&hydrogenCount(terminal)===1)return'hidroperoxi';
+        if((atom.q||0)===0&&(atoms[terminal].q||0)===0&&terminalNeighbors.length===2&&terminalNeighbors.some(x=>x.i===e.i&&x.o===1)){
+          const root=terminalNeighbors.find(x=>x.i!==e.i&&atoms[x.i].el==='C'&&x.o===1)?.i;
+          if(root!==undefined){const alkyl=describeAlkyl(root,new Set([...path,e.i,terminal]),adj,atoms);if(alkyl)return registerPeroxyPrefix(alkyl);}
+        }
+      }
       if(other.length!==1||atoms[other[0].i].el!=='C'||other[0].o!==1)return null;
       const alkyl=describeAlkyl(other[0].i,new Set([...path,e.i]),adj,atoms);
       return alkoxyPrefixFromAlkyl(alkyl);
@@ -1841,11 +2182,18 @@ function nameStructureIUPACCandidate(input){
       if((atom.q||0)!==0)return null;
       const ns=adj[e.i].filter(x=>atoms[x.i].el!=='H'),carbons=ns.filter(x=>atoms[x.i].el==='C'&&x.o===1),oxoCount=ns.filter(x=>atoms[x.i].el==='O'&&x.o>=1.75).length;
       const hydroxyCount=ns.filter(x=>atoms[x.i].el==='O'&&x.o===1&&adj[x.i].filter(y=>atoms[y.i].el!=='H').length===1).length;
+      const nitrogens=ns.filter(x=>atoms[x.i].el==='N'&&x.o===1);
+      if(carbons.length===1&&nitrogens.length===1&&oxoCount===2&&hydroxyCount===0&&ns.length===carbons.length+nitrogens.length+oxoCount){
+        const nitrogen=nitrogens[0].i,nitrogenNeighbors=adj[nitrogen].filter(x=>atoms[x.i].el!=='H');
+        if((atoms[nitrogen].q||0)===0&&nitrogenNeighbors.length===1&&nitrogenNeighbors[0].i===e.i&&hydrogenCount(nitrogen)===2)
+          return kind==='sulfonamide'&&centers.includes(c)?null:'sulfamoil';
+      }
       if(carbons.length===1&&carbons[0].i===c&&hydroxyCount===1&&(oxoCount===1||oxoCount===2)&&ns.length===carbons.length+hydroxyCount+oxoCount)return oxoCount===2?'sulfo':'sulfino';
       if(carbons.length===1&&carbons[0].i===c&&oxoCount===0&&ns.length===1)return'sulfanil';
       if(carbons.length===2&&carbons.some(x=>x.i===c)&&oxoCount<=2&&ns.length===carbons.length+oxoCount){
         const other=carbons.find(x=>x.i!==c),alkyl=describeAlkyl(other.i,new Set([...path,e.i]),adj,atoms);if(!alkyl)return null;
-        const ending=['sulfanil','sulfinil','sulfonil'][oxoCount];return alkyl+ending;
+        if(oxoCount===0)return alkyl+'sulfanil';
+        return sulfurAcylPrefix(other.i,e.i,oxoCount,path,alkyl);
       }
       return null;
     }
@@ -1922,8 +2270,13 @@ function nameStructureIUPACCandidate(input){
   };
   const doubleLoc=[],tripleLoc=[];for(let k=0;k<parentPath.length-1;k++){const e=cadj.get(parentPath[k]).find(x=>x.i===parentPath[k+1]);if(e&&e.o>=2.75)tripleLoc.push(k+1);else if(e&&e.o>=1.75)doubleLoc.push(k+1);}
   if(isCycle){const e=cadj.get(parentPath[parentPath.length-1]).find(x=>x.i===parentPath[0]);if(e){if(e.o>=2.75)tripleLoc.push(parentPath.length);else if(e.o>=1.75)doubleLoc.push(parentPath.length);}}
-  if(dblOs.some(d=>!d.isAcid&&!d.isEster&&!d.isAmide&&!d.isAldehyde&&!d.isKetone&&!d.isAcidHalide))return null;
-  const consumed=new Set(),namedAtoms=new Set(parentPath),namedNitroAtoms=new Set(),parentSet=new Set(parentPath),nSubstituents=kind==='amine'&&principalAmine?principalAmine.nSubstituents.slice():kind==='imine'&&principalImine?[principalImine.name]:[];
+  if(dblOs.some(d=>!d.isAcid&&!d.isPeroxyAcid&&!d.isEster&&!d.isAmide&&!d.isHydrazide&&!d.isAldehyde&&!d.isKetone&&!d.isAcidHalide))return null;
+  const hydrazideNSubstituents=[],hydrazideNPrimeSubstituents=[];
+  if(kind==='hydrazide'||kind==='ringHydrazide')for(const group of hydrazideGroups){
+    for(const root of group.proximalNSubRoots){const name=describeAlkyl(root,new Set([group.nitrogen]),adj,atoms);if(!name)return null;hydrazideNSubstituents.push(name);}
+    for(const root of group.terminalNSubRoots){const name=describeAlkyl(root,new Set([group.terminalNitrogen]),adj,atoms);if(!name)return null;hydrazideNPrimeSubstituents.push(name);}
+  }
+  const consumed=new Set(),namedAtoms=new Set(parentPath),namedNitroAtoms=new Set(),parentSet=new Set(parentPath),nSubstituents=kind==='amine'&&principalAmine?principalAmine.nSubstituents.slice():kind==='imine'&&principalImine?[principalImine.name]:kind==='hydrazide'||kind==='ringHydrazide'?hydrazideNSubstituents.slice():[],nPrimeSubstituents=kind==='hydrazide'||kind==='ringHydrazide'?hydrazideNPrimeSubstituents.slice():[];
   const markNamed=i=>{consumed.add(i);namedAtoms.add(i);};
   const markNamedGroup=indices=>{
     const group=indices instanceof Set?indices:new Set(indices);
@@ -1933,14 +2286,18 @@ function nameStructureIUPACCandidate(input){
     return true;
   };
   const principalCarbonyls=new Set();
-  if(['acid','ester','amide','aldehyde','ketone','acidHalide'].includes(kind))for(const c of centers)principalCarbonyls.add(c);
+  if(['acid','peroxyAcid','ester','amide','aldehyde','ketone','acidHalide'].includes(kind))for(const c of centers)principalCarbonyls.add(c);
   if(kind==='polyacid')for(const group of polycarboxyGroups)principalCarbonyls.add(group.c);
   if(kind==='polyAldehyde')for(const group of polyAldehydeGroups)principalCarbonyls.add(group.c);
-  if((kind==='ringacid'||kind==='ringaldehyde'||kind==='ringamide')&&ringAcidCenter!==null)principalCarbonyls.add(ringAcidCenter);
+  if((kind==='ringacid'||kind==='ringPeroxyAcid'||kind==='ringaldehyde'||kind==='ringamide')&&ringAcidCenter!==null)principalCarbonyls.add(ringAcidCenter);
+  // P-65.1.4.2(2) lets a terminal peroxyacid carbonyl on the selected chain
+  // be represented by separate hydroperoxy and oxo prefixes; coverage below
+  // still rejects secondary carbonyl groups the name cannot fully describe.
   if(dblOs.some(d=>(d.isAcid||d.isEster||d.isAmide&&!secondaryAmideCarbonyls.has(d.c)||d.isAcidHalide)&&!principalCarbonyls.has(d.c)))return null;
   for(const d of dblOs)if(principalCarbonyls.has(d.c)){
     const represented=new Set([d.c,...d.ox]);
     if(d.isAcid)for(const i of d.singleO)represented.add(i);
+    if(d.isPeroxyAcid)for(const i of d.peroxyOxygens)represented.add(i);
     if(d.isEster){for(const i of d.esterO)represented.add(i);for(const i of d.alkylAtoms||[])represented.add(i);}
     if(d.isAcidHalide)for(const i of d.halides)represented.add(i);
     if(d.isAmide)for(const i of d.nSingle){
@@ -1954,8 +2311,16 @@ function nameStructureIUPACCandidate(input){
     if(!markNamedGroup(represented))return null;
   }
   if(kind==='sulfonicAcid'||kind==='sulfinicAcid')for(const group of sulfurAcids.filter(item=>item.kind===kind&&centers.includes(item.center)))if(!markNamedGroup([group.center,group.sulfur,...group.oxygens]))return null;
+  if(kind==='sulfonamide'||kind==='sulfinamide')for(const group of sulfurAmides.filter(item=>item.kind===kind&&centers.includes(item.center)))if(!markNamedGroup([group.center,group.sulfur,group.nitrogen,...group.oxygens]))return null;
+  if(kind==='hydrazide'||kind==='ringHydrazide')for(const group of hydrazideGroups){
+    const represented=[group.attachment,group.carbonyl,group.ox,group.nitrogen,group.terminalNitrogen];
+    for(const root of group.proximalNSubRoots)represented.push(...collectAlkylAtoms(root,new Set([group.nitrogen]),adj,atoms));
+    for(const root of group.terminalNSubRoots)represented.push(...collectAlkylAtoms(root,new Set([group.terminalNitrogen]),adj,atoms));
+    if(!markNamedGroup(represented))return null;
+  }
   if(kind==='phosphonicAcid')for(const group of phosphonicAcids.filter(item=>centers.includes(item.center)))if(!markNamedGroup([group.center,group.phosphorus,...group.oxygens]))return null;
   if(kind==='thiol')for(const group of thiolGroups.filter(item=>centers.includes(item.center)))if(!markNamedGroup([group.center,group.sulfur]))return null;
+  if(kind==='hydroperoxide')for(const group of peroxols.filter(item=>centers.includes(item.center)))if(!markNamedGroup([group.center,...group.oxygens]))return null;
   if(kind==='imine')for(const group of imineGroups.filter(item=>centers.includes(item.c))){
     const represented=[group.c,group.n];
     if(principalImine&&principalImine.nitrogen===group.n)represented.push(...principalImine.auxiliaryCarbons);
@@ -1971,6 +2336,8 @@ function nameStructureIUPACCandidate(input){
     }else for(const c of centers)for(const e of adj[c])if(atoms[e.i].el==='N'&&e.o===1&&!markNamedGroup([c,e.i]))return null;
   }
   const suffixLocs=(kind==='alcohol'?oh:centers).map(i=>pos.get(i)).filter(Boolean).sort((a,b)=>a-b);
+  if(kind==='hydrazide'&&(isCycle||sideRingCore||doubleLoc.length||tripleLoc.length||suffixLocs.length!==1||suffixLocs[0]!==1))return null;
+  if(kind==='ringHydrazide'&&(!isCycle||!aromatic&&(doubleLoc.length||tripleLoc.length)||suffixLocs.length!==1||suffixLocs[0]!==1))return null;
   const esterGroup=kind==='ester'?esters[0]:null;
   const esterAlkylName=esterGroup?describeEsterOrganyl(esterGroup.alkylRoot,esterGroup.esterO[0],adj,atoms):'';
   if(kind==='ester'&&!esterAlkylName)return null;
@@ -1988,8 +2355,8 @@ function nameStructureIUPACCandidate(input){
     }}
     if(heavy.some(i=>!namedAtoms.has(i)||((atoms[i].q||0)!==0&&!namedNitroAtoms.has(i)))||!coverage.complete())return null;
     const halideName=kind==='acidHalide'?({'F':'fluoreto','Cl':'cloreto','Br':'brometo','I':'iodeto'}[atoms[acidHalides.find(group=>centers.includes(group.c))?.halides[0]]?.el]||''):'';
-    const ringName=renderName(substituents,'benzen',kind,suffixLocs,doubleLoc,tripleLoc,true,true,parentPath.length,esterAlkylName,nSubstituents,halideName);if(!ringName)return null;
-    return(kind==='acid'||kind==='polyacid'||kind==='ringacid'||kind==='sulfonicAcid'||kind==='sulfinicAcid'||kind==='phosphonicAcid'?'ácido ':'')+addStereoDescriptors(ringName);
+    const ringName=renderName(substituents,'benzen',kind,suffixLocs,doubleLoc,tripleLoc,true,true,parentPath.length,esterAlkylName,nSubstituents,halideName,nPrimeSubstituents);if(!ringName)return null;
+    return(kind==='acid'||kind==='peroxyAcid'||kind==='ringPeroxyAcid'||kind==='polyacid'||kind==='ringacid'||kind==='sulfonicAcid'||kind==='sulfinicAcid'||kind==='phosphonicAcid'?'ácido ':'')+addStereoDescriptors(ringName);
   }
   const substituents=[];
   for(let k=0;k<parentPath.length;k++){const c=parentPath[k];for(const e of adj[c])if(atoms[e.i].el!=='H'&&!parentPath.includes(e.i)&&!consumed.has(e.i)){
@@ -2004,8 +2371,8 @@ function nameStructureIUPACCandidate(input){
   }
   if(!base)return null;
   const halideName=kind==='acidHalide'?({'F':'fluoreto','Cl':'cloreto','Br':'brometo','I':'iodeto'}[atoms[acidHalides.find(group=>centers.includes(group.c))?.halides[0]]?.el]||''):'';
-  const name=renderName(substituents,base,kind,suffixLocs,doubleLoc,tripleLoc,isCycle,aromatic,parentPath.length,esterAlkylName,nSubstituents,halideName);if(!name)return null;
-  return(kind==='acid'||kind==='polyacid'||kind==='ringacid'||kind==='sulfonicAcid'||kind==='sulfinicAcid'||kind==='phosphonicAcid'?'ácido ':'')+addStereoDescriptors(name);
+  const name=renderName(substituents,base,kind,suffixLocs,doubleLoc,tripleLoc,isCycle,aromatic,parentPath.length,esterAlkylName,nSubstituents,halideName,nPrimeSubstituents);if(!name)return null;
+  return(kind==='acid'||kind==='peroxyAcid'||kind==='ringPeroxyAcid'||kind==='polyacid'||kind==='ringacid'||kind==='sulfonicAcid'||kind==='sulfinicAcid'||kind==='phosphonicAcid'?'ácido ':'')+addStereoDescriptors(name);
 }
 function namedGraphsEquivalent(source,candidate){
   const pairKey=(a,b)=>a<b?a+','+b:b+','+a;
@@ -2158,6 +2525,63 @@ function nameSimpleAcidAnhydride(input){
   }
   return null;
 }
+/* Conservative P-66.1.2 subset: neutral secondary imides with two linear, saturated alkanoyl groups. */
+function nameSimpleAcyclicImide(input){
+  const atoms=input.atoms||[],index=new Map(atoms.map((atom,i)=>[atom.id===undefined?i:atom.id,i])),adj=atoms.map(()=>[]),heavy=atoms.map((atom,i)=>atom.el==='H'?-1:i).filter(i=>i>=0);
+  if(heavy.some(i=>atoms[i].stereo)||(input.bonds||[]).some(bond=>bond.dir))return null;
+  for(const bond of input.bonds||[]){
+    const a=index.get(bond.a),b=index.get(bond.b);if(a===undefined||b===undefined)return null;
+    adj[a].push({i:b,o:bond.o});adj[b].push({i:a,o:bond.o});
+  }
+  const nitrogens=heavy.filter(atom=>atoms[atom].el==='N'&&(atoms[atom].q||0)===0);
+  if(nitrogens.length!==1)return null;
+  const nitrogen=nitrogens[0],neighbors=adj[nitrogen].filter(edge=>atoms[edge.i].el!=='H');
+  if(neighbors.length!==2||neighbors.some(edge=>edge.o!==1||atoms[edge.i].el!=='C'))return null;
+  const carbonyls=neighbors.map(edge=>edge.i);
+  if(carbonyls.some(carbon=>adj[carbon].filter(edge=>atoms[edge.i].el==='O'&&edge.o>=1.75).length!==1))return null;
+  const sides=carbonyls.map(start=>{
+    const side=new Set([start]),todo=[start];
+    for(let cursor=0;cursor<todo.length;cursor++)for(const edge of adj[todo[cursor]]){
+      if(edge.i===nitrogen||atoms[edge.i].el==='H'||side.has(edge.i))continue;
+      side.add(edge.i);todo.push(edge.i);
+    }
+    return side;
+  });
+  if([...sides[0]].some(atom=>sides[1].has(atom)))return null;
+  const covered=new Set([...sides[0],...sides[1],nitrogen]);
+  if(heavy.some(atom=>!covered.has(atom)))return null;
+  const describeSide=(side,carbonyl,addition)=>{
+    const carbons=[...side].filter(atom=>atoms[atom].el==='C'),oxygens=[...side].filter(atom=>atoms[atom].el==='O');
+    if(!carbons.includes(carbonyl)||oxygens.length!==1||side.size!==carbons.length+1)return null;
+    const oxo=adj[carbonyl].filter(edge=>side.has(edge.i)&&atoms[edge.i].el==='O'&&edge.o>=1.75);
+    if(oxo.length!==1||oxo[0].i!==oxygens[0])return null;
+    const carbonAdj=new Map(carbons.map(atom=>[atom,[]]));let carbonEdges=0;
+    for(const atom of carbons)for(const edge of adj[atom])if(side.has(edge.i)&&atoms[edge.i].el==='C'){
+      if(edge.o!==1)return null;
+      carbonAdj.get(atom).push(edge.i);carbonEdges++;
+    }
+    if(carbonEdges!==2*(carbons.length-1)||[...carbonAdj.values()].some(list=>list.length>2)||carbonAdj.get(carbonyl).length!==(carbons.length>1?1:0))return null;
+    const graph={atoms:[],bonds:[]},map=new Map();
+    for(const atom of side){map.set(atom,graph.atoms.length);graph.atoms.push({...atoms[atom],id:graph.atoms.length,stereo:null});}
+    for(const atom of side)for(const edge of adj[atom])if(side.has(edge.i)&&atom<edge.i)graph.bonds.push({a:map.get(atom),b:map.get(edge.i),o:edge.o});
+    const added=graph.atoms.length;graph.atoms.push({el:addition==='amide'?'N':'O',q:0,id:added,x:0,y:0});graph.bonds.push({a:map.get(carbonyl),b:added,o:1});
+    const name=nameStructureIUPAC(graph);if(!name)return null;
+    if(addition==='amide')return name.endsWith('amida')?{name,carbons:carbons.length}:null;
+    if(!name.startsWith('ácido '))return null;
+    const acidBody=name.slice('ácido '.length);if(!acidBody.endsWith('oico'))return null;
+    return{name:acidBody.slice(0,-4)+'oil',carbons:carbons.length};
+  };
+  const sidesNamed=sides.map((side,index)=>({side,carbonyl:carbonyls[index]}));
+  const names=sidesNamed.map(({side,carbonyl})=>({acid:describeSide(side,carbonyl,'acid'),amide:describeSide(side,carbonyl,'amide')}));
+  if(names.some(entry=>!entry.acid||!entry.amide))return null;
+  let parent=0,acyl=1;
+  if(names[1].amide.carbons>names[0].amide.carbons){parent=1;acyl=0;}
+  else if(names[0].amide.carbons===names[1].amide.carbons){
+    if(names[0].amide.name!==names[1].amide.name||names[0].acid.name!==names[1].acid.name)return null;
+    parent=0;acyl=1;
+  }
+  return'N-'+names[acyl].acid.name+names[parent].amide.name;
+}
 function nameSimpleCyclicReplacement(input,atoms,adj,heavy){
   if(heavy.length<3||heavy.length>20||heavy.some(i=>!['C','N','O','S'].includes(atoms[i].el)||(atoms[i].q||0)!==0||atoms[i].stereo))return null;
   const heavySet=new Set(heavy),degree=new Map(heavy.map(i=>[i,adj[i].filter(edge=>heavySet.has(edge.i)).length]));
@@ -2207,6 +2631,14 @@ function nameSimpleCyclicReplacement(input,atoms,adj,heavy){
 function nameSimpleAcyclicReplacement(input,atoms,adj,heavy){
   if(heavy.length>20||heavy.some(i=>!['C','N','O','S'].includes(atoms[i].el)||(atoms[i].q||0)!==0||atoms[i].stereo))return null;
   const heavySet=new Set(heavy),heavyEdges=iupacCoverageEdgesFromAdj(adj).filter(edge=>heavySet.has(edge.a)&&heavySet.has(edge.c));
+  // Blue Book P-51.4.1.1: acyclic skeletal replacement is reserved for chains
+  // with at least four heterounits, and none may belong to a characteristic group.
+  // This implementation counts isolated skeletal heteroatoms as units and
+  // declines adjacent or functionalized heteroatoms it cannot classify safely.
+  const heteroAtoms=heavy.filter(atom=>atoms[atom].el!=='C'),heteroSet=new Set(heteroAtoms);
+  if(heteroAtoms.length<4||heteroAtoms.some(atom=>adj[atom].some(edge=>
+    atoms[edge.i].el==='H'||!heavySet.has(edge.i)||edge.o!==1||heteroSet.has(edge.i))||
+    implicitH(atoms[atom].el,atoms[atom].q||0,adj[atom].reduce((sum,edge)=>sum+edge.o,0))>0))return null;
   if(heavyEdges.length!==heavy.length-1||heavyEdges.some(edge=>![1,2,3].includes(edge.o)))return null;
   const degree=new Map(heavy.map(atom=>[atom,adj[atom].filter(edge=>heavySet.has(edge.i)).length]));
   if(heavy.some(atom=>degree.get(atom)>3))return null;
@@ -2300,8 +2732,26 @@ function acyclicEtherLinks(carbonAtoms,adj,atoms,excludedOxygens=new Set()){
   }
   return{components:[...new Set(links.flatMap(link=>link.components))],componentOf,links};
 }
-function acyclicSulfurLinks(carbonAtoms,adj,atoms){
-  const{componentOf}=carbonSkeletonComponents(carbonAtoms,adj,atoms),links=[];
+/* P-63.3.1(1): represent R–O–O–R′ as an R′-peroxy prefix on parent R. */
+function acyclicPeroxideLinks(adj,atoms,componentOf){
+  const links=[];
+  for(let first=0;first<atoms.length;first++)if(atoms[first].el==='O'&&(atoms[first].q||0)===0){
+    for(const peroxideBond of adj[first].filter(edge=>edge.i>first&&atoms[edge.i].el==='O'&&edge.o===1)){
+      const second=peroxideBond.i;if((atoms[second].q||0)!==0)continue;
+      const firstNeighbors=adj[first].filter(edge=>atoms[edge.i].el!=='H'&&edge.i!==second);
+      const secondNeighbors=adj[second].filter(edge=>atoms[edge.i].el!=='H'&&edge.i!==first);
+      if(firstNeighbors.length!==1||secondNeighbors.length!==1)continue;
+      const left=firstNeighbors[0],right=secondNeighbors[0];
+      if(left.o!==1||right.o!==1||atoms[left.i].el!=='C'||atoms[right.i].el!=='C')continue;
+      const leftComponent=componentOf.get(left.i),rightComponent=componentOf.get(right.i);
+      if(leftComponent&&rightComponent&&leftComponent!==rightComponent)
+        links.push({oxygens:[first,second],roots:[left.i,right.i],components:[leftComponent,rightComponent]});
+    }
+  }
+  return{links};
+}
+function acyclicSulfurLinks(adj,atoms,componentOf){
+  const links=[];
   for(let sulfur=0;sulfur<atoms.length;sulfur++)if(atoms[sulfur].el==='S'&&(atoms[sulfur].q||0)===0){
     const neighbors=adj[sulfur].filter(edge=>atoms[edge.i].el!=='H'),carbons=neighbors.filter(edge=>atoms[edge.i].el==='C'&&edge.o===1),oxo=neighbors.filter(edge=>atoms[edge.i].el==='O'&&edge.o>=1.75);
     if(carbons.length!==2||oxo.length>2||neighbors.length!==carbons.length+oxo.length)continue;
@@ -2353,7 +2803,11 @@ function describeAlkyl(start,blocked,adj,atoms){
   const groupSet=new Set(group),groupAdj=new Map(group.map(atom=>[atom,[]]));let edgeCount=0;
   for(const atom of group)for(const edge of adj[atom]){
     if(atoms[edge.i].el==='H'||blocked.has(edge.i))continue;
-    if(!groupSet.has(edge.i)||edge.o!==1)return null;
+    if(!groupSet.has(edge.i)){
+      if(atoms[edge.i].el==='O'&&edge.o===1&&(atoms[edge.i].q||0)===0&&adj[edge.i].filter(item=>atoms[item.i].el!=='H').length===1)continue;
+      return null;
+    }
+    if(edge.o!==1)return null;
     if(atom<edge.i){edgeCount++;groupAdj.get(atom).push(edge.i);groupAdj.get(edge.i).push(atom);}
   }
   if(edgeCount!==group.length-1)return null;
@@ -2379,7 +2833,10 @@ function describeAlkyl(start,blocked,adj,atoms){
     const pathKey=path.join(',');if(seenPaths.has(pathKey))continue;seenPaths.add(pathKey);
     for(const order of [path,path.slice().reverse()]){
       const parentSet=new Set(order),branches=[];let valid=true;
-      for(let loc=0;loc<order.length&&valid;loc++)for(const edge of adj[order[loc]])if(groupSet.has(edge.i)&&!parentSet.has(edge.i)){
+      for(let loc=0;loc<order.length&&valid;loc++)for(const edge of adj[order[loc]]){
+        if(parentSet.has(edge.i)||blocked.has(edge.i)||atoms[edge.i].el==='H')continue;
+        if(atoms[edge.i].el==='O'&&edge.o===1&&(atoms[edge.i].q||0)===0&&adj[edge.i].filter(item=>atoms[item.i].el!=='H').length===1){branches.push({loc:loc+1,name:'hidroxi'});continue;}
+        if(!groupSet.has(edge.i)||atoms[edge.i].el!=='C'){valid=false;break;}
         const side=describeAlkyl(edge.i,new Set([...blocked,...order]),adj,atoms);
         if(!side){valid=false;break;}
         branches.push({loc:loc+1,name:side});
@@ -2462,11 +2919,34 @@ function describeAlkylidene(start,parent,blocked,adj,atoms){
   return alkylidenePrefixName(group.length,locant);
 }
 function alkoxyPrefixFromAlkyl(name){
-  if(name==='metil')return'metoxi';if(name==='etil')return'etoxi';
-  const match=/^([a-z]+)an-(\d+)-il$/.exec(name||'');if(!match)return null;
-  const entry=Object.entries(IUPAC_STEMS).find(([,stem])=>stem===match[1]);if(!entry)return null;
-  const prefix=alkoxyPrefixName(+entry[0],+match[2]);
-  return IUPAC_ALKOXY_PREFIXES[prefix]?prefix:null;
+  const parsed=parseAlkylPrefixName(name||'');if(!parsed)return null;
+  const prefix=alkoxyPrefixName(parsed.length,parsed.attachment);
+  if(!IUPAC_ALKOXY_PREFIXES[prefix])return null;
+  return parsed.prefixes.length?formatAlkoxyPrefixName(parsed.prefixes,prefix):prefix;
+}
+function formatAlkoxyPrefixName(prefixes,alkoxy){
+  const grouped=new Map();for(const prefix of prefixes){if(!grouped.has(prefix.name))grouped.set(prefix.name,[]);grouped.get(prefix.name).push(prefix.loc);}
+  const parts=[...grouped].sort((left,right)=>comparePrefixNames(left[0],right[0])).map(([name,locants])=>{
+    locants.sort((a,b)=>a-b);const count=locants.length,complex=name.includes('-');
+    const multipliers=complex?{2:'bis',3:'tris',4:'tetrakis',5:'pentakis',6:'hexakis',7:'heptakis',8:'octakis',9:'nonakis',10:'decakis'}:IUPAC_MULTIPLIERS;
+    const multiplier=count>1?multipliers[count]:'';if(count>1&&!multiplier)return null;
+    return locants.join(',')+'-'+(multiplier||'')+(complex?'('+name+')':name);
+  });
+  return parts.some(part=>!part)?null:parts.join('-')+alkoxy;
+}
+function parseCompoundAlkoxyPrefixName(name){
+  if(typeof name!=='string'||!name)return null;
+  const canonical=norm(name).replace(/\s+/g,'');
+  const candidates=Object.entries(IUPAC_PREFIXES).flatMap(([token,alkoxyName])=>{
+    const info=IUPAC_ALKOXY_PREFIXES[alkoxyName];return info?[{token,info}]:[];
+  }).sort((left,right)=>right.token.length-left.token.length);
+  for(const{token,info}of candidates){
+    if(!canonical.endsWith(token))continue;
+    const rawPrefixes=canonical.slice(0,-token.length),prefixes=rawPrefixes?parsePrefixNames(rawPrefixes,false):[];
+    if(!prefixes||!prefixes.length||prefixes.some(prefix=>prefix.loc>info.length))continue;
+    return{...info,prefixes};
+  }
+  return null;
 }
 /* Neutral monoamines are partitioned by their N-bound carbon components; the senior parent becomes the amine suffix and the other components become N-prefixes. */
 function nameSimpleNAlkylAmine(atoms,adj,heavy){
@@ -2553,44 +3033,59 @@ function canOmitSuffixLocantForSymmetry(n,cyclic,doubles,triples,locants){
 function linkedSuffix(base,locants,suffix){
   return base+(suffixNeedsLinkingVowel(suffix)?'o':'')+'-'+locants.join(',')+'-'+suffix;
 }
-function renderName(subs,base,kind,suffixLocs,doubles,triples,cyclic=false,aromatic=false,parentLength=0,esterAlkylName='',nSubstituents=[],acidHalideName=''){
-  const groups=new Map();for(const x of subs){if(!x.name)continue;if(!groups.has(x.name))groups.set(x.name,[]);groups.get(x.name).push(x.loc);}
-  const mult=IUPAC_MULTIPLIERS;
-  if([...groups.values()].some(locs=>locs.length>IUPAC_MAX_MULTIPLIER_COUNT))return null;
-  const nCounts=new Map();for(const name of nSubstituents)nCounts.set(name,(nCounts.get(name)||0)+1);
+function buildPrefixEntries(groups,nSubstituents,nPrimeSubstituents,omitPrefixLocants){
+  const nLocants=new Map(),addNLocant=(name,locant)=>{if(!nLocants.has(name))nLocants.set(name,[]);nLocants.get(name).push(locant);};
+  for(const name of nSubstituents)addNLocant(name,'N');
+  for(const name of nPrimeSubstituents)addNLocant(name,'N′');
+  const nCounts=new Map([...nLocants].map(([name,locants])=>[name,locants.length]));
   if([...nCounts.values()].some(count=>count>IUPAC_MAX_MULTIPLIER_COUNT))return null;
-  const prefixCount=[...groups.values()].reduce((count,locants)=>count+locants.length,0)+nSubstituents.length;
-  const omitPrefixLocants=parentLength===1||(prefixCount===1&&parentIsVertexTransitive(parentLength,cyclic,doubles,triples,suffixLocs));
   const prefixNames=new Set([...groups.keys(),...nCounts.keys()]);
   if([...prefixNames].some(name=>(groups.get(name)?.length||0)+(nCounts.get(name)||0)>IUPAC_MAX_MULTIPLIER_COUNT))return null;
-  const prefixEntries=[...prefixNames].map(name=>{
+  return [...prefixNames].map(name=>{
     const numericLocants=(groups.get(name)||[]).sort((a,b)=>a-b),nitrogenCount=nCounts.get(name)||0;
-    const orderLocants=[...Array(nitrogenCount).fill('N'),...numericLocants].sort(comparePrefixLocants),count=orderLocants.length;
-    const citedName=/^(?:\d+(?:,\d+)*-)/.test(name)||/-\d+(?:,\d+)*-/.test(name)||name.endsWith('amino')&&name!=='amino'?'('+name+')':/^[a-z]+an-\d+-il$/.test(name)?'('+name+')':name;
+    const orderLocants=[...(nLocants.get(name)||[]),...numericLocants].sort(comparePrefixLocants),count=orderLocants.length;
+    const citedName=/^(?:\d+(?:,\d+)*-)/.test(name)||/-\d+(?:,\d+)*-/.test(name)||name.endsWith('amino')&&name!=='amino'||name.endsWith('peroxi')&&name!=='hidroperoxi'||Boolean(IUPAC_SULFUR_SUBSTITUENTS[name]||IUPAC_SULFUR_ACYL_SUBSTITUENTS[name])?'('+name+')':/^[a-z]+an-\d+-il$/.test(name)?'('+name+')':name;
     const locantText=orderLocants.length&&!(omitPrefixLocants&&!nitrogenCount)?orderLocants.join(',')+'-':'';
-    return{name,orderLocants,text:locantText+(mult[count]||'')+citedName};
-  });
-  prefixEntries.sort((a,b)=>comparePrefixNames(a.name,b.name)||comparePrefixLocants(a.orderLocants,b.orderLocants));
+    return{name,orderLocants,text:locantText+(IUPAC_MULTIPLIERS[count]||'')+citedName};
+  }).sort((a,b)=>comparePrefixNames(a.name,b.name)||comparePrefixLocants(a.orderLocants,b.orderLocants));
+}
+function renderName(subs,base,kind,suffixLocs,doubles,triples,cyclic=false,aromatic=false,parentLength=0,esterAlkylName='',nSubstituents=[],acidHalideName='',nPrimeSubstituents=[]){
+  const groups=new Map();for(const x of subs){if(!x.name)continue;if(!groups.has(x.name))groups.set(x.name,[]);groups.get(x.name).push(x.loc);}
+  if([...groups.values()].some(locs=>locs.length>IUPAC_MAX_MULTIPLIER_COUNT))return null;
+  const prefixCount=[...groups.values()].reduce((count,locants)=>count+locants.length,0)+nSubstituents.length+nPrimeSubstituents.length;
+  const omitPrefixLocants=parentLength===1||(prefixCount===1&&parentIsVertexTransitive(parentLength,cyclic,doubles,triples,suffixLocs));
+  const prefixEntries=buildPrefixEntries(groups,nSubstituents,nPrimeSubstituents,omitPrefixLocants);if(!prefixEntries)return null;
   let prefix=prefixEntries.map(entry=>entry.text).join('-');
   const hydride=base+'o';
   let body=hydride;
   if(kind==='ringacid')body=aromatic?'benzoico':base+'ocarboxílico';
+  else if(kind==='ringHydrazide')body=aromatic?'benzohidrazida':base+'ocarbohidrazida';
+  else if(kind==='ringPeroxyAcid')body=base+'ocarboperoxoico';
   else if(kind==='ester')body=base+'oato de '+esterAlkylName+'a';
   else if(kind==='ringaldehyde')body=aromatic?'benzaldeído':base+'ocarbaldeído';
   else if(kind==='ringamide')body=aromatic?'benzamida':base+'ocarboxamida';
   else if(kind==='acid'){const suffix={1:'oico',2:'odioico'}[suffixLocs.length];if(!suffix)return null;body=base+suffix;}
+  else if(kind==='peroxyAcid'){
+    const suffix=IUPAC_SUFFIX_BY_KIND.peroxyAcid[suffixLocs.length];if(!suffix)return null;
+    body=base+'o'+suffix;
+  }
   else if(kind==='polyacid'){const loc=suffixLocs.length?suffixLocs:[1],suffix=IUPAC_SUFFIX_BY_KIND.polyacid[loc.length];if(!suffix)return null;body=linkedSuffix(base,loc,suffix);}
   else if(kind==='polyAldehyde'){const loc=suffixLocs.length?suffixLocs:[1],suffix=IUPAC_SUFFIX_BY_KIND.polyAldehyde[loc.length];if(!suffix)return null;body=linkedSuffix(base,loc,suffix).replace(/carbaldeido$/,'carbaldeído');}
   else if(['sulfonicAcid','sulfinicAcid','phosphonicAcid'].includes(kind)){
     const loc=suffixLocs.length?suffixLocs:[1],ending=IUPAC_SUFFIX_BY_KIND[kind][loc.length];if(!ending)return null;
     body=linkedSuffix(base,loc,ending);
   }
+  else if(['sulfonamide','sulfinamide'].includes(kind)){
+    const loc=suffixLocs.length?suffixLocs:[1],suffix=IUPAC_SUFFIX_BY_KIND[kind][loc.length];if(!suffix)return null;
+    body=prefixCount===0&&canOmitSuffixLocantForSymmetry(parentLength,cyclic,doubles,triples,loc)?base+'o'+suffix:linkedSuffix(base,loc,suffix);
+  }
   else if(kind==='acidHalide')body=acidHalideName+' de '+base+'oíla';
+  else if(kind==='hydrazide')body=parentLength===1&&groups.size===0?'acetohidrazida':base+'ohidrazida';
   else if(['aldehyde','amide','nitrile'].includes(kind)){
     const loc=suffixLocs.length?suffixLocs:[1],suffix=IUPAC_SUFFIX_BY_KIND[kind][loc.length];if(!suffix)return null;
     body=loc.length===1?base+suffix:linkedSuffix(base,loc,suffix);
   }
-  else if(['ketone','alcohol','amine'].includes(kind)){const loc=suffixLocs.length?suffixLocs:[1],suffix=IUPAC_SUFFIX_BY_KIND[kind][loc.length];if(!suffix)return null;body=prefixCount===0&&canOmitSuffixLocantForSymmetry(parentLength,cyclic,doubles,triples,loc)?base+(suffixNeedsLinkingVowel(suffix)?'o':'')+suffix:linkedSuffix(base,loc,suffix);}
+  else if(['ketone','alcohol','hydroperoxide','amine'].includes(kind)){const loc=suffixLocs.length?suffixLocs:[1],suffix=IUPAC_SUFFIX_BY_KIND[kind][loc.length];if(!suffix)return null;body=prefixCount===0&&canOmitSuffixLocantForSymmetry(parentLength,cyclic,doubles,triples,loc)?base+(suffixNeedsLinkingVowel(suffix)?'o':'')+suffix:linkedSuffix(base,loc,suffix);}
   else if(['thiol','imine'].includes(kind)){const loc=suffixLocs.length?suffixLocs:[1],suffix=IUPAC_SUFFIX_BY_KIND[kind][loc.length];if(!suffix)return null;body=prefixCount===0&&canOmitSuffixLocantForSymmetry(parentLength,cyclic,doubles,triples,loc)?base+(suffixNeedsLinkingVowel(suffix)?'o':'')+suffix:linkedSuffix(base,loc,suffix);}
   if(aromatic&&kind==='amine'&&suffixLocs.length===1&&suffixLocs[0]===1)body='benzenamina';
   if(aromatic&&kind==='alcohol'&&suffixLocs.length===1&&suffixLocs[0]===1){body='fenol';if(prefix==='1-hidroxi')prefix='';}
@@ -2600,6 +3095,36 @@ function canonicalizePrincipalAmineName(name){
   if(typeof name!=='string')return name;
   const match=/^(\d+)-amino(met|et|prop|but|pent|hex|hept|oct|non|dec|undec|dodec|tridec|tetradec|pentadec|hexadec|heptadec|octadec|nonadec|icos|eicos)ano$/.exec(norm(name));
   return match?match[2]+'an-'+match[1]+'-amina':name;
+}
+function nameSimpleRetainedHydrazide(input){
+  const atoms=input.atoms||[],bonds=input.bonds||[],index=new Map(atoms.map((atom,i)=>[atom.id===undefined?i:atom.id,i])),heavy=atoms.map((atom,i)=>atom.el==='H'?-1:i).filter(i=>i>=0);
+  if(heavy.length<4||heavy.some(i=>!['C','O','N'].includes(atoms[i].el)||(atoms[i].q||0)!==0||atoms[i].stereo||atoms[i]._valenceWarning))return null;
+  if(heavy.filter(i=>atoms[i].el==='O').length!==1||heavy.filter(i=>atoms[i].el==='N').length!==2)return null;
+  const adj=atoms.map(()=>[]);
+  for(const bond of bonds){const a=index.has(bond.a)?index.get(bond.a):bond.a,b=index.has(bond.b)?index.get(bond.b):bond.b;if(!Number.isInteger(a)||!Number.isInteger(b)||a<0||b<0||a>=atoms.length||b>=atoms.length)return null;adj[a].push({i:b,o:bond.o});adj[b].push({i:a,o:bond.o});}
+  const hydrogenCount=atom=>adj[atom].filter(edge=>atoms[edge.i].el==='H').length+implicitH(atoms[atom].el,atoms[atom].q||0,adj[atom].reduce((sum,edge)=>sum+edge.o,0));
+  for(const carbonyl of heavy.filter(i=>atoms[i].el==='C')){
+    const neighbors=adj[carbonyl].filter(edge=>atoms[edge.i].el!=='H'),oxo=neighbors.filter(edge=>atoms[edge.i].el==='O'&&edge.o===2),nitrogenEdge=neighbors.find(edge=>atoms[edge.i].el==='N'&&edge.o===1);
+    if(neighbors.length!==2||oxo.length!==1||!nitrogenEdge||hydrogenCount(carbonyl)!==1)continue;
+    const nitrogen=nitrogenEdge.i,nitrogenNeighbors=adj[nitrogen].filter(edge=>atoms[edge.i].el!=='H'),terminalEdge=nitrogenNeighbors.find(edge=>atoms[edge.i].el==='N'&&edge.o===1);
+    const terminalNitrogen=terminalEdge?.i,terminalNeighbors=terminalNitrogen===undefined?[]:adj[terminalNitrogen].filter(edge=>atoms[edge.i].el!=='H');
+    const proximalNSubRoots=nitrogenNeighbors.filter(edge=>edge.i!==carbonyl&&edge.i!==terminalNitrogen&&atoms[edge.i].el==='C'&&edge.o===1).map(edge=>edge.i);
+    const terminalNSubRoots=terminalNeighbors.filter(edge=>edge.i!==nitrogen&&atoms[edge.i].el==='C'&&edge.o===1).map(edge=>edge.i);
+    if(!terminalEdge||proximalNSubRoots.length>1||nitrogenNeighbors.length!==2+proximalNSubRoots.length||
+      !nitrogenNeighbors.some(edge=>edge.i===carbonyl&&edge.o===1)||!nitrogenNeighbors.some(edge=>edge.i===terminalNitrogen&&edge.o===1)||
+      nitrogenNeighbors.some(edge=>edge.i!==carbonyl&&edge.i!==terminalNitrogen&&!proximalNSubRoots.includes(edge.i))||hydrogenCount(nitrogen)!==1-proximalNSubRoots.length||
+      terminalNSubRoots.length>2||terminalNeighbors.length!==1+terminalNSubRoots.length||!terminalNeighbors.some(edge=>edge.i===nitrogen&&edge.o===1)||
+      terminalNeighbors.some(edge=>edge.i!==nitrogen&&!terminalNSubRoots.includes(edge.i))||hydrogenCount(terminalNitrogen)!==2-terminalNSubRoots.length)continue;
+    const nSubstituents=[],nPrimeSubstituents=[],represented=new Set([carbonyl,oxo[0].i,nitrogen,terminalNitrogen]);let valid=true;
+    for(const[root,blocked,names]of [...proximalNSubRoots.map(root=>[root,new Set([nitrogen]),nSubstituents]),...terminalNSubRoots.map(root=>[root,new Set([terminalNitrogen]),nPrimeSubstituents])]){
+      const name=describeAlkyl(root,blocked,adj,atoms),group=collectAlkylAtoms(root,blocked,adj,atoms);
+      if(!name||!group.length){valid=false;break;}names.push(name);for(const atom of group)represented.add(atom);
+    }
+    if(!valid||represented.size!==heavy.length)continue;
+    const prefixEntries=buildPrefixEntries(new Map(),nSubstituents,nPrimeSubstituents,false);if(!prefixEntries)continue;
+    return prefixEntries.map(entry=>entry.text).join('-')+'formohidrazida';
+  }
+  return null;
 }
 function nameSimplePrimaryAmine(input){
   const atoms=input.atoms||[],bonds=input.bonds||[],index=new Map(atoms.map((atom,i)=>[atom.id===undefined?i:atom.id,i]));
