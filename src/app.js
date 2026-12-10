@@ -1438,7 +1438,7 @@ function runLocalFallback(kind,payload,handlers,id){
     const task={id,kind,worker:null,resolve,reject,cancelled:false};
     activeCalculation=task;
     Promise.resolve().then(async()=>{
-      if(kind==='layout')return layout2D(payload.atoms,payload.bonds,createSeededRandom(payload.randomSeed));
+      if(kind==='layout')return layout2D(payload.atoms,payload.bonds);
       if(kind==='geometry')return build3D(payload.model,payload.relax,payload.seed,createSeededRandom(payload.randomSeed),()=>task.cancelled,handlers.onPreview);
       if(kind==='vibrations')return buildVibrationalModes(payload.model,()=>task.cancelled,handlers.onProgress);
       throw new Error('Cálculo local desconhecido.');
@@ -2221,12 +2221,11 @@ function loadGraph(g,metadata=null){
   draw2D();
 }
 async function loadParsedSMILESGraph(g,metadata=null){
-  const randomSeed=moleculeSeed(g.atoms,g.bonds);
   const taskId=++layoutTaskId;
   layoutTaskStatus='running';
   cancelPending3DForLayout();
   let pos;
-  try{pos=await runLocalCalculation('layout',{atoms:g.atoms,bonds:g.bonds,randomSeed});}
+  try{pos=await runLocalCalculation('layout',{atoms:g.atoms,bonds:g.bonds});}
   catch(error){if(taskId===layoutTaskId)layoutTaskStatus='idle';
     throw error;
   }
@@ -2247,11 +2246,11 @@ async function cleanUp(){
     if(b.dir){t.dir=b.dir;t.dirFrom=idx.get(b.dirFrom);}
     return t;
   });
-  const revision=geomRevision,randomSeed=moleculeSeed(mol.atoms,mol.bonds),taskId=++layoutTaskId;
+  const revision=geomRevision,taskId=++layoutTaskId;
   layoutTaskStatus='running';
   cancelPending3DForLayout();
   let pos;
-  try{pos=await runLocalCalculation('layout',{atoms,bonds,randomSeed});}
+  try{pos=await runLocalCalculation('layout',{atoms,bonds});}
   catch(error){if(taskId===layoutTaskId)layoutTaskStatus='idle';
     throw error;
   }
@@ -2584,10 +2583,10 @@ function currentIUPACName(signature=moleculeGraphSignature()){
 async function loadNamedGraph(g,metadata){
   const parseWarning=g.parseWarning||'';
   MoleculeIO.validateGraph(g);
-  const randomSeed=moleculeSeed(g.atoms,g.bonds),taskId=++layoutTaskId;
+  const taskId=++layoutTaskId;
   layoutTaskStatus='running';cancelPending3DForLayout();
   let pos;
-  try{pos=await runLocalCalculation('layout',{atoms:g.atoms,bonds:g.bonds,randomSeed});}
+  try{pos=await runLocalCalculation('layout',{atoms:g.atoms,bonds:g.bonds});}
   catch(error){if(taskId===layoutTaskId)layoutTaskStatus='idle';throw error;}
   if(taskId!==layoutTaskId)return;
   layoutTaskStatus='idle';

@@ -66,8 +66,7 @@ const script = `\n${appResult.outputFiles[0].text}\n`;
 const digest = createHash('sha256').update(script, 'utf8').digest('base64');
 const html = template
   .replace('<!-- APP_SCRIPT -->', () => `<script>${script}</script>`)
-  .replace(/script-src 'sha256-[^']+'/,
-    `script-src 'sha256-${digest}'`);
+  .replace(/script-src 'sha256-[^']+'/, `script-src 'sha256-${digest}'`);
 
 const outputPath = path.join(root, 'index.html');
 const temporaryPath = `${outputPath}.tmp`;

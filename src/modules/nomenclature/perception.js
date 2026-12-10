@@ -187,6 +187,7 @@ export function createMoleculeView(input) {
     bonds: edges.map(edge => ({ a: edge.a, b: edge.c, o: edge.o, dir: edge.dir, dirFrom: edge.dirFrom }))
   };
   normalizeNonStereogenicTetrahedralMarks(cipGraph);
+  CIP_GRAPHS.set(atoms, cipGraph);
   const heavy = atoms.map((a, i) => (a.el === 'H' ? -1 : i)).filter(i => i >= 0);
   if (!heavy.length) return null;
   if (heavy.some(i => atoms[i]._valenceWarning)) return null;
@@ -536,4 +537,10 @@ export function perceiveCharacteristicGroups(view) {
     cyclicAtoms,
     amineGroups
   };
+}
+/* The CIP graph of the molecule whose view owns `atoms`: substituent groups are described from
+   (adj, atoms), and their stereodescriptors are computed in the whole molecule (P-93). */
+const CIP_GRAPHS = new WeakMap();
+export function cipGraphOf(atoms) {
+  return CIP_GRAPHS.get(atoms) ?? null;
 }

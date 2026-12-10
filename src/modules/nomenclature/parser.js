@@ -7,7 +7,8 @@ import {
   buildSubstitutiveStructure,
   completeNamedStructure,
   setNamedBondOrder,
-  validateNamedGraph
+  validateNamedGraph,
+  completePrefixStereodescriptors
 } from './graph-builder.js';
 import {
   IUPAC_COMPLEX_MULTIPLIERS,
@@ -15,7 +16,10 @@ import {
   IUPAC_MULTIPLIERS,
   IUPAC_ROOTS,
   IUPAC_STEMS,
-  normalizeEnglishIUPACName
+  normalizeEnglishIUPACName,
+  protectStereodescriptors,
+  readLocant,
+  restoreStereodescriptors
 } from './lexicon.js';
 import {
   hasLongestNamedParent,
@@ -25,6 +29,7 @@ import {
   validNamedParent
 } from './numbering.js';
 import {
+  acidNameFromAcylPrefix,
   IUPAC_PREFIXES,
   normalizeEnclosingMarks,
   readPrefixTree,
@@ -42,9 +47,21 @@ import {
 } from './ring-systems.js';
 import { readHydrideEnding, readSubstitutiveParents } from './substitutive-grammar.js';
 import { namedGraphsEquivalent } from './verification.js';
+/* Whether a word of letters is a prefix the prefix grammar reads (readPrefixTree), memoized:
+   prefix runs are scanned for their longest prefix word at each position. */
+const prefixWords = new Map();
+/* An enclosed prefix stands in the run as two private-use characters, so it is a single word. */
+const ENCLOSED_TOKEN = '\uE000',
+  ENCLOSED_TOKEN_INDEX = 0xe100;
+function readPrefixWord(word) {
+  if (!prefixWords.has(word)) prefixWords.set(word, Boolean(readPrefixTree(word)));
+  return prefixWords.get(word);
+}
 /* Reads a run of substituent prefixes with their locants and multiplying prefixes:
    [{loc, prefix}], prefix trees (name-tree.js); null if the text is not such a run. */
-export function parsePrefixNames(raw, allowUnlocated = false) {
+/* Reads a sequence of substituent prefixes with their locants; primed locants (4′) only when
+   `allowPrimed` (a ring assembly parent, P-28.2.1). */
+export function parsePrefixNames(raw, allowUnlocated = false, allowPrimed = false) {
   let source = normalizeEnclosingMarks(raw);
   const complexNames = new Map();
   // Each enclosed prefix is replaced by a token so that the rest is read as a flat sequence.
@@ -59,12 +76,11 @@ export function parsePrefixNames(raw, allowUnlocated = false) {
       if (end >= source.length) return null;
       const name = recognizedPrefixName(source.slice(start + 1, end));
       if (!name) continue;
-      const token = 'zzcomplex' + complexNames.size + 'zz';
+      const token = ENCLOSED_TOKEN + String.fromCharCode(ENCLOSED_TOKEN_INDEX + complexNames.size);
       complexNames.set(token, name);
       source = source.slice(0, start) + token + source.slice(end + 1);
       start += token.length - 1;
     }
-  source = source.replace(/-/g, '');
   const s = source.trim();
   if (!s) return [];
   let depth = 0;
@@ -78,45 +94,63 @@ export function parsePrefixNames(raw, allowUnlocated = false) {
     }
   }
   if (depth) return null;
-  const tokens = [...Object.keys(IUPAC_PREFIXES), ...complexNames.keys()]
-    .sort((a, b) => b.length - a.length)
-    .join('|');
-  const multipliers = [...Object.values(IUPAC_COMPLEX_MULTIPLIERS), ...Object.values(IUPAC_MULTIPLIERS)]
-    .sort((a, b) => b.length - a.length)
-    .join('|');
-  const re = new RegExp(
-    '(\\d+(?:,\\d+)*)' + (allowUnlocated ? '?' : '') + '(' + multipliers + ')?\\(?(' + tokens + ')\\)?',
-    'g'
-  );
   const counts = Object.fromEntries(
     [...Object.entries(IUPAC_MULTIPLIERS), ...Object.entries(IUPAC_COMPLEX_MULTIPLIERS)].map(
       ([count, prefix]) => [prefix, +count]
     )
   );
-  const out = [];
-  let last = 0,
-    m,
-    unlocated = 0;
-  while ((m = re.exec(s))) {
-    if (s.slice(last, m.index)) return null;
-    let rawName = m[3],
-      expected = m[2] ? counts[m[2]] : 1;
-    const hasLocants = Boolean(m[1]),
-      locantCount = hasLocants ? m[1].split(',').length : expected;
-    // A token such as "tridecil" can read as tri + decil or as one prefix; the locant count decides.
-    if (m[2] && locantCount !== expected && IUPAC_PREFIXES[m[2] + rawName]) {
-      rawName = m[2] + rawName;
-      expected = 1;
+  const multipliers = Object.keys(counts).sort((a, b) => b.length - a.length);
+  // The prefix spelled at `at`: the longest enclosed token, known spelling (kept without hyphens)
+  // or word the prefix grammar reads. A prefix ends in a letter; it contains locants only when it
+  // is enclosed (P-16.5.1.2), but unenclosed forms such as propan-2-il are still read.
+  const prefixAt = at => {
+    const run = /^[a-z′\uE000-\uF8FF\d,-]+/.exec(s.slice(at))?.[0] || '';
+    for (let end = run.length; end > 0; end--) {
+      if (!/[a-z′\uE000-\uF8FF]/.test(run[end - 1])) continue;
+      const word = run.slice(0, end),
+        name =
+          complexNames.get(word) || IUPAC_PREFIXES[word.replace(/-/g, '')] || (readPrefixWord(word) && word);
+      if (name) return { word, name };
     }
-    const name = complexNames.get(rawName) || IUPAC_PREFIXES[rawName],
-      prefix = name && readPrefixTree(name);
-    if (!hasLocants) unlocated++;
-    const locs = hasLocants ? m[1].split(',').map(Number) : Array(expected).fill(1);
-    if (!prefix || locs.some(x => !Number.isInteger(x) || x < 1) || locs.length !== expected) return null;
-    for (const loc of locs) out.push({ loc, prefix });
-    last = re.lastIndex;
+    return null;
+  };
+  const out = [];
+  let at = 0,
+    unlocated = 0;
+  while (at < s.length) {
+    if (s[at] === '-') {
+      at++;
+      continue;
+    }
+    const locantText = (allowPrimed ? /^\d+′?(?:,\d+′?)*/ : /^\d+(?:,\d+)*/).exec(s.slice(at))?.[0] || '';
+    if (!locantText && !allowUnlocated) return null;
+    at += locantText.length;
+    if (locantText && s[at] === '-') at++;
+    // A multiplier is read when a prefix follows it and the locants agree; otherwise the letters
+    // belong to the prefix ("tridecil" is tri + decil or one prefix, by its number of locants).
+    let reading = null;
+    for (const multiplier of [...multipliers.filter(m => s.startsWith(m, at)), '']) {
+      let cursor = at + multiplier.length;
+      const opened = s[cursor] === '(';
+      if (opened) cursor++;
+      const prefix = prefixAt(cursor);
+      if (!prefix) continue;
+      const expected = multiplier ? counts[multiplier] : 1;
+      if (locantText && locantText.split(',').length !== expected) continue;
+      cursor += prefix.word.length;
+      if (opened && s[cursor] === ')') cursor++;
+      reading = { expected, name: prefix.name, end: cursor };
+      break;
+    }
+    if (!reading) return null;
+    const prefix = readPrefixTree(reading.name),
+      locs = locantText ? locantText.split(',').map(readLocant) : Array(reading.expected).fill(1);
+    if (!prefix || locs.some(x => !(x >= 1))) return null;
+    if (!locantText) unlocated++;
+    for (const loc of locs) out.push(locantText ? { loc, prefix } : { loc, prefix, unlocated: true });
+    at = reading.end;
   }
-  if (s.slice(last) || (unlocated && !allowUnlocated)) return null;
+  if (unlocated && !allowUnlocated) return null;
   Object.defineProperty(out, 'hasUnlocated', { value: unlocated > 0 });
   return out;
 }
@@ -434,7 +468,8 @@ function readAnhydrideName(name) {
     for (let cut = 1; cut < parts.length; cut++) {
       const left = parts.slice(0, cut),
         right = parts.slice(cut);
-      if (!left.endsWith('oico') || !right.endsWith('oico')) continue;
+      // Each part is an acid name (-oico, -carboxilico, or a retained name such as acetico).
+      if (!left.endsWith('ico') || !right.endsWith('ico')) continue;
       const a = parseIUPACName('ácido ' + left),
         b = parseIUPACName('ácido ' + right);
       if (a && b) acidPairs.push([a, b]);
@@ -494,35 +529,40 @@ function readAnhydrideName(name) {
 /* Acyl halides, functional class names "<haleto> de <acila>" (P-65.5.1). */
 function readAcylHalideName(name) {
   const { s, stereo } = name;
-  const acylHalide = s.match(/^(.*?)(fluoretode|cloretode|brometode|iodetode)(.+?)oila$/);
-  if (acylHalide) {
-    if (stereo.length) return null;
-    const halide = { fluoretode: 'F', cloretode: 'Cl', brometode: 'Br', iodetode: 'I' }[acylHalide[2]],
-      acidName = 'ácido ' + acylHalide[1].replace(/-$/, '') + acylHalide[3] + 'oico';
-    const graph = parseIUPACName(acidName);
-    if (!graph) return null;
-    const adj = graph.atoms.map(() => []);
-    for (const bond of graph.bonds) {
-      adj[bond.a].push({ i: bond.b, o: bond.o });
-      adj[bond.b].push({ i: bond.a, o: bond.o });
-    }
-    const carbonyl = graph.atoms.findIndex(
-      (atom, i) =>
-        atom.el === 'C' &&
-        adj[i].some(edge => graph.atoms[edge.i].el === 'O' && edge.o >= 1.75) &&
-        adj[i].some(edge => graph.atoms[edge.i].el === 'O' && edge.o === 1)
-    );
-    const hydroxy =
-      carbonyl < 0
-        ? null
-        : adj[carbonyl].find(
-            edge => graph.atoms[edge.i].el === 'O' && edge.o === 1 && adj[edge.i].length === 1
-          );
-    if (!hydroxy) return null;
-    graph.atoms[hydroxy.i].el = halide;
-    return validateNamedGraph(graph);
+  // "<halide> de <acyl group>": cloreto de acetila, cloreto de 3-cloropropanoíla, dicloreto de
+  // butanodioíla; the acyl group gives the acid, whose OH groups become the halide (P-65.5.1).
+  const acylHalide = new RegExp(
+    '^(' + Object.values(IUPAC_MULTIPLIERS).join('|') + ')?(fluoreto|cloreto|brometo|iodeto)de(.+)a$'
+  ).exec(s);
+  if (!acylHalide) return undefined;
+  if (stereo.length) return null;
+  const count = acylHalide[1]
+      ? Number(Object.keys(IUPAC_MULTIPLIERS).find(n => IUPAC_MULTIPLIERS[n] === acylHalide[1]))
+      : 1,
+    halide = { fluoreto: 'F', cloreto: 'Cl', brometo: 'Br', iodeto: 'I' }[acylHalide[2]],
+    acidName = acidNameFromAcylPrefix(acylHalide[3]),
+    graph = acidName && parseIUPACName(acidName);
+  if (!graph) return null;
+  const hydroxyls = carboxylicHydroxyls(graph);
+  if (hydroxyls.length !== count) return null;
+  for (const hydroxyl of hydroxyls) graph.atoms[hydroxyl].el = halide;
+  return validateNamedGraph(graph);
+}
+/* The OH oxygens of the carboxy groups of a structure: the atoms a functional replacement of an
+   acid (acyl halide, amide) puts its group in place of. */
+export function carboxylicHydroxyls(graph) {
+  const adj = graph.atoms.map(() => []);
+  for (const bond of graph.bonds) {
+    adj[bond.a].push({ i: bond.b, o: bond.o });
+    adj[bond.b].push({ i: bond.a, o: bond.o });
   }
-  return undefined;
+  const isCarbonyl = atom =>
+    graph.atoms[atom].el === 'C' && adj[atom].some(edge => graph.atoms[edge.i].el === 'O' && edge.o >= 1.75);
+  return graph.atoms.flatMap((atom, i) =>
+    atom.el === 'O' && !atom.q && adj[i].length === 1 && adj[i][0].o === 1 && isCarbonyl(adj[i][0].i)
+      ? [i]
+      : []
+  );
 }
 /* von Baeyer polycycles with replacement and substituent prefixes (P-23.2, P-31.1.4.2.4). */
 function readVonBaeyerName(name) {
@@ -657,15 +697,24 @@ function readHeterocycleName(name) {
    P-31.1.4). A name whose parent or numbering is not the preferred one is still read, with a
    warning, when no preferred reading exists. */
 function readSubstitutiveName(name) {
-  const { s, stereo, describe } = name;
+  const { s, stereo, describe, nSubstituents, nPrimeSubstituents } = name;
   // Substitutive names: prefixes + parent hydride + unsaturation + suffix (substitutive-grammar.js).
   let nonPreferredCandidate = null;
-  for (const { prefixText, hydride, parent } of readSubstitutiveParents(s)) {
-    const { length: n, cyclic, aromatic } = hydride,
-      prefixes = parsePrefixNames(prefixText, true);
+  for (const { prefixText, hydride, parent, retained } of readSubstitutiveParents(s)) {
+    const { length: n, cyclic, aromatic, assembly = 0 } = hydride;
+    let prefixes = parsePrefixNames(prefixText, true, Boolean(assembly));
     if (!prefixes) continue;
+    // A retained chain parent admits the substitution its entry allows (suffixes.js); on acetic
+    // acid and the like, a prefix without locant is on the one free carbon (chloroacetic acid).
+    if (retained) {
+      if (prefixes.length && retained.substitution !== 'all') continue;
+      if (retained.substitution === 'none' && (nSubstituents.length || nPrimeSubstituents.length)) continue;
+      const located = prefixes.map(entry => (entry.unlocated ? { ...entry, loc: n } : entry));
+      prefixes = Object.defineProperty(located, 'hasUnlocated', { value: false });
+    }
     // P-14.3.4: prefix locants are omitted only on a mononuclear parent or for a lone prefix on a
-    // parent whose positions are all equivalent.
+    // parent whose positions are all equivalent; on a ring assembly they are always cited.
+    if (prefixes.hasUnlocated && prefixes.length && assembly) continue;
     if (
       prefixes.hasUnlocated &&
       prefixes.length &&
@@ -677,14 +726,14 @@ function readSubstitutiveName(name) {
     )
       continue;
     if (
-      !validNamedParent(parent, n, cyclic) ||
+      !validNamedParent(parent, n, cyclic, assembly) ||
       !ketoneLocantsBondedToCarbon(parent, prefixes, n, cyclic) ||
-      prefixes.some(p => p.loc > n)
+      prefixes.some(p => Math.floor(p.loc) > n || (!assembly && !Number.isInteger(p.loc)))
     )
       continue;
     const longestParent = hasLongestNamedParent(parent, prefixes, n, cyclic),
-      preferredNumbering = hasPreferredNumbering(parent, prefixes, n, cyclic, aromatic, stereo);
-    const graph = buildSubstitutiveStructure(describe(n, cyclic, aromatic, parent, prefixes));
+      preferredNumbering = hasPreferredNumbering(parent, prefixes, n, cyclic, aromatic, stereo, assembly);
+    const graph = buildSubstitutiveStructure(describe(n, cyclic, aromatic, parent, prefixes, assembly));
     if (!longestParent || !preferredNumbering) {
       if (!nonPreferredCandidate) {
         const reasons = [];
@@ -720,7 +769,8 @@ export function parseIUPACName(name) {
     throw new Error('A entrada excede o limite de ' + MAX_SEARCH_CHARS + ' caracteres.');
   // P-91/P-93: CIP descriptors are case-sensitive (R/S differ from pseudoasymmetric r/s),
   // so they are read from the original text before the name body is case-folded.
-  let source = name.trim().replace(/^[áa]cido\s*/i, '');
+  // A name rebuilt from parts of another (an acyl group's acid) may carry protected descriptors.
+  let source = restoreStereodescriptors(name.trim()).replace(/^[áa]cido\s*/i, '');
   const stereo = [];
   const descriptor = source.match(
     /^\(\s*((?:\d+[RSEZrsez]|[RSEZrsez])(?:\s*,\s*(?:\d+[RSEZrsez]|[RSEZrsez]))*)\s*\)\s*-/
@@ -735,7 +785,7 @@ export function parseIUPACName(name) {
     }
     source = source.slice(descriptor[0].length);
   }
-  let raw = normalizeEnglishIUPACName(source);
+  let raw = normalizeEnglishIUPACName(protectStereodescriptors(source));
   if (!raw) return null;
   raw = raw.replace(/^acido/i, '');
   let s = norm(raw);
@@ -762,13 +812,14 @@ export function parseIUPACName(name) {
       cyclic
     );
   // The structure a substitutive name describes, as renderSubstitutiveName writes it.
-  const describe = (n, cyclic, aromatic, parent, prefixes) => ({
+  const describe = (n, cyclic, aromatic, parent, prefixes, assembly = 0) => ({
     parent: {
       length: n,
       cyclic,
       aromatic,
       doubles: aromatic ? [] : parent.doubles || [],
-      triples: aromatic ? [] : parent.triples || []
+      triples: aromatic ? [] : parent.triples || [],
+      assembly: Boolean(assembly)
     },
     suffix: { kind: parent.kind ?? null, locants: parent.locants || [], nSubstituents, nPrimeSubstituents },
     prefixes,
@@ -777,7 +828,7 @@ export function parseIUPACName(name) {
   const reading = { s, stereo, finish, describe, nSubstituents, nPrimeSubstituents };
   for (const read of NAME_READERS) {
     const graph = read(reading);
-    if (graph !== undefined) return graph;
+    if (graph !== undefined) return graph && completePrefixStereodescriptors(graph);
   }
   return null;
 }

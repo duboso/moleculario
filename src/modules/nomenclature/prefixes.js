@@ -1,5 +1,12 @@
 import { norm } from '../constants.js';
-import { IUPAC_BASE_PREFIX_SPELLINGS, IUPAC_BASE_SIMPLE_PREFIXES, IUPAC_STEMS } from './lexicon.js';
+import {
+  IUPAC_BASE_PREFIX_SPELLINGS,
+  IUPAC_BASE_SIMPLE_PREFIXES,
+  IUPAC_MULTIPLIERS,
+  IUPAC_STEMS,
+  readLocant,
+  readStereodescriptorList
+} from './lexicon.js';
 import {
   IUPAC_CONTRACTED_ALKOXY_MAX_LENGTH,
   acylPrefix,
@@ -10,10 +17,14 @@ import {
   aminoPrefix,
   chalcogenylPrefix,
   comparePrefixNames,
+  ringAssemblyPrefix,
   ringPrefix,
-  simplePrefix
+  simplePrefix,
+  withStereodescriptors
 } from './name-tree.js';
 import { parseIUPACName, parsePrefixNames } from './parser.js';
+import { retainedAcylName, retainedChainParent } from './suffixes.js';
+import { readChainSubstituents } from './substitutive-grammar.js';
 /* Spellings of substituent prefixes accepted on input, mapped to their internal names, and the
    simple prefixes (P-16.9.1). They start from the lexicon's base tables and are completed with the
    generated prefixes by registerGeneratedPrefixes, at the end of this module. */
@@ -67,8 +78,9 @@ function splitEnclosedComponents(text) {
   return parts;
 }
 function parseAlkylComponent(text) {
-  const inner = unenclose(text);
-  return parseAlkylPrefixName(inner) ? inner : null;
+  const inner = unenclose(text),
+    body = readStereodescriptorList(inner)?.rest ?? inner;
+  return parseAlkylPrefixName(body) ? inner : null;
 }
 export function parseAlkylSuffixedPrefixName(name, ending) {
   const text = normalizeEnclosingMarks(name);
@@ -140,8 +152,12 @@ export function parseRingPrefixName(name) {
     ? { size, aromatic, prefixes }
     : null;
 }
-function acidNameFromAcylPrefix(acyl) {
+/* The acid an acyl group comes from: propanoil ← ácido propanoico, acetil ← ácido acético. */
+export function acidNameFromAcylPrefix(acyl) {
   if (acyl.endsWith('carbonil')) return 'ácido ' + acyl.slice(0, -'carbonil'.length) + 'carboxilico';
+  // P-65.1.7.2.1: the acyl groups of retained acids end in "-il" (acetil ← ácido acético).
+  for (const retained of RETAINED_ACYL_NAMES)
+    if (acyl.endsWith(retained)) return 'ácido ' + acyl.slice(0, -'il'.length) + 'ico';
   if (acyl.endsWith('oil')) return 'ácido ' + acyl.slice(0, -'il'.length) + 'ico';
   return null;
 }
@@ -194,11 +210,12 @@ export function parseAcylPrefixName(name) {
       };
   return { graph: sub, nitrogen: map.get(carbonyl) };
 }
-/* "<acyl>oxi" (P-65.6.3.3): the acyl group on an oxygen. */
+/* "<acyl>oxi" (P-65.6.3.3): the acyl group on an oxygen; a substituted acyl group is enclosed,
+   "(hidroxiacetil)oxi" (P-16.5.1). */
 export function parseAcyloxyPrefixName(name) {
   const text = normalizeEnclosingMarks(name);
   if (!text.endsWith('oxi')) return null;
-  const acyl = parseAcylPrefixName(text.slice(0, -'oxi'.length));
+  const acyl = parseAcylPrefixName(unenclose(text.slice(0, -'oxi'.length)));
   if (!acyl) return null;
   const oxygen = acyl.graph.atoms.length;
   return {
@@ -213,10 +230,9 @@ export function parseAcyloxyPrefixName(name) {
 export function parseAcylaminoPrefixName(name) {
   const text = normalizeEnclosingMarks(name);
   if (!text.endsWith('amido') || text === 'amido') return null;
-  const retained = Object.entries(IUPAC_RETAINED_ACYLAMINO).find(([, prefix]) => prefix === text);
   let graph = null;
   try {
-    graph = parseIUPACName(retained ? retained[0] : text.slice(0, -1) + 'a');
+    graph = parseIUPACName(text.slice(0, -1) + 'a');
   } catch (_) {
     return null;
   }
@@ -243,18 +259,7 @@ export function recognizedPrefixName(text) {
     const simple = IUPAC_PREFIXES[t.replace(/[^a-z0-9′]/g, '')];
     if (simple) return simple;
   }
-  if (
-    parseAlkylPrefixName(t) ||
-    parseAlkoxyPrefixName(t) ||
-    parseAminoPrefixName(t) ||
-    parseRingPrefixName(t) ||
-    parseAcylaminoPrefixName(t) ||
-    parseAcyloxyPrefixName(t) ||
-    parseAcylPrefixName(t) ||
-    ['peroxi', 'sulfanil', 'azanililideno'].some(ending => parseAlkylSuffixedPrefixName(t, ending))
-  )
-    return t;
-  return null;
+  return readPrefixTree(t) ? t : null;
 }
 const IUPAC_ALKYL_PREFIXES = Object.create(null);
 export const IUPAC_SULFUR_ACYL_SUBSTITUENTS = Object.create(null);
@@ -288,10 +293,17 @@ function registerGeneratedPrefixes() {
     const length = +lengthText;
     // P-32.1: unsubstituted cycloalkyl prefixes are simple prefixes.
     if (length >= 3) registerPrefixSpelling('ciclo' + stem + 'il', 'ciclo' + stem + 'il');
-    // P-66.1.1.4.4: unsubstituted alkanamido prefixes are simple prefixes.
-    if (length >= 3) registerPrefixSpelling(stem + 'anamido', stem + 'anamido');
-    // P-65.1.7: unsubstituted acyl prefixes (alkanoyl, cycloalkanecarbonyl) are simple prefixes.
-    registerSimplePrefix(stem + 'anoil');
+    // P-66.1.1.4.4: unsubstituted alkanamido prefixes are simple prefixes; those of the retained
+    // amides are formed from them (acetamido, formamido).
+    const retainedAmide = retainedChainParent('amide', length, 1)?.name,
+      amido = retainedAmide ? retainedAmide.slice(0, -1) + 'o' : stem + 'anamido';
+    registerPrefixSpelling(amido, amido);
+    if (retainedAmide) registerPrefixSpelling(stem + 'anamido', amido);
+    // P-65.1.7: unsubstituted acyl prefixes (alkanoyl, cycloalkanecarbonyl) are simple prefixes;
+    // a retained acid gives its own (acetil, formil), the systematic spelling being read as it.
+    const retainedAcyl = retainedAcylName(length);
+    registerSimplePrefix(retainedAcyl ?? stem + 'anoil');
+    if (retainedAcyl) registerPrefixSpelling(stem + 'anoil', retainedAcyl);
     if (length >= 3) registerSimplePrefix('ciclo' + stem + 'anocarbonil');
     for (let attachment = 1; attachment <= length; attachment++) {
       const alkyl = alkylPrefix(length, attachment);
@@ -341,43 +353,43 @@ export function parseAlkylPrefixName(name) {
   if (typeof name !== 'string' || !name) return null;
   const canonical = normalizeEnclosingMarks(norm(name).replace(/\s+/g, ''));
   const direct = IUPAC_ALKYL_PREFIXES[canonical];
-  if (direct) return { length: direct.length, attachment: direct.attachment, prefixes: [] };
-  const roots = Object.entries(IUPAC_STEMS)
-    .map(([length, stem]) => ({ length: +length, stem }))
-    .sort((a, b) => b.stem.length - a.stem.length || b.length - a.length);
-  for (const { length, stem } of roots) {
-    let rawPrefixes = '',
-      attachment = 1,
-      matched = false;
-    const explicitSuffix = new RegExp(stem + 'an-(\\d+)-il$').exec(canonical);
-    if (explicitSuffix) {
-      rawPrefixes = canonical.slice(0, explicitSuffix.index);
-      attachment = +explicitSuffix[1];
-      matched = true;
-    } else if (canonical.endsWith(stem + 'il')) {
-      rawPrefixes = canonical.slice(0, -(stem.length + 2));
-      matched = true;
-    }
-    if (!matched || attachment < 1 || attachment > length) continue;
-    const prefixes = rawPrefixes ? parsePrefixNames(rawPrefixes, length === 1) : [];
+  if (direct)
+    return { length: direct.length, attachment: direct.attachment, prefixes: [], doubles: [], triples: [] };
+  for (const { prefixText, length, attachment, doubles, triples } of readChainSubstituents(canonical)) {
+    const prefixes = prefixText ? parsePrefixNames(prefixText, length === 1) : [];
     if (!prefixes || prefixes.some(prefix => prefix.loc > length)) continue;
     // P-29.2: the alkyl chain takes in every contiguous carbon from the free valence, so a
     // one-carbon group never carries an alkyl prefix ("ethylmethyl" is not a substituent name).
     if (length === 1 && prefixes.some(entry => entry.prefix.kind === 'alkyl')) continue;
-    return { length, attachment, prefixes };
+    return { length, attachment, prefixes, doubles, triples };
   }
   return null;
 }
-/* P-65.1.7: the acyl prefix of an acid, from the acid name: -oic acid → -oyl,
-   -carboxylic acid → -carbonyl. It is simple when the acid is unsubstituted. */
-export function acylPrefixFromAcidName(acidName) {
+/* P-65.1.7: the acyl group of a carboxylic acid, and the number of acid groups it has lost:
+   -oic acid → -oyl, -carboxylic acid → -carbonyl, a retained -ic acid → -yl (acetyl, oxalyl);
+   butanedioic acid → butanedioyl (2). Null for other acids (peroxy acids, sulfonic acids…). */
+export function acylGroupFromAcidName(acidName) {
   if (!acidName?.startsWith('ácido ')) return null;
   const body = acidName.slice('ácido '.length);
-  let name = null;
-  if (body.endsWith('carboxilico')) name = body.slice(0, -'carboxilico'.length) + 'carbonil';
-  else if (body.endsWith('oico') && !body.endsWith('peroxoico') && !/dioico$/.test(body))
-    name = body.slice(0, -'ico'.length) + 'il';
-  return name && acylPrefix(name, !IUPAC_SIMPLE_PREFIX_NAMES.has(name));
+  const multiplied = ending => {
+    for (const [count, multiplier] of Object.entries(IUPAC_MULTIPLIERS))
+      if (body.endsWith(multiplier + ending)) return +count;
+    return 1;
+  };
+  if (body.endsWith('carboxilico'))
+    return { name: body.slice(0, -'carboxilico'.length) + 'carbonil', count: multiplied('carboxilico') };
+  const retained = [1, 2].flatMap(length => [1, 2].map(count => retainedChainParent('acid', length, count)));
+  const retainedAcid = retained.find(entry => entry && body.endsWith(entry.name));
+  if (retainedAcid) return { name: body.slice(0, -'ico'.length) + 'il', count: retainedAcid.count };
+  if (body.endsWith('oico') && !body.endsWith('peroxoico'))
+    return { name: body.slice(0, -'ico'.length) + 'il', count: multiplied('oico') };
+  return null;
+}
+/* The substituent prefix of a monocarboxylic acid's acyl group (acetil, 3-cloropropanoil); it is
+   simple when the acid is unsubstituted. */
+export function acylPrefixFromAcidName(acidName) {
+  const acyl = acylGroupFromAcidName(acidName);
+  return acyl?.count === 1 ? acylPrefix(acyl.name, !IUPAC_SIMPLE_PREFIX_NAMES.has(acyl.name)) : null;
 }
 /* The acyl prefix of a sulfinic or sulfonic acid (alkanesulfonyl), from the acid's name. */
 export function sulfurAcylPrefixFromAcidName(acidName, oxoCount) {
@@ -393,23 +405,18 @@ export function sulfurAcylPrefixFromAcidName(acidName, oxoCount) {
    retained. It is simple when the amide is unsubstituted (no locant or enclosing mark). */
 export function acylaminoPrefixFromAmideName(amideName) {
   if (!amideName?.endsWith('amida')) return null;
-  const name = IUPAC_RETAINED_ACYLAMINO[amideName] || amideName.slice(0, -1) + 'o';
+  const name = amideName.slice(0, -1) + 'o';
   return acylaminoPrefix(name, !/^[a-z]+amido$/.test(name));
 }
 /* The acylamido prefix of an acyl prefix, through its amide (-oyl → -amide, -carbonyl → -carboxamide). */
-export function acylaminoPrefixFromAcyl(acyl) {
-  if (acyl?.kind !== 'acyl') return null;
-  const { name } = acyl;
-  return acylaminoPrefixFromAmideName(
-    name.endsWith('carbonil')
-      ? name.slice(0, -'carbonil'.length) + 'carboxamida'
-      : name.endsWith('oil')
-        ? name.slice(0, -'oil'.length) + 'amida'
-        : null
-  );
-}
 /* P-66.1.1.4.4: retained acylamino prefix. */
-export const IUPAC_RETAINED_ACYLAMINO = Object.freeze({ etanamida: 'acetamido' });
+/* Acyl groups of the retained acids (formil, acetil, oxalil; P-65.1.7.2.1). */
+const RETAINED_ACYL_NAMES = Object.freeze(
+  [1, 2]
+    .flatMap(length => [1, 2].map(count => retainedChainParent('acid', length, count)))
+    .filter(Boolean)
+    .map(acid => acid.name.replace(/ico$/, 'il'))
+);
 
 /* The atoms each simple prefix stands for, attached at the parent atom, in the format of
    IUPAC_SUFFIX_STRUCTURES ([element, attached to, bond order, charge]). */
@@ -499,17 +506,26 @@ function acylPrefixNamed(name) {
   return acylPrefix(name, !IUPAC_SIMPLE_PREFIX_NAMES.has(name));
 }
 function alkylTree(parsed) {
-  return alkylPrefix(parsed.length, parsed.attachment, parsed.prefixes);
+  return alkylPrefix(parsed.length, parsed.attachment, parsed.prefixes, parsed.doubles, parsed.triples);
 }
 /* Reads a substituent prefix, given by its internal spelling (see recognizedPrefixName), as a
    prefix tree (name-tree.js); null if it is not a prefix this grammar knows. */
 export function readPrefixTree(name) {
   const text = normalizeEnclosingMarks(name);
+  // P-93.5: stereodescriptors cited before a substituent prefix, "(1S)-1-cloroetil".
+  const described = readStereodescriptorList(text);
+  if (described) {
+    const prefix = readPrefixTree(described.rest);
+    return prefix && withStereodescriptors(prefix, described.stereo);
+  }
   if (IUPAC_SIMPLE_PREFIX_STRUCTURES[text]) return simplePrefix(text);
   const ring = parseRingPrefixName(text);
   if (ring) return ringPrefix(ring.size, ring.aromatic, ring.prefixes);
+  const assembly = parseRingAssemblyPrefixName(text);
+  if (assembly) return ringAssemblyPrefix(6, true, assembly.attachment, assembly.prefixes);
   if (parseAcylaminoPrefixName(text)) return acylaminoPrefix(text, !/^[a-z]+amido$/.test(text));
-  if (parseAcyloxyPrefixName(text)) return acyloxyPrefix(acylPrefixNamed(text.slice(0, -'oxi'.length)));
+  if (parseAcyloxyPrefixName(text))
+    return acyloxyPrefix(acylPrefixNamed(unenclose(text.slice(0, -'oxi'.length))));
   if (parseAcylPrefixName(text) || IUPAC_SULFUR_ACYL_SUBSTITUENTS[text]) return acylPrefixNamed(text);
   const amino = parseAminoPrefixName(text);
   if (amino) return aminoPrefix(amino.map(readPrefixTree));
@@ -529,4 +545,20 @@ export function requirePrefixTree(name) {
   const prefix = readPrefixTree(name);
   if (!prefix) throw new Error('O prefixo ' + name + ' ainda não é suportado.');
   return prefix;
+}
+/* P-28.2.1, P-29.3: "[1,1′-bifenil]-4-il" (brackets read as parentheses), also without the
+   junction locants as in general use ("bifenil-4-il", English biphenyl-4-yl). The free valence
+   and the prefixes stand on any position but the junction atoms 1 and 1′. */
+export function parseRingAssemblyPrefixName(name) {
+  const text = normalizeEnclosingMarks(name),
+    match = /^(.*?)(?:\(1,1′-bifenil\)|1,1′-bifenil|bifenil)-(\d+′?)-il$/.exec(text);
+  if (!match) return null;
+  const attachment = readLocant(match[2]),
+    prefixes = match[1] ? parsePrefixNames(match[1], false, true) : [],
+    valid = loc => loc >= 2 && Math.floor(loc) <= 6;
+  return valid(attachment) &&
+    prefixes &&
+    prefixes.every(entry => valid(entry.loc) && entry.loc !== attachment)
+    ? { attachment, prefixes }
+    : null;
 }

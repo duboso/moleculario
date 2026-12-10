@@ -26,6 +26,11 @@ import { IUPAC_MULTIPLIERS } from './lexicon.js';
      acid            the name takes the class word "ácido" (P-65.1.1, P-65.3, P-67.1)
      retainedBenzene retained name of benzene with this suffix at locant 1 (P-65.1.1.1,
                      P-66.6.1.1.1, P-66.1.1.1.1, P-66.5.1.1.1, P-66.3.1.1, P-63.1.1.1, P-62.2.1.1.1)
+     retainedChain   retained names of a chain with this suffix that are preferred IUPAC names:
+                     [{length, count, name, substitution}], substitution being "all" (acetic
+                     acid; prefixes on its one free carbon cite no locant: chloroacetic acid),
+                     "nitrogen" (formamide: N only) or "none" (formic acid: P-65.1.8; oxalic acid).
+                     P-65.1.1.1, P-66.1.1.1.2, P-66.5.1.2.1, P-66.6.1.2.1
      attachedForm    for a chainEnd suffix, the attached suffix of the same class
      readAsSuffix    false when the parser reads the suffix by a rule of its own (-oic acid) */
 export const IUPAC_MAX_MULTIPLIER_COUNT = Math.max(...Object.keys(IUPAC_MULTIPLIERS).map(Number));
@@ -46,6 +51,11 @@ export const IUPAC_SUFFIX_FORMS = Object.freeze({
       ['O', -1, 1]
     ],
     acid: true,
+    retainedChain: [
+      { length: 1, count: 1, name: 'formico', substitution: 'none' },
+      { length: 2, count: 1, name: 'acetico', substitution: 'all' },
+      { length: 2, count: 2, name: 'oxalico', substitution: 'none' }
+    ],
     attachedForm: 'carboxylicAcid',
     readAsSuffix: false
   },
@@ -126,6 +136,11 @@ export const IUPAC_SUFFIX_FORMS = Object.freeze({
       ['N', -1, 1]
     ],
     nSubstitutable: true,
+    retainedChain: [
+      { length: 1, count: 1, name: 'formamida', substitution: 'nitrogen' },
+      { length: 2, count: 1, name: 'acetamida', substitution: 'all' },
+      { length: 2, count: 2, name: 'oxamida', substitution: 'nitrogen' }
+    ],
     attachedForm: 'carboxamide'
   },
   carboxamide: {
@@ -195,6 +210,10 @@ export const IUPAC_SUFFIX_FORMS = Object.freeze({
     suffix: 'onitrila',
     multiplied: 'nitrila',
     structure: [['N', -1, 3]],
+    retainedChain: [
+      { length: 1, count: 1, name: 'formonitrila', substitution: 'none' },
+      { length: 2, count: 1, name: 'acetonitrila', substitution: 'all' }
+    ],
     attachedForm: 'carbonitrile'
   },
   carbonitrile: {
@@ -213,6 +232,10 @@ export const IUPAC_SUFFIX_FORMS = Object.freeze({
     suffix: 'al',
     maxCount: 2,
     structure: [['O', -1, 2]],
+    retainedChain: [
+      { length: 1, count: 1, name: 'formaldeido', substitution: 'none' },
+      { length: 2, count: 1, name: 'acetaldeido', substitution: 'all' }
+    ],
     attachedForm: 'carbaldehyde'
   },
   carbaldehyde: {
@@ -362,3 +385,17 @@ Object.freeze(IUPAC_UNSATURATION_SUFFIX_INFO);
 export const IUPAC_UNSATURATION_SUFFIXES = Object.keys(IUPAC_UNSATURATION_SUFFIX_INFO)
   .sort((a, b) => b.length - a.length)
   .join('|');
+/* The retained name of an unbranched acyclic, saturated parent of `length` carbons with `count`
+   suffixes of `kind` (formic acid, acetamide, acetonitrile…), or null. */
+export function retainedChainParent(kind, length, count) {
+  return (
+    IUPAC_SUFFIX_FORMS[kind]?.retainedChain?.find(
+      entry => entry.length === length && entry.count === count
+    ) ?? null
+  );
+}
+/* The acyl group of a retained acid: "-ic acid" becomes "-yl" (acetyl, formyl, oxalyl; P-65.1.7.2.1). */
+export function retainedAcylName(length) {
+  const acid = retainedChainParent('acid', length, 1);
+  return acid ? acid.name.replace(/ico$/, 'il') : null;
+}

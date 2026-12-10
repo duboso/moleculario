@@ -1,4 +1,10 @@
-import { IUPAC_COMPLEX_MULTIPLIERS, IUPAC_MULTIPLIERS, IUPAC_STEMS } from './lexicon.js';
+import {
+  IUPAC_COMPLEX_MULTIPLIERS,
+  IUPAC_MULTIPLIERS,
+  IUPAC_STEMS,
+  citeLocant,
+  parentBase
+} from './lexicon.js';
 import { comparePrefixLocants } from './numbering.js';
 /* Substituent prefixes as a tree (P-29, P-16).
 
@@ -13,9 +19,13 @@ import { comparePrefixLocants } from './numbering.js';
 
    Kinds
      simple       {name}                               chloro, hydroxy, oxo, amino, cyano…
-     alkyl        {length, attachment, prefixes}       methyl, propan-2-yl, 2-chloroethyl (P-29.2)
+     alkyl        {length, attachment, prefixes,       methyl, propan-2-yl, 2-chloroethyl (P-29.2),
+                   doubles, triples, stereo}           ethenyl, prop-2-en-1-yl (P-32.1),
+                                                       (1S)-1-chloroethyl (P-93.5)
      alkylidene   {length, attachment}                 ethylidene, propan-2-ylidene (P-29.2)
      ring         {size, aromatic, prefixes}           phenyl, cyclohexyl, 4-chlorophenyl (P-29.2, P-32.1)
+     ringAssembly {size, aromatic, attachment,         [1,1′-biphenyl]-4-yl,
+                   prefixes}                           4′-chloro[1,1′-biphenyl]-4-yl (P-28, P-29.3)
      chalcogenyl  {group, ending}                      ethoxy, (propan-2-yl)oxy, methylsulfanyl,
                                                        ethylperoxy, methylazanylylidene (P-63.2.2, P-68)
      amino        {substituents}                       dimethylamino, ethyl(methyl)amino (P-62.2.1.1.1)
@@ -37,10 +47,13 @@ const IUPAC_ENCLOSING_MARKS = Object.freeze([
   ['[', ']'],
   ['{', '}']
 ]);
+/* P-28.2.1: the brackets around a ring assembly name with its junction locants belong to that name,
+   not to the nesting of enclosing marks: ([1,1′-biphenyl]-4-yl)methanol. */
+const RING_ASSEMBLY_NAME = /\[1,1′-bifenil\]/g;
 function enclosureDepth(text) {
   let depth = 0,
     deepest = 0;
-  for (const ch of String(text)) {
+  for (const ch of String(text).replace(RING_ASSEMBLY_NAME, '')) {
     if ('([{'.includes(ch)) deepest = Math.max(deepest, ++depth);
     else if (')]}'.includes(ch)) depth--;
   }
@@ -96,7 +109,7 @@ export function multipliedPrefix(prefix, count) {
 export function citePrefix(prefix, locants, omitLocants = false) {
   const body = multipliedPrefix(prefix, locants.length);
   if (!body) return null;
-  return (omitLocants || !locants.length ? '' : locants.join(',') + '-') + body;
+  return (omitLocants || !locants.length ? '' : locants.map(citeLocant).join(',') + '-') + body;
 }
 /* P-16.5.1.3: without locants, prefixes after the first cited one are enclosed even when simple;
    a multiplying prefix stays outside (dichloro(fluoro)methyl, ethyldi(methyl)phosphane). */
@@ -109,14 +122,22 @@ export function citeUnlocatedLaterPrefix(prefix, count) {
 /* ---------------------------------------------------------------- alphanumerical order (P-14.5) */
 
 /* P-14.5.2: a prefix is alphabetized under its complete name, locants and enclosing marks aside. */
+/* P-93.5: descriptors are cited before the prefix they belong to, in parentheses with locants:
+   (1S)-1-chloroethyl, (1E)-prop-1-en-1-yl. */
+function citeStereodescriptors(stereo) {
+  return stereo.length ? '(' + stereo.map(({ loc, kind }) => citeLocant(loc) + kind).join(',') + ')-' : '';
+}
+/* Stereodescriptors do not take part in the alphanumerical order (P-14.5). */
+const STEREODESCRIPTOR_LIST = /\(\d+[RSEZrsez](?:,\d+[RSEZrsez])*\)-/g;
 export function prefixAlphaKey(name) {
   return String(name)
+    .replace(STEREODESCRIPTOR_LIST, '')
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
     .replace(/^\(?\d+(?:,\d+)*-/, '')
     .replace(/[()[\]{}]/g, '')
-    .replace(/[\d\s-]/g, '');
+    .replace(/[\d\s,′-]/g, '');
 }
 /* Compares two prefix spellings: letters first, then the locants inside them (P-14.5.4). */
 export function comparePrefixNames(a, b) {
@@ -157,12 +178,19 @@ export function citePrefixGroups(grouped, omitLocants = false) {
 /* ---------------------------------------------------------------- spelling of each kind */
 
 /* P-29.2: a free valence on a chain end gives methyl, ethyl, propyl…; elsewhere the "yl"
-   suffix follows the alkane name with its locant (propan-2-yl). */
-export function alkylPrefixName(length, attachment) {
+   suffix follows the alkane name with its locant (propan-2-yl). P-32.1: an unsaturated group is
+   named from the alkene or alkyne, its free valence always located (prop-2-en-1-yl), except
+   where every locant is implied, as in ethenyl and ethynyl (P-31.1.4.2.4). */
+export function alkylPrefixName(length, attachment, doubles = [], triples = []) {
   const stem = IUPAC_STEMS[length];
   if (!stem || !Number.isInteger(attachment) || attachment < 1 || attachment > length) return null;
-  return attachment === 1 ? stem + 'il' : stem + 'an-' + attachment + '-il';
+  if (!doubles.length && !triples.length)
+    return attachment === 1 ? stem + 'il' : stem + 'an-' + attachment + '-il';
+  if (length === 2) return parentBase(length, false, false, doubles, triples, true) + 'il';
+  const base = parentBase(length, false, false, doubles, triples);
+  return base && base + '-' + attachment + '-il';
 }
+const isSaturated = group => !group.doubles.length && !group.triples.length;
 /* P-29.2: alkylidene prefixes follow the same rule as alkyl ones (propylidene, propan-2-ylidene). */
 export function alkylidenePrefixName(length, attachment) {
   const alkyl = alkylPrefixName(length, attachment);
@@ -177,6 +205,7 @@ function isContractedAlkoxy(node) {
     node.ending === 'oxi' &&
     group.kind === 'alkyl' &&
     group.attachment === 1 &&
+    isSaturated(group) &&
     group.length <= IUPAC_CONTRACTED_ALKOXY_MAX_LENGTH
   );
 }
@@ -192,9 +221,9 @@ function ringPrefixBase(size, aromatic) {
 const SPELL = {
   simple: node => node.name,
   alkyl: node => {
-    const base = alkylPrefixName(node.length, node.attachment),
+    const base = alkylPrefixName(node.length, node.attachment, node.doubles, node.triples),
       own = base && citeOwnPrefixes(node.prefixes, node.length);
-    return base && own !== null ? own + base : null;
+    return base && own !== null ? citeStereodescriptors(node.stereo) + own + base : null;
   },
   alkylidene: node => alkylidenePrefixName(node.length, node.attachment),
   ring: node => {
@@ -202,10 +231,19 @@ const SPELL = {
       own = base && citeOwnPrefixes(node.prefixes, node.size);
     return base && own !== null ? own + base : null;
   },
+  // P-28.2.1, P-29.3: the assembly name in brackets, then the locant of the free valence; the
+  // locants of the second ring are primed. Only biphenyl is provided as a substituent.
+  ringAssembly: node => {
+    if (!node.aromatic || node.size !== 6) return null;
+    const own = citeOwnPrefixes(node.prefixes, node.size);
+    return own === null ? null : own + '[1,1′-bifenil]-' + citeLocant(node.attachment) + '-il';
+  },
   chalcogenyl: node => {
     if (!isContractedAlkoxy(node)) return citeInComposite(node.group) + node.ending;
     const own = citeOwnPrefixes(node.group.prefixes, node.group.length);
-    return own === null ? null : own + IUPAC_STEMS[node.group.length] + 'oxi';
+    return own === null
+      ? null
+      : citeStereodescriptors(node.group.stereo) + own + IUPAC_STEMS[node.group.length] + 'oxi';
   },
   amino: node => {
     const own = citePrefixGroups(
@@ -215,16 +253,18 @@ const SPELL = {
     return own === null ? null : own + 'amino';
   },
   acyl: node => node.name,
-  acyloxy: node => node.acyl.text + 'oxi',
+  acyloxy: node => citeInComposite(node.acyl) + 'oxi',
   acylamino: node => node.name
 };
 /* P-16.9.1: a simple prefix has no substituent prefix of its own; compound prefixes do. */
 const COMPOUND = {
   simple: () => false,
-  alkyl: node => node.prefixes.length > 0,
+  alkyl: node => node.prefixes.length > 0 || node.stereo.length > 0,
   alkylidene: () => false,
   ring: node => node.prefixes.length > 0,
-  chalcogenyl: node => !(isContractedAlkoxy(node) && node.group.prefixes.length === 0),
+  ringAssembly: () => true,
+  chalcogenyl: node =>
+    !(isContractedAlkoxy(node) && node.group.prefixes.length === 0 && node.group.stereo.length === 0),
   amino: () => true,
   acyl: node => node.substituted,
   acyloxy: () => true,
@@ -258,14 +298,39 @@ const located = prefixes => Object.freeze(prefixes.map(({ loc, prefix }) => Obje
 export function simplePrefix(name) {
   return intern({ kind: 'simple', name });
 }
-export function alkylPrefix(length, attachment, prefixes = []) {
-  return intern({ kind: 'alkyl', length, attachment, prefixes: located(prefixes) });
+export function alkylPrefix(length, attachment, prefixes = [], doubles = [], triples = [], stereo = []) {
+  return intern({
+    kind: 'alkyl',
+    length,
+    attachment,
+    prefixes: located(prefixes),
+    doubles: Object.freeze(doubles.slice().sort((a, b) => a - b)),
+    triples: Object.freeze(triples.slice().sort((a, b) => a - b)),
+    stereo: Object.freeze(
+      stereo
+        .map(({ loc, kind }) => Object.freeze({ loc, kind }))
+        .sort((a, b) => a.loc - b.loc || a.kind.localeCompare(b.kind))
+    )
+  });
+}
+/* The same prefix with stereodescriptors (P-93.5). They belong to an alkyl chain; one cited
+   before a contracted alkoxy prefix ((1S)-1-chloroethoxy) belongs to its alkyl group. */
+export function withStereodescriptors(prefix, stereo) {
+  if (!stereo.length) return prefix;
+  if (prefix?.kind === 'chalcogenyl' && isContractedAlkoxy(prefix))
+    return chalcogenylPrefix(withStereodescriptors(prefix.group, stereo), prefix.ending);
+  if (prefix?.kind !== 'alkyl' || prefix.stereo.length) return null;
+  const { length, attachment, prefixes, doubles, triples } = prefix;
+  return alkylPrefix(length, attachment, prefixes, doubles, triples, stereo);
 }
 export function alkylidenePrefix(length, attachment) {
   return intern({ kind: 'alkylidene', length, attachment });
 }
 export function ringPrefix(size, aromatic, prefixes = []) {
   return intern({ kind: 'ring', size, aromatic, prefixes: located(prefixes) });
+}
+export function ringAssemblyPrefix(size, aromatic, attachment, prefixes = []) {
+  return intern({ kind: 'ringAssembly', size, aromatic, attachment, prefixes: located(prefixes) });
 }
 /* ending: oxi, sulfanil, sulfinil, sulfonil, peroxi, azanililideno. */
 export function chalcogenylPrefix(group, ending) {

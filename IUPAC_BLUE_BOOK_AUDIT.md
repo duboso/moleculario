@@ -131,6 +131,47 @@ Avaliação anterior: a organização em camadas não bastava para cobrir o Blue
 - O leitor deixou de ter uma linha por sufixo ligado a anel: os nomes passam pelas regras gerais de sufixo com locante, e um sufixo de fim de cadeia num anel é recusado por regra.
 - Pendente: a hidrazida ainda tem um tratamento próprio (o carbono da carbonila fica fora do parente); ácidos e acilas como árvores de nome.
 
+## Expansão 4: vários anéis e conjuntos de anéis, P-44.2 e P-28 (10 de dezembro de 2026)
+
+- Escolha do parente entre anéis e cadeias, na ordem do Blue Book: mais grupos principais (P-44.1.1); um anel antes de uma cadeia (P-44.1.2.2); entre anéis, mais anéis, mais átomos (P-44.2.1), mais ligações múltiplas e mais duplas (P-44.4.1.1). Antes, o parente precisava conter todos os grupos principais e só podia haver um anel sem grupo principal. Exemplos: `ciclohexilbenzeno`, `ciclopentilbenzeno`, `ciclohexilcicloheptano`, `4-(4-hidroxiciclohexil)fenol`, `4-(2-hidroxietil)ciclohexan-1-ol`, `(2-ciclohexiletil)benzeno`. Grupos principais fora do parente viram prefixos.
+- Conjuntos de dois anéis idênticos ligados diretamente (P-28.2.1), como parente: `1,1′-bifenila`, `1,1′-bi(ciclohexano)`, `4,4′-dicloro-1,1′-bifenila`, `[1,1′-bifenil]-4-ol`, `ácido [1,1′-bifenil]-4-carboxílico`, `[1,1′-bifenil]-4,4′-diamina`. Os locantes de junção (1,1′) são sempre citados; o anel com mais grupos/menores locantes é o sem linha. Um conjunto conta seus anéis (P-44.2.1 d), então vence um anel isolado maior (`4-ciclohexil-1,1′-bifenila`).
+- Como substituinte (P-29.3): `([1,1′-bifenil]-4-il)metanol`, `(4′-cloro[1,1′-bifenil]-4-il)metanol`, `ácido 2-(2-fluoro[1,1′-bifenil]-4-il)propanoico` (flurbiprofeno). Os colchetes do nome do conjunto pertencem ao nome e não contam no aninhamento de parênteses (P-16.5).
+- Locantes com linha (P-14.3.5): guardados como números entre o locante e o seguinte (1 < 1′ < 2), para que conjuntos de locantes se comparem numericamente; um só formatador os escreve (`citeLocant`) e um só leitor os lê (`readLocant`).
+- O modelo de hidreto parental (`parent-hydride.js`) passou a informar, além das numerações, o locante de cada posição e as ligações do esqueleto; a orientação (P-31.1.4), a descrição do nome e as numerações do leitor (`hasPreferredNumbering`) usam esse modelo em vez de laços próprios para cadeia e anel.
+- Leitor: `1,1′-bifenila`, `[1,1′-bifenil]-4-ol`, `1,1′-bi(ciclohexano)`, `[1,1′-bifenil]-4-il`; em inglês `1,1'-biphenyl`, `biphenyl-4-yl`; e a forma de uso geral sem locantes (`bifenila`, `4-chlorobiphenyl`). Um conjunto é montado como a sequência de suas 2n posições e depois fechado nos dois anéis.
+- Pendente: conjuntos de três ou mais anéis (terfenila, P-28.3, com locantes compostos); `bi(cicloalcano)` com sufixo ou como substituinte (a elisão do "o" antes do sufixo não está decidida aqui); conjuntos de cicloalquenos e de heterociclos (`2,2′-bipiridina`); estereodescritores num conjunto; anéis idênticos ligados por cadeia, que pedem nome multiplicativo (P-15.3: `1,1′-metilenodibenzeno` para o difenilmetano); confirmar se cicloalquenos substituídos levam o locante da dupla (`4-metilciclohex-1-eno`, hoje `4-metilciclohexeno`); cetonas entre dois anéis (`difenilmetanona`, benzofenona), que já eram recusadas.
+
+## Expansão 3: nomes retidos de ácidos e derivados (10 de dezembro de 2026)
+
+- Ácidos retidos como PIN (P-65.1.1.1): `ácido fórmico`, `ácido acético`, `ácido oxálico`. Junto deles, as amidas (P-66.1.1.1.2: `formamida`, `acetamida`, `oxamida`), as nitrilas (P-66.5.1.2.1: `formonitrila`, `acetonitrila`) e os aldeídos (P-66.6.1.2.1: `formaldeído`, `acetaldeído`). Cada nome retido é uma entrada da tabela de sufixos (`retainedChain`: comprimento da cadeia, número de grupos, grau de substituição permitido), lida pelo gerador e pela gramática do leitor; não há código por nome.
+- Substituição: o ácido acético e seus derivados admitem qualquer prefixo, sem locantes no ácido (`ácido cloroacético`, `ácido fenilacético`, `(3-bromofenil)acetonitrila`), mas com locante na amida, cujo N também é substituível (`2-cloroacetamida`, P-14.3.4). O ácido fórmico, o formaldeído e a formonitrila não levam prefixos (P-65.1.8: `ácido clorofórmico` é recusado); a formamida e a oxamida só no N.
+- Prefixos de acila (P-65.1.7.2.1): `acetil`, `formil`, `oxalil`, e os derivados deles: `acetiloxi`, `[(hidroxiacetil)oxi]`, `acetamido`, `formamido`. O nome da acilamino passou a vir da própria amida, nomeada pelas regras gerais (por isso `2-(2-hidroxiacetamido)etila`, com o locante da amida), em vez de uma troca de texto no nome da acila.
+- Classe funcional: `acetato de etila`, `formato de metila` (pela regra geral -ico → -ato; no Brasil também se usa `formiato`), `anidrido acético`, `anidrido acético propanoico`.
+- Haletos de acila (P-65.5.1): passaram a ser nomeados por classe funcional a partir da acila do ácido: `cloreto de acetila`, `cloreto de benzoíla`, `cloreto de ciclohexanocarbonila`, `dicloreto de butanodioíla`, `dicloreto de oxalila`, `cloreto de (2S)-2-cloropropanoíla`. Antes o haleto era um sufixo, e o nome saía com os prefixos no lugar errado (`3-cloro-cloreto de propanoíla`). Um haleto ao lado de um grupo ácido mais importante continua como prefixo (`ácido 4-cloro-4-oxobutanoico`).
+- As grafias sistemáticas antigas continuam sendo lidas (`ácido etanoico`, `etanoato de etila`, `cloreto de etanoíla`, `etanodiamida`).
+- Retrato rápido: 236 nomes mudaram, todos para as formas retidas acima; nenhum nome se perdeu; `ácido oxálico` passou a ser lido.
+- Pendente: `ácido oxâmico` e os prefixos `oxalo`/`oxamoil`; o ácido fórmico com prefixos permitidos pelo P-65.1.8 (`ácido nitrofórmico`); perácidos e tioácidos retidos; a acetohidrazida e a formohidrazida, que ainda têm tratamento próprio; amidas N-substituídas de diácidos (`N,N′-dimetiloxamida`); nomes de classe funcional em inglês (`ethyl acetate`, `acetyl chloride`, `acetic anhydride`), que nunca foram lidos; os aminoácidos (`glicina`, P-103), hoje `ácido aminoacético`.
+
+## Expansão 2: estereodescritores nos prefixos, P-93.5 (10 de dezembro de 2026)
+
+- Um grupo alquila (e o alcóxi dele) passou a levar os próprios descritores, com os locantes da sua cadeia, citados antes do prefixo e incluídos nos parênteses dele: `[(1E)-prop-1-en-1-il]benzeno`, `[(1S)-1-cloroetil]benzeno`, `[(2S,3E)-pent-3-en-2-il]benzeno`, `[(1S)-1-cloroetoxi]ciclohexano`, `etanoato de (2S)-2-cloropropila`. Os descritores são calculados na molécula inteira (CIP, P-92), não no fragmento, e não contam na ordem alfanumérica (P-14.5).
+- O nome substitutivo deixou de recusar centros estereogênicos fora da cadeia principal: o prefixo os descreve, e a releitura confere que todos foram descritos.
+- Leitor: os descritores dentro do nome são protegidos antes da conversão para minúsculas (R/S continuam distintos de r/s, P-93.1.3). A estrutura recebe os descritores da cadeia principal e dos prefixos de uma só vez, porque as marcas E/Z de ligações vizinhas se condicionam.
+- `applyIUPACStereo` foi dividido: a resolução dos locantes da cadeia principal e a aplicação a átomos e ligações, que também serve aos prefixos.
+- `recognizedPrefixName` deixou de manter uma lista própria de reconhecedores e passou a usar `readPrefixTree`; o nome de éster passou a usar a visão da molécula (`createMoleculeView`) em vez de montar outra adjacência.
+- Pendente: descritores em prefixos de anel (`[(1R,2S)-2-metilciclohexil]`), em prefixos de N (`N-[(1S)-1-feniletil]` funciona só como alquila) e o critério CIP de numeração para substituintes (P-31.1.4.3.4), hoje usado só na cadeia principal.
+
+## Expansão 1: substituintes insaturados, P-32.1 (10 de dezembro de 2026)
+
+- O nó de alquila da árvore de prefixos passou a guardar as duplas e triplas da cadeia. A grafia vem do nome do hidreto com o sufixo de valência livre "il": `etenil`, `etinil` (locantes implícitos, P-31.1.4.2.4), `prop-2-en-1-il`, `prop-1-en-2-il`, `buta-1,3-dien-1-il`, `but-1-en-3-in-1-il`. O locante da valência livre é sempre citado quando há insaturação (`prop-2-en-1-il`, não `propenil` nem `alil`).
+- Alcóxi insaturado não é contraído: `eteniloxi`, `(prop-2-en-1-il)oxi` (P-63.2.2.2).
+- Gerador: a cadeia de um substituinte é escolhida e numerada como a cadeia principal: comprimento, número de ligações múltiplas, número de duplas (P-44.3); depois a valência livre com o menor locante (P-29.2) e as ligações múltiplas com os menores locantes (P-31.1.4.2.4).
+- Leitor: o sufixo "il" entrou na gramática de `substitutive-grammar.js` (`readFreeValenceEnding`). A leitura de uma sequência de prefixos deixou de depender de uma lista fixa de grafias: em cada posição é lida a palavra mais longa que a gramática de prefixos reconhece; a lista continua servindo às grafias já registradas.
+- `parentBase` (grafia do hidreto com insaturação) foi para `lexicon.js`, usado por prefixos e nomes.
+- Inglês: `ethenyl`, `ethynyl`, `prop-2-en-1-yl`.
+- 140 estruturas do retrato rápido ganharam nome (substituintes insaturados em aminas, ésteres, anéis e cadeias); nenhum nome existente mudou.
+- Pendente: descritores E/Z e R/S dentro de prefixos (P-93.5), como `[(1E)-prop-1-en-1-il]benzeno`; até lá, um substituinte com dupla estereogênica configurada é recusado. Substituintes alquilideno insaturados e prefixos de anéis insaturados (ciclohexenil) também ficam para depois.
+
 ## Fundação, parte D: leitor como gramática (10 de dezembro de 2026)
 
 - Nova gramática da parte final do nome substitutivo (`substitutive-grammar.js`): radical do hidreto, insaturação (P-31.1.4.2.4), vogal de ligação, sufixo com ou sem locantes e os casos em que o locante fica implícito (P-14.3.4). Ela substituiu cerca de 30 expressões regulares, uma por combinação de terminação, e os três ramos próprios do benzeno; os nomes retidos (ácido benzoico, fenol, anilina, acetohidrazida) são entradas de uma tabela.
@@ -150,9 +191,8 @@ Avaliação anterior: a organização em camadas não bastava para cobrir o Blue
 
 ### Pendências identificadas
 
-- Ácidos retidos como PIN (P-65.1.1.1): `ácido acético`, `ácido fórmico` etc.; hoje sai `ácido etanoico`. Junto com eles, os prefixos retidos `acetil` e `formil` (P-65.1.7.2.1), que hoje saem `etanoil` e `metanoil` (a leitura já aceita as formas retidas).
 - Ácido fosfônico como parente funcional (P-67): `ácido etilfosfônico`; hoje sai `ácido etanofosfônico`.
-- Bicíclicos com grupos funcionais (cânfora); ésteres de organila cíclica (`acetato de fenila`); diaminas N-substituídas; `difenilmetanol`; conjuntos de anéis (bifenila, P-28); vários anéis sem grupo principal (`ciclohexilbenzeno`, difenilmetano); nomes multiplicativos (P-15.3, `2,2′-oxidi(etan-1-ol)`); diésteres e ésteres de diácidos (P-65.6.3.2.2); grupo principal num componente que não é o parente, como prefixo `carboxi`; acilamino N-alquilado; `benzil` como prefixo (P-29.6, a confirmar).
+- Bicíclicos com grupos funcionais (cânfora); ésteres de organila cíclica (`acetato de fenila`); diaminas N-substituídas; `difenilmetanol`; nomes multiplicativos (P-15.3, `2,2′-oxidi(etan-1-ol)`); diésteres e ésteres de diácidos (P-65.6.3.2.2); grupo principal num componente que não é o parente, como prefixo `carboxi`; acilamino N-alquilado; `benzil` como prefixo (P-29.6, a confirmar).
 - Omissão do locante em `eteno` substituído; nome retido `adamantano`; grafia `ciclo-hexano` (Acordo Ortográfico).
 
 ## O que o código já faz

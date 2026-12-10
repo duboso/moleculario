@@ -28,13 +28,22 @@
    finalVowel defaults to "o", and positionsEquivalent (whether every position may take locant 1)
    is computed from the carbon skeleton unless the hydride states it.
 
+   A substituent group named from a chain (P-29.2, P-32.1) ends instead in the free-valence
+   suffix "il":
+
+     substituent-ending = "il"                                    propil: valence at the chain end
+                        | unsaturation "-" locant "-il"           propan-2-il, prop-2-en-1-il
+                        | unsaturation "il"                       etenil, etinil: every locant
+                                                                  implied (P-31.1.4.2.4)
+
    The result is the parent part of a name description (see describeSubstitutiveName):
    {kind, doubles, triples, locants}. */
-import { IUPAC_MULTIPLIERS, IUPAC_ROOTS } from './lexicon.js';
+import { IUPAC_MULTIPLIERS, IUPAC_ROOTS, readLocant } from './lexicon.js';
 import { parentIsVertexTransitive } from './numbering.js';
 import {
   IUPAC_RETAINED_BENZENE_PARENTS,
   IUPAC_SUFFIX_BY_KIND,
+  IUPAC_SUFFIX_FORMS,
   IUPAC_SUFFIX_STRUCTURES,
   suffixForm,
   suffixNeedsLinkingVowel
@@ -51,8 +60,23 @@ export const IUPAC_HYDRIDE_STEMS = Object.freeze(
     ['benzen', BENZENE]
   ].sort((a, b) => b[0].length - a[0].length)
 );
-/* Retained parents named with their principal group (P-34, P-65.1.1.1…): [spelling, hydride, parent]. */
+/* Retained parents named with their principal group (P-34, P-65.1.1.1…):
+   [spelling, hydride, parent, retained]; `retained` is the retainedChain entry of a chain parent,
+   telling the substitution it admits (suffixes.js). */
 const RETAINED_PARENTS = Object.freeze([
+  ...Object.entries(IUPAC_SUFFIX_FORMS).flatMap(([kind, form]) =>
+    (form.retainedChain || []).map(retained => [
+      retained.name,
+      { length: retained.length, cyclic: false, aromatic: false },
+      {
+        kind,
+        doubles: [],
+        triples: [],
+        locants: retained.count === 2 ? [1, retained.length] : [1]
+      },
+      retained
+    ])
+  ),
   ...Object.entries(IUPAC_RETAINED_BENZENE_PARENTS).map(([kind, spelling]) => [
     spelling,
     BENZENE,
@@ -165,10 +189,10 @@ export function readHydrideEnding(text, hydride) {
 /* Every way to read `text` as prefixes + parent hydride + ending: [{prefixText, hydride, parent}],
    in order of trial (longer stems first, then from left to right). */
 export function readSubstitutiveParents(text) {
-  const readings = [];
-  for (const [spelling, hydride, parent] of RETAINED_PARENTS)
+  const readings = readRingAssemblyParents(text);
+  for (const [spelling, hydride, parent, retained] of RETAINED_PARENTS)
     if (text.endsWith(spelling))
-      readings.push({ prefixText: text.slice(0, -spelling.length), hydride, parent });
+      readings.push({ prefixText: text.slice(0, -spelling.length), hydride, parent, retained });
   for (const [stem, hydride] of IUPAC_HYDRIDE_STEMS)
     for (let at = text.indexOf(stem); at >= 0; at = text.indexOf(stem, at + 1)) {
       // An acyclic stem preceded by "ciclo" belongs to the cyclic reading.
@@ -176,5 +200,95 @@ export function readSubstitutiveParents(text) {
       const parent = readHydrideEnding(text.slice(at + stem.length), hydride);
       if (parent) readings.push({ prefixText: text.slice(0, at), hydride, parent });
     }
+  return readings;
+}
+/* Reads the ending of a substituent prefix after the stem of an acyclic `hydride`:
+   {attachment, doubles, triples}, or null. */
+export function readFreeValenceEnding(text, hydride) {
+  if (hydride.cyclic) return null;
+  if (text === 'il') return { attachment: 1, doubles: [], triples: [] };
+  const unsaturation = readUnsaturation(text, hydride);
+  if (!unsaturation) return null;
+  const { doubles, triples, rest } = unsaturation;
+  if (unsaturation.implied)
+    return rest === 'il' && parentIsVertexTransitive(hydride.length, false, doubles, triples, [])
+      ? { attachment: 1, doubles, triples }
+      : null;
+  const located = /^-(\d+)-il$/.exec(rest);
+  if (!located) return null;
+  const attachment = +located[1];
+  return attachment >= 1 && attachment <= hydride.length ? { attachment, doubles, triples } : null;
+}
+/* Every way to read `text` as prefixes + acyclic stem + free-valence ending:
+   [{prefixText, length, attachment, doubles, triples}], longer stems first. */
+export function readChainSubstituents(text) {
+  const readings = [];
+  for (const [stem, hydride] of IUPAC_HYDRIDE_STEMS) {
+    if (hydride.cyclic) continue;
+    for (let at = text.indexOf(stem); at >= 0; at = text.indexOf(stem, at + 1)) {
+      if (text.slice(Math.max(0, at - 5), at) === 'ciclo') continue;
+      const ending = readFreeValenceEnding(text.slice(at + stem.length), hydride);
+      if (ending) readings.push({ prefixText: text.slice(0, at), length: hydride.length, ...ending });
+    }
+  }
+  return readings;
+}
+/* P-28.2.1: a ring assembly of two identical monocycles, "1,1′-bifenila" or
+   "1,1′-bi(cicloalcano)"; with a suffix the assembly name is enclosed, "(1,1′-bifenil)-4-ol"
+   (brackets are read as parentheses). The English "biphenyl" reaches here as "bifenil". The
+   second ring has primed locants (lexicon.js, readLocant). */
+const ASSEMBLY_JUNCTION = '1,1′-';
+const PRIMED_LOCANTS = '\\d+′?(?:,\\d+′?)*';
+const ASSEMBLY_SUFFIX = new RegExp(`^-(${PRIMED_LOCANTS})-${SUFFIX}$`);
+function readAssemblyRing(text) {
+  if (text === 'bifenil' || text === 'bifenila') return BENZENE;
+  const enclosed = /^bi\((ciclo[a-z]+)\)$/.exec(text);
+  if (!enclosed) return null;
+  for (const [stem, hydride] of IUPAC_HYDRIDE_STEMS) {
+    if (!hydride.cyclic || hydride.aromatic || !enclosed[1].startsWith(stem)) continue;
+    const ending = readHydrideEnding(enclosed[1].slice(stem.length), hydride);
+    if (ending && !ending.kind && !ending.doubles.length && !ending.triples.length) return hydride;
+  }
+  return null;
+}
+function readRingAssemblyParents(text) {
+  const readings = [],
+    assemblyOf = ring => ({ ...ring, assembly: 2 });
+  // "Biphenyl" without the junction locants, as in general use: the junction can only be 1,1′.
+  const unlocated = /(bifenila?)$/.exec(text);
+  if (unlocated && !text.endsWith(ASSEMBLY_JUNCTION + unlocated[1]))
+    readings.push({
+      prefixText: text.slice(0, -unlocated[1].length),
+      hydride: assemblyOf(BENZENE),
+      parent: { kind: null, doubles: [], triples: [], locants: [] }
+    });
+  for (let at = text.indexOf(ASSEMBLY_JUNCTION); at >= 0; at = text.indexOf(ASSEMBLY_JUNCTION, at + 1)) {
+    const prefixText = text.slice(0, at),
+      rest = text.slice(at + ASSEMBLY_JUNCTION.length);
+    const ring = readAssemblyRing(rest);
+    if (ring) {
+      readings.push({
+        prefixText,
+        hydride: assemblyOf(ring),
+        parent: { kind: null, doubles: [], triples: [], locants: [] }
+      });
+      continue;
+    }
+    // "(1,1′-bifenil)-4-ol": the enclosing parenthesis opens just before the junction locants.
+    if (!prefixText.endsWith('(')) continue;
+    const close = rest.indexOf(')'),
+      enclosedRing = close > 0 && readAssemblyRing(rest.slice(0, close)),
+      suffixPart = enclosedRing && ASSEMBLY_SUFFIX.exec(rest.slice(close + 1));
+    if (!suffixPart || !enclosedRing.aromatic) continue;
+    const { kind, count } = SUFFIX_SPELLINGS.get(suffixPart[2]),
+      locants = suffixPart[1].split(',').map(readLocant);
+    if (locants.length !== count || suffixForm(kind).form === 'chainEnd') continue;
+    if (IUPAC_SUFFIX_STRUCTURES[kind][0][2] !== 1) continue;
+    readings.push({
+      prefixText: prefixText.slice(0, -1),
+      hydride: assemblyOf(enclosedRing),
+      parent: { kind, doubles: [], triples: [], locants }
+    });
+  }
   return readings;
 }

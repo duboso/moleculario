@@ -494,10 +494,14 @@ function namedDoublePriorities(g, bond, includeStereo = true) {
   }
   return ranked;
 }
-export function applyIUPACStereo(g, descriptors, n, cyclic) {
-  if (!descriptors.length) return g;
-  const used = new Set();
-  const resolved = descriptors.map(d => {
+/* Applies the stereodescriptors of a name to the structure it built: `descriptors` are those of the
+   parent, by locant ({loc, kind}; a lone one may omit its locant), `located` those already tied to
+   atoms, such as the descriptors inside substituent prefixes (P-93.5): {kind, center} for R/S,
+   {kind, bond: [a, b]} for E/Z. The configuration is set by every descriptor together, since
+   E/Z marks on shared single bonds constrain each other. */
+export function applyIUPACStereo(g, descriptors, n, cyclic, located = []) {
+  if (!descriptors.length && !located.length) return g;
+  const fromParent = descriptors.map(d => {
     if (Number.isInteger(d.loc)) return d;
     const candidates = [];
     if (['R', 'S', 'r', 's'].includes(d.kind)) {
@@ -519,60 +523,73 @@ export function applyIUPACStereo(g, descriptors, n, cyclic) {
       );
     return { ...d, loc: candidates[0] };
   });
-  const directionConstraints = [];
-  for (const d of resolved) {
+  const items = fromParent.map(d => {
     if (d.loc < 1 || d.loc > n) throw new Error('Locante estereoquímico fora da cadeia: ' + d.loc + '.');
-    const isTetra = ['R', 'S', 'r', 's'].includes(d.kind),
-      key = (isTetra ? 'tetra' : 'double') + ':' + d.loc;
+    const where = 'no locante ' + d.loc;
+    if (['R', 'S', 'r', 's'].includes(d.kind)) return { kind: d.kind, center: d.loc - 1, where };
+    return { kind: d.kind, bond: [d.loc - 1, d.loc === n && cyclic ? 0 : d.loc], where };
+  });
+  for (const item of located) items.push({ ...item, where: 'num substituinte' });
+  return applyStereodescriptors(g, items);
+}
+function applyStereodescriptors(g, items) {
+  const used = new Set(),
+    directionConstraints = [];
+  for (const item of items) {
+    const isTetra = ['R', 'S', 'r', 's'].includes(item.kind),
+      key = isTetra
+        ? 'tetra:' + item.center
+        : 'double:' + Math.min(...item.bond) + ',' + Math.max(...item.bond);
     if (used.has(key))
-      throw new Error('Descritores estereoquímicos conflitantes ou repetidos no locante ' + d.loc + '.');
+      throw new Error('Descritores estereoquímicos conflitantes ou repetidos ' + item.where + '.');
     used.add(key);
     if (isTetra) {
-      const center = d.loc - 1,
+      const center = item.center,
         ranked = namedTetraPriorities(g, center);
       if (!ranked)
         throw new Error(
-          'O locante ' + d.loc + ' não identifica um centro tetraédrico com quatro ligantes diferentes.'
+          'O descritor ' +
+            item.where +
+            ' não identifica um centro tetraédrico com quatro ligantes diferentes.'
         );
       const refs = ranked.map(x => x.ref);
       if (refs.filter(x => x === null).length > 1)
-        throw new Error('O locante ' + d.loc + ' não identifica um centro estereogênico.');
+        throw new Error('O descritor ' + item.where + ' não identifica um centro estereogênico.');
       // Com ligantes em ordem CIP, paridade positiva representa S/s e negativa R/r.
-      g.atoms[center].stereo = { parity: d.kind.toUpperCase() === 'R' ? -1 : 1, refs };
+      g.atoms[center].stereo = { parity: item.kind.toUpperCase() === 'R' ? -1 : 1, refs };
       clearCipPriorityCaches(g);
-      if (cipTetraDescriptor(cipGraphContext(g), center) !== d.kind)
+      if (cipTetraDescriptor(cipGraphContext(g), center) !== item.kind)
         throw new Error(
-          'O descritor ' + d.kind + ' não corresponde à estereoquímica configurada no locante ' + d.loc + '.'
+          'O descritor ' + item.kind + ' não corresponde à estereoquímica configurada ' + item.where + '.'
         );
       continue;
     }
-    const start = d.loc - 1,
-      end = d.loc === n && cyclic ? 0 : d.loc;
+    const [start, end] = item.bond;
     const db = g.bonds.find(
       b => b.o === 2 && ((b.a === start && b.b === end) || (b.a === end && b.b === start))
     );
     if (!db || start === end)
-      throw new Error('O locante ' + d.loc + ' não corresponde a uma ligação dupla da cadeia.');
+      throw new Error('O descritor ' + item.where + ' não corresponde a uma ligação dupla.');
     const high = namedDoublePriorities(g, db);
     if (!high)
-      throw new Error('A ligação dupla no locante ' + d.loc + ' não permite distinguir E/Z pelos ligantes.');
+      throw new Error('A ligação dupla ' + item.where + ' não permite distinguir E/Z pelos ligantes.');
     const left = Math.min(start, end),
       right = Math.max(start, end);
-    const leftItem = high.find(item => item.center === left),
-      rightItem = high.find(item => item.center === right);
+    const leftItem = high.find(entry => entry.center === left),
+      rightItem = high.find(entry => entry.center === right);
     if (!leftItem || !rightItem)
       throw new Error(
-        'Não foi possível associar os ligantes prioritários à ligação dupla no locante ' + d.loc + '.'
+        'Não foi possível associar os ligantes prioritários à ligação dupla ' + item.where + '.'
       );
-    const directionFactor = item => {
-      const fromCenter = item.bond.a === item.center;
-      const followsPath = item.center === left ? !fromCenter : fromCenter;
+    const directionFactor = entry => {
+      const fromCenter = entry.bond.a === entry.center;
+      const followsPath = entry.center === left ? !fromCenter : fromCenter;
       return followsPath ? 1 : -1;
     };
     directionConstraints.push({
       a: leftItem.bond,
       b: rightItem.bond,
-      relation: (d.kind === 'E' ? 1 : -1) * directionFactor(leftItem) * directionFactor(rightItem)
+      relation: (item.kind === 'E' ? 1 : -1) * directionFactor(leftItem) * directionFactor(rightItem)
     });
   }
   const directionGraph = new Map();

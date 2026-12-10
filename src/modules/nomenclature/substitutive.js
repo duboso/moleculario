@@ -7,7 +7,13 @@ import {
 import { IUPAC_MAX_NAMED_ATOMS, IUPAC_MAX_STEM_LENGTH } from './lexicon.js';
 import { isPrefix } from './name-tree.js';
 import { chooseParentNumbering, createOrientationScorer } from './numbering.js';
-import { selectParentChain, selectParentSkeleton } from './parent-hydride.js';
+import {
+  hydrideBonds,
+  hydrideLocant,
+  parentHydride,
+  selectParentChain,
+  selectParentSkeleton
+} from './parent-hydride.js';
 import {
   collectConnectedAtoms,
   collectSubstituentAtoms,
@@ -59,7 +65,7 @@ export function describeSubstitutiveStructure(view, { groups, principal }) {
 }
 /* The description of a substitutive name, independent of its spelling:
      parent   {length, cyclic, aromatic, doubles, triples}  (locants of multiple bonds)
-     suffix   {kind, locants, nSubstituents, nPrimeSubstituents, acidHalideName}
+     suffix   {kind, locants, nSubstituents, nPrimeSubstituents}
      prefixes [{loc, prefix}], prefix trees (name-tree.js)
      stereo   [{loc, kind}]  CIP descriptors on the parent
    Every atom and bond must be represented by the parent, the suffix or a prefix (coverage
@@ -78,7 +84,10 @@ function describeSubstitutiveName(view, groups, principal, parent, labeler) {
     hydrazides,
     hydroxyCarbons
   } = groups;
-  const { kind, centers, acidHalides, principalAmine, principalImine, attachedGroups } = principal;
+  const { kind, centers, principalAmine, principalImine, attachedGroups } = principal;
+  // Acyl halides are named by functional class nomenclature, from their acyl group (P-65.5.1;
+  // nameAcylHalide), not as a suffix.
+  if (kind === 'acidHalide') return null;
   // The class of the principal group (P-41), whatever suffix expresses it.
   const suffixClass = suffixForm(kind)?.class ?? kind;
   const {
@@ -88,12 +97,13 @@ function describeSubstitutiveName(view, groups, principal, parent, labeler) {
     sideRingCore,
     skeleton: { cadj }
   } = parent;
-  const coverage = createIUPACCoverageLedger(atoms, edges, adj);
-  const pos = new Map(parentPath.map((i, k) => [i, k + 1]));
+  const coverage = createIUPACCoverageLedger(atoms, edges, adj),
+    hydride = parentHydride(parent),
+    bondPairs = hydrideBonds(hydride),
+    locant = k => hydrideLocant(hydride, k);
+  const pos = new Map(parentPath.map((i, k) => [i, locant(k)]));
   for (const atomIndex of parentPath) if (!coverage.markAtom(atomIndex)) return null;
-  for (let k = 0; k < parentPath.length - 1; k++)
-    if (!coverage.markBond(parentPath[k], parentPath[k + 1])) return null;
-  if (isCycle && !coverage.markBond(parentPath[parentPath.length - 1], parentPath[0])) return null;
+  for (const [k, j] of bondPairs) if (!coverage.markBond(parentPath[k], parentPath[j])) return null;
   const tetraDescriptors = [];
   for (let i = 0; i < atoms.length; i++)
     if (atoms[i].stereo) {
@@ -107,22 +117,16 @@ function describeSubstitutiveName(view, groups, principal, parent, labeler) {
         if (hasEquivalentTetrahedralLigands(cipGraph, i)) continue;
         return null;
       }
-      if (!pos.has(i)) return null;
-      tetraDescriptors.push({ loc: pos.get(i), kind: descriptor });
+      // A center outside the parent is described in its substituent prefix (P-93.5); the
+      // read-back check confirms that every center was described.
+      if (pos.has(i)) tetraDescriptors.push({ loc: pos.get(i), kind: descriptor });
     }
   const doubleLoc = [],
     tripleLoc = [];
-  for (let k = 0; k < parentPath.length - 1; k++) {
-    const e = cadj.get(parentPath[k]).find(x => x.i === parentPath[k + 1]);
-    if (e && e.o >= 2.75) tripleLoc.push(k + 1);
-    else if (e && e.o >= 1.75) doubleLoc.push(k + 1);
-  }
-  if (isCycle) {
-    const e = cadj.get(parentPath[parentPath.length - 1]).find(x => x.i === parentPath[0]);
-    if (e) {
-      if (e.o >= 2.75) tripleLoc.push(parentPath.length);
-      else if (e.o >= 1.75) doubleLoc.push(parentPath.length);
-    }
+  for (const [k, j] of bondPairs) {
+    const e = cadj.get(parentPath[k]).find(x => x.i === parentPath[j]);
+    if (e && e.o >= 2.75) tripleLoc.push(locant(k));
+    else if (e && e.o >= 1.75) doubleLoc.push(locant(k));
   }
   if (
     carbonyls.some(
@@ -314,7 +318,7 @@ function describeSubstitutiveName(view, groups, principal, parent, labeler) {
       if (atoms[e.i].el !== 'H' && !parentPath.includes(e.i) && !consumed.has(e.i)) {
         const label = labelAndAccount(c, e);
         if (!label) return null;
-        substituents.push({ loc: k + 1, prefix: label });
+        substituents.push({ loc: locant(k), prefix: label });
       }
   }
   if (
@@ -323,25 +327,29 @@ function describeSubstitutiveName(view, groups, principal, parent, labeler) {
   )
     return null;
   const stereo = tetraDescriptors.map(d => ({ loc: d.loc, kind: d.kind }));
-  const ringClosure = isCycle ? [[parentPath.length - 1, 0]] : [];
-  for (const [k, next] of [...parentPath.slice(0, -1).map((_, k) => [k, k + 1]), ...ringClosure]) {
+  for (const [k, next] of bondPairs) {
     const a = parentPath[k],
       b = parentPath[next],
       bond = cipGraph.bonds.find(e => e.o === 2 && ((e.a === a && e.b === b) || (e.a === b && e.b === a)));
     if (!bond) continue;
     const descriptor = cipDoubleDescriptor(cipGraphContext(cipGraph), bond);
-    if (descriptor) stereo.push({ loc: k + 1, kind: descriptor });
+    if (descriptor) stereo.push({ loc: locant(k), kind: descriptor });
   }
   stereo.sort((a, b) => a.loc - b.loc || a.kind.localeCompare(b.kind));
-  const acidHalideName =
-    kind === 'acidHalide'
-      ? { F: 'fluoreto', Cl: 'cloreto', Br: 'brometo', I: 'iodeto' }[
-          atoms[acidHalides.find(group => centers.includes(group.c))?.halides[0]]?.el
-        ] || ''
-      : '';
+  // A ring assembly is provided without stereodescriptors, and with a suffix only on biphenyl
+  // (the elision of a cycloalkane name before a suffix, bi(cyclohexan)-ol, is not settled here).
+  const assembly = hydride.type === 'assembly';
+  if (assembly && (stereo.length || (kind && !aromatic))) return null;
   return {
-    parent: { length: parentPath.length, cyclic: isCycle, aromatic, doubles: doubleLoc, triples: tripleLoc },
-    suffix: { kind, locants: suffixLocs, nSubstituents, nPrimeSubstituents, acidHalideName },
+    parent: {
+      length: assembly ? hydride.ringSize : parentPath.length,
+      cyclic: isCycle,
+      aromatic,
+      doubles: doubleLoc,
+      triples: tripleLoc,
+      assembly
+    },
+    suffix: { kind, locants: suffixLocs, nSubstituents, nPrimeSubstituents },
     prefixes: substituents,
     stereo
   };

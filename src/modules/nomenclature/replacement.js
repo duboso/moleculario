@@ -1,9 +1,8 @@
 import { implicitH } from '../chemistry.js';
-import { IUPAC_MAX_STEM_LENGTH, IUPAC_MULTIPLIERS, IUPAC_STEMS } from './lexicon.js';
+import { IUPAC_MAX_STEM_LENGTH, IUPAC_MULTIPLIERS, IUPAC_STEMS, parentBase } from './lexicon.js';
 import { citePrefixGroups } from './name-tree.js';
 import { compareLocantLists, compareNumberingKeys } from './numbering.js';
 import { collectConnectedAtoms } from './perception.js';
-import { parentBase } from './render.js';
 import { HANTZSCH_ELEMENTS, HANTZSCH_PREFIXES } from './ring-systems.js';
 import { describeAlkyl } from './substituents.js';
 import { createIUPACCoverageLedger, iupacCoverageEdgesFromAdj } from './verification.js';

@@ -1,0 +1,245 @@
+// Rotores: ligações simples que separam a molécula e em torno das quais um dos lados
+// gira como corpo rígido. Tipos, definidos pelas ligações e pelos vizinhos (sem
+// tabelas de moléculas): sp³–sp³ (conformação alternada, de preferência anti), entre
+// dois anéis planos (conjugação contra impedimento estérico) e pontas de cumulenos.
+import { PI } from '../constants.js';
+import { cross3, dot3, sub3 } from '../math3d.js';
+import { vanDerWaalsRadius } from './constraints.js';
+import { ROTORS } from './parameters.js';
+import { branchBeyond } from './topology.js';
+
+export function createRotors(structure, key, bridges) {
+  const rotors = [];
+  // Gira o lado menor. `leftInner` e `rightInner` são os vizinhos de cada ponta ao
+  // longo do eixo (a outra ponta, ou o átomo seguinte num cumuleno).
+  function addRotor(left, right, leftInner, rightInner, leftRefs, rightRefs, kind, target = null) {
+    if (!leftRefs.length || !rightRefs.length) return false;
+    if (!bridges.has(key(left, leftInner)) || !bridges.has(key(right, rightInner))) return false;
+    const sideRight = branchBeyond(structure, rightInner, right);
+    const sideLeft = branchBeyond(structure, leftInner, left);
+    const sign = sideRight.length <= sideLeft.length ? 1 : -1;
+    const moving = (sign === 1 ? sideRight : sideLeft).filter(i => i !== left && i !== right);
+    if (!moving.length) return false;
+    const rotor = { left, right, leftRefs, rightRefs, kind, target, moving, sign, contacts: [] };
+    if (kind === 'aryl') rotor.ringSides = [sideLeft, sideRight];
+    rotors.push(rotor);
+    return true;
+  }
+  return { rotors, addRotor };
+}
+
+// Ligações C–C simples flexíveis: sp³–sp³ (tetraédricas) e entre dois anéis planos
+// (arila). Devolve as ligações entre anéis tratadas como rotor, que não recebem o
+// vínculo de conjugação.
+export function addFlexibleBonds({ bonds, el, hyb, nb }, key, bridges, planarBonds, addRotor) {
+  const planarRingNeighbors = nb.map((list, i) =>
+    list.filter(e => planarBonds.has(key(i, e.n))).map(e => e.n)
+  );
+  const flexiblePiBonds = new Set();
+  for (const { a, b, o } of bonds) {
+    if (o !== 1 || el[a] !== 'C' || el[b] !== 'C' || !bridges.has(key(a, b))) continue;
+    if (
+      hyb[a] === 3 &&
+      hyb[b] === 3 &&
+      [a, b].every(i => nb[i].length === 4 && nb[i].every(e => e.o === 1))
+    ) {
+      const left = nb[a].filter(e => e.n !== b).map(e => e.n),
+        right = nb[b].filter(e => e.n !== a).map(e => e.n);
+      addRotor(a, b, b, a, left, right, 'tetrahedral');
+    } else if (planarRingNeighbors[a].length === 2 && planarRingNeighbors[b].length === 2) {
+      if (addRotor(a, b, b, a, planarRingNeighbors[a], planarRingNeighbors[b], 'aryl'))
+        flexiblePiBonds.add(key(a, b));
+    }
+  }
+  return flexiblePiBonds;
+}
+
+// Pares de contato de cada rotor: átomos a até três ligações de cada pivô, de lados
+// diferentes, separados por 3 a 5 ligações; a folga é atenuada para vizinhos próximos
+// na topologia, onde a geometria das ligações já determina parte da separação.
+export function addRotorContacts({ N, el }, rotors, distances) {
+  for (const rotor of rotors) {
+    if (rotor.kind === 'cumulene') continue;
+    const movingSet = new Set(rotor.moving),
+      nearMoving = [],
+      nearFixed = [];
+    const fixedPivot = rotor.sign === 1 ? rotor.left : rotor.right,
+      movingPivot = rotor.sign === 1 ? rotor.right : rotor.left;
+    for (let i = 0; i < N; i++) {
+      const moving = movingSet.has(i),
+        pivot = moving ? movingPivot : fixedPivot,
+        d = distances[pivot * N + i];
+      if (d >= 1 && d <= 3 && i !== rotor.left && i !== rotor.right)
+        (moving ? nearMoving : nearFixed).push(i);
+    }
+    for (const i of nearMoving)
+      for (const j of nearFixed) {
+        const d = distances[i * N + j];
+        if (d < 3 || d > 5) continue;
+        rotor.contacts.push({
+          i,
+          j,
+          clearance: ROTORS.contactScale[d] * (vanDerWaalsRadius(el[i]) + vanDerWaalsRadius(el[j]))
+        });
+      }
+    if (rotor.kind === 'tetrahedral') {
+      const l = rotor.leftRefs.filter(i => el[i] !== 'H'),
+        r = rotor.rightRefs.filter(i => el[i] !== 'H');
+      if (l.length === 1 && r.length === 1) rotor.anti = [l[0], r[0]];
+    }
+  }
+}
+
+const position = (P, i) => [P[3 * i], P[3 * i + 1], P[3 * i + 2]];
+
+function rotateBranch(P, atoms, origin, axis, delta) {
+  if (Math.abs(delta) < 1e-6) return;
+  const c = Math.cos(delta),
+    s = Math.sin(delta);
+  for (const i of atoms) {
+    const v = sub3(position(P, i), origin),
+      turn = cross3(axis, v),
+      along = dot3(v, axis) * (1 - c);
+    for (let k = 0; k < 3; k++) P[3 * i + k] = origin[k] + c * v[k] + s * turn[k] + along * axis[k];
+  }
+}
+
+// A ligação externa ocupa a bissetriz do ângulo trigonal do carbono do anel. Girar o
+// ramo inteiro conserva a forma do anel.
+function alignArylBranch(P, atoms, center, refs, direction) {
+  const rays = refs.map(i => sub3(position(P, i), center));
+  const lengths = rays.map(v => Math.hypot(...v));
+  if (lengths.some(d => d < 1e-8)) return;
+  const outward = rays[0].map((v, k) => -v / lengths[0] - rays[1][k] / lengths[1]);
+  const product = dot3(outward, direction);
+  let axis = cross3(outward, direction),
+    axisLength = Math.hypot(...axis);
+  if (axisLength < 1e-8) {
+    if (product >= 0) return;
+    axis = cross3(direction, rays[0]);
+    axisLength = Math.hypot(...axis);
+    if (axisLength < 1e-8) return;
+    rotateBranch(
+      P,
+      atoms,
+      center,
+      axis.map(v => v / axisLength),
+      PI
+    );
+    return;
+  }
+  rotateBranch(
+    P,
+    atoms,
+    center,
+    axis.map(v => v / axisLength),
+    Math.atan2(axisLength, product)
+  );
+}
+
+// Melhor ângulo de rotação de um rotor (rotação rígida do lado móvel).
+export function orientRotor(P, rotor) {
+  const { left, right, leftRefs, rightRefs, kind, target, moving, sign, contacts } = rotor;
+  const origin = position(P, left),
+    axis = sub3(position(P, right), origin),
+    length = Math.hypot(...axis);
+  if (length < 1e-8) return;
+  for (let k = 0; k < 3; k++) axis[k] /= length;
+  const rightCenter = position(P, right);
+  if (kind === 'aryl') {
+    alignArylBranch(P, rotor.ringSides[0], origin, leftRefs, axis);
+    alignArylBranch(
+      P,
+      rotor.ringSides[1],
+      rightCenter,
+      rightRefs,
+      axis.map(v => -v)
+    );
+  }
+  const radial = (i, center) => {
+    const v = sub3(position(P, i), center),
+      along = dot3(v, axis);
+    return v.map((value, k) => value - along * axis[k]);
+  };
+  const l = leftRefs.map(i => radial(i, origin)),
+    r = rightRefs.map(i => radial(i, rightCenter));
+  const angleBetween = (a, b) => Math.atan2(dot3(axis, cross3(a, b)), dot3(a, b));
+  const phi = angleBetween(l[0], r[0]);
+  let bestDelta = 0;
+  if (kind === 'cumulene') {
+    const wrap = angle => Math.atan2(Math.sin(angle), Math.cos(angle));
+    const desired = target === 0 ? (phi < 0 ? -PI / 2 : PI / 2) : target === 1 ? 0 : PI;
+    bestDelta = wrap(desired - phi);
+  } else {
+    // As distâncias entre os ramos são avaliadas em função de uma rotação rígida,
+    // sem reconstruir o restante da molécula.
+    const contactTerms = contacts.map(({ i, j, clearance }) => {
+      const a = sub3(position(P, i), origin),
+        b = sub3(position(P, j), origin),
+        turn = cross3(axis, a),
+        along = dot3(a, axis);
+      const parallel = along * dot3(b, axis);
+      return {
+        clearance,
+        base: dot3(a, a) + dot3(b, b) - 2 * parallel,
+        c: dot3(a, b) - parallel,
+        s: dot3(turn, b) * sign
+      };
+    });
+    const stericCost = delta => {
+      const c = Math.cos(delta),
+        s = Math.sin(delta);
+      let sum = 0;
+      for (const term of contactTerms) {
+        const d = Math.sqrt(Math.max(0, term.base - 2 * (term.c * c + term.s * s)));
+        sum += Math.max(0, term.clearance - d) ** 2;
+      }
+      return sum;
+    };
+    let bestCost = Infinity;
+    const consider = (delta, cost) => {
+      if (cost < bestCost - 1e-9) {
+        bestCost = cost;
+        bestDelta = delta;
+      }
+    };
+    if (kind === 'tetrahedral') {
+      // A soma sobre os nove diedros é invariante à escolha do primeiro ligante. Os
+      // mínimos se repetem a cada 120 graus.
+      let c = 0,
+        s = 0;
+      for (const a of l)
+        for (const b of r) {
+          const phase = 3 * angleBetween(a, b);
+          c += Math.cos(phase);
+          s += Math.sin(phase);
+        }
+      const delta = (PI - Math.atan2(s, c)) / 3;
+      const anti = rotor.anti
+        ? angleBetween(l[leftRefs.indexOf(rotor.anti[0])], r[rightRefs.indexOf(rotor.anti[1])])
+        : null;
+      for (let k = -1; k <= 1; k++) {
+        const candidate = delta + (k * 2 * PI) / 3;
+        const antiCost = anti === null ? 0 : ROTORS.anti * (1 + Math.cos(anti + candidate));
+        consider(candidate, stericCost(candidate) + antiCost + ROTORS.rest * (1 - Math.cos(candidate)));
+      }
+    } else {
+      // A conjugação aproxima os planos e o impedimento estérico pode afastá-los. Ambos
+      // os termos são contínuos e periódicos: busca grossa a cada 10°, depois fina a 1°.
+      const energy = delta =>
+        stericCost(delta) +
+        ROTORS.conjugation * Math.sin(phi + delta) ** 2 +
+        ROTORS.rest * (1 - Math.cos(delta));
+      for (let k = -18; k < 18; k++) {
+        const candidate = (k * PI) / 18;
+        consider(candidate, energy(candidate));
+      }
+      const coarse = bestDelta;
+      for (let k = -5; k <= 5; k++) {
+        const candidate = coarse + (k * PI) / 180;
+        consider(candidate, energy(candidate));
+      }
+    }
+  }
+  rotateBranch(P, moving, origin, axis, sign * bestDelta);
+}

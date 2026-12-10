@@ -178,14 +178,15 @@ const IUPAC_ENGLISH_TRANSLATIONS = Object.freeze(
       [english + 'ene', localized + 'eno'],
       [english + 'yne', localized + 'ino'],
       [english + 'yn', localized + 'in'],
+      [english + 'en', localized + 'en'],
       [english + 'ylidene', localized + 'ilideno'],
       [english + 'yl', localized + 'il'],
       [english + 'oxy', localized + 'oxi']
     ]),
-    ['acetamide', 'etanamida'],
-    ['formamide', 'metanamida'],
-    ['acetyl', 'etanoil'],
-    ['formyl', 'metanoil'],
+    ['acetyl', 'acetil'],
+    ['formyl', 'formil'],
+    ['acetate', 'acetato'],
+    ['formate', 'formato'],
     ['hydroperoxycarbonyl', 'carbonoperoxoil'],
     ['carbonoperoxoyl', 'carbonoperoxoil'],
     ['sulfanyl', 'sulfanil'],
@@ -210,6 +211,7 @@ const IUPAC_ENGLISH_TRANSLATIONS = Object.freeze(
     ['carbonitrile', 'carbonitrila'],
     ['aldehyde', 'aldeido'],
     ['oicacid', 'oico'],
+    ['icacid', 'ico'],
     ['hydrazide', 'hidrazida'],
     ['amine', 'amina'],
     ['amide', 'amida'],
@@ -260,6 +262,9 @@ const PORTUGUESE_ACCENTED_MORPHEMES = Object.freeze([
   [/sulfinico/g, 'sulfínico'],
   [/fosfonico/g, 'fosfônico'],
   [/aldeido/g, 'aldeído'],
+  [/acetico/g, 'acético'],
+  [/formico/g, 'fórmico'],
+  [/oxalico/g, 'oxálico'],
   [/oila\b/g, 'oíla']
 ]);
 export function localizePortugueseSpelling(name) {
@@ -268,4 +273,106 @@ export function localizePortugueseSpelling(name) {
   for (const [pattern, accented] of PORTUGUESE_ACCENTED_MORPHEMES)
     spelled = spelled.replace(pattern, accented);
   return spelled;
+}
+/* The name of a chain or monocycle hydride with its unsaturation, without the final vowel
+   (P-31.1.4.2.4): butan, but-2-en, buta-1,3-dien, ciclohex-2-en, benzen. */
+export function parentBase(n, cyclic, aromatic, doubles, triples, omitSimpleUnsaturationLocant = false) {
+  if (aromatic) return 'benzen';
+  const stem = IUPAC_STEMS[n] || 'pent',
+    pre = cyclic ? 'ciclo' : '',
+    total = doubles.length + triples.length;
+  if (
+    doubles.some(loc => !Number.isInteger(loc) || loc < 1 || loc > (cyclic ? n : n - 1)) ||
+    triples.some(loc => !Number.isInteger(loc) || loc < 1 || loc > (cyclic ? n : n - 1))
+  )
+    return null;
+  if (new Set([...doubles, ...triples]).size !== total) return null;
+  const ending = (kind, count) => {
+    const end = kind === 'double' ? 'en' : 'in';
+    if (count === 1) return end;
+    const multiplier = IUPAC_MULTIPLIERS[count];
+    return multiplier ? multiplier + end : null;
+  };
+  if (doubles.length && triples.length) {
+    const doubleEnding = ending('double', doubles.length),
+      tripleEnding = ending('triple', triples.length);
+    if (!doubleEnding || !tripleEnding) return null;
+    // P-31.1.4.2.4: the euphonic "a" is added only before a consonant (buta-1,3-dien-, but but-1-en-3-yne).
+    return (
+      pre +
+      stem +
+      (doubles.length > 1 ? 'a' : '') +
+      '-' +
+      doubles.join(',') +
+      '-' +
+      doubleEnding +
+      '-' +
+      triples.join(',') +
+      '-' +
+      tripleEnding
+    );
+  }
+  if (doubles.length) {
+    const doubleEnding = ending('double', doubles.length);
+    if (!doubleEnding) return null;
+    if (doubles.length === 1 && (omitSimpleUnsaturationLocant || (cyclic && doubles[0] === 1)))
+      return pre + stem + doubleEnding;
+    return pre + stem + (doubles.length === 1 ? '-' : 'a-') + doubles.join(',') + '-' + doubleEnding;
+  }
+  if (triples.length) {
+    const tripleEnding = ending('triple', triples.length);
+    if (!tripleEnding) return null;
+    if (triples.length === 1 && (omitSimpleUnsaturationLocant || (cyclic && triples[0] === 1)))
+      return pre + stem + tripleEnding;
+    return pre + stem + (triples.length === 1 ? '-' : 'a-') + triples.join(',') + '-' + tripleEnding;
+  }
+  return pre + stem + 'an';
+}
+/* Stereodescriptors inside a name (P-93.5: "[(1S)-1-cloroetil]", "[(1E)-prop-1-en-1-il]") are
+   case-sensitive: R/S differ from the pseudoasymmetric r/s. Before the name is case-folded, each
+   descriptor letter is replaced by a private-use character that survives folding. */
+const STEREODESCRIPTOR_CODES = Object.freeze({
+  R: '\uE020',
+  S: '\uE021',
+  r: '\uE022',
+  s: '\uE023',
+  E: '\uE024',
+  Z: '\uE025',
+  e: '\uE024',
+  z: '\uE025'
+});
+const STEREODESCRIPTOR_LETTERS = new Map(
+  ['R', 'S', 'r', 's', 'E', 'Z'].map(letter => [STEREODESCRIPTOR_CODES[letter], letter])
+);
+export function protectStereodescriptors(text) {
+  return text.replace(
+    /\((\d+[RSEZrsez](?:,\d+[RSEZrsez])*)\)-/g,
+    (_, list) => '(' + list.replace(/[RSEZrsez]/g, letter => STEREODESCRIPTOR_CODES[letter]) + ')-'
+  );
+}
+/* Reads a protected descriptor list at the start of `text`: {stereo: [{loc, kind}], rest} or null. */
+export function readStereodescriptorList(text) {
+  const match = /^\((\d+[\uE020-\uE025](?:,\d+[\uE020-\uE025])*)\)-/.exec(text);
+  if (!match) return null;
+  const stereo = match[1].split(',').map(part => ({
+    loc: +part.slice(0, -1),
+    kind: STEREODESCRIPTOR_LETTERS.get(part.at(-1))
+  }));
+  return { stereo, rest: text.slice(match[0].length) };
+}
+/* The inverse of protectStereodescriptors, for a name that is read again from its parts. */
+export function restoreStereodescriptors(text) {
+  return text.replace(/[\uE020-\uE025]/g, code => STEREODESCRIPTOR_LETTERS.get(code));
+}
+/* P-14.3.5: a primed locant follows its unprimed one and precedes the next (1 < 1′ < 2). It is
+   kept as a number between the two, so that locant sets compare numerically, and written with
+   the prime. */
+export const PRIMED_LOCANT_OFFSET = 0.5;
+export function citeLocant(locant) {
+  return typeof locant === 'number' && !Number.isInteger(locant) ? Math.floor(locant) + '′' : String(locant);
+}
+/* The numeric value of a written locant ("4" → 4, "4′" → 4.5), or NaN. */
+export function readLocant(text) {
+  const match = /^(\d+)(′?)$/.exec(text);
+  return match ? Number(match[1]) + (match[2] ? PRIMED_LOCANT_OFFSET : 0) : NaN;
 }

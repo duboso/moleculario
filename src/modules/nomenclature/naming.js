@@ -2,6 +2,7 @@ import {
   nameSimpleAcidAnhydride,
   nameSimpleAcyclicImide,
   nameSimpleEster,
+  nameAcylHalide,
   nameSimpleRetainedHydrazide
 } from './functional-class.js';
 import { localizePortugueseSpelling } from './lexicon.js';
@@ -42,6 +43,8 @@ export function nameStructureIUPACCandidate(input) {
   if (anhydrideName) return anhydrideName;
   const esterName = nameSimpleEster(input);
   if (esterName) return esterName;
+  const acylHalideName = nameAcylHalide(input);
+  if (acylHalideName) return acylHalideName;
   const acyclicImideName = nameSimpleAcyclicImide(input);
   if (acyclicImideName) return acyclicImideName;
   const skeletalReplacementName = nameSimpleAcyclicReplacement(input, atoms, adj, heavy);

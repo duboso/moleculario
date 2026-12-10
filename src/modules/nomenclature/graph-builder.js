@@ -41,9 +41,23 @@ function addOwnPrefixes(g, atoms, prefixes) {
   for (const { loc, prefix } of prefixes) addPrefix(g, atoms[loc - 1], prefix);
 }
 /* An alkyl chain (P-29.2) bonded through its free valence, with bond order 1 (alkyl) or 2 (alkylidene). */
-function addChain(g, at, { length, attachment, prefixes = [] }, order) {
+function addChain(
+  g,
+  at,
+  { length, attachment, prefixes = [], doubles = [], triples = [], stereo = [] },
+  order
+) {
   const chain = Array.from({ length }, () => addNameAtom(g, 'C'));
-  for (let i = 1; i < chain.length; i++) addNameBond(g, chain[i - 1], chain[i]);
+  for (let i = 1; i < chain.length; i++)
+    addNameBond(g, chain[i - 1], chain[i], doubles.includes(i) ? 2 : triples.includes(i) ? 3 : 1);
+  addPrefixStereodescriptors(
+    g,
+    stereo.map(({ loc, kind }) =>
+      ['E', 'Z'].includes(kind)
+        ? { kind, bond: [chain[loc - 1], chain[loc]] }
+        : { kind, center: chain[loc - 1] }
+    )
+  );
   addNameBond(g, at, chain[attachment - 1], order);
   addOwnPrefixes(g, chain, prefixes);
 }
@@ -76,6 +90,23 @@ const BUILD_PREFIX = Object.freeze({
     for (let i = 0; i < size; i++)
       addNameBond(g, ring[i], ring[(i + 1) % size], aromatic && i % 2 === 0 ? 2 : 1);
     addOwnPrefixes(g, ring, prefixes);
+  },
+  // P-28.2.1: two rings joined at 1 and 1′; the free valence and the prefixes may be on either
+  // ring (primed locants on the second).
+  ringAssembly: (g, at, { size, aromatic, attachment, prefixes }) => {
+    const rings = [0, 1].map(() => Array.from({ length: size }, () => addNameAtom(g, 'C')));
+    for (const ring of rings)
+      for (let i = 0; i < size; i++)
+        addNameBond(g, ring[i], ring[(i + 1) % size], aromatic && i % 2 === 0 ? 2 : 1);
+    addNameBond(g, rings[0][0], rings[1][0]);
+    const positions = rings.flat(),
+      position = loc => (Number.isInteger(loc) ? loc : size + Math.floor(loc));
+    addNameBond(g, at, positions[position(attachment) - 1]);
+    addOwnPrefixes(
+      g,
+      positions,
+      prefixes.map(entry => ({ ...entry, loc: position(entry.loc) }))
+    );
   },
   chalcogenyl: (g, at, { group, ending }) => {
     const link = IUPAC_CHALCOGENYL_LINKS[ending];
@@ -241,11 +272,32 @@ export function completeNamedStructure(g, suffix, stereo, n, cyclic) {
     }
     g = validateNamedGraph(g);
   }
-  return applyIUPACStereo(g, stereo, n, cyclic);
+  return applyIUPACStereo(g, stereo, n, cyclic, takePrefixStereodescriptors(g));
+}
+/* Stereodescriptors read inside substituent prefixes (P-93.5), tied to the atoms built for them.
+   They are applied with those of the parent once the whole structure exists, since CIP ranking
+   depends on the whole molecule. */
+const PREFIX_STEREODESCRIPTORS = new WeakMap();
+function addPrefixStereodescriptors(g, items) {
+  if (!items.length) return;
+  if (!PREFIX_STEREODESCRIPTORS.has(g)) PREFIX_STEREODESCRIPTORS.set(g, []);
+  PREFIX_STEREODESCRIPTORS.get(g).push(...items);
+}
+function takePrefixStereodescriptors(g) {
+  const items = PREFIX_STEREODESCRIPTORS.get(g) || [];
+  PREFIX_STEREODESCRIPTORS.delete(g);
+  return items;
+}
+/* Applies the prefix stereodescriptors of a structure built without a parent locant set (an
+   ester's organyl group, for instance). */
+export function completePrefixStereodescriptors(g) {
+  const items = takePrefixStereodescriptors(g);
+  return items.length ? applyIUPACStereo(g, [], 0, false, items) : g;
 }
 /* The structure described by a substitutive name description (see describeSubstitutiveName):
    the inverse of renderSubstitutiveName. An aromatic parent is built in a Kekulé form. */
 export function buildSubstitutiveStructure({ parent, suffix, prefixes, stereo }) {
+  if (parent.assembly) return buildRingAssemblyStructure({ parent, suffix, prefixes, stereo });
   const chain = {
     kind: suffix.kind,
     doubles: parent.aromatic ? [1, 3, 5] : parent.doubles,
@@ -259,4 +311,26 @@ export function buildSubstitutiveStructure({ parent, suffix, prefixes, stereo })
     parent.length,
     parent.cyclic
   );
+}
+/* P-28.2.1: a ring assembly of two identical monocycles of n atoms. Its positions 1…n and
+   1′…n′ are first laid out as one sequence of 2n atoms (1′ follows n), carrying the prefixes and
+   the suffix groups, and the sequence is then closed into the two rings, joined at 1 and 1′. */
+function buildRingAssemblyStructure({ parent, suffix, prefixes, stereo }) {
+  const n = parent.length,
+    position = loc => (Number.isInteger(loc) ? loc : n + Math.floor(loc));
+  if (stereo.length) throw new Error('Estereodescritores num conjunto de anéis ainda não são suportados.');
+  const kekule = parent.aromatic ? [1, 3, 5].flatMap(loc => [loc, n + loc]) : [],
+    chain = { kind: suffix.kind, doubles: kekule, triples: [], locants: suffix.locants.map(position) };
+  const g = makeNamedChain(
+    2 * n,
+    false,
+    chain,
+    prefixes.map(entry => ({ ...entry, loc: position(entry.loc) }))
+  );
+  const link = g.bonds.find(bond => (bond.a === n - 1 && bond.b === n) || (bond.a === n && bond.b === n - 1));
+  Object.assign(link, { a: n - 1, b: 0, o: 1 });
+  addNameBond(g, 2 * n - 1, n);
+  addNameBond(g, 0, n);
+  const located = { ...suffix, locants: suffix.locants.map(position) };
+  return completeNamedStructure(g, located, stereo, 2 * n, false);
 }

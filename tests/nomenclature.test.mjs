@@ -74,9 +74,9 @@ test('core characteristic-group priorities generate names that the parser rebuil
   const cases = [
     ['NC(=O)CCO', '3-hidroxipropanamida'],
     ['N#CCC=O', '3-oxopropanonitrila'],
-    ['O=CC(=O)O', 'ácido 2-oxoetanoico'],
-    ['CC(=O)OC', 'etanoato de metila'],
-    ['CC(=O)Cl', 'cloreto de etanoíla'],
+    ['O=CC(=O)O', 'ácido oxoacético'],
+    ['CC(=O)OC', 'acetato de metila'],
+    ['CC(=O)Cl', 'cloreto de acetila'],
     ['CCS', 'etanotiol'],
     ['CC(C)O', 'propan-2-ol'],
     ['CC=CC#N', 'but-2-enonitrila']
@@ -95,11 +95,11 @@ test('core characteristic-group priorities generate names that the parser rebuil
 
 test('acyclic secondary imides use an N-acyl primary-amide construction', () => {
   const cases = [
-    ['O=CNC=O', 'N-metanoilmetanamida'],
-    ['O=CNC(=O)C', 'N-metanoiletanamida'],
-    ['CC(=O)NC(=O)C', 'N-etanoiletanamida'],
-    ['CCC(=O)NC(=O)C', 'N-etanoilpropanamida'],
-    ['CC(=O)NC(=O)CC', 'N-etanoilpropanamida'],
+    ['O=CNC=O', 'N-formilformamida'],
+    ['O=CNC(=O)C', 'N-formilacetamida'],
+    ['CC(=O)NC(=O)C', 'N-acetilacetamida'],
+    ['CCC(=O)NC(=O)C', 'N-acetilpropanamida'],
+    ['CC(=O)NC(=O)CC', 'N-acetilpropanamida'],
     ['CCCC(=O)NC(=O)CC', 'N-propanoilbutanamida']
   ];
   for (const [smiles, expected] of cases) {
@@ -116,11 +116,11 @@ test('acyclic secondary imides use an N-acyl primary-amide construction', () => 
 
 test('English N-acyl amide names and existing anhydride/imide paths remain readable', () => {
   for (const [input, expected] of [
-    ['N-formylformamide', 'N-metanoilmetanamida'],
-    ['N-formylacetamide', 'N-metanoiletanamida'],
-    ['N-acetylacetamide', 'N-etanoiletanamida'],
-    ['N-acetylethanamide', 'N-etanoiletanamida'],
-    ['N-ethanoylpropanamide', 'N-etanoilpropanamida']
+    ['N-formylformamide', 'N-formilformamida'],
+    ['N-formylacetamide', 'N-formilacetamida'],
+    ['N-acetylacetamide', 'N-acetilacetamida'],
+    ['N-acetylethanamide', 'N-acetilacetamida'],
+    ['N-ethanoylpropanamide', 'N-acetilpropanamida']
   ]) {
     const graph = nomenclature.parseIUPACName(input);
     assert.ok(graph, input);
@@ -130,8 +130,8 @@ test('English N-acyl amide names and existing anhydride/imide paths remain reada
     assert.equal(nomenclature.nameMoleculeIUPAC(graph), expected, input);
   }
   for (const [smiles, expected] of [
-    ['CC(=O)OC(=O)C', 'anidrido etanoico'],
-    ['CCC(=O)OC(=O)C', 'anidrido etanoico propanoico'],
+    ['CC(=O)OC(=O)C', 'anidrido acético'],
+    ['CCC(=O)OC(=O)C', 'anidrido acético propanoico'],
     ['O=C1CCC(=O)N1', 'pirrolidina-2,5-diona']
   ]) {
     const graph = namingGraphFromSmiles(smiles);
@@ -390,7 +390,7 @@ test('common English dialkyl-peroxide names parse to localized names', () => {
 
 test('peroxycarboxylic acids use the peroxoic acid suffix', () => {
   const cases = [
-    ['CC(=O)O', 'ácido etanoico'],
+    ['CC(=O)O', 'ácido acético'],
     ['C(=O)OO', 'ácido metanoperoxoico'],
     ['CC(=O)OO', 'ácido etanoperoxoico'],
     ['CCC(=O)OO', 'ácido propanoperoxoico'],
@@ -460,7 +460,7 @@ test('common English systematic names parse to the same localized structures', (
     ['ethaneperoxol', 'etanoperoxol'],
     ['1-hydroperoxypropan-2-one', '1-hidroperoxipropan-2-ona'],
     ['2-hydroxypropan-1-ol', 'propano-1,2-diol'],
-    ['ethanoic acid', 'ácido etanoico'],
+    ['ethanoic acid', 'ácido acético'],
     ['but-1-ene', 'but-1-eno'],
     ['hexane-2,5-dione', 'hexano-2,5-diona'],
     ['but-1-yne', 'but-1-ino']
@@ -646,7 +646,7 @@ test('retained aniline and ring-attached nitriles, with Portuguese spelling', ()
     ['OS(=O)(=O)c1ccccc1', 'ácido benzenossulfônico'],
     ['Cc1ccc(S(=O)(=O)O)cc1', 'ácido 4-metilbenzeno-1-sulfônico'],
     ['OC(=O)C1CCCCC1', 'ácido ciclohexanocarboxílico'],
-    ['CC(=O)Cl', 'cloreto de etanoíla'],
+    ['CC(=O)Cl', 'cloreto de acetila'],
     ['CNC1CCCCC1', 'N-metilciclohexanamina']
   ])
     assertRoundTrip(smiles, expected);
@@ -709,12 +709,12 @@ test('secondary and tertiary amines choose the parent by P-44 and P-45.2', () =>
 
 test('esters use functional class names built from the acid name (P-65.6.3.2.1)', () => {
   for (const [smiles, expected] of [
-    ['CCNCCOC(=O)C', 'etanoato de 2-(etilamino)etila'],
-    ['CC(=O)OCCN', 'etanoato de 2-aminoetila'],
-    ['CC(=O)OCCO', 'etanoato de 2-hidroxietila'],
-    ['CC(=O)OCCCl', 'etanoato de 2-cloroetila'],
-    ['CC(=O)OC(C)C', 'etanoato de propan-2-ila'],
-    ['ClCC(=O)OCC', '2-cloroetanoato de etila'],
+    ['CCNCCOC(=O)C', 'acetato de 2-(etilamino)etila'],
+    ['CC(=O)OCCN', 'acetato de 2-aminoetila'],
+    ['CC(=O)OCCO', 'acetato de 2-hidroxietila'],
+    ['CC(=O)OCCCl', 'acetato de 2-cloroetila'],
+    ['CC(=O)OC(C)C', 'acetato de propan-2-ila'],
+    ['ClCC(=O)OCC', 'cloroacetato de etila'],
     ['CCOC(=O)c1ccccc1', 'benzoato de etila'],
     ['O=C(OC)c1ccccc1O', '2-hidroxibenzoato de metila'],
     ['COC(=O)C1CCCCC1', 'ciclohexanocarboxilato de metila'],
@@ -767,8 +767,11 @@ test('rings as substituents of chains and of other rings (P-29.2, P-32.1, P-44.1
     ['CCNCC1CCCCC1', 'N-(ciclohexilmetil)etanamina']
   ])
     assertRoundTrip(smiles, expected);
-  // Identical rings joined directly form a ring assembly (biphenyl, P-28), not yet provided.
-  assert.equal(nomenclature.nameMoleculeIUPAC(namingGraphFromSmiles('Oc1ccc(-c2ccccc2)cc1')), null);
+  // Identical rings joined directly form a ring assembly (P-28), the parent: biphenyl-4-ol.
+  assert.equal(
+    nomenclature.nameMoleculeIUPAC(namingGraphFromSmiles('Oc1ccc(-c2ccccc2)cc1')),
+    '[1,1′-bifenil]-4-ol'
+  );
 });
 
 test('subordinate nitrile, amide, acyl halide and ester groups are cited as prefixes', () => {
@@ -792,28 +795,28 @@ test('acylamino prefixes come from the amide name (P-66.1.1.4.4)', () => {
     ['OC(=O)CCNC(=O)CC', 'ácido 3-propanamidopropanoico'],
     ['OC(=O)CCNC(=O)C(C)OC', 'ácido 3-(2-metoxipropanamido)propanoico'],
     ['OC(=O)c1ccc(NC(=O)c2ccccc2)cc1', 'ácido 4-benzamidobenzoico'],
-    ['CC(=O)Nc1ccc(O)cc1', 'N-(4-hidroxifenil)etanamida'],
+    ['CC(=O)Nc1ccc(O)cc1', 'N-(4-hidroxifenil)acetamida'],
     ['O=C(NCCCl)c1ccccc1', 'N-(2-cloroetil)benzamida'],
-    ['CC(=O)NCCOC(=O)C', 'etanoato de 2-acetamidoetila'],
-    ['OCC(=O)NCCOC(=O)C', 'etanoato de 2-(2-hidroxietanamido)etila']
+    ['CC(=O)NCCOC(=O)C', 'acetato de 2-acetamidoetila'],
+    ['OCC(=O)NCCOC(=O)C', 'acetato de 2-(2-hidroxiacetamido)etila']
   ])
     assertRoundTrip(smiles, expected);
 });
 
 test('acyl and acyloxy prefixes are named from the acid (P-65.1.7, P-65.6.3.3)', () => {
   for (const [smiles, expected] of [
-    ['OC(=O)c1ccc(C(C)=O)cc1', 'ácido 4-etanoilbenzoico'],
+    ['OC(=O)c1ccc(C(C)=O)cc1', 'ácido 4-acetilbenzoico'],
     ['OC(=O)c1ccc(C(=O)c2ccccc2)cc1', 'ácido 4-benzoilbenzoico'],
-    ['OC(=O)c1ccccc1OC(C)=O', 'ácido 2-(etanoiloxi)benzoico'],
+    ['OC(=O)c1ccccc1OC(C)=O', 'ácido 2-(acetiloxi)benzoico'],
     ['OC(=O)CCOC(=O)c1ccccc1', 'ácido 3-(benzoiloxi)propanoico'],
-    ['OCC(=O)OC(C)C(=O)O', 'ácido 2-(2-hidroxietanoiloxi)propanoico'],
-    ['OC(=O)CCOC=O', 'ácido 3-(metanoiloxi)propanoico'],
-    ['OCC(=O)NCC=O', '2-hidroxi-N-(2-oxoetil)etanamida'],
-    ['CCOC=O', 'metanoato de etila']
+    ['OCC(=O)OC(C)C(=O)O', 'ácido 2-[(hidroxiacetil)oxi]propanoico'],
+    ['OC(=O)CCOC=O', 'ácido 3-(formiloxi)propanoico'],
+    ['OCC(=O)NCC=O', '2-hidroxi-N-(2-oxoetil)acetamida'],
+    ['CCOC=O', 'formato de etila']
   ])
     assertRoundTrip(smiles, expected);
   const aspirin = nomenclature.parseIUPACName('2-(acetyloxy)benzoic acid');
-  assert.equal(nomenclature.nameMoleculeIUPAC(aspirin), 'ácido 2-(etanoiloxi)benzoico');
+  assert.equal(nomenclature.nameMoleculeIUPAC(aspirin), 'ácido 2-(acetiloxi)benzoico');
 });
 
 test('the generator and the reader share one description of a substitutive name', () => {
@@ -891,7 +894,7 @@ test('prefix trees read from a name spell back to the same tree', async () => {
       '(propan-2-il)oxi',
       '4-clorofenil',
       '2-(etilamino)etil',
-      'etanoiloxi',
+      'acetiloxi',
       '2-metoxipropanamido'
     ])
   ];
@@ -1002,4 +1005,203 @@ test('English unsaturation endings are read like the Portuguese ones', () => {
     assert.ok(graph, english);
     assert.ok(namedGraphsEquivalent(graph, nomenclature.parseIUPACName(portuguese)), english);
   }
+});
+
+test('unsaturated substituent groups are named from the alkene or alkyne (P-32.1)', () => {
+  const cases = [
+    ['C=Cc1ccccc1', 'etenilbenzeno'],
+    ['C#Cc1ccccc1', 'etinilbenzeno'],
+    ['CC(=C)c1ccccc1', '(prop-1-en-2-il)benzeno'],
+    ['C=CCC1CCCCC1O', '2-(prop-2-en-1-il)ciclohexan-1-ol'],
+    ['Oc1ccc(C=C)cc1', '4-etenilfenol'],
+    ['C=COc1ccccc1', '(eteniloxi)benzeno'],
+    ['C=CCOc1ccccc1', '[(prop-2-en-1-il)oxi]benzeno'],
+    // The substituent chain: longest, then most multiple bonds; the free valence at locant 1.
+    ['C#CC=Cc1ccccc1', '(but-1-en-3-in-1-il)benzeno'],
+    ['C=CC(C)(C)c1ccccc1', '(2-metilbut-3-en-2-il)benzeno'],
+    ['ClC=Cc1ccccc1', '(2-cloroetenil)benzeno']
+  ];
+  for (const [smiles, name] of cases) {
+    assert.equal(nomenclature.nameMoleculeIUPAC(namingGraphFromSmiles(smiles)), name, smiles);
+    assert.ok(
+      namedGraphsEquivalent(nomenclature.parseIUPACName(name), namingGraphFromSmiles(smiles)),
+      'releitura de ' + name
+    );
+  }
+  for (const [english, smiles] of [
+    ['ethenylbenzene', 'C=Cc1ccccc1'],
+    ['(prop-2-en-1-yl)benzene', 'C=CCc1ccccc1'],
+    ['ethynylbenzene', 'C#Cc1ccccc1']
+  ])
+    assert.ok(
+      namedGraphsEquivalent(nomenclature.parseIUPACName(english), namingGraphFromSmiles(smiles)),
+      english
+    );
+});
+
+test('substituent prefixes carry their own stereodescriptors (P-93.5)', () => {
+  const cases = [
+    ['C/C=C/c1ccccc1', '[(1E)-prop-1-en-1-il]benzeno'],
+    ['C/C=C\\c1ccccc1', '[(1Z)-prop-1-en-1-il]benzeno'],
+    ['C[C@H](Cl)c1ccccc1', '[(1S)-1-cloroetil]benzeno'],
+    ['C[C@@H](Cl)c1ccccc1', '[(1R)-1-cloroetil]benzeno'],
+    ['C/C=C/[C@H](C)c1ccccc1', '[(2S,3E)-pent-3-en-2-il]benzeno'],
+    ['Oc1ccc([C@@H](C)CC)cc1', '4-[(2S)-butan-2-il]fenol'],
+    ['OC(=O)c1ccc(cc1)/C=C/C', 'ácido 4-[(1E)-prop-1-en-1-il]benzoico'],
+    // A contracted alkoxy prefix cites the descriptor of its alkyl group.
+    ['C[C@H](Cl)OC1CCCCC1', '[(1S)-1-cloroetoxi]ciclohexano'],
+    ['CC(C)[C@H](C)OC1CCCCC1', '{[(2S)-3-metilbutan-2-il]oxi}ciclohexano'],
+    // Functional class names: the organyl group of an ester.
+    ['C[C@H](Cl)COC(C)=O', 'acetato de (2S)-2-cloropropila'],
+    ['C/C=C/COC(C)=O', 'acetato de (2E)-but-2-en-1-ila']
+  ];
+  for (const [smiles, name] of cases) {
+    assert.equal(nomenclature.nameMoleculeIUPAC(namingGraphFromSmiles(smiles)), name, smiles);
+    assert.ok(
+      namedGraphsEquivalent(nomenclature.parseIUPACName(name), namingGraphFromSmiles(smiles)),
+      'releitura de ' + name
+    );
+  }
+  // Mirror-image and E/Z pairs read back to different structures.
+  assert.ok(
+    !namedGraphsEquivalent(
+      nomenclature.parseIUPACName('[(1S)-1-cloroetil]benzeno'),
+      nomenclature.parseIUPACName('[(1R)-1-cloroetil]benzeno')
+    )
+  );
+  assert.ok(
+    namedGraphsEquivalent(
+      nomenclature.parseIUPACName('[(1S)-1-chloroethyl]benzene'),
+      namingGraphFromSmiles('C[C@H](Cl)c1ccccc1')
+    )
+  );
+  // R/S keep their case inside a name: lowercase r/s are pseudoasymmetric descriptors.
+  assert.throws(() => nomenclature.parseIUPACName('[(1s)-1-cloroetil]benzeno'));
+});
+
+test('retained names of acids and their derivatives (P-65.1.1.1, P-66.1.1.1.2, P-66.5.1.2.1, P-66.6.1.2.1)', () => {
+  const cases = [
+    // Acetic acid and its derivatives take any substitution; locants are omitted on the acid,
+    // but not on the amide, whose N positions are also substitutable (P-14.3.4).
+    ['CC(=O)O', 'ácido acético'],
+    ['ClCC(=O)O', 'ácido cloroacético'],
+    ['FC(F)(F)C(=O)O', 'ácido trifluoroacético'],
+    ['OC(=O)Cc1ccccc1', 'ácido fenilacético'],
+    ['ClCC(N)=O', '2-cloroacetamida'],
+    ['CC(=O)N(C)C', 'N,N-dimetilacetamida'],
+    ['CC#N', 'acetonitrila'],
+    ['Brc1cccc(CC#N)c1', '(3-bromofenil)acetonitrila'],
+    ['CC=O', 'acetaldeído'],
+    // Formic acid and its derivatives are not substituted on carbon; formamide only on N.
+    ['O=CO', 'ácido fórmico'],
+    ['C=O', 'formaldeído'],
+    ['C#N', 'formonitrila'],
+    ['CN(C)C=O', 'N,N-dimetilformamida'],
+    // Oxalic acid and oxamide.
+    ['OC(=O)C(=O)O', 'ácido oxálico'],
+    ['NC(=O)C(=O)N', 'oxamida'],
+    // Acyl groups of retained acids (P-65.1.7.2.1), and names derived from them.
+    ['CC(=O)c1ccc(cc1)C(=O)O', 'ácido 4-acetilbenzoico'],
+    ['CC(=O)Oc1ccccc1C(=O)O', 'ácido 2-(acetiloxi)benzoico'],
+    ['O=CNCCC(=O)O', 'ácido 3-formamidopropanoico'],
+    ['CCOC(C)=O', 'acetato de etila'],
+    ['COC=O', 'formato de metila'],
+    ['CC(=O)OC(C)=O', 'anidrido acético'],
+    // Acyl halides are functional class names of the acyl group (P-65.5.1).
+    ['CC(=O)Cl', 'cloreto de acetila'],
+    ['ClCC(=O)Cl', 'cloreto de cloroacetila'],
+    ['ClCCC(=O)Cl', 'cloreto de 3-cloropropanoíla'],
+    ['O=C(Cl)c1ccccc1', 'cloreto de benzoíla'],
+    ['O=C(Cl)C1CCCCC1', 'cloreto de ciclohexanocarbonila'],
+    ['O=C(Cl)CCC(=O)Cl', 'dicloreto de butanodioíla'],
+    ['O=C(Cl)C(=O)Cl', 'dicloreto de oxalila'],
+    ['C[C@H](Cl)C(=O)Cl', 'cloreto de (2S)-2-cloropropanoíla']
+  ];
+  for (const [smiles, name] of cases) {
+    assert.equal(nomenclature.nameMoleculeIUPAC(namingGraphFromSmiles(smiles)), name, smiles);
+    assert.ok(
+      namedGraphsEquivalent(nomenclature.parseIUPACName(name), namingGraphFromSmiles(smiles)),
+      'releitura de ' + name
+    );
+  }
+  // Systematic spellings are still read.
+  for (const [name, smiles] of [
+    ['ácido etanoico', 'CC(=O)O'],
+    ['etanoato de etila', 'CCOC(C)=O'],
+    ['cloreto de etanoíla', 'CC(=O)Cl'],
+    ['etanodiamida', 'NC(=O)C(=O)N'],
+    ['acetic acid', 'CC(=O)O']
+  ])
+    assert.ok(namedGraphsEquivalent(nomenclature.parseIUPACName(name), namingGraphFromSmiles(smiles)), name);
+  // P-65.1.8: formic acid takes no prefixes that would make it another acid (carbonochloridic acid).
+  assert.equal(nomenclature.parseIUPACName('ácido clorofórmico'), null);
+  // A halide beside a more senior acid group is a prefix, not an acyl halide.
+  assert.equal(
+    nomenclature.nameMoleculeIUPAC(namingGraphFromSmiles('O=C(Cl)CCC(=O)O')),
+    'ácido 4-cloro-4-oxobutanoico'
+  );
+});
+
+test('several rings: the parent ring by P-44.1.2.2, P-44.2 and P-44.4.1', () => {
+  const cases = [
+    // More skeletal atoms, then more multiple bonds (benzene counts three).
+    ['C1CCC(C1)c1ccccc1', 'ciclopentilbenzeno'],
+    ['C1CCC(CC1)c1ccccc1', 'ciclohexilbenzeno'],
+    ['C1CCC(CC1)C1CCCCCC1', 'ciclohexilcicloheptano'],
+    ['Cc1ccc(cc1)C1CCCCC1', '1-ciclohexil-4-metilbenzeno'],
+    ['C1CCC(CC1)c1ccccc1C1CCCCC1', '1,2-diciclohexilbenzeno'],
+    // The most principal groups first, then a ring before a chain.
+    ['Oc1ccc(cc1)C1CCC(O)CC1', '4-(4-hidroxiciclohexil)fenol'],
+    ['OCCC1CCC(O)CC1', '4-(2-hidroxietil)ciclohexan-1-ol'],
+    ['OCC(O)CC1CCC(O)CC1', '3-(4-hidroxiciclohexil)propano-1,2-diol'],
+    ['C1CCCCC1CCc1ccccc1', '(2-ciclohexiletil)benzeno']
+  ];
+  for (const [smiles, name] of cases) {
+    assert.equal(nomenclature.nameMoleculeIUPAC(namingGraphFromSmiles(smiles)), name, smiles);
+    assert.ok(
+      namedGraphsEquivalent(nomenclature.parseIUPACName(name), namingGraphFromSmiles(smiles)),
+      'releitura de ' + name
+    );
+  }
+  // Two identical rings not joined directly need a multiplicative name (P-15.3): not provided.
+  assert.equal(nomenclature.nameMoleculeIUPAC(namingGraphFromSmiles('C(c1ccccc1)c1ccccc1')), null);
+});
+
+test('ring assemblies of two identical rings (P-28.2.1), as parents and as substituents', () => {
+  const cases = [
+    ['c1ccc(cc1)-c1ccccc1', '1,1′-bifenila'],
+    ['C1CCC(CC1)C1CCCCC1', '1,1′-bi(ciclohexano)'],
+    ['C1CC1C1CC1', '1,1′-bi(ciclopropano)'],
+    ['CC1CCC(CC1)C1CCCCC1', '4-metil-1,1′-bi(ciclohexano)'],
+    // Primed locants follow the unprimed ones (1 < 1′ < 2, P-14.3.5).
+    ['Cc1ccccc1-c1ccccc1', '2-metil-1,1′-bifenila'],
+    ['Clc1ccc(cc1)-c1ccc(Cl)cc1', '4,4′-dicloro-1,1′-bifenila'],
+    // A ring assembly holds as many principal groups as its ring, and has more rings (P-44.2.1).
+    ['Oc1ccc(cc1)-c1ccc(Cl)cc1', '4′-cloro[1,1′-bifenil]-4-ol'],
+    ['Nc1ccc(cc1)-c1ccc(N)cc1', '[1,1′-bifenil]-4,4′-diamina'],
+    ['OC(=O)c1ccc(cc1)-c1ccccc1', 'ácido [1,1′-bifenil]-4-carboxílico'],
+    ['C1CCCCC1c1ccc(cc1)-c1ccccc1', '4-ciclohexil-1,1′-bifenila'],
+    // The biphenylyl prefix: its brackets are part of its name, not a level of enclosure.
+    ['OCc1ccc(cc1)-c1ccccc1', '([1,1′-bifenil]-4-il)metanol'],
+    ['OCc1ccc(cc1)-c1ccc(Cl)cc1', '(4′-cloro[1,1′-bifenil]-4-il)metanol'],
+    ['CC(C(=O)O)c1ccc(c(F)c1)-c1ccccc1', 'ácido 2-(2-fluoro[1,1′-bifenil]-4-il)propanoico'],
+    ['OC(=O)c1ccc(OCc2ccc(cc2)-c2ccccc2)cc1', 'ácido 4-[([1,1′-bifenil]-4-il)metoxi]benzoico']
+  ];
+  for (const [smiles, name] of cases) {
+    assert.equal(nomenclature.nameMoleculeIUPAC(namingGraphFromSmiles(smiles)), name, smiles);
+    assert.ok(
+      namedGraphsEquivalent(nomenclature.parseIUPACName(name), namingGraphFromSmiles(smiles)),
+      'releitura de ' + name
+    );
+  }
+  // English and the general-use spelling without junction locants are read.
+  for (const [name, smiles] of [
+    ['biphenyl', 'c1ccc(cc1)-c1ccccc1'],
+    ["4'-chloro[1,1'-biphenyl]-4-ol", 'Oc1ccc(cc1)-c1ccc(Cl)cc1'],
+    ['3-(biphenyl-4-yl)propanoic acid', 'OC(=O)CCc1ccc(cc1)-c1ccccc1'],
+    ['4,4′-diclorobifenila', 'Clc1ccc(cc1)-c1ccc(Cl)cc1']
+  ])
+    assert.ok(namedGraphsEquivalent(nomenclature.parseIUPACName(name), namingGraphFromSmiles(smiles)), name);
+  // Three rings (terphenyl, P-28.3) are not provided yet.
+  assert.equal(nomenclature.nameMoleculeIUPAC(namingGraphFromSmiles('c1ccc(cc1)-c1ccc(cc1)-c1ccccc1')), null);
 });

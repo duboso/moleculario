@@ -1,4 +1,4 @@
-import { IUPAC_MULTIPLIERS, IUPAC_STEMS } from './lexicon.js';
+import { citeLocant, parentBase } from './lexicon.js';
 import { citePrefix, citeUnlocatedLaterPrefix, comparePrefixes, multipliedPrefix } from './name-tree.js';
 import {
   canOmitSuffixLocantForSymmetry,
@@ -12,63 +12,19 @@ import {
   IUPAC_N_SUBSTITUTABLE_SUFFIX_KINDS,
   IUPAC_RETAINED_BENZENE_PARENTS,
   IUPAC_SUFFIX_BY_KIND,
+  retainedChainParent,
   suffixForm,
   suffixNeedsLinkingVowel
 } from './suffixes.js';
-export function parentBase(n, cyclic, aromatic, doubles, triples, omitSimpleUnsaturationLocant = false) {
-  if (aromatic) return 'benzen';
-  const stem = IUPAC_STEMS[n] || 'pent',
-    pre = cyclic ? 'ciclo' : '',
-    total = doubles.length + triples.length;
-  if (
-    doubles.some(loc => !Number.isInteger(loc) || loc < 1 || loc > (cyclic ? n : n - 1)) ||
-    triples.some(loc => !Number.isInteger(loc) || loc < 1 || loc > (cyclic ? n : n - 1))
-  )
-    return null;
-  if (new Set([...doubles, ...triples]).size !== total) return null;
-  const ending = (kind, count) => {
-    const end = kind === 'double' ? 'en' : 'in';
-    if (count === 1) return end;
-    const multiplier = IUPAC_MULTIPLIERS[count];
-    return multiplier ? multiplier + end : null;
-  };
-  if (doubles.length && triples.length) {
-    const doubleEnding = ending('double', doubles.length),
-      tripleEnding = ending('triple', triples.length);
-    if (!doubleEnding || !tripleEnding) return null;
-    // P-31.1.4.2.4: the euphonic "a" is added only before a consonant (buta-1,3-dien-, but but-1-en-3-yne).
-    return (
-      pre +
-      stem +
-      (doubles.length > 1 ? 'a' : '') +
-      '-' +
-      doubles.join(',') +
-      '-' +
-      doubleEnding +
-      '-' +
-      triples.join(',') +
-      '-' +
-      tripleEnding
-    );
-  }
-  if (doubles.length) {
-    const doubleEnding = ending('double', doubles.length);
-    if (!doubleEnding) return null;
-    if (doubles.length === 1 && (omitSimpleUnsaturationLocant || (cyclic && doubles[0] === 1)))
-      return pre + stem + doubleEnding;
-    return pre + stem + (doubles.length === 1 ? '-' : 'a-') + doubles.join(',') + '-' + doubleEnding;
-  }
-  if (triples.length) {
-    const tripleEnding = ending('triple', triples.length);
-    if (!tripleEnding) return null;
-    if (triples.length === 1 && (omitSimpleUnsaturationLocant || (cyclic && triples[0] === 1)))
-      return pre + stem + tripleEnding;
-    return pre + stem + (triples.length === 1 ? '-' : 'a-') + triples.join(',') + '-' + tripleEnding;
-  }
-  return pre + stem + 'an';
-}
 function linkedSuffix(base, locants, suffix) {
-  return base + (suffixNeedsLinkingVowel(suffix) ? 'o' : '') + '-' + locants.join(',') + '-' + suffix;
+  return (
+    base +
+    (suffixNeedsLinkingVowel(suffix) ? 'o' : '') +
+    '-' +
+    locants.map(citeLocant).join(',') +
+    '-' +
+    suffix
+  );
 }
 /* Cites the prefixes of a name in alphanumerical order (P-14.5) with their locants, including
    N/N′. When locants are omitted, P-16.5.1.3 encloses every prefix after the first. */
@@ -112,7 +68,6 @@ export function renderName(
   aromatic = false,
   parentLength = 0,
   nSubstituents = [],
-  acidHalideName = '',
   nPrimeSubstituents = []
 ) {
   const groups = new Map();
@@ -125,11 +80,26 @@ export function renderName(
     [...groups.values()].reduce((count, locants) => count + locants.length, 0) +
     nSubstituents.length +
     nPrimeSubstituents.length;
-  // P-14.3.4: locants are omitted on a mononuclear parent, except that with a suffix bearing a
-  // substitutable nitrogen the carbon locant is cited to tell it from N (1-phenylmethanamine).
-  const nitrogenSuffix = IUPAC_N_SUBSTITUTABLE_SUFFIX_KINDS.includes(kind);
+  const nitrogenSuffix = IUPAC_N_SUBSTITUTABLE_SUFFIX_KINDS.includes(kind),
+    parentPositionPrefixes = prefixCount - nSubstituents.length - nPrimeSubstituents.length;
+  // Retained names of chains with their suffix (acetic acid, formamide…), within the substitution
+  // each one admits; an acid halide is named from the acyl group of the acid (acetyl chloride).
+  const retained =
+    !cyclic && !aromatic && !doubles.length && !triples.length
+      ? retainedChainParent(kind, parentLength, suffixLocs.length || 1)
+      : null;
+  const retainedUsable =
+    retained &&
+    (retained.substitution === 'all' ||
+      (retained.substitution === 'nitrogen' && parentPositionPrefixes === 0) ||
+      prefixCount === 0);
+  // P-14.3.4: locants are omitted on a mononuclear parent and on the one free carbon of a retained
+  // chain (chloroacetic acid), except that with a suffix bearing a substitutable nitrogen the
+  // carbon locant is cited to tell it from N (1-phenylmethanamine, 2-chloroacetamide).
   const omitPrefixLocants =
-    (parentLength === 1 && !cyclic && !nitrogenSuffix) ||
+    ((parentLength === 1 || (retainedUsable && retained.substitution === 'all')) &&
+      !cyclic &&
+      !nitrogenSuffix) ||
     (prefixCount === 1 &&
       !nitrogenSuffix &&
       parentIsVertexTransitive(parentLength, cyclic, doubles, triples, suffixLocs));
@@ -140,8 +110,7 @@ export function renderName(
   const retainedBenzene =
     aromatic && suffixLocs.length === 1 && suffixLocs[0] === 1 ? IUPAC_RETAINED_BENZENE_PARENTS[kind] : null;
   const form = suffixForm(kind)?.form;
-  if (kind === 'acidHalide') body = acidHalideName + ' de ' + base + 'oila';
-  else if (kind === 'hydrazide' && parentLength === 1 && groups.size === 0)
+  if (kind === 'hydrazide' && parentLength === 1 && groups.size === 0)
     body = 'acetohidrazida'; // P-66.3.1.1: retained acetohydrazide
   else if (form === 'chainEnd') {
     const loc = suffixLocs.length ? suffixLocs : [1],
@@ -162,7 +131,6 @@ export function renderName(
     // P-14.3.4: a lone suffix on a parent whose positions are all equivalent needs no locant,
     // unless substituent prefixes are also cited (ethanol, benzenethiol; 2-chloroethan-1-ol).
     // On a mononuclear parent no locant is ever cited (P-14.3.4.1: fenilmetanol).
-    const parentPositionPrefixes = prefixCount - nSubstituents.length - nPrimeSubstituents.length;
     const mononuclear = !cyclic && parentLength === 1;
     body =
       mononuclear ||
@@ -171,9 +139,10 @@ export function renderName(
         ? base + (suffixNeedsLinkingVowel(suffix) ? 'o' : '') + suffix
         : linkedSuffix(base, loc, suffix);
   }
-  // Retained benzene parents (benzoic acid, phenol, aniline…).
+  // Retained parents: benzoic acid, phenol, aniline…; acetic acid, formamide…
   if (retainedBenzene) body = retainedBenzene;
-  return kind === 'acidHalide' && prefix ? prefix + '-' + body : prefix + body;
+  else if (retainedUsable) body = retained.name;
+  return prefix + body;
 }
 /* Writes a substitutive name from its description (see describeSubstitutiveName):
    stereodescriptors, prefixes, parent hydride with its unsaturation, suffix, and the class word
@@ -181,6 +150,7 @@ export function renderName(
 export function renderSubstitutiveName({ parent, suffix, prefixes, stereo }) {
   const { length, cyclic, aromatic, doubles, triples } = parent,
     { kind } = suffix;
+  if (parent.assembly) return renderRingAssemblyName(parent, suffix, prefixes);
   // P-31.1.4.2.4: the locant of a lone multiple bond is omitted in unsubstituted ethene, propene,
   // ethyne and propyne.
   const omitSimpleUnsaturationLocant =
@@ -198,10 +168,40 @@ export function renderSubstitutiveName({ parent, suffix, prefixes, stereo }) {
     aromatic,
     length,
     suffix.nSubstituents,
-    suffix.acidHalideName,
     suffix.nPrimeSubstituents
   );
   if (!name) return null;
-  const described = stereo.length ? '(' + stereo.map(d => d.loc + d.kind).join(',') + ')-' + name : name;
+  const described = stereo.length
+    ? '(' + stereo.map(d => citeLocant(d.loc) + d.kind).join(',') + ')-' + name
+    : name;
   return (IUPAC_ACID_SUFFIX_KINDS.includes(kind) ? 'ácido ' : '') + described;
+}
+/* P-28.2.1: a ring assembly of two identical rings, "bi" before the name of the ring, in
+   parentheses when it is not a single word (1,1′-bi(cyclohexane)), with the junction locants
+   always cited; biphenyl is retained for two benzene rings (1,1′-bifenila). With a suffix, the
+   assembly name is enclosed in brackets before the suffix locants ([1,1′-bifenil]-4-ol). Locants
+   of the second ring are primed. */
+function renderRingAssemblyName(
+  { length, aromatic },
+  { kind, locants, nSubstituents, nPrimeSubstituents },
+  prefixes
+) {
+  const groups = new Map();
+  for (const { loc, prefix } of prefixes) {
+    if (!groups.has(prefix)) groups.set(prefix, []);
+    groups.get(prefix).push(loc);
+  }
+  const prefix = citeNamePrefixes(groups, nSubstituents, nPrimeSubstituents, false);
+  if (prefix === null) return null;
+  const junction = '1,1′-',
+    hydride = aromatic ? 'bifenil' : 'bi(' + parentBase(length, true, false, [], []) + 'o)';
+  let body;
+  if (!kind) body = junction + hydride + (aromatic ? 'a' : '');
+  else {
+    const suffix = IUPAC_SUFFIX_BY_KIND[kind]?.[locants.length];
+    if (!suffix || suffixForm(kind)?.form === 'chainEnd') return null;
+    body = '[' + junction + hydride + ']-' + locants.map(citeLocant).join(',') + '-' + suffix;
+  }
+  const name = prefix + (prefix && !body.startsWith('[') ? '-' : '') + body;
+  return (IUPAC_ACID_SUFFIX_KINDS.includes(kind) ? 'ácido ' : '') + name;
 }

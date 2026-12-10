@@ -1,5 +1,11 @@
+import {
+  cipDoubleDescriptor,
+  cipGraphContext,
+  cipTetraDescriptor,
+  hasEquivalentTetrahedralLigands
+} from './cip.js';
 import { extractAcidFragment } from './functional-class.js';
-import { IUPAC_MAX_STEM_LENGTH, IUPAC_STEMS } from './lexicon.js';
+import { IUPAC_MAX_STEM_LENGTH, IUPAC_STEMS, PRIMED_LOCANT_OFFSET } from './lexicon.js';
 import {
   alkylPrefix,
   alkylidenePrefix,
@@ -9,10 +15,12 @@ import {
   comparePrefixes,
   isPrefix,
   oxyPrefix,
+  ringAssemblyPrefix,
   ringPrefix,
   simplePrefix
 } from './name-tree.js';
 import { nameStructureIUPACInternal } from './naming.js';
+import { carboxylicHydroxyls, parseIUPACName } from './parser.js';
 import { compareLocantLists, compareNumberingKeys } from './numbering.js';
 import {
   collectAlkylAtoms,
@@ -23,11 +31,12 @@ import {
   isCyanoCarbon,
   joinsIdenticalRing,
   substituentRingAtoms,
-  substituentRingBonds
+  substituentRingBonds,
+  cipGraphOf
 } from './perception.js';
 import {
   acylPrefixFromAcidName,
-  acylaminoPrefixFromAcyl,
+  acidNameFromAcylPrefix,
   acylaminoPrefixFromAmideName,
   sulfurAcylPrefixFromAcidName
 } from './prefixes.js';
@@ -199,6 +208,17 @@ export function describeRingSubstituent(root, blocked, adj, atoms, label = null)
   const phenyl = aromatic && size === 6;
   if (!phenyl && !(saturated && IUPAC_STEMS[size])) return null;
   const exclude = new Set([...blocked, ...ring]);
+  // P-28.1: a benzene ring joined directly to another benzene ring forms a biphenylyl group with
+  // it; assemblies of more rings (terphenylyl) are not provided.
+  const partners = ring.flatMap(atom =>
+    adj[atom]
+      .filter(edge => !exclude.has(edge.i) && joinsIdenticalRing(atom, edge.i, adj, atoms))
+      .map(edge => ({ junction: atom, other: edge.i }))
+  );
+  if (partners.length)
+    return partners.length === 1 && phenyl
+      ? describeBiphenylyl(root, ring, partners[0], blocked, adj, atoms, label)
+      : null;
   const nameExocyclic =
     label ||
     ((ringAtom, edge) =>
@@ -299,7 +319,7 @@ export function describeAlkyl(start, blocked, adj, atoms) {
   if (
     !group.length ||
     group.length > IUPAC_MAX_STEM_LENGTH ||
-    group.some(atom => atoms[atom].el !== 'C' || (atoms[atom].q || 0) !== 0 || atoms[atom].stereo)
+    group.some(atom => atoms[atom].el !== 'C' || (atoms[atom].q || 0) !== 0)
   )
     return null;
   const groupSet = new Set(group),
@@ -324,7 +344,7 @@ export function describeAlkyl(start, blocked, adj, atoms) {
         heteroLabels.set(edge.i, label);
         continue;
       }
-      if (edge.o !== 1) return null;
+      if (edge.o !== 1 && edge.o !== 2 && edge.o !== 3) return null;
       if (atom < edge.i) {
         edgeCount++;
         groupAdj.get(atom).push(edge.i);
@@ -383,25 +403,80 @@ export function describeAlkyl(start, blocked, adj, atoms) {
           }
         if (!valid) continue;
         const locants = branches.map(branch => branch.loc).sort((a, b) => a - b),
-          branchNames = branches.map(branch => branch.prefix.text).sort(comparePrefixNames);
-        candidates.push({ order, branches, locants, branchNames, attachment: order.indexOf(start) + 1 });
+          branchNames = branches.map(branch => branch.prefix.text).sort(comparePrefixNames),
+          doubles = [],
+          triples = [];
+        for (let loc = 1; loc < order.length; loc++) {
+          const bondOrder = adj[order[loc - 1]].find(edge => edge.i === order[loc]).o;
+          if (bondOrder === 2) doubles.push(loc);
+          else if (bondOrder === 3) triples.push(loc);
+        }
+        candidates.push({
+          order,
+          branches,
+          locants,
+          branchNames,
+          doubles,
+          triples,
+          multiple: [...doubles, ...triples].sort((a, b) => a - b),
+          attachment: order.indexOf(start) + 1
+        });
       }
     }
   if (!candidates.length) return null;
-  // Blue Book P-29.2: assign the lowest locant to the free valence before substituent locants.
+  // The chain of a substituent group is chosen and numbered like a parent chain: length, then
+  // number of multiple bonds and of double bonds (P-44.3); the free valence takes the lowest
+  // locant (P-29.2), then multiple bonds together and double bonds (P-31.1.4.2.4), then prefixes.
   candidates.sort(
     (left, right) =>
       right.order.length - left.order.length ||
+      right.multiple.length - left.multiple.length ||
+      right.doubles.length - left.doubles.length ||
       right.branches.length - left.branches.length ||
       left.attachment - right.attachment ||
+      compareLocantLists(left.multiple, right.multiple) ||
+      compareLocantLists(left.doubles, right.doubles) ||
       compareLocantLists(left.locants, right.locants) ||
       left.branchNames
         .map((name, index) => comparePrefixNames(name, right.branchNames[index] || ''))
         .find(difference => difference) ||
       compareLocantLists(left.order, right.order)
   );
-  const chosen = candidates[0];
-  return alkylPrefix(chosen.order.length, chosen.attachment, chosen.branches);
+  const chosen = candidates[0],
+    stereo = chainStereodescriptors(chosen.order, atoms);
+  return (
+    stereo &&
+    alkylPrefix(
+      chosen.order.length,
+      chosen.attachment,
+      chosen.branches,
+      chosen.doubles,
+      chosen.triples,
+      stereo
+    )
+  );
+}
+/* The stereodescriptors of a substituent chain, numbered by `order` (P-93.5): R/S of its
+   stereogenic centers and E/Z of its double bonds, computed in the whole molecule. Null when a
+   marked center cannot be described. */
+function chainStereodescriptors(order, atoms) {
+  const cipGraph = cipGraphOf(atoms),
+    stereo = [];
+  if (!cipGraph) return order.some(atom => atoms[atom].stereo) ? null : stereo;
+  const context = cipGraphContext(cipGraph);
+  for (const [index, atom] of order.entries()) {
+    if (!atoms[atom].stereo) continue;
+    const kind = cipTetraDescriptor(context, atom);
+    if (kind) stereo.push({ loc: index + 1, kind });
+    else if (!hasEquivalentTetrahedralLigands(cipGraph, atom)) return null;
+  }
+  for (let loc = 1; loc < order.length; loc++) {
+    const [a, b] = [order[loc - 1], order[loc]],
+      bond = cipGraph.bonds.find(e => e.o === 2 && ((e.a === a && e.b === b) || (e.a === b && e.b === a))),
+      kind = bond && cipDoubleDescriptor(context, bond);
+    if (kind) stereo.push({ loc, kind });
+  }
+  return stereo;
 }
 /* P-29.3.2: an exocyclic double bond is represented by a carbon-only alkylidene prefix. */
 export function describeAlkylidene(start, parent, blocked, adj, atoms) {
@@ -690,4 +765,97 @@ export function createPrefixLabeler(view, groups, principal, parent) {
     return true;
   }
   return { externalLabel, isDetachablePrefix };
+}
+/* P-66.1.1.4.4: the acylamino prefix of an acyl group is the name of its amide with -amide changed
+   to -amido. The amide is the acid with its OH replaced by NH2, named by the general rules, so its
+   own conventions apply (2-hydroxyacetamide, but hydroxyacetic acid). */
+const ACYLAMINO_PREFIXES = new Map();
+function acylaminoPrefixFromAcyl(acyl) {
+  if (acyl?.kind !== 'acyl') return null;
+  if (!ACYLAMINO_PREFIXES.has(acyl.text)) {
+    const acidName = acidNameFromAcylPrefix(acyl.text),
+      amide = acidName && parseIUPACName(acidName),
+      hydroxyls = amide ? carboxylicHydroxyls(amide) : [];
+    if (hydroxyls.length === 1) amide.atoms[hydroxyls[0]] = { ...amide.atoms[hydroxyls[0]], el: 'N' };
+    ACYLAMINO_PREFIXES.set(
+      acyl.text,
+      hydroxyls.length === 1 ? acylaminoPrefixFromAmideName(nameStructureIUPACInternal(amide)) : null
+    );
+  }
+  return ACYLAMINO_PREFIXES.get(acyl.text);
+}
+/* The two numbering directions of a monocycle from one of its atoms. */
+function ringOrdersFrom(start, ringSet, adj) {
+  return adj[start]
+    .filter(edge => ringSet.has(edge.i))
+    .map(first => {
+      const order = [start];
+      let previous = start,
+        current = first.i;
+      while (current !== start && order.length <= ringSet.size) {
+        order.push(current);
+        const next = adj[current].find(edge => ringSet.has(edge.i) && edge.i !== previous);
+        if (!next) return null;
+        previous = current;
+        current = next.i;
+      }
+      return order.length === ringSet.size ? order : null;
+    })
+    .filter(Boolean);
+}
+/* P-28.2.1, P-29.3: a biphenylyl group. The ring bearing the free valence is unprimed and the
+   junction atoms are 1 and 1′; the free valence then has the lowest locant, then the prefixes
+   all together, then in order of citation (P-31.1.4). */
+function describeBiphenylyl(root, ring, { junction, other }, blocked, adj, atoms, label) {
+  const otherSet = new Set(collectRingAtoms(other, junction, adj, atoms));
+  if (otherSet.size !== ring.length || !isAromaticCarbocycle([...otherSet], adj, atoms)) return null;
+  const ringSet = new Set(ring),
+    both = new Set([...ring, ...otherSet]),
+    exclude = new Set([...blocked, ...both]);
+  const nameExocyclic =
+    label ||
+    ((ringAtom, edge) =>
+      atoms[edge.i].el === 'C'
+        ? edge.o === 1
+          ? describeAlkyl(edge.i, exclude, adj, atoms)
+          : null
+        : heteroSubstituentPrefix(ringAtom, edge, exclude, adj, atoms));
+  const size = ring.length,
+    choices = [];
+  for (const unprimed of ringOrdersFrom(junction, ringSet, adj))
+    for (const primed of ringOrdersFrom(other, otherSet, adj)) {
+      const positions = [...unprimed, ...primed],
+        locantOf = k => (k < size ? k + 1 : k - size + 1 + PRIMED_LOCANT_OFFSET),
+        entries = [];
+      let valid = true;
+      positions.forEach((atom, k) => {
+        for (const edge of adj[atom]) {
+          if (!valid || exclude.has(edge.i) || atoms[edge.i].el === 'H') continue;
+          const name = joinsIdenticalRing(atom, edge.i, adj, atoms) ? null : nameExocyclic(atom, edge, both);
+          if (!name) valid = false;
+          else entries.push({ prefix: name, loc: locantOf(k) });
+        }
+      });
+      if (!valid) continue;
+      const attachment = locantOf(positions.indexOf(root)),
+        locants = entries.map(entry => entry.loc).sort((a, b) => a - b),
+        citationOrder = entries
+          .slice()
+          .sort((a, b) => comparePrefixes(a.prefix, b.prefix) || a.loc - b.loc)
+          .map(entry => entry.loc);
+      choices.push({ attachment, entries, score: [[attachment], locants, citationOrder] });
+    }
+  if (!choices.length) return null;
+  choices.sort((a, b) => compareNumberingKeys(a.score, b.score));
+  return ringAssemblyPrefix(size, true, choices[0].attachment, choices[0].entries);
+}
+/* The atoms of the monocycle containing `start`, reached without crossing `from`. */
+function collectRingAtoms(start, from, adj, atoms) {
+  const cyclic = substituentRingBonds(start, new Set([from]), adj, atoms);
+  if (!cyclic.atoms.has(start)) return [];
+  const ring = [start];
+  for (let p = 0; p < ring.length; p++)
+    for (const edge of adj[ring[p]])
+      if (cyclic.has(ring[p], edge.i) && !ring.includes(edge.i)) ring.push(edge.i);
+  return ring;
 }

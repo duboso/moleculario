@@ -18,20 +18,34 @@ self.onmessage = event => {
   (async () => {
     try {
       let result;
-      if (kind === 'layout') result = layout2D(payload.atoms, payload.bonds, createSeededRandom(payload.randomSeed));
+      if (kind === 'layout') result = layout2D(payload.atoms, payload.bonds);
       else if (kind === 'geometry') {
-        result = await build3D(payload.model, payload.relax, payload.seed, createSeededRandom(payload.randomSeed), isCancelled,
-          (model, progress) => { if (!isCancelled()) self.postMessage({ id, type: 'preview', model, progress }); });
+        result = await build3D(
+          payload.model,
+          payload.relax,
+          payload.seed,
+          createSeededRandom(payload.randomSeed),
+          isCancelled,
+          (model, progress) => {
+            if (!isCancelled()) self.postMessage({ id, type: 'preview', model, progress });
+          }
+        );
       } else if (kind === 'vibrations') {
-        result = await buildVibrationalModes(payload.model, isCancelled,
-          value => { if (!isCancelled()) self.postMessage({ id, type: 'progress', value }); });
+        result = await buildVibrationalModes(payload.model, isCancelled, value => {
+          if (!isCancelled()) self.postMessage({ id, type: 'progress', value });
+        });
       } else throw new Error('Cálculo local desconhecido.');
       if (!isCancelled()) {
         const transfer = kind === 'vibrations' && result ? result.map(mode => mode.disp.buffer) : [];
         self.postMessage({ id, type: 'result', result }, transfer);
       }
     } catch (error) {
-      if (!isCancelled()) self.postMessage({ id, type: 'error', message: error && error.message || 'Falha no cálculo local.' });
+      if (!isCancelled())
+        self.postMessage({
+          id,
+          type: 'error',
+          message: (error && error.message) || 'Falha no cálculo local.'
+        });
     } finally {
       running.delete(id);
       cancelled.delete(id);

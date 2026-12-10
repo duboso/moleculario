@@ -1,6 +1,8 @@
 import { implicitH } from '../chemistry.js';
 import { nameStructureIUPACInternal } from './naming.js';
-import { collectConnectedAtoms, collectSubstituentAtoms } from './perception.js';
+import { collectConnectedAtoms, collectSubstituentAtoms, createMoleculeView } from './perception.js';
+import { IUPAC_MULTIPLIERS } from './lexicon.js';
+import { acylGroupFromAcidName } from './prefixes.js';
 import { citeNamePrefixes } from './render.js';
 import { describeAlkyl } from './substituents.js';
 import { createIUPACCoverageLedger } from './verification.js';
@@ -131,18 +133,9 @@ export function hasClassSeniorToEster(atoms, adj) {
 /* P-65.6.3.2.1: an ester is named by functional class nomenclature, the anion name of the acid
    (ácido X-ico → X-ato) followed by "de" and the organyl group name. */
 export function nameSimpleEster(input) {
-  const atoms = input.atoms,
-    index = new Map(atoms.map((atom, i) => [atom.id === undefined ? i : atom.id, i])),
-    adj = atoms.map(() => []),
-    edges = [];
-  for (const bond of input.bonds) {
-    const a = index.get(bond.a),
-      b = index.get(bond.b);
-    if (a === undefined || b === undefined) return null;
-    adj[a].push({ i: b, o: bond.o });
-    adj[b].push({ i: a, o: bond.o });
-    edges.push({ a, c: b, o: bond.o });
-  }
+  const view = createMoleculeView(input);
+  if (!view) return null;
+  const { atoms, idx: index, adj, edges } = view;
   if (hasClassSeniorToEster(atoms, adj)) return null;
   const links = [];
   for (let carbonyl = 0; carbonyl < atoms.length; carbonyl++) {
@@ -382,4 +375,35 @@ export function nameSimpleRetainedHydrazide(input) {
     return prefix + 'formohidrazida';
   }
   return null;
+}
+/* P-65.5.1: an acyl halide is named by functional class nomenclature, the halide name followed by
+   "de" and the acyl group of its acid (cloreto de acetila, cloreto de benzoíla, cloreto de
+   3-cloropropanoíla, dicloreto de butanodioíla). The acid is the structure with each halogen
+   replaced by OH, named by the general rules; the halides must be alike and account for every
+   acid group of that name (otherwise a more senior acid group remains, and the name is not
+   given here). */
+const ACYL_HALIDE_NAMES = Object.freeze({ F: 'fluoreto', Cl: 'cloreto', Br: 'brometo', I: 'iodeto' });
+export function nameAcylHalide(input) {
+  const view = createMoleculeView(input);
+  if (!view) return null;
+  const { atoms, adj } = view;
+  const groups = [];
+  for (let carbon = 0; carbon < atoms.length; carbon++) {
+    if (atoms[carbon].el !== 'C' || !adj[carbon].some(edge => atoms[edge.i].el === 'O' && edge.o === 2))
+      continue;
+    for (const edge of adj[carbon])
+      if (ACYL_HALIDE_NAMES[atoms[edge.i].el] && edge.o === 1 && adj[edge.i].length === 1 && !atoms[edge.i].q)
+        groups.push({ carbon, halogen: edge.i });
+  }
+  if (!groups.length || new Set(groups.map(group => atoms[group.halogen].el)).size !== 1) return null;
+  // The view keeps the atom order of the input, so a halogen's index is its index in the input.
+  const halogens = new Set(groups.map(group => group.halogen)),
+    acid = {
+      atoms: input.atoms.map((atom, i) => (halogens.has(i) ? { ...atom, el: 'O', q: 0 } : atom)),
+      bonds: input.bonds
+    };
+  const acyl = acylGroupFromAcidName(nameStructureIUPACInternal(acid));
+  if (!acyl || acyl.count !== groups.length) return null;
+  const halide = ACYL_HALIDE_NAMES[atoms[groups[0].halogen].el];
+  return (groups.length > 1 ? IUPAC_MULTIPLIERS[groups.length] : '') + halide + ' de ' + acyl.name + 'a';
 }
