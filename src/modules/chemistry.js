@@ -1,10 +1,21 @@
+// Valência e cargas: a carga formal deduzida da valência (modo automático do editor) e o número de
+// hidrogênios implícitos de um átomo, com carga deduzida ou escolhida pelo usuário.
 import { EL } from './constants.js';
 
 export const AUTO_FORMAL_STATES = {
-  H:{0:1,1:0}, B:{2:1,3:0,4:-1}, C:{4:0}, N:{2:-1,3:0,4:1},
-  O:{1:-1,2:0,3:1,4:2}, F:{0:-1,1:0,2:1}, Si:{4:0}, P:{3:0,4:1,5:0},
-  S:{2:0,3:1,4:0,5:1,6:0}, Se:{2:0,3:1,4:0,5:1,6:0},
-  Cl:{0:-1,1:0}, Br:{0:-1,1:0}, I:{0:-1,1:0}
+  H: { 0: 1, 1: 0 },
+  B: { 2: 1, 3: 0, 4: -1 },
+  C: { 4: 0 },
+  N: { 2: -1, 3: 0, 4: 1 },
+  O: { 1: -1, 2: 0, 3: 1, 4: 2 },
+  F: { 0: -1, 1: 0, 2: 1 },
+  Si: { 4: 0 },
+  P: { 3: 0, 4: 1, 5: 0 },
+  S: { 2: 0, 3: 1, 4: 0, 5: 1, 6: 0 },
+  Se: { 2: 0, 3: 1, 4: 0, 5: 1, 6: 0 },
+  Cl: { 0: -1, 1: 0 },
+  Br: { 0: -1, 1: 0 },
+  I: { 0: -1, 1: 0 }
 };
 
 export function inferAutoFormalCharge(el, valence) {
@@ -16,9 +27,8 @@ export function inferAutoFormalCharge(el, valence) {
 
 export const ChargeModel = Object.freeze({
   inferFormalCharge: inferAutoFormalCharge,
-  supportsFormalState: (el, q, valence) => el === 'C' && Math.abs(q) === 1
-    ? Math.abs(valence - 3) < 1e-6
-    : inferAutoFormalCharge(el, valence) === q,
+  supportsFormalState: (el, q, valence) =>
+    el === 'C' && Math.abs(q) === 1 ? Math.abs(valence - 3) < 1e-6 : inferAutoFormalCharge(el, valence) === q,
   states: AUTO_FORMAL_STATES
 });
 
@@ -38,9 +48,12 @@ export function implicitH(el, q, bondSum) {
 export function implicitHForManualCharge(el, q, bondSum) {
   const states = ChargeModel.states[el];
   if (!states || el === 'H' || EL[el]?.metal) return 0;
-  const allowedValences = el === 'C' && Math.abs(q) === 1
-    ? [3]
-    : Object.keys(states).map(Number).filter(valence => states[valence] === q);
+  const allowedValences =
+    el === 'C' && Math.abs(q) === 1
+      ? [3]
+      : Object.keys(states)
+          .map(Number)
+          .filter(valence => states[valence] === q);
   const validHydrogens = allowedValences
     .map(valence => valence - bondSum)
     .filter(h => h >= -1e-6 && Math.abs(h - Math.round(h)) < 1e-6)

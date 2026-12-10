@@ -26,19 +26,51 @@ test('the graph signature ignores coordinates and keeps chemical changes', () =>
 });
 
 test('the molecule seed is repeatable and includes coordinates only on request', () => {
-  const atoms = [{ id: 1, el: 'C', x: 0, y: 0 }, { id: 2, el: 'O', x: 1, y: 0 }];
+  const atoms = [
+    { id: 1, el: 'C', x: 0, y: 0 },
+    { id: 2, el: 'O', x: 1, y: 0 }
+  ];
   const bonds = [{ a: 1, b: 2, o: 1 }];
   assert.equal(moleculeSeed(atoms, bonds), moleculeSeed(atoms, bonds));
-  assert.equal(moleculeSeed(atoms, bonds), moleculeSeed(atoms.map(a => ({ ...a, x: a.x + 4 })), bonds));
-  assert.notEqual(moleculeSeed(atoms, bonds, true), moleculeSeed(atoms.map(a => ({ ...a, x: a.x + 4 })), bonds, true));
+  assert.equal(
+    moleculeSeed(atoms, bonds),
+    moleculeSeed(
+      atoms.map(a => ({ ...a, x: a.x + 4 })),
+      bonds
+    )
+  );
+  assert.notEqual(
+    moleculeSeed(atoms, bonds, true),
+    moleculeSeed(
+      atoms.map(a => ({ ...a, x: a.x + 4 })),
+      bonds,
+      true
+    )
+  );
 });
 
 test('ring finding and angle triplets use atom indices', () => {
-  assert.equal(findRings(3, [[0, 1], [1, 2], [2, 0]])[0].length, 3);
-  assert.deepEqual(buildBondAngleTriplets(Array(3), [{ a: 0, b: 1 }, { a: 1, b: 2 }]), [[0, 1, 2]]);
+  assert.equal(
+    findRings(3, [
+      [0, 1],
+      [1, 2],
+      [2, 0]
+    ])[0].length,
+    3
+  );
+  assert.deepEqual(
+    buildBondAngleTriplets(Array(3), [
+      { a: 0, b: 1 },
+      { a: 1, b: 2 }
+    ]),
+    [[0, 1, 2]]
+  );
 });
 
 test('graph validation rejects unsupported elements and invalid bonds', () => {
   assert.throws(() => validateGraph({ atoms: [{ el: 'Xx', x: 0, y: 0 }], bonds: [] }), /Elemento químico/);
-  assert.throws(() => validateGraph({ atoms: [{ el: 'C', x: 0, y: 0 }], bonds: [{ a: 0, b: 1, o: 1 }] }), /Ligação aponta/);
+  assert.throws(
+    () => validateGraph({ atoms: [{ el: 'C', x: 0, y: 0 }], bonds: [{ a: 0, b: 1, o: 1 }] }),
+    /Ligação aponta/
+  );
 });

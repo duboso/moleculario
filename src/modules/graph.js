@@ -1,27 +1,41 @@
+// Operações sobre o grafo molecular: gerador pseudoaleatório com semente, semente e assinatura de
+// uma estrutura, ciclos pequenos, ângulos entre ligações e validação de um grafo recebido.
 import { EL, MAX_BONDS, MAX_LAYOUT_ATOMS } from './constants.js';
 
 export function createSeededRandom(seed) {
-  let state = seed >>> 0 || 0x6D2B79F5;
+  let state = seed >>> 0 || 0x6d2b79f5;
   return () => {
-    state = (state + 0x6D2B79F5) | 0;
+    state = (state + 0x6d2b79f5) | 0;
     let t = state;
-    t = Math.imul(t ^ t >>> 15, t | 1);
-    t ^= t + Math.imul(t ^ t >>> 7, t | 61);
-    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
 
 export function moleculeSeed(atoms, bonds, includeCoordinates = false) {
   const indexes = new Map(atoms.map((atom, i) => [atom.id === undefined ? i : atom.id, i]));
-  const atomPart = atoms.map(atom => atom.el + ':' + (atom.q || 0) + ':' +
-    (atom._h === undefined ? (Number.isInteger(atom.hx) ? atom.hx : '') : atom._h)).join('|');
-  const bondPart = bonds.map(bond => {
-    const a = indexes.has(bond.a) ? indexes.get(bond.a) : bond.a;
-    const b = indexes.has(bond.b) ? indexes.get(bond.b) : bond.b;
-    return Math.min(a, b) + '-' + Math.max(a, b) + ':' + bond.o;
-  }).sort().join('|');
+  const atomPart = atoms
+    .map(
+      atom =>
+        atom.el +
+        ':' +
+        (atom.q || 0) +
+        ':' +
+        (atom._h === undefined ? (Number.isInteger(atom.hx) ? atom.hx : '') : atom._h)
+    )
+    .join('|');
+  const bondPart = bonds
+    .map(bond => {
+      const a = indexes.has(bond.a) ? indexes.get(bond.a) : bond.a;
+      const b = indexes.has(bond.b) ? indexes.get(bond.b) : bond.b;
+      return Math.min(a, b) + '-' + Math.max(a, b) + ':' + bond.o;
+    })
+    .sort()
+    .join('|');
   const coordPart = includeCoordinates
-    ? '|' + atoms.map(atom => Math.round((atom.x || 0) * 1000) + ',' + Math.round((atom.y || 0) * 1000)).join(';')
+    ? '|' +
+      atoms.map(atom => Math.round((atom.x || 0) * 1000) + ',' + Math.round((atom.y || 0) * 1000)).join(';')
     : '';
   const source = atomPart + '#' + bondPart + coordPart;
   let hash = 2166136261;
@@ -35,9 +49,11 @@ export function findRings(n, edges) {
     neighbors[a].push(b);
     neighbors[b].push(a);
   }
-  const seen = new Set(), out = [];
+  const seen = new Set(),
+    out = [];
   for (const [a, b] of edges) {
-    const previous = new Array(n).fill(-1), distance = new Array(n).fill(-1);
+    const previous = new Array(n).fill(-1),
+      distance = new Array(n).fill(-1);
     distance[a] = 0;
     const queue = [a];
     let found = false;
@@ -74,20 +90,56 @@ export function findRings(n, edges) {
 }
 
 export function moleculeGraphSignature(graph) {
-  const atoms = graph.atoms.map(atom => atom.id + ':' + atom.el + ':' + (atom.q || 0) + ':' +
-    (Number.isInteger(atom.hExplicit) ? atom.hExplicit : '') + ':' + (atom._valenceWarning ? 1 : 0) + ':' +
-    (atom.stereo ? atom.stereo.parity + '[' + atom.stereo.refs.map(ref => ref === null ? 'H' : ref).join(',') + ']' : '')
-  ).sort().join('|');
-  const bonds = graph.bonds.map(bond => Math.min(bond.a, bond.b) + '-' + Math.max(bond.a, bond.b) + ':' +
-    bond.o + ':' + (bond.dir || '') + ':' + (bond.dirFrom || '')).sort().join('|');
+  const atoms = graph.atoms
+    .map(
+      atom =>
+        atom.id +
+        ':' +
+        atom.el +
+        ':' +
+        (atom.q || 0) +
+        ':' +
+        (Number.isInteger(atom.hExplicit) ? atom.hExplicit : '') +
+        ':' +
+        (atom._valenceWarning ? 1 : 0) +
+        ':' +
+        (atom.stereo
+          ? atom.stereo.parity + '[' + atom.stereo.refs.map(ref => (ref === null ? 'H' : ref)).join(',') + ']'
+          : '')
+    )
+    .sort()
+    .join('|');
+  const bonds = graph.bonds
+    .map(
+      bond =>
+        Math.min(bond.a, bond.b) +
+        '-' +
+        Math.max(bond.a, bond.b) +
+        ':' +
+        bond.o +
+        ':' +
+        (bond.dir || '') +
+        ':' +
+        (bond.dirFrom || '')
+    )
+    .sort()
+    .join('|');
   return atoms + '#' + bonds;
 }
 
 export function buildBondAngleTriplets(atoms, bonds) {
   const neighbors = Array.from({ length: atoms.length }, () => new Set());
   for (const bond of bonds) {
-    if (!Number.isInteger(bond.a) || !Number.isInteger(bond.b) || bond.a < 0 || bond.b < 0 ||
-        bond.a >= atoms.length || bond.b >= atoms.length || bond.a === bond.b) continue;
+    if (
+      !Number.isInteger(bond.a) ||
+      !Number.isInteger(bond.b) ||
+      bond.a < 0 ||
+      bond.b < 0 ||
+      bond.a >= atoms.length ||
+      bond.b >= atoms.length ||
+      bond.a === bond.b
+    )
+      continue;
     neighbors[bond.a].add(bond.b);
     neighbors[bond.b].add(bond.a);
   }
@@ -102,31 +154,55 @@ export function buildBondAngleTriplets(atoms, bonds) {
 }
 
 export function validateGraph(graph) {
-  if (!graph || !Array.isArray(graph.atoms) || !Array.isArray(graph.bonds)) throw new Error('Estrutura molecular inválida');
+  if (!graph || !Array.isArray(graph.atoms) || !Array.isArray(graph.bonds))
+    throw new Error('Estrutura molecular inválida');
   const n = graph.atoms.length;
   if (n > MAX_LAYOUT_ATOMS || graph.bonds.length > MAX_BONDS) {
-    throw new Error('A estrutura está limitada a ' + MAX_LAYOUT_ATOMS + ' átomos e ' + MAX_BONDS + ' ligações.');
+    throw new Error(
+      'A estrutura está limitada a ' + MAX_LAYOUT_ATOMS + ' átomos e ' + MAX_BONDS + ' ligações.'
+    );
   }
   for (let i = 0; i < graph.atoms.length; i++) {
     const atom = graph.atoms[i];
-    if (!atom || !EL[atom.el]) throw new Error('Elemento químico não suportado: ' + (atom && atom.el || '(vazio)'));
-    if (!Number.isFinite(atom.x) || !Number.isFinite(atom.y)) throw new Error('Coordenadas atômicas inválidas');
-    if (atom.q !== undefined && (!Number.isInteger(atom.q) || Math.abs(atom.q) > 15)) throw new Error('Carga formal inválida');
+    if (!atom || !EL[atom.el])
+      throw new Error('Elemento químico não suportado: ' + ((atom && atom.el) || '(vazio)'));
+    if (!Number.isFinite(atom.x) || !Number.isFinite(atom.y))
+      throw new Error('Coordenadas atômicas inválidas');
+    if (atom.q !== undefined && (!Number.isInteger(atom.q) || Math.abs(atom.q) > 15))
+      throw new Error('Carga formal inválida');
     if (atom.stereo) {
       const refs = atom.stereo.refs;
-      if (![1, -1].includes(atom.stereo.parity) || !Array.isArray(refs) || refs.length !== 4 ||
-          refs.some(ref => ref !== null && (!Number.isInteger(ref) || ref < 0 || ref >= graph.atoms.length || ref === i)) ||
-          refs.filter(ref => ref === null).length > 1 ||
-          new Set(refs.filter(ref => ref !== null)).size !== refs.filter(ref => ref !== null).length) {
+      if (
+        ![1, -1].includes(atom.stereo.parity) ||
+        !Array.isArray(refs) ||
+        refs.length !== 4 ||
+        refs.some(
+          ref => ref !== null && (!Number.isInteger(ref) || ref < 0 || ref >= graph.atoms.length || ref === i)
+        ) ||
+        refs.filter(ref => ref === null).length > 1 ||
+        new Set(refs.filter(ref => ref !== null)).size !== refs.filter(ref => ref !== null).length
+      ) {
         throw new Error('Configuração estereoquímica inválida no grafo.');
       }
     }
   }
   for (const bond of graph.bonds) {
-    if (!bond || !Number.isInteger(bond.a) || !Number.isInteger(bond.b) || bond.a < 0 || bond.b < 0 ||
-        bond.a >= n || bond.b >= n || bond.a === bond.b) throw new Error('Ligação aponta para um átomo inválido');
+    if (
+      !bond ||
+      !Number.isInteger(bond.a) ||
+      !Number.isInteger(bond.b) ||
+      bond.a < 0 ||
+      bond.b < 0 ||
+      bond.a >= n ||
+      bond.b >= n ||
+      bond.a === bond.b
+    )
+      throw new Error('Ligação aponta para um átomo inválido');
     if (![1, 1.5, 2, 3].includes(bond.o)) throw new Error('Ordem de ligação não suportada');
-    if (bond.dir && (!['/', '\\'].includes(bond.dir) || bond.o !== 1 || ![bond.a, bond.b].includes(bond.dirFrom))) {
+    if (
+      bond.dir &&
+      (!['/', '\\'].includes(bond.dir) || bond.o !== 1 || ![bond.a, bond.b].includes(bond.dirFrom))
+    ) {
       throw new Error('Direção de ligação estereoquímica inválida.');
     }
   }

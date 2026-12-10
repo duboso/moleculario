@@ -13,3 +13,20 @@ test('the distributed HTML has one inline app script and a matching CSP hash', a
   assert.equal(declared, actual);
   assert.doesNotMatch(html, /buildInlineWorkerSource/);
 });
+
+test('the distributed HTML shows the version of package.json', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const { version } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.match(html, new RegExp(`<b>Versão:</b> ${version.replaceAll('.', '\\.')}<`));
+});
+
+// The distributed page must be the build of the current source: otherwise an upload would publish an
+// old app. After changing src/, run npm run build.
+test('index.html is up to date with src/', async () => {
+  const { buildPage } = await import('../scripts/page.mjs');
+  const [{ html }, current] = await Promise.all([
+    buildPage(),
+    readFile(new URL('../index.html', import.meta.url), 'utf8')
+  ]);
+  assert.ok(html === current, 'index.html está desatualizado: execute npm run build');
+});

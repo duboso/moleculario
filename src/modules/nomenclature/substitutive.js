@@ -1,3 +1,4 @@
+import { rethrowUnlessRefusal } from './errors.js';
 import {
   cipDoubleDescriptor,
   cipGraphContext,
@@ -111,6 +112,7 @@ function describeSubstitutiveName(view, groups, principal, parent, labeler) {
       try {
         descriptor = cipTetraDescriptor(cipGraphContext(cipGraph), i);
       } catch (error) {
+        rethrowUnlessRefusal(error);
         return null;
       }
       if (!descriptor) {

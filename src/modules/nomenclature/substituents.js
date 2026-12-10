@@ -294,9 +294,88 @@ function describeAcylSubstituent(start, blocked, adj, atoms) {
   const acidName = nameStructureIUPACInternal(fragment);
   return acidName ? acylPrefixFromAcidName(acidName) : null;
 }
+/* A candidate chain of an alkyl group numbered by `order`: its unsaturation, the locant of the free
+   valence and where its branches are. Null when a branch can never be named (a heteroatom that is
+   not a recognized group). */
+function alkylChainCandidate(order, start, blocked, adj, atoms, groupSet, heteroLabels) {
+  const parentSet = new Set(order),
+    sides = [];
+  for (let loc = 0; loc < order.length; loc++)
+    for (const edge of adj[order[loc]]) {
+      if (parentSet.has(edge.i) || blocked.has(edge.i) || atoms[edge.i].el === 'H') continue;
+      if (heteroLabels.has(edge.i)) sides.push({ loc: loc + 1, prefix: heteroLabels.get(edge.i) });
+      else if (groupSet.has(edge.i) && atoms[edge.i].el === 'C') sides.push({ loc: loc + 1, root: edge.i });
+      else return null;
+    }
+  const doubles = [],
+    triples = [];
+  for (let loc = 1; loc < order.length; loc++) {
+    const bondOrder = adj[order[loc - 1]].find(edge => edge.i === order[loc]).o;
+    if (bondOrder === 2) doubles.push(loc);
+    else if (bondOrder === 3) triples.push(loc);
+  }
+  return {
+    order,
+    sides,
+    locants: sides.map(side => side.loc).sort((a, b) => a - b),
+    doubles,
+    triples,
+    multiple: [...doubles, ...triples].sort((a, b) => a - b),
+    attachment: order.indexOf(start) + 1
+  };
+}
+/* Names the branches of a candidate chain (each a substituent of the chain, named the same way).
+   False when one of them cannot be named. */
+function nameAlkylChainBranches(candidate, blocked, adj, atoms) {
+  if (candidate.branches) return true;
+  const inner = new Set([...blocked, ...candidate.order]),
+    branches = [];
+  for (const side of candidate.sides) {
+    const prefix = side.prefix || describeAlkyl(side.root, inner, adj, atoms);
+    if (!prefix) return false;
+    branches.push({ loc: side.loc, prefix });
+  }
+  candidate.branches = branches;
+  candidate.branchNames = branches.map(branch => branch.prefix.text).sort(comparePrefixNames);
+  return true;
+}
+/* Chain selection and numbering criteria that need only the shape of the chain (see describeAlkyl). */
+function compareAlkylChainsByStructure(left, right) {
+  return (
+    right.order.length - left.order.length ||
+    right.multiple.length - left.multiple.length ||
+    right.doubles.length - left.doubles.length ||
+    right.sides.length - left.sides.length ||
+    left.attachment - right.attachment ||
+    compareLocantLists(left.multiple, right.multiple) ||
+    compareLocantLists(left.doubles, right.doubles) ||
+    compareLocantLists(left.locants, right.locants)
+  );
+}
+/* The remaining criteria, between chains equal on the structural ones: the branch prefixes in
+   alphanumerical order (P-31.1.4.3.4), then the atoms themselves, for a deterministic choice. */
+function compareAlkylChainsByBranchNames(left, right) {
+  return (
+    left.branchNames
+      .map((name, index) => comparePrefixNames(name, right.branchNames[index] || ''))
+      .find(difference => difference) || compareLocantLists(left.order, right.order)
+  );
+}
 /* Names a carbon substituent: an acyclic chain (P-29.2) whose branches may be rings or heteroatom
-   groups, or a ring itself when the free valence is on a ring atom. */
+   groups, or a ring itself when the free valence is on a ring atom. `blocked` holds the atoms on the
+   parent's side. The same group is described many times while parents and numberings are compared,
+   so each description is kept for the structure (`adj`, `atoms`), which is never changed once built. */
+const ALKYL_DESCRIPTIONS = new WeakMap();
 export function describeAlkyl(start, blocked, adj, atoms) {
+  let byAtoms = ALKYL_DESCRIPTIONS.get(adj);
+  if (!byAtoms) ALKYL_DESCRIPTIONS.set(adj, (byAtoms = new WeakMap()));
+  let descriptions = byAtoms.get(atoms);
+  if (!descriptions) byAtoms.set(atoms, (descriptions = new Map()));
+  const key = start + '|' + [...blocked].sort((a, b) => a - b).join(',');
+  if (!descriptions.has(key)) descriptions.set(key, describeCarbonSubstituent(start, blocked, adj, atoms));
+  return descriptions.get(key);
+}
+function describeCarbonSubstituent(start, blocked, adj, atoms) {
   if (isCyanoCarbon(start, adj, atoms))
     return adj[start].filter(edge => blocked.has(edge.i) && atoms[edge.i].el !== 'H').length === 1
       ? simplePrefix('ciano')
@@ -370,6 +449,8 @@ export function describeAlkyl(start, blocked, adj, atoms) {
       for (let atom = to; atom !== -1; atom = previous.get(atom)) path.push(atom);
       return path.reverse();
     };
+  // Candidate chains: each path between two leaves of the group through the free valence, read in
+  // both directions. Its branches are located without naming them.
   const candidates = [],
     seenPaths = new Set();
   for (let i = 0; i < leaves.length; i++)
@@ -379,71 +460,31 @@ export function describeAlkyl(start, blocked, adj, atoms) {
       const pathKey = path.join(',');
       if (seenPaths.has(pathKey)) continue;
       seenPaths.add(pathKey);
-      for (const order of [path, path.slice().reverse()]) {
-        const parentSet = new Set(order),
-          branches = [];
-        let valid = true;
-        for (let loc = 0; loc < order.length && valid; loc++)
-          for (const edge of adj[order[loc]]) {
-            if (parentSet.has(edge.i) || blocked.has(edge.i) || atoms[edge.i].el === 'H') continue;
-            if (heteroLabels.has(edge.i)) {
-              branches.push({ loc: loc + 1, prefix: heteroLabels.get(edge.i) });
-              continue;
-            }
-            if (!groupSet.has(edge.i) || atoms[edge.i].el !== 'C') {
-              valid = false;
-              break;
-            }
-            const side = describeAlkyl(edge.i, new Set([...blocked, ...order]), adj, atoms);
-            if (!side) {
-              valid = false;
-              break;
-            }
-            branches.push({ loc: loc + 1, prefix: side });
-          }
-        if (!valid) continue;
-        const locants = branches.map(branch => branch.loc).sort((a, b) => a - b),
-          branchNames = branches.map(branch => branch.prefix.text).sort(comparePrefixNames),
-          doubles = [],
-          triples = [];
-        for (let loc = 1; loc < order.length; loc++) {
-          const bondOrder = adj[order[loc - 1]].find(edge => edge.i === order[loc]).o;
-          if (bondOrder === 2) doubles.push(loc);
-          else if (bondOrder === 3) triples.push(loc);
-        }
-        candidates.push({
-          order,
-          branches,
-          locants,
-          branchNames,
-          doubles,
-          triples,
-          multiple: [...doubles, ...triples].sort((a, b) => a - b),
-          attachment: order.indexOf(start) + 1
-        });
+      for (const order of path.length === 1 ? [path] : [path, path.slice().reverse()]) {
+        const candidate = alkylChainCandidate(order, start, blocked, adj, atoms, groupSet, heteroLabels);
+        if (candidate) candidates.push(candidate);
       }
     }
-  if (!candidates.length) return null;
   // The chain of a substituent group is chosen and numbered like a parent chain: length, then
   // number of multiple bonds and of double bonds (P-44.3); the free valence takes the lowest
   // locant (P-29.2), then multiple bonds together and double bonds (P-31.1.4.2.4), then prefixes.
-  candidates.sort(
-    (left, right) =>
-      right.order.length - left.order.length ||
-      right.multiple.length - left.multiple.length ||
-      right.doubles.length - left.doubles.length ||
-      right.branches.length - left.branches.length ||
-      left.attachment - right.attachment ||
-      compareLocantLists(left.multiple, right.multiple) ||
-      compareLocantLists(left.doubles, right.doubles) ||
-      compareLocantLists(left.locants, right.locants) ||
-      left.branchNames
-        .map((name, index) => comparePrefixNames(name, right.branchNames[index] || ''))
-        .find(difference => difference) ||
-      compareLocantLists(left.order, right.order)
-  );
-  const chosen = candidates[0],
-    stereo = chainStereodescriptors(chosen.order, atoms);
+  // Every criterion but the last two needs only where the branches are, so the branches are named
+  // only for the candidates that are best on those criteria: if none of them can be named, the
+  // next best ones are tried.
+  candidates.sort(compareAlkylChainsByStructure);
+  let chosen = null;
+  for (let first = 0; first < candidates.length && !chosen;) {
+    let next = first + 1;
+    while (next < candidates.length && !compareAlkylChainsByStructure(candidates[first], candidates[next]))
+      next++;
+    const named = candidates
+      .slice(first, next)
+      .filter(candidate => nameAlkylChainBranches(candidate, blocked, adj, atoms));
+    chosen = named.sort(compareAlkylChainsByBranchNames)[0] || null;
+    first = next;
+  }
+  if (!chosen) return null;
+  const stereo = chainStereodescriptors(chosen.order, atoms);
   return (
     stereo &&
     alkylPrefix(
@@ -525,7 +566,8 @@ export function describeAlkylidene(start, parent, blocked, adj, atoms) {
 export function createPrefixLabeler(view, groups, principal, parent) {
   const { input, idx, atoms, adj, edges, hydrogenCount } = view,
     { carbonyls } = groups;
-  const sulfurAcylPrefixCache = new Map();
+  const sulfurAcylPrefixCache = new Map(),
+    acylaminoPrefixCache = new Map();
   /* P-29.2/P-32.1: a monocyclic carbocycle attached to the parent is phenyl or cycloalkyl, numbered
      from the free valence (locant 1) to give the lowest locants to its prefixes. */
   function describeRingGroup(root, path) {
@@ -659,13 +701,15 @@ export function createPrefixLabeler(view, groups, principal, parent) {
         );
       if (atom.q === 0 && e.o === 1 && ns.length === 2 && parentN?.o === 1 && acylN?.o === 1) {
         const side = new Set(collectConnectedAtoms(acylN.i, new Set([e.i]), adj, atoms));
-        if (!side.has(c) && !path.some(i => side.has(i))) {
+        if (side.has(c) || path.some(i => side.has(i))) return null;
+        // The acyl side is fixed by the nitrogen and its acyl carbon, so its amide is named once.
+        const key = e.i + '>' + acylN.i;
+        if (!acylaminoPrefixCache.has(key)) {
           const fragment = extractAcidFragment(input, idx, side, acylN.i, e.i, 'N'),
             amideName = fragment ? nameStructureIUPACInternal(fragment) : null;
-          const acylamino = acylaminoPrefixFromAmideName(amideName);
-          if (acylamino) return acylamino;
+          acylaminoPrefixCache.set(key, acylaminoPrefixFromAmideName(amideName) || null);
         }
-        return null;
+        return acylaminoPrefixCache.get(key);
       }
       if (
         atom.q === 0 &&

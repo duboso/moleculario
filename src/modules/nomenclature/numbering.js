@@ -1,3 +1,4 @@
+import { rethrowUnlessRefusal } from './errors.js';
 import { cipDoubleDescriptor, cipGraphContext, cipTetraDescriptor } from './cip.js';
 import { comparePrefixes } from './name-tree.js';
 import { hydrideBonds, hydrideLocant, parentHydride, parentNumberings } from './parent-hydride.js';
@@ -229,7 +230,8 @@ export function createOrientationScorer(view, principal, parent, labeler) {
       let kind = null;
       try {
         kind = cipTetraDescriptor(cipGraphContext(cipGraph), atomIndex);
-      } catch (_) {
+      } catch (error) {
+        rethrowUnlessRefusal(error);
         /* unsupported descriptor is rejected after parent selection */
       }
       if (kind) descriptors.push({ loc: hydrideLocant(hydride, k), kind });
@@ -244,7 +246,8 @@ export function createOrientationScorer(view, principal, parent, labeler) {
       let kind = null;
       try {
         kind = cipDoubleDescriptor(cipGraphContext(cipGraph), bond);
-      } catch (_) {
+      } catch (error) {
+        rethrowUnlessRefusal(error);
         /* unsupported descriptor is rejected after parent selection */
       }
       if (kind) descriptors.push({ loc: hydrideLocant(hydride, k), kind });
@@ -291,7 +294,10 @@ export function createOrientationScorer(view, principal, parent, labeler) {
 }
 /* Numbers the parent: of the numberings the parent hydride admits, the one P-31.1.4 prefers. */
 export function chooseParentNumbering(parent, orientationScore) {
-  const candidates = parentNumberings(parentHydride(parent));
-  candidates.sort((a, b) => compareNumberingKeys(orientationScore(a), orientationScore(b)));
-  parent.parentPath = candidates[0];
+  const scored = parentNumberings(parentHydride(parent)).map(path => ({
+    path,
+    score: orientationScore(path)
+  }));
+  scored.sort((a, b) => compareNumberingKeys(a.score, b.score));
+  parent.parentPath = scored[0].path;
 }

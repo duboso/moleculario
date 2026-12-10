@@ -1,14 +1,14 @@
 {
   "name": "molecul-rio",
-  "version": "0.10.2",
+  "version": "0.10.3",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
     "test": "node --test",
     "lint": "eslint",
-    "format": "prettier --write src/modules/nomenclature.js src/modules/nomenclature tests/nomenclature.test.mjs src/modules/geometry.js src/modules/layout2d src/modules/geometry3d tests/geometry3d-snapshot.test.mjs tests/support/geometry3d-snapshot.mjs scripts/geometry3d-snapshot.mjs tests/geometry.test.mjs tests/geometry-snapshot.test.mjs tests/layout2d-energy.test.mjs tests/layout2d-ringsystems.test.mjs tests/layout2d-orientation.test.mjs tests/support/geometry-snapshot.mjs scripts/geometry-snapshot.mjs",
-    "format:check": "prettier --check src/modules/nomenclature.js src/modules/nomenclature tests/nomenclature.test.mjs src/modules/geometry.js src/modules/layout2d src/modules/geometry3d tests/geometry3d-snapshot.test.mjs tests/support/geometry3d-snapshot.mjs scripts/geometry3d-snapshot.mjs tests/geometry.test.mjs tests/geometry-snapshot.test.mjs tests/layout2d-energy.test.mjs tests/layout2d-ringsystems.test.mjs tests/layout2d-orientation.test.mjs tests/support/geometry-snapshot.mjs scripts/geometry-snapshot.mjs"
+    "format": "prettier --write src tests scripts eslint.config.js",
+    "format:check": "prettier --check src tests scripts eslint.config.js"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",

@@ -1,3 +1,4 @@
+import { rethrowUnlessRefusal } from './errors.js';
 import { cipGraphContext, cipTetraDescriptor } from './cip.js';
 import { addNameAtom, addNameBond, addPrefix } from './graph-builder.js';
 import { IUPAC_MAX_NAMED_ATOMS, IUPAC_MAX_STEM_LENGTH, IUPAC_MULTIPLIERS, IUPAC_STEMS } from './lexicon.js';
@@ -598,6 +599,7 @@ export function nameSimpleVonBaeyerSystem(atoms, adj, edges, heavy) {
                 stereo.push({ loc: positions.get(atom), kind });
               }
             } catch (error) {
+              rethrowUnlessRefusal(error);
               valid = false;
             }
           }
@@ -813,6 +815,7 @@ export function nameSimpleHeterocycle(atoms, adj, heavy, edges) {
         for (const i of stereocenters)
           stereo.push({ loc: order.indexOf(i) + 1, kind: cipTetraDescriptor(cipGraphContext(cipGraph), i) });
       } catch (error) {
+        rethrowUnlessRefusal(error);
         continue;
       }
       if (stereo.some(item => !item.kind)) continue;

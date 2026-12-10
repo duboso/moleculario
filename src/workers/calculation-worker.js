@@ -1,3 +1,5 @@
+// Cálculos em segundo plano do app: layout 2D, geometria 3D (com prévias durante a relaxação) e modos
+// vibracionais. Cada pedido { type: 'run', id, kind, payload } pode ser cancelado por { type: 'cancel', id }.
 import { createSeededRandom } from '../modules/graph.js';
 import { layout2D, build3D } from '../modules/geometry.js';
 import { buildVibrationalModes } from '../modules/vibrations.js';

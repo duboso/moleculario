@@ -1,4 +1,5 @@
 import { MAX_SEARCH_CHARS, norm } from '../constants.js';
+import { NomenclatureError, rethrowUnlessRefusal } from './errors.js';
 import {
   addNameAtom,
   addNameBond,
@@ -321,6 +322,7 @@ function readReplacementName(name) {
           )
             return named;
         } catch (error) {
+          rethrowUnlessRefusal(error);
           continue;
         }
       }
@@ -368,6 +370,7 @@ function readReplacementName(name) {
       )
         return named;
     } catch (error) {
+      rethrowUnlessRefusal(error);
       continue;
     }
   }
@@ -445,6 +448,7 @@ function readAcylAmideName(name) {
       try {
         imideGraphs.push(validateNamedGraph(joined));
       } catch (error) {
+        rethrowUnlessRefusal(error);
         /* invalid valence or unsupported parent combination */
       }
     }
@@ -518,6 +522,7 @@ function readAnhydrideName(name) {
       try {
         return validateNamedGraph(graph);
       } catch (error) {
+        rethrowUnlessRefusal(error);
         return null;
       }
     };
@@ -629,6 +634,7 @@ function readVonBaeyerName(name) {
           try {
             return finish(graph, parsed.total, true, { doubles: [], triples: [], locants: [] });
           } catch (error) {
+            rethrowUnlessRefusal(error);
             /* invalid valence or unsupported substituent */
           }
         }
@@ -764,9 +770,9 @@ const NAME_READERS = Object.freeze([
   readSubstitutiveName
 ]);
 export function parseIUPACName(name) {
-  if (typeof name !== 'string') throw new Error('O nome IUPAC deve ser texto.');
+  if (typeof name !== 'string') throw new NomenclatureError('O nome IUPAC deve ser texto.');
   if (name.length > MAX_SEARCH_CHARS)
-    throw new Error('A entrada excede o limite de ' + MAX_SEARCH_CHARS + ' caracteres.');
+    throw new NomenclatureError('A entrada excede o limite de ' + MAX_SEARCH_CHARS + ' caracteres.');
   // P-91/P-93: CIP descriptors are case-sensitive (R/S differ from pseudoasymmetric r/s),
   // so they are read from the original text before the name body is case-folded.
   // A name rebuilt from parts of another (an acyl group's acid) may carry protected descriptors.

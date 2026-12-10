@@ -1,4 +1,5 @@
 import { implicitH } from '../chemistry.js';
+import { NomenclatureError, rethrowUnlessRefusal } from './errors.js';
 /* Digrafo CIP com duplicatas de ligações múltiplas/fechamentos de ciclo e comparação por regras de sequência. */
 const CIP_ATOMIC_NUMBER = {
   H: 1,
@@ -94,7 +95,10 @@ function cipNode(context, atomIndex, depth, duplicate = false) {
   const atom = atomIndex === null ? null : context.g.atoms[atomIndex],
     el = atom ? atom.el : 'H',
     z = CIP_ATOMIC_NUMBER[el];
-  if (!z) throw new Error('O elemento ' + el + ' ainda não é suportado nas prioridades estereoquímicas.');
+  if (!z)
+    throw new NomenclatureError(
+      'O elemento ' + el + ' ainda não é suportado nas prioridades estereoquímicas.'
+    );
   const mass =
     atom && Number.isInteger(atom.isotope) && atom.isotope > 0 ? atom.isotope : CIP_STANDARD_MASS[el] || 0;
   return {
@@ -223,13 +227,15 @@ export function normalizeNonStereogenicTetrahedralMarks(g) {
         let descriptor = null;
         try {
           descriptor = cipTetraDescriptor(cipGraphContext(g), i);
-        } catch (_) {
+        } catch (error) {
+          rethrowUnlessRefusal(error);
           continue;
         }
         let nonStereogenic = false;
         try {
           nonStereogenic = hasEquivalentTetrahedralLigands(g, i);
-        } catch (_) {
+        } catch (error) {
+          rethrowUnlessRefusal(error);
           continue;
         }
         if (descriptor || !nonStereogenic) continue;
@@ -394,14 +400,14 @@ function namedCipTree(context, root, center, budget, includeStereo = true) {
   const seenDoubleBonds = new Set();
   const addNode = (parent, atomIndex, depth, duplicate = false) => {
     if (--budget.left < 0)
-      throw new Error('A estrutura é complexa demais para ordenar prioridades estereoquímicas.');
+      throw new NomenclatureError('A estrutura é complexa demais para ordenar prioridades estereoquímicas.');
     const child = cipNode(context, atomIndex, depth, duplicate);
     parent.children.push(child);
     nodes.push(child);
     return child;
   };
   if (--budget.left < 0)
-    throw new Error('A estrutura é complexa demais para ordenar prioridades estereoquímicas.');
+    throw new NomenclatureError('A estrutura é complexa demais para ordenar prioridades estereoquímicas.');
   for (let p = 0; p < queue.length; p++) {
     const { node, path, previous } = queue[p];
     let bondSum = 0;
@@ -516,7 +522,7 @@ export function applyIUPACStereo(g, descriptors, n, cyclic, located = []) {
         }
     }
     if (candidates.length !== 1)
-      throw new Error(
+      throw new NomenclatureError(
         'O descritor ' +
           d.kind +
           ' sem locante exige uma única posição estereoquímica possível; informe o locante.'
@@ -524,7 +530,8 @@ export function applyIUPACStereo(g, descriptors, n, cyclic, located = []) {
     return { ...d, loc: candidates[0] };
   });
   const items = fromParent.map(d => {
-    if (d.loc < 1 || d.loc > n) throw new Error('Locante estereoquímico fora da cadeia: ' + d.loc + '.');
+    if (d.loc < 1 || d.loc > n)
+      throw new NomenclatureError('Locante estereoquímico fora da cadeia: ' + d.loc + '.');
     const where = 'no locante ' + d.loc;
     if (['R', 'S', 'r', 's'].includes(d.kind)) return { kind: d.kind, center: d.loc - 1, where };
     return { kind: d.kind, bond: [d.loc - 1, d.loc === n && cyclic ? 0 : d.loc], where };
@@ -541,25 +548,27 @@ function applyStereodescriptors(g, items) {
         ? 'tetra:' + item.center
         : 'double:' + Math.min(...item.bond) + ',' + Math.max(...item.bond);
     if (used.has(key))
-      throw new Error('Descritores estereoquímicos conflitantes ou repetidos ' + item.where + '.');
+      throw new NomenclatureError(
+        'Descritores estereoquímicos conflitantes ou repetidos ' + item.where + '.'
+      );
     used.add(key);
     if (isTetra) {
       const center = item.center,
         ranked = namedTetraPriorities(g, center);
       if (!ranked)
-        throw new Error(
+        throw new NomenclatureError(
           'O descritor ' +
             item.where +
             ' não identifica um centro tetraédrico com quatro ligantes diferentes.'
         );
       const refs = ranked.map(x => x.ref);
       if (refs.filter(x => x === null).length > 1)
-        throw new Error('O descritor ' + item.where + ' não identifica um centro estereogênico.');
+        throw new NomenclatureError('O descritor ' + item.where + ' não identifica um centro estereogênico.');
       // Com ligantes em ordem CIP, paridade positiva representa S/s e negativa R/r.
       g.atoms[center].stereo = { parity: item.kind.toUpperCase() === 'R' ? -1 : 1, refs };
       clearCipPriorityCaches(g);
       if (cipTetraDescriptor(cipGraphContext(g), center) !== item.kind)
-        throw new Error(
+        throw new NomenclatureError(
           'O descritor ' + item.kind + ' não corresponde à estereoquímica configurada ' + item.where + '.'
         );
       continue;
@@ -569,16 +578,18 @@ function applyStereodescriptors(g, items) {
       b => b.o === 2 && ((b.a === start && b.b === end) || (b.a === end && b.b === start))
     );
     if (!db || start === end)
-      throw new Error('O descritor ' + item.where + ' não corresponde a uma ligação dupla.');
+      throw new NomenclatureError('O descritor ' + item.where + ' não corresponde a uma ligação dupla.');
     const high = namedDoublePriorities(g, db);
     if (!high)
-      throw new Error('A ligação dupla ' + item.where + ' não permite distinguir E/Z pelos ligantes.');
+      throw new NomenclatureError(
+        'A ligação dupla ' + item.where + ' não permite distinguir E/Z pelos ligantes.'
+      );
     const left = Math.min(start, end),
       right = Math.max(start, end);
     const leftItem = high.find(entry => entry.center === left),
       rightItem = high.find(entry => entry.center === right);
     if (!leftItem || !rightItem)
-      throw new Error(
+      throw new NomenclatureError(
         'Não foi possível associar os ligantes prioritários à ligação dupla ' + item.where + '.'
       );
     const directionFactor = entry => {
@@ -596,7 +607,7 @@ function applyStereodescriptors(g, items) {
   for (const constraint of directionConstraints) {
     if (constraint.a === constraint.b) {
       if (constraint.relation !== 1)
-        throw new Error('Os descritores E/Z são incompatíveis com a estrutura indicada.');
+        throw new NomenclatureError('Os descritores E/Z são incompatíveis com a estrutura indicada.');
       continue;
     }
     if (!directionGraph.has(constraint.a)) directionGraph.set(constraint.a, []);
@@ -616,7 +627,7 @@ function applyStereodescriptors(g, items) {
           const expected = direction * edge.relation;
           if (directions.has(edge.bond)) {
             if (directions.get(edge.bond) !== expected)
-              throw new Error('Os descritores E/Z são incompatíveis com a estrutura indicada.');
+              throw new NomenclatureError('Os descritores E/Z são incompatíveis com a estrutura indicada.');
           } else {
             directions.set(edge.bond, expected);
             todo.push(edge.bond);

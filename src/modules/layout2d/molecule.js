@@ -1,5 +1,5 @@
 // Informação do grafo molecular usada por todo o layout 2D, calculada uma vez.
-import { doubleBondMarkAt } from '../math3d.js';
+import { doubleBondMarkAt } from '../bond-stereo.js';
 
 // Ciclos candidatos de menor comprimento por ligação. O percurso inclui macrociclos
 // e preserva a ordem das arestas, inclusive quando dois ciclos usam os mesmos átomos.

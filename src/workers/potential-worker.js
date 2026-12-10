@@ -1,3 +1,4 @@
+// Cálculo do mapa de potencial eletrostático (cargas, nuvem e superfície) em segundo plano.
 import { buildPotentialData } from '../modules/potential.js';
 
 self.onmessage = event => {
@@ -11,6 +12,6 @@ self.onmessage = event => {
       result.mesh.indices.buffer
     ]);
   } catch (error) {
-    self.postMessage({ type: 'error', message: error && error.message || 'Falha no cálculo do MEP' });
+    self.postMessage({ type: 'error', message: (error && error.message) || 'Falha no cálculo do MEP' });
   }
 };

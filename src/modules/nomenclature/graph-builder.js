@@ -1,6 +1,7 @@
 import { ChargeModel, implicitH } from '../chemistry.js';
 import { MAX_BONDS, MAX_LAYOUT_ATOMS } from '../constants.js';
 import { validateGraph } from '../graph.js';
+import { NomenclatureError } from './errors.js';
 import { applyIUPACStereo } from './cip.js';
 import {
   IUPAC_CHALCOGENYL_LINKS,
@@ -14,13 +15,14 @@ import {
 import { IUPAC_SUFFIX_STRUCTURES } from './suffixes.js';
 export function addNameAtom(g, el) {
   if (g.atoms.length >= MAX_LAYOUT_ATOMS)
-    throw new Error('A estrutura está limitada a ' + MAX_LAYOUT_ATOMS + ' átomos.');
+    throw new NomenclatureError('A estrutura está limitada a ' + MAX_LAYOUT_ATOMS + ' átomos.');
   const i = g.atoms.length;
   g.atoms.push({ el, q: 0, x: 0, y: 0 });
   return i;
 }
 export function addNameBond(g, a, b, o = 1) {
-  if (g.bonds.length >= MAX_BONDS) throw new Error('A estrutura está limitada a ' + MAX_BONDS + ' ligações.');
+  if (g.bonds.length >= MAX_BONDS)
+    throw new NomenclatureError('A estrutura está limitada a ' + MAX_BONDS + ' ligações.');
   g.bonds.push({ a, b, o });
 }
 export function setNamedBondOrder(g, a, b, o) {
@@ -77,7 +79,7 @@ function addFragment(g, at, fragment) {
   addNameBond(g, at, fragment.nitrogen + offset);
 }
 function requireFragment(fragment, prefix) {
-  if (!fragment) throw new Error('O prefixo ' + prefix.text + ' ainda não é suportado.');
+  if (!fragment) throw new NomenclatureError('O prefixo ' + prefix.text + ' ainda não é suportado.');
   return fragment;
 }
 const BUILD_PREFIX = Object.freeze({
@@ -155,35 +157,41 @@ export function makeNamedChain(n, cyclic, parent, prefixes) {
     const a = loc - 1,
       b = loc % n;
     if (loc < 1 || loc > n - 1 + (cyclic ? 1 : 0))
-      throw new Error('Locante de ligação dupla fora da cadeia.');
+      throw new NomenclatureError('Locante de ligação dupla fora da cadeia.');
     const bond = g.bonds.find(x => (x.a === a && x.b === b) || (x.a === b && x.b === a));
-    if (!bond) throw new Error('Locante de insaturação inválido.');
+    if (!bond) throw new NomenclatureError('Locante de insaturação inválido.');
     bond.o = 2;
   }
   for (const loc of parent.triples || []) {
     const a = loc - 1,
       b = loc % n;
     if (loc < 1 || loc > n - 1 + (cyclic ? 1 : 0))
-      throw new Error('Locante de ligação tripla fora da cadeia.');
+      throw new NomenclatureError('Locante de ligação tripla fora da cadeia.');
     const bond = g.bonds.find(x => (x.a === a && x.b === b) || (x.a === b && x.b === a));
-    if (!bond) throw new Error('Locante de insaturação inválido.');
+    if (!bond) throw new NomenclatureError('Locante de insaturação inválido.');
     bond.o = 3;
   }
   const valid = loc => Number.isInteger(loc) && loc >= 1 && loc <= n;
   for (const p of prefixes) {
-    if (!valid(p.loc)) throw new Error('Locante de substituinte fora da cadeia: ' + p.loc + '.');
+    if (!valid(p.loc)) throw new NomenclatureError('Locante de substituinte fora da cadeia: ' + p.loc + '.');
     addPrefix(g, p.loc - 1, p.prefix);
   }
   const positions = parent.locants && parent.locants.length ? parent.locants : [1],
     structure = IUPAC_SUFFIX_STRUCTURES[parent.kind] || [];
   for (const loc of positions) {
-    if (!valid(loc)) throw new Error('Locante de grupo funcional fora da cadeia: ' + loc + '.');
+    if (!valid(loc)) throw new NomenclatureError('Locante de grupo funcional fora da cadeia: ' + loc + '.');
     addSuffixGroup(g, loc - 1, structure);
   }
   return g;
 }
 export function validateNamedGraph(g) {
-  validateGraph(g);
+  try {
+    validateGraph(g);
+  } catch (error) {
+    // validateGraph rejects a structure with plain errors: here they are refusals of the name.
+    if (error.constructor !== Error) throw error;
+    throw new NomenclatureError(error.message);
+  }
   const sums = new Array(g.atoms.length).fill(0);
   for (const b of g.bonds) {
     sums[b.a] += b.o;
@@ -194,7 +202,9 @@ export function validateNamedGraph(g) {
       charge = atom.q || 0,
       hydrogens = implicitH(atom.el, charge, sums[i]);
     if (ChargeModel.inferFormalCharge(atom.el, sums[i] + hydrogens) !== charge)
-      throw new Error('A estrutura produzida pelo nome tem valência inválida no átomo ' + (i + 1) + '.');
+      throw new NomenclatureError(
+        'A estrutura produzida pelo nome tem valência inválida no átomo ' + (i + 1) + '.'
+      );
   }
   return g;
 }
@@ -318,7 +328,8 @@ export function buildSubstitutiveStructure({ parent, suffix, prefixes, stereo })
 function buildRingAssemblyStructure({ parent, suffix, prefixes, stereo }) {
   const n = parent.length,
     position = loc => (Number.isInteger(loc) ? loc : n + Math.floor(loc));
-  if (stereo.length) throw new Error('Estereodescritores num conjunto de anéis ainda não são suportados.');
+  if (stereo.length)
+    throw new NomenclatureError('Estereodescritores num conjunto de anéis ainda não são suportados.');
   const kekule = parent.aromatic ? [1, 3, 5].flatMap(loc => [loc, n + loc]) : [],
     chain = { kind: suffix.kind, doubles: kekule, triples: [], locants: suffix.locants.map(position) };
   const g = makeNamedChain(

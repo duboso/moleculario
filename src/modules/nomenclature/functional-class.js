@@ -1,6 +1,6 @@
 import { implicitH } from '../chemistry.js';
 import { nameStructureIUPACInternal } from './naming.js';
-import { collectConnectedAtoms, collectSubstituentAtoms, createMoleculeView } from './perception.js';
+import { collectConnectedAtoms, collectSubstituentAtoms } from './perception.js';
 import { IUPAC_MULTIPLIERS } from './lexicon.js';
 import { acylGroupFromAcidName } from './prefixes.js';
 import { citeNamePrefixes } from './render.js';
@@ -132,9 +132,8 @@ export function hasClassSeniorToEster(atoms, adj) {
 }
 /* P-65.6.3.2.1: an ester is named by functional class nomenclature, the anion name of the acid
    (ácido X-ico → X-ato) followed by "de" and the organyl group name. */
-export function nameSimpleEster(input) {
-  const view = createMoleculeView(input);
-  if (!view) return null;
+export function nameSimpleEster(view) {
+  const { input } = view;
   const { atoms, idx: index, adj, edges } = view;
   if (hasClassSeniorToEster(atoms, adj)) return null;
   const links = [];
@@ -383,9 +382,8 @@ export function nameSimpleRetainedHydrazide(input) {
    acid group of that name (otherwise a more senior acid group remains, and the name is not
    given here). */
 const ACYL_HALIDE_NAMES = Object.freeze({ F: 'fluoreto', Cl: 'cloreto', Br: 'brometo', I: 'iodeto' });
-export function nameAcylHalide(input) {
-  const view = createMoleculeView(input);
-  if (!view) return null;
+export function nameAcylHalide(view) {
+  const { input } = view;
   const { atoms, adj } = view;
   const groups = [];
   for (let carbon = 0; carbon < atoms.length; carbon++) {

@@ -10,6 +10,10 @@ O projeto mantém duas formas do app:
 | Caminho | O que contém |
 | --- | --- |
 | `src/app.js` | Interface, eventos e coordenação entre as partes do app |
+| `src/ui/` | Partes da interface separadas do app: cores dos elementos (`colors.js`) e desenho do visualizador 3D (`viewer3d-render.js`) |
+| `src/modules/library.js` | Biblioteca interna de moléculas (nomes, SMILES e nomes IUPAC), usada pela busca e pelo retrato da nomenclatura |
+| `src/modules/formula.js` | Fórmula molecular, massa e carga |
+| `src/modules/worker-client.js` | Cliente de um worker de pedido e resposta (usado pela nomenclatura) |
 | `src/modules/graph.js` | Operações do grafo molecular e validação |
 | `src/modules/chemistry.js` | Regras de valência e cargas |
 | `src/modules/nomenclature.js` | Ponto de entrada da nomenclatura IUPAC (leitura e geração de nomes) |
@@ -17,11 +21,13 @@ O projeto mantém duas formas do app:
 | `src/modules/geometry.js` | Ponto de entrada da geometria: reexporta `layout2D` e `build3D` |
 | `src/modules/layout2d/` | Layout 2D a partir do grafo (ver abaixo) |
 | `src/modules/geometry3d/` | Estrutura 3D por otimização com restrições (ver Geometria 3D) |
-| `src/modules/math3d.js`, `vibrations.js` | Vetores 3D e vibrações |
-| `src/modules/potential.js`, `smiles.js`, `constants.js` | Potencial eletrostático, SMILES e valores comuns |
-| `src/workers/` | Código dos workers de cálculo, potencial e GIF |
+| `src/modules/math3d.js`, `vibrations.js` | Vetores e matrizes de rotação 3D; vibrações |
+| `src/modules/bond-stereo.js` | Marcas / e \\ do SMILES em torno de uma ligação dupla (usadas pelo layout 2D e pela geometria 3D) |
+| `src/modules/potential.js`, `smiles.js`, `constants.js` | Potencial eletrostático, SMILES e valores comuns (elementos: massa, eletronegatividade, raios, cor, valências) |
+| `src/workers/` | Código dos workers de cálculo, potencial, GIF e nomenclatura |
 | `src/index.template.html` | HTML e estilos usados como base para gerar a página |
-| `scripts/build.mjs` | Junta a aplicação e os workers no HTML e recalcula o hash CSP |
+| `scripts/build.mjs`, `scripts/page.mjs` | Junta a aplicação e os workers no HTML, insere a versão de `package.json` e recalcula o hash CSP (`page.mjs` monta a página; `build.mjs` grava o `index.html`) |
+| `scripts/ui-check.mjs` | Conferência da interface num Chromium sem janela (ver abaixo) |
 | `tests/` | Verificações das rotinas extraídas e do HTML gerado |
 | `index.html` | Arquivo final que o GitHub Pages publica |
 
@@ -140,6 +146,9 @@ A nomenclatura segue o Blue Book da IUPAC (recomendações de 2013), sempre por 
 | `functional-class.js`, `replacement.js`, `ring-systems.js` | Ésteres, anidridos e imidas; nomenclatura de substituição; heterociclos e von Baeyer |
 | `cip.js` | Descritores estereoquímicos CIP |
 | `verification.js` | Contabilidade de átomos e ligações e equivalência de grafos |
+| `errors.js` | `NomenclatureError`, a recusa de um nome ou de uma estrutura |
+
+No app, a nomenclatura roda num worker próprio (`src/workers/naming-worker.js`), tanto para dar nome à estrutura desenhada quanto para ler um nome digitado na busca; assim, um nome demorado não trava o editor nem interrompe o cálculo 3D. Só um pedido de nome fica em andamento por vez: se a estrutura mudar enquanto ele roda, o nome da estrutura atual é pedido em seguida, e um pedido já sem utilidade que passe de 400 ms é abandonado (o worker é recriado). O aviso "calculando o nome IUPAC…" só aparece se a espera passar de 200 ms.
 
 O gerador e o leitor compartilham a mesma descrição de um nome substitutivo (hidreto parental, sufixo, prefixos e estereodescritores): `renderSubstitutiveName` a escreve e `buildSubstitutiveStructure` reconstrói a estrutura a partir dela. Os dados de sufixos, nomes retidos e prefixos ficam em tabelas únicas, usadas pelos dois lados.
 
@@ -148,6 +157,20 @@ Os prefixos da descrição são árvores (`name-tree.js`): um prefixo é descrit
 O leitor de nomes (`parseIUPACName`) separa os estereodescritores e os prefixos de N e tenta, em ordem, um leitor por operação de nomenclatura (`NAME_READERS`: nomes retidos, substituição esquelética, N-acilamidas, anidridos, haletos de acila, von Baeyer, ésteres, heterociclos, substitutivos). Cada leitor devolve `undefined` quando o nome não tem a sua forma, `null` quando tem mas não descreve estrutura válida, ou a estrutura. A parte final de um nome substitutivo (radical, insaturação, sufixo) é lida pela gramática de `substitutive-grammar.js`, comentada no topo do arquivo; novos hidretos parentais entram como novos radicais com seus campos (`namedSaturation`, `finalVowel`, `positionsEquivalent`), sem novo código de leitura.
 
 Cada sufixo pertence a uma classe de grupo característico (P-41) e tem uma forma de citação. Uma classe com carbono tem duas formas: a que inclui o carbono do fim da cadeia (`-oico`, `-al`, `-amida`, `-nitrila`) e a que acrescenta o próprio carbono ao parente (`-carboxílico`, `-carbaldeído`, `-carboxamida`, `-carbonitrila`). A forma ligada é usada por uma regra geral quando o grupo está ligado a um anel ou quando há mais grupos do que pontas de cadeia. Para um sufixo novo, acrescente uma entrada à tabela; as demais tabelas de sufixos derivam dela.
+
+### Recusas e erros
+
+Uma recusa (um nome que não descreve estrutura válida, ou uma estrutura que exige uma regra ainda não implementada) é sinalizada com `NomenclatureError` (`errors.js`) ou com `null`. Um `catch` da nomenclatura só trata recusas: começa por `rethrowUnlessRefusal(error)`, que lança de novo qualquer outra exceção. Assim, um defeito no código (um `TypeError`, por exemplo) aparece nos testes e no console, em vez de se passar por um nome não implementado.
+
+### Desempenho
+
+O nome é calculado no navegador enquanto a estrutura é desenhada, então o custo deve crescer de forma polinomial com o tamanho da estrutura. Três cuidados mantêm isso:
+
+- Numa escolha entre candidatos (cadeia principal, numeração, cadeia de um substituinte), cada critério é calculado uma vez por candidato, e os critérios caros (como nomear os ramos) só para os candidatos ainda empatados nos anteriores.
+- A descrição de um substituinte é guardada para a estrutura (`describeAlkyl`, por `adj` e `atoms`, que não mudam depois de construídos; o nome da amida de um acilamino, no rotulador de prefixos), porque o mesmo grupo é descrito muitas vezes durante as comparações.
+- A vista da molécula (`createMoleculeView`, que inclui a percepção estereoquímica) é construída uma vez por nome e passada às operações de nomenclatura.
+
+`tests/nomenclature-performance.test.mjs` nomeia estruturas que antes levavam de 1 s a 18 s e falha se alguma passar de 2 s.
 
 ### Retrato da nomenclatura
 
@@ -162,14 +185,27 @@ node scripts/nomenclature-snapshot.mjs --all      # lista todas as diferenças (
 
 Estruturas e nomes extras do retrato ficam em `tests/fixtures/nomenclature-extra-structures.txt`, um por linha.
 
-### Estilo do código
+## Conferir a interface
 
-O código da nomenclatura é formatado com Prettier e conferido com ESLint:
+Os cálculos rodam em workers, e o app depende de canvas e do DOM: isso não é coberto pelos testes do Node. `scripts/ui-check.mjs` abre o `index.html` num Chromium sem janela e exercita a busca (biblioteca, SMILES e nomes), o nome IUPAC, o 3D, o anáglifo, o potencial, a relaxação e as vibrações. Termina com erro se o console do navegador registrar algum erro. Precisa do Chromium ou do Chrome (ou do caminho do executável em `CHROME`).
+
+```sh
+node scripts/ui-check.mjs            # resultado de cada etapa
+node scripts/ui-check.mjs --hashes   # e a impressão digital dos canvases
+```
+
+Numa reorganização que não deve mudar o desenho, rode `--hashes` antes e depois e compare.
+
+## Estilo do código
+
+Todo o código de `src/`, `tests/` e `scripts/` é formatado com Prettier e conferido com ESLint. Ficam de fora `src/index.template.html` (a página, cujos espaços o build preserva) e `tests/fixtures/` (dados gerados).
 
 ```sh
 npm run format    # formata
 npm run lint      # aponta problemas
 ```
+
+Cada módulo começa com um comentário que diz o que ele faz.
 
 ## Preparar o computador
 
@@ -190,7 +226,7 @@ npm run build
 npm test
 ```
 
-Os testes verificam partes do grafo, da nomenclatura e a presença do hash correto no CSP. O build atualiza `index.html` com o app e os três workers em linha, calcula o hash CSP e mostra o novo hash no terminal.
+Os testes verificam o grafo, o SMILES, a química, a fórmula, a nomenclatura, o layout 2D e a geometria 3D, além do hash do CSP, da versão exibida e de o `index.html` corresponder ao código de `src/`: se você esquecer o `npm run build`, o teste acusa. O `index.html` não é minificado, de propósito: fica legível, como cópia do app que pode ser consultada. O build atualiza `index.html` com o app e os quatro workers em linha, calcula o hash CSP e mostra o novo hash no terminal.
 
 Inclua no commit tanto os arquivos-fonte alterados quanto o `index.html` gerado. Assim, o histórico mostra o código organizado e o site continua pronto para ser servido como um arquivo estático.
 

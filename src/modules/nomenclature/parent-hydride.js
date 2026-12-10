@@ -415,19 +415,31 @@ export function selectParentChain(parent, principal, orientationScore) {
       reverse = orientationPriorityScore(path.slice().reverse());
     return compareNumberingKeys(forward, reverse) <= 0 ? forward : reverse;
   }
-  // Blue Book order: principal groups, chain length, unsaturation count/type, then locants.
+  // Blue Book order: principal groups, chain length, unsaturation count/type, then locants. Each
+  // criterion is computed once per path, and only for paths still tied when it is reached.
+  const once = compute => {
+    const values = new Map();
+    return path => {
+      if (!values.has(path)) values.set(path, compute(path));
+      return values.get(path);
+    };
+  };
+  const principalGroups = once(path => centers.filter(center => path.includes(center)).length),
+    unsaturation = once(pathUnsaturation),
+    priorityScore = once(bestPriorityScore),
+    pathScore = once(bestPathScore);
   candidates.sort((a, b) => {
-    const principalGroupsA = centers.filter(center => a.includes(center)).length,
-      principalGroupsB = centers.filter(center => b.includes(center)).length;
+    const principalGroupsA = principalGroups(a),
+      principalGroupsB = principalGroups(b);
     if (principalGroupsA !== principalGroupsB) return principalGroupsB - principalGroupsA;
-    const x = pathUnsaturation(a),
-      y = pathUnsaturation(b);
+    const x = unsaturation(a),
+      y = unsaturation(b);
     return (
       b.length - a.length ||
       y.multiple - x.multiple ||
       y.doubles - x.doubles ||
-      compareNumberingKeys(bestPriorityScore(a), bestPriorityScore(b)) ||
-      compareNumberingKeys(bestPathScore(a), bestPathScore(b))
+      compareNumberingKeys(priorityScore(a), priorityScore(b)) ||
+      compareNumberingKeys(pathScore(a), pathScore(b))
     );
   });
   parent.parentPath = candidates[0];

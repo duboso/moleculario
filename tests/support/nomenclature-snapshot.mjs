@@ -3,6 +3,7 @@
 // module is reorganized: an intended change of behaviour is recorded by updating the snapshot.
 import { readFileSync } from 'node:fs';
 import { createNomenclature } from '../../src/modules/nomenclature.js';
+import { IUPAC_NAMES, LIB } from '../../src/modules/library.js';
 import { parseSMILES } from '../../src/modules/smiles.js';
 
 const root = new URL('../../', import.meta.url);
@@ -51,19 +52,6 @@ const BRIDGES = ['O', 'S', 'N', 'N(C)', 'C(=O)', 'OC(=O)', 'C(=O)O', 'C(=O)N', '
 const CHAINS = ['C', 'CC', 'C(C)'];
 const SHORT_CHAINS = ['CC', 'CCC', 'C(C)C', 'C=CC', 'C#CC', 'CC(C)(C)C'];
 
-function libraryEntries() {
-  const source = readFileSync(new URL('src/app.js', root), 'utf8');
-  const grab = (start, end) => {
-    const at = source.indexOf(start);
-    return source.slice(at, source.indexOf(end, at)) + end;
-  };
-  return new Function(
-    grab('const LIB=[', '\n];') +
-      grab('const IUPAC_NAMES=Object.freeze({', '\n});') +
-      ';return{LIB,IUPAC_NAMES};'
-  )();
-}
-
 /* The corpus: { smiles: Set, names: Set }. `full` adds the two-chain combinations (~25 000). */
 export function snapshotCorpus({ full = false } = {}) {
   const smiles = new Set(),
@@ -75,7 +63,6 @@ export function snapshotCorpus({ full = false } = {}) {
       for (const c1 of CHAINS)
         for (const b of BRIDGES)
           for (const c2 of CHAINS) for (const e of ENDS) smiles.add(LEFT[a] + c1 + b + c2 + e);
-  const { LIB, IUPAC_NAMES } = libraryEntries();
   for (const [labels, structure] of LIB) {
     smiles.add(structure);
     for (const label of labels) names.add(label);

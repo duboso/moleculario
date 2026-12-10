@@ -1,5 +1,6 @@
 import { implicitH } from '../chemistry.js';
 import { findRings } from '../graph.js';
+import { rethrowUnlessRefusal } from './errors.js';
 import {
   cipDoubleDescriptor,
   cipGraphContext,
@@ -185,7 +186,8 @@ export function namedGraphsEquivalent(source, candidate) {
       if (!atom.stereo) return null;
       try {
         return cipTetraDescriptor(cipGraphContext(base), i);
-      } catch (_) {
+      } catch (error) {
+        rethrowUnlessRefusal(error);
         return null;
       }
     });
@@ -196,7 +198,8 @@ export function namedGraphsEquivalent(source, candidate) {
         let descriptor = null;
         try {
           descriptor = cipDoubleDescriptor(cipGraphContext(base), bond);
-        } catch (_) {
+        } catch (error) {
+          rethrowUnlessRefusal(error);
           return null;
         }
         if (descriptor) doubleStereo.set(pairKey(bond.a, bond.b), descriptor);
@@ -283,11 +286,18 @@ export function namedGraphsEquivalent(source, candidate) {
     searchLimit = 100000;
   let states = 0;
   const edge = (graph, a, b) => graph.edgeLabels.get(pairKey(a, b)) ?? null;
+  /* j can be the image of i when every bond between i and an atom already mapped has the same
+     label as the bond between their images, and j has no other bond to a mapped atom. */
   function compatible(i, j) {
     if (left.labels[i] !== right.labels[j] || colorsA[i] !== colorsB[j] || used[j]) return false;
-    for (let k = 0; k < n; k++)
-      if (mapping[k] >= 0 && edge(left, i, k) !== edge(right, j, mapping[k])) return false;
-    return true;
+    let mappedNeighbors = 0;
+    for (const { i: k, label } of left.neighbors[i])
+      if (mapping[k] >= 0) {
+        if (edge(right, j, mapping[k]) !== label) return false;
+        mappedNeighbors++;
+      }
+    for (const { i: k } of right.neighbors[j]) if (used[k]) mappedNeighbors--;
+    return mappedNeighbors === 0;
   }
   function search(depth) {
     if (depth === n) return true;

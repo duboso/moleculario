@@ -1,3 +1,4 @@
+import { rethrowUnlessRefusal } from './errors.js';
 import {
   nameSimpleAcidAnhydride,
   nameSimpleAcyclicImide,
@@ -13,14 +14,17 @@ import { nameSimpleHeterocycle } from './ring-systems.js';
 import { nameSubstitutive } from './substitutive.js';
 import { namedGraphsEquivalent } from './verification.js';
 /* Secondary guard for wrong locants or grammar-to-graph mappings after rule-level atom/bond coverage
-   succeeds. Works on the internal spelling, which other naming rules also consume. */
+   succeeds. Works on the internal spelling, which other naming rules also consume. A refusal
+   (NomenclatureError) while naming or reading back gives no name; any other exception is a defect
+   and is not caught. */
 export function nameStructureIUPACInternal(input) {
-  const name = nameStructureIUPACCandidate(input);
-  if (!name) return null;
   try {
+    const name = nameStructureIUPACCandidate(input);
+    if (!name) return null;
     const reconstructed = parseIUPACName(name);
     return reconstructed && namedGraphsEquivalent(input, reconstructed) ? name : null;
-  } catch (_) {
+  } catch (error) {
+    rethrowUnlessRefusal(error);
     return null;
   }
 }
@@ -41,9 +45,9 @@ export function nameStructureIUPACCandidate(input) {
   const { atoms, adj, edges, heavy } = view;
   const anhydrideName = nameSimpleAcidAnhydride(input);
   if (anhydrideName) return anhydrideName;
-  const esterName = nameSimpleEster(input);
+  const esterName = nameSimpleEster(view);
   if (esterName) return esterName;
-  const acylHalideName = nameAcylHalide(input);
+  const acylHalideName = nameAcylHalide(view);
   if (acylHalideName) return acylHalideName;
   const acyclicImideName = nameSimpleAcyclicImide(input);
   if (acyclicImideName) return acyclicImideName;

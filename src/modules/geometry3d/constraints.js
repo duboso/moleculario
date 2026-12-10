@@ -3,7 +3,8 @@
 // ligações duplas (E/Z) e de ligações entre centros sp², cumulenos e a repulsão entre
 // átomos afastados na topologia.
 import { EL, PI } from '../constants.js';
-import { doubleBondMarkAt, dot3 } from '../math3d.js';
+import { doubleBondMarkAt } from '../bond-stereo.js';
+import { dot3 } from '../math3d.js';
 import { BOND_ANGLES, BOND_SHORTENING, REPULSION, STIFFNESS } from './parameters.js';
 import { geometryOf } from './structure.js';
 

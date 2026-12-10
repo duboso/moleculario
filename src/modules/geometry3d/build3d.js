@@ -6,7 +6,6 @@
 // alinhamento ao desenho (frame.js). A ordem em que os vínculos são definidos importa:
 // quando dois valem para o mesmo par, fica o último, e alguns só são definidos se o par
 // ainda estiver livre.
-import { rnd } from '../constants.js';
 import {
   addAngleConstraints,
   addConjugationConstraints,
@@ -90,7 +89,7 @@ export async function build3D(
   model,
   relax = false,
   seed = null,
-  random = rnd,
+  random = Math.random,
   isCancelled = () => false,
   onPreview = null
 ) {

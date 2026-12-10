@@ -1,4 +1,5 @@
 import { norm } from '../constants.js';
+import { NomenclatureError, rethrowUnlessRefusal } from './errors.js';
 import {
   IUPAC_BASE_PREFIX_SPELLINGS,
   IUPAC_BASE_SIMPLE_PREFIXES,
@@ -171,7 +172,8 @@ export function parseAcylPrefixName(name) {
   let graph = null;
   try {
     graph = parseIUPACName(acidName);
-  } catch (_) {
+  } catch (error) {
+    rethrowUnlessRefusal(error);
     return null;
   }
   if (!graph) return null;
@@ -233,7 +235,8 @@ export function parseAcylaminoPrefixName(name) {
   let graph = null;
   try {
     graph = parseIUPACName(text.slice(0, -1) + 'a');
-  } catch (_) {
+  } catch (error) {
+    rethrowUnlessRefusal(error);
     return null;
   }
   if (!graph) return null;
@@ -543,7 +546,7 @@ export function readPrefixTree(name) {
 }
 export function requirePrefixTree(name) {
   const prefix = readPrefixTree(name);
-  if (!prefix) throw new Error('O prefixo ' + name + ' ainda não é suportado.');
+  if (!prefix) throw new NomenclatureError('O prefixo ' + name + ' ainda não é suportado.');
   return prefix;
 }
 /* P-28.2.1, P-29.3: "[1,1′-bifenil]-4-il" (brackets read as parentheses), also without the
