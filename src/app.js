@@ -2376,7 +2376,7 @@ const LIB=[
 ];
 const IUPAC_NAMES=Object.freeze({
   agua:'oxidano',propeno:'prop-1-eno',propadieno:'propa-1,2-dieno',butadieno:'buta-1,3-dieno',
-  benzeno:'benzeno',tolueno:'metilbenzeno',fenol:'fenol',anilina:'benzenamina',naftaleno:'naftaleno',
+  benzeno:'benzeno',tolueno:'metilbenzeno',fenol:'fenol',anilina:'anilina',naftaleno:'naftaleno',
   piridina:'piridina',indol:'1H-indol',furano:'furano',tiofeno:'tiofeno',pirrol:'1H-pirrol',tetrahidrofurano:'oxolano',
   isopropanol:'propan-2-ol',etilenoglicol:'etano-1,2-diol',glicerol:'propano-1,2,3-triol',
   formaldeido:'metanal',acetaldeido:'etanal',acetona:'propan-2-ona',
@@ -2388,7 +2388,7 @@ const IUPAC_NAMES=Object.freeze({
   'dioxido de carbono':'dióxido de carbono','peroxido de hidrogenio':'peróxido de hidrogênio',
   'sulfeto de hidrogenio':'sulfano','acido sulfurico':'ácido sulfúrico','acido nitrico':'ácido nítrico',
   'acido fosforico':'ácido fosfórico','acido cloridrico':'cloreto de hidrogênio',cloroformio:'triclorometano',
-  dmso:'metilsulfinilmetano','cloreto de sodio':'cloreto de sódio',adamantano:'adamantano',
+  dmso:'(metanossulfinil)metano','cloreto de sodio':'cloreto de sódio',adamantano:'adamantano',
   aspirina:'ácido 2-(acetiloxi)benzoico',paracetamol:'N-(4-hidroxifenil)etanamida',
   ibuprofeno:'ácido 2-[4-(2-metilpropil)fenil]propanoico',cafeina:'1,3,7-trimetilpurina-2,6-diona',
   '(s)-nicotina':'3-[(2S)-1-metilpirrolidin-2-il]piridina',dopamina:'4-(2-aminoetil)benzeno-1,2-diol',
@@ -2447,7 +2447,7 @@ const LIB_ALIASES=Object.freeze([
   [["ácido salicílico","salicylic acid"],"ácido 2-hidroxibenzoico"],
   [["alanina","L-alanina","alanine","L-alanine"],"ácido (2S)-2-aminopropanoico"],
   [["álcool benzílico","benzyl alcohol"],"fenilmetanol"],
-  [["anilina","aniline"],"benzenamina"],
+  [["anilina","aniline"],"anilina"],
   [["anisol","metoxibenzeno","anisole"],"metoxibenzeno"],
   [["benzaldeído","benzaldehyde"],"benzaldeído"],
   [["benzeno","benzene"],"benzeno"],
@@ -2571,11 +2571,11 @@ function searchMol(q){
   else toast('“'+q.trim()+'” não foi reconhecido como nome IUPAC nem como SMILES. Confira a raiz, os locantes e o sufixo do nome, ou informe um SMILES como CCO.');
 }
 
-const Nomenclature=createNomenclature({ChargeModel,MoleculeIO});
-const {parseIUPACName,nameMoleculeIUPAC,canonicalizePrincipalAmineName,normalizeNonStereogenicTetrahedralMarks}=Nomenclature;
+const Nomenclature=createNomenclature();
+const {parseIUPACName,nameMoleculeIUPAC,normalizeNonStereogenicTetrahedralMarks}=Nomenclature;
 function currentIUPACName(signature=moleculeGraphSignature()){
   const metadata=moleculeMetadata&&moleculeMetadata.signature===signature?moleculeMetadata:null;
-  if(metadata&&metadata.iupac&&metadata.source!=="parsed-name")return canonicalizePrincipalAmineName(metadata.iupac);
+  if(metadata&&metadata.iupac&&metadata.source!=="parsed-name")return metadata.iupac;
   if(iupacNameCache&&iupacNameCache.signature===signature)return iupacNameCache.name;
   const name=nameMoleculeIUPAC(mol);
   iupacNameCache={signature,name};

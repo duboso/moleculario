@@ -11,7 +11,7 @@ const MoleculeIO = {
   validateGraph,
   parseSMILES: value => parseSMILES(value, nomenclature.normalizeNonStereogenicTetrahedralMarks)
 };
-nomenclature = createNomenclature({ ChargeModel, MoleculeIO });
+nomenclature = createNomenclature();
 
 function fromSmiles(smiles) {
   return MoleculeIO.parseSMILES(smiles);

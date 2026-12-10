@@ -1,0 +1,693 @@
+import { extractAcidFragment } from './functional-class.js';
+import { IUPAC_MAX_STEM_LENGTH, IUPAC_STEMS } from './lexicon.js';
+import {
+  alkylPrefix,
+  alkylidenePrefix,
+  aminoPrefix,
+  chalcogenylPrefix,
+  comparePrefixNames,
+  comparePrefixes,
+  isPrefix,
+  oxyPrefix,
+  ringPrefix,
+  simplePrefix
+} from './name-tree.js';
+import { nameStructureIUPACInternal } from './naming.js';
+import { compareLocantLists, compareNumberingKeys } from './numbering.js';
+import {
+  collectAlkylAtoms,
+  collectConnectedAtoms,
+  collectSubstituentAtoms,
+  isAcylCarbon,
+  isAromaticCarbocycle,
+  isCyanoCarbon,
+  joinsIdenticalRing,
+  substituentRingAtoms,
+  substituentRingBonds
+} from './perception.js';
+import {
+  acylPrefixFromAcidName,
+  acylaminoPrefixFromAcyl,
+  acylaminoPrefixFromAmideName,
+  sulfurAcylPrefixFromAcidName
+} from './prefixes.js';
+import { perceiveRings } from './ring-perception.js';
+export function carbonParentGroupInfo(root, nitrogen, adj, atoms) {
+  if (!adj[root].some(edge => edge.i === nitrogen && edge.o === 1)) return null;
+  const component = new Set([root]),
+    todo = [root];
+  for (let p = 0; p < todo.length; p++)
+    for (const edge of adj[todo[p]])
+      if (atoms[edge.i].el === 'C' && !component.has(edge.i)) {
+        component.add(edge.i);
+        todo.push(edge.i);
+      }
+  const nitrogenAttachments = [...component].flatMap(i =>
+    adj[i].some(edge => edge.i === nitrogen) ? [i] : []
+  );
+  if (nitrogenAttachments.length !== 1 || nitrogenAttachments[0] !== root) return null;
+  const carbonDegree = new Map(
+      [...component].map(i => [i, adj[i].filter(edge => component.has(edge.i)).length])
+    ),
+    degree = new Map(carbonDegree);
+  const edgeCount = [...component].reduce((sum, i) => sum + degree.get(i), 0) / 2,
+    unsaturations = [];
+  for (const i of component)
+    for (const edge of adj[i])
+      if (i < edge.i && component.has(edge.i) && edge.o > 1) unsaturations.push(edge.o);
+  const { ringAtoms: ringCore, systems } = perceiveRings(component, adj);
+  if (!ringCore.has(root)) {
+    unsaturations.length = 0;
+    for (const i of component)
+      for (const edge of adj[i])
+        if (i < edge.i && component.has(edge.i) && edge.o > 1 && !(ringCore.has(i) && ringCore.has(edge.i)))
+          unsaturations.push(edge.o);
+  }
+  const hasSimpleRing = systems.length === 1 && systems[0].rank === 1 && ringCore.size >= 3;
+  const ringParent = hasSimpleRing && ringCore.has(root);
+  let parentLength = 0;
+  if (ringParent) parentLength = ringCore.size;
+  else if (edgeCount === component.size - 1) {
+    const armDepth = edge => {
+      const stack = [[edge.i, root, 1]];
+      let greatest = 0;
+      while (stack.length) {
+        const [current, previous, depth] = stack.pop();
+        greatest = Math.max(greatest, depth);
+        for (const next of adj[current])
+          if (component.has(next.i) && next.i !== previous) stack.push([next.i, current, depth + 1]);
+      }
+      return greatest;
+    };
+    const arms = adj[root]
+      .filter(edge => component.has(edge.i))
+      .map(armDepth)
+      .sort((a, b) => b - a);
+    parentLength = 1 + (arms[0] || 0) + (arms[1] || 0);
+  }
+  // Otherwise the nitrogen sits on a chain that carries rings; its length comes from the substituent name.
+  const alkylName = describeAlkyl(root, new Set([nitrogen]), adj, atoms),
+    alkylInfo = alkylName?.kind === 'alkyl' ? alkylName : null;
+  // A ring that bears the nitrogen can only be the parent (P-44.1.2.2), so it needs no substituent name.
+  if (ringParent && !alkylInfo)
+    return {
+      component,
+      ringCore,
+      ringParent,
+      parentLength,
+      unsaturationCount: unsaturations.length,
+      attachmentLocant: 1,
+      alkylName: null,
+      alkylInfo: null
+    };
+  if (!alkylName || !alkylInfo) return null;
+  if (!ringParent) parentLength = alkylInfo.length;
+  return {
+    component,
+    ringCore,
+    ringParent,
+    parentLength,
+    unsaturationCount: unsaturations.length,
+    attachmentLocant: alkylInfo.attachment,
+    alkylName,
+    alkylInfo
+  };
+}
+/* Prefixes for heteroatom groups on a saturated acyclic substituent chain: groups that are only
+   cited as prefixes (halogens, ethers, sulfides; P-61, P-63.2.2, P-63.2.5) or that rank below the
+   principal group (hydroxy, amino and N-alkylamino, sulfanyl). The group must be a tree that
+   joins the chain at a single bond and nowhere else (blocked holds the chain and the parent). */
+function heteroSubstituentPrefix(carbon, edge, blocked, adj, atoms) {
+  const atom = atoms[edge.i];
+  // =O on a substituent carbon is oxo (2-oxoethyl), unless the carbon also bears OH: that is a
+  // carboxy group, cited differently.
+  if (
+    atom.el === 'O' &&
+    edge.o === 2 &&
+    (atom.q || 0) === 0 &&
+    adj[edge.i].filter(item => atoms[item.i].el !== 'H').length === 1
+  )
+    return adj[carbon].some(
+      item =>
+        atoms[item.i].el === 'O' &&
+        item.o === 1 &&
+        adj[item.i].filter(x => atoms[x.i].el !== 'H').length === 1
+    )
+      ? null
+      : simplePrefix('oxo');
+  if (edge.o !== 1 || (atom.q || 0) !== 0 || atom.stereo) return null;
+  const others = adj[edge.i].filter(item => item.i !== carbon && atoms[item.i].el !== 'H');
+  if (others.some(item => blocked.has(item.i) || item.o !== 1 || atoms[item.i].el !== 'C')) return null;
+  const inner = new Set([...blocked, edge.i]),
+    names = others.map(item => describeAlkyl(item.i, inner, adj, atoms));
+  if (names.some(name => !name)) return null;
+  // Distinct carbon branches of one heteroatom must not meet again (that would be a ring).
+  const reached = others.map(item => new Set(collectConnectedAtoms(item.i, inner, adj, atoms)));
+  if (
+    reached.some((set, i) =>
+      reached.slice(0, i).some(previous => [...set].some(index => previous.has(index)))
+    )
+  )
+    return null;
+  const halogen = { F: 'fluoro', Cl: 'cloro', Br: 'bromo', I: 'iodo' }[atom.el];
+  if (halogen) return others.length ? null : simplePrefix(halogen);
+  if (atom.el === 'O')
+    return others.length === 0 ? simplePrefix('hidroxi') : others.length === 1 ? oxyPrefix(names[0]) : null;
+  if (atom.el === 'S')
+    return others.length === 0
+      ? simplePrefix('sulfanil')
+      : others.length === 1
+        ? chalcogenylPrefix(names[0], 'sulfanil')
+        : null;
+  if (atom.el === 'N') {
+    // P-66.1.1.4.4: an N-acyl amino group is an acylamido prefix (N-alkyl acylamido not provided yet).
+    const acyl = others.filter(item => isAcylCarbon(item.i, inner, adj, atoms));
+    if (acyl.length) return others.length === 1 ? acylaminoPrefixFromAcyl(names[0]) : null;
+    return aminoPrefix(names);
+  }
+  return null;
+}
+/* P-29.2/P-32.1: a monocyclic carbocycle substituent, phenyl or cycloalkyl, numbered from its free
+   valence (locant 1) to give lowest locants to its prefixes, then (P-31.1.4.3.4) the lowest locant
+   to the prefix cited first. label(ringAtom,edge,ringSet) names each exocyclic group. */
+export function describeRingSubstituent(root, blocked, adj, atoms, label = null) {
+  if (atoms[root].el !== 'C' || (atoms[root].q || 0) !== 0) return null;
+  const cyclic = substituentRingBonds(root, blocked, adj, atoms);
+  if (!cyclic.atoms.has(root)) return null;
+  const ring = [root],
+    ringSet = new Set([root]);
+  for (let p = 0; p < ring.length; p++)
+    for (const edge of adj[ring[p]])
+      if (cyclic.has(ring[p], edge.i) && !ringSet.has(edge.i)) {
+        ringSet.add(edge.i);
+        ring.push(edge.i);
+      }
+  if (
+    ring.some(
+      i =>
+        atoms[i].el !== 'C' ||
+        (atoms[i].q || 0) !== 0 ||
+        atoms[i].stereo ||
+        adj[i].filter(edge => ringSet.has(edge.i)).length !== 2
+    )
+  )
+    return null;
+  const size = ring.length,
+    aromatic = isAromaticCarbocycle(ring, adj, atoms),
+    saturated = ring.every(i => adj[i].every(edge => !ringSet.has(edge.i) || edge.o === 1));
+  // Phenyl, or a saturated cycloalkyl group; other rings are not provided yet.
+  const phenyl = aromatic && size === 6;
+  if (!phenyl && !(saturated && IUPAC_STEMS[size])) return null;
+  const exclude = new Set([...blocked, ...ring]);
+  const nameExocyclic =
+    label ||
+    ((ringAtom, edge) =>
+      atoms[edge.i].el === 'C'
+        ? edge.o === 1
+          ? describeAlkyl(edge.i, exclude, adj, atoms)
+          : null
+        : heteroSubstituentPrefix(ringAtom, edge, exclude, adj, atoms));
+  const choices = [];
+  for (const first of adj[root].filter(edge => ringSet.has(edge.i))) {
+    const order = [root];
+    let prev = root,
+      cur = first.i;
+    while (cur !== root && order.length < size) {
+      order.push(cur);
+      const next = adj[cur].find(edge => ringSet.has(edge.i) && edge.i !== prev);
+      if (!next) break;
+      prev = cur;
+      cur = next.i;
+    }
+    if (order.length !== size) continue;
+    const entries = [];
+    let valid = true;
+    for (let k = 0; k < size && valid; k++)
+      for (const edge of adj[order[k]])
+        if (!exclude.has(edge.i) && atoms[edge.i].el !== 'H') {
+          const name = joinsIdenticalRing(order[k], edge.i, adj, atoms)
+            ? null
+            : nameExocyclic(order[k], edge, ringSet);
+          if (!name) {
+            valid = false;
+            break;
+          }
+          entries.push({ prefix: name, loc: k + 1 });
+        }
+    if (!valid) continue;
+    const locants = entries.map(entry => entry.loc).sort((a, b) => a - b);
+    const citationOrder = entries
+      .slice()
+      .sort((a, b) => comparePrefixes(a.prefix, b.prefix) || a.loc - b.loc)
+      .map(entry => entry.loc);
+    choices.push({ entries, score: [locants, citationOrder] });
+  }
+  if (!choices.length) return null;
+  choices.sort((a, b) => compareNumberingKeys(a.score, b.score));
+  return ringPrefix(size, phenyl, choices[0].entries);
+}
+/* P-65.1.7: a substituent attached through a carbonyl carbon (bearing no other heteroatom) is an acyl
+   group, named from its acid: -oic acid → -oyl, -carboxylic acid → -carbonyl (benzoyl). */
+function describeAcylSubstituent(start, blocked, adj, atoms) {
+  const side = collectConnectedAtoms(start, blocked, adj, atoms),
+    sideSet = new Set(side);
+  if (side.some(i => atoms[i].stereo)) return null;
+  const map = new Map(side.map((old, i) => [old, i])),
+    fragment = {
+      atoms: side.map((old, i) => ({
+        el: atoms[old].el,
+        q: atoms[old].q || 0,
+        id: i,
+        x: 0,
+        y: 0,
+        stereo: null
+      })),
+      bonds: []
+    };
+  for (const old of side)
+    for (const edge of adj[old])
+      if (sideSet.has(edge.i) && old < edge.i)
+        fragment.bonds.push({ a: map.get(old), b: map.get(edge.i), o: edge.o });
+  const hydroxyl = fragment.atoms.length;
+  fragment.atoms.push({ el: 'O', q: 0, id: hydroxyl, x: 0, y: 0, stereo: null });
+  fragment.bonds.push({ a: map.get(start), b: hydroxyl, o: 1 });
+  const acidName = nameStructureIUPACInternal(fragment);
+  return acidName ? acylPrefixFromAcidName(acidName) : null;
+}
+/* Names a carbon substituent: an acyclic chain (P-29.2) whose branches may be rings or heteroatom
+   groups, or a ring itself when the free valence is on a ring atom. */
+export function describeAlkyl(start, blocked, adj, atoms) {
+  if (isCyanoCarbon(start, adj, atoms))
+    return adj[start].filter(edge => blocked.has(edge.i) && atoms[edge.i].el !== 'H').length === 1
+      ? simplePrefix('ciano')
+      : null;
+  if (isAcylCarbon(start, blocked, adj, atoms)) return describeAcylSubstituent(start, blocked, adj, atoms);
+  const cyclic = substituentRingAtoms(start, blocked, adj, atoms);
+  if (cyclic.has(start)) return describeRingSubstituent(start, blocked, adj, atoms);
+  const cyano = new Set(
+    collectAlkylAtoms(start, new Set([...blocked, ...cyclic]), adj, atoms).filter(
+      i => i !== start && isCyanoCarbon(i, adj, atoms)
+    )
+  );
+  const group = collectAlkylAtoms(start, new Set([...blocked, ...cyclic, ...cyano]), adj, atoms);
+  const parentAttachments = adj[start].filter(e => blocked.has(e.i) && atoms[e.i].el !== 'H');
+  if (
+    parentAttachments.length !== 1 ||
+    group.some(u => u !== start && adj[u].some(e => blocked.has(e.i) && atoms[e.i].el !== 'H'))
+  )
+    return null;
+  if (
+    !group.length ||
+    group.length > IUPAC_MAX_STEM_LENGTH ||
+    group.some(atom => atoms[atom].el !== 'C' || (atoms[atom].q || 0) !== 0 || atoms[atom].stereo)
+  )
+    return null;
+  const groupSet = new Set(group),
+    groupAdj = new Map(group.map(atom => [atom, []])),
+    heteroLabels = new Map();
+  let edgeCount = 0;
+  const heteroBlocked = new Set([...blocked, ...group]);
+  for (const atom of group)
+    for (const edge of adj[atom]) {
+      if (atoms[edge.i].el === 'H' || blocked.has(edge.i)) continue;
+      if (!groupSet.has(edge.i)) {
+        const label = cyano.has(edge.i)
+          ? edge.o === 1
+            ? simplePrefix('ciano')
+            : null
+          : cyclic.has(edge.i)
+            ? edge.o === 1
+              ? describeRingSubstituent(edge.i, heteroBlocked, adj, atoms)
+              : null
+            : heteroSubstituentPrefix(atom, edge, heteroBlocked, adj, atoms);
+        if (!label) return null;
+        heteroLabels.set(edge.i, label);
+        continue;
+      }
+      if (edge.o !== 1) return null;
+      if (atom < edge.i) {
+        edgeCount++;
+        groupAdj.get(atom).push(edge.i);
+        groupAdj.get(edge.i).push(atom);
+      }
+    }
+  if (edgeCount !== group.length - 1) return null;
+  const leaves = group.filter(atom => groupAdj.get(atom).length <= 1),
+    treePath = (from, to) => {
+      const previous = new Map([[from, -1]]),
+        todo = [from];
+      for (let p = 0; p < todo.length; p++) {
+        const atom = todo[p];
+        if (atom === to) break;
+        for (const next of groupAdj.get(atom))
+          if (!previous.has(next)) {
+            previous.set(next, atom);
+            todo.push(next);
+          }
+      }
+      if (!previous.has(to)) return null;
+      const path = [];
+      for (let atom = to; atom !== -1; atom = previous.get(atom)) path.push(atom);
+      return path.reverse();
+    };
+  const candidates = [],
+    seenPaths = new Set();
+  for (let i = 0; i < leaves.length; i++)
+    for (let j = i; j < leaves.length; j++) {
+      const path = treePath(leaves[i], leaves[j]);
+      if (!path || !path.includes(start)) continue;
+      const pathKey = path.join(',');
+      if (seenPaths.has(pathKey)) continue;
+      seenPaths.add(pathKey);
+      for (const order of [path, path.slice().reverse()]) {
+        const parentSet = new Set(order),
+          branches = [];
+        let valid = true;
+        for (let loc = 0; loc < order.length && valid; loc++)
+          for (const edge of adj[order[loc]]) {
+            if (parentSet.has(edge.i) || blocked.has(edge.i) || atoms[edge.i].el === 'H') continue;
+            if (heteroLabels.has(edge.i)) {
+              branches.push({ loc: loc + 1, prefix: heteroLabels.get(edge.i) });
+              continue;
+            }
+            if (!groupSet.has(edge.i) || atoms[edge.i].el !== 'C') {
+              valid = false;
+              break;
+            }
+            const side = describeAlkyl(edge.i, new Set([...blocked, ...order]), adj, atoms);
+            if (!side) {
+              valid = false;
+              break;
+            }
+            branches.push({ loc: loc + 1, prefix: side });
+          }
+        if (!valid) continue;
+        const locants = branches.map(branch => branch.loc).sort((a, b) => a - b),
+          branchNames = branches.map(branch => branch.prefix.text).sort(comparePrefixNames);
+        candidates.push({ order, branches, locants, branchNames, attachment: order.indexOf(start) + 1 });
+      }
+    }
+  if (!candidates.length) return null;
+  // Blue Book P-29.2: assign the lowest locant to the free valence before substituent locants.
+  candidates.sort(
+    (left, right) =>
+      right.order.length - left.order.length ||
+      right.branches.length - left.branches.length ||
+      left.attachment - right.attachment ||
+      compareLocantLists(left.locants, right.locants) ||
+      left.branchNames
+        .map((name, index) => comparePrefixNames(name, right.branchNames[index] || ''))
+        .find(difference => difference) ||
+      compareLocantLists(left.order, right.order)
+  );
+  const chosen = candidates[0];
+  return alkylPrefix(chosen.order.length, chosen.attachment, chosen.branches);
+}
+/* P-29.3.2: an exocyclic double bond is represented by a carbon-only alkylidene prefix. */
+export function describeAlkylidene(start, parent, blocked, adj, atoms) {
+  if (atoms[start]?.el !== 'C') return null;
+  const parentEdges = adj[start].filter(edge => edge.i === parent);
+  if (parentEdges.length !== 1 || parentEdges[0].o !== 2) return null;
+  const group = collectAlkylAtoms(start, blocked, adj, atoms),
+    groupSet = new Set(group);
+  if (!group.length || group.length > IUPAC_MAX_STEM_LENGTH) return null;
+  const groupAdj = new Map(group.map(atom => [atom, []]));
+  let internalEdges = 0;
+  for (const atom of group)
+    for (const edge of adj[atom]) {
+      if (atoms[edge.i].el === 'H') continue;
+      if (groupSet.has(edge.i)) {
+        if (edge.o !== 1) return null;
+        if (atom < edge.i) {
+          internalEdges++;
+          groupAdj.get(atom).push(edge.i);
+          groupAdj.get(edge.i).push(atom);
+        }
+      } else if (atom !== start || edge.i !== parent || edge.o !== 2) return null;
+    }
+  if (internalEdges !== group.length - 1 || group.some(atom => groupAdj.get(atom).length > 2)) return null;
+  const ends = group.length === 1 ? [start] : group.filter(atom => groupAdj.get(atom).length === 1);
+  if (group.length > 1 && ends.length !== 2) return null;
+  const chain = [ends[0]];
+  let previous = -1;
+  while (chain.length < group.length) {
+    const current = chain.at(-1),
+      next = groupAdj.get(current).find(atom => atom !== previous);
+    if (next === undefined) return null;
+    previous = current;
+    chain.push(next);
+  }
+  if (chain.at(-1) !== ends.at(-1)) return null;
+  const locant = Math.min(chain.indexOf(start) + 1, group.length + 1 - chain.indexOf(start));
+  return alkylidenePrefix(group.length, locant);
+}
+
+/* Names the substituent prefixes attached to the parent of a substitutive name: for each bond from
+   a parent atom to a non-parent atom, externalLabel gives the prefix that describes everything on
+   that side (P-29, P-6x), or null when it cannot be named. isDetachablePrefix tells whether a
+   group on a principal-group center is a prefix rather than part of the suffix. The labeler
+   reads the principal group and parent as they stand when called. */
+export function createPrefixLabeler(view, groups, principal, parent) {
+  const { input, idx, atoms, adj, edges, hydrogenCount } = view,
+    { carbonyls } = groups;
+  const sulfurAcylPrefixCache = new Map();
+  /* P-29.2/P-32.1: a monocyclic carbocycle attached to the parent is phenyl or cycloalkyl, numbered
+     from the free valence (locant 1) to give the lowest locants to its prefixes. */
+  function describeRingGroup(root, path) {
+    if (!parent.sideRingCore || !parent.sideRingCore.includes(root)) return null;
+    return describeRingSubstituent(root, new Set(path), adj, atoms, (ringAtom, edge, ringSet) =>
+      externalLabel(ringAtom, edge, [...path, ...ringSet])
+    );
+  }
+  function sulfurAcylPrefix(root, sulfur, oxoCount, path, alkylName) {
+    const key = sulfur + ':' + root + ':' + oxoCount;
+    if (sulfurAcylPrefixCache.has(key)) return sulfurAcylPrefixCache.get(key);
+    const acylSuffix = oxoCount === 1 ? 'sulfinil' : 'sulfonil',
+      side = new Set(collectSubstituentAtoms(root, new Set([...path, sulfur]), adj, atoms));
+    const oxoAtoms = adj[sulfur]
+      .filter(edge => atoms[edge.i].el === 'O' && edge.o >= 1.75)
+      .map(edge => edge.i);
+    side.add(sulfur);
+    for (const oxygen of oxoAtoms) side.add(oxygen);
+    const fragment = { atoms: [], bonds: [] },
+      map = new Map();
+    for (const source of side) {
+      map.set(source, fragment.atoms.length);
+      fragment.atoms.push({ ...atoms[source], id: fragment.atoms.length, stereo: null });
+    }
+    for (const edge of edges)
+      if (side.has(edge.a) && side.has(edge.c))
+        fragment.bonds.push({ a: map.get(edge.a), b: map.get(edge.c), o: edge.o });
+    const hydroxy = fragment.atoms.length;
+    fragment.atoms.push({ el: 'O', q: 0, id: hydroxy, x: 0, y: 0 });
+    fragment.bonds.push({ a: map.get(sulfur), b: hydroxy, o: 1 });
+    const result =
+      sulfurAcylPrefixFromAcidName(nameStructureIUPACInternal(fragment), oxoCount) ||
+      chalcogenylPrefix(alkylName, acylSuffix);
+    sulfurAcylPrefixCache.set(key, result);
+    return result;
+  }
+  function externalLabel(c, e, path) {
+    const atom = atoms[e.i],
+      el = atom.el;
+    if (el === 'C') {
+      if (e.o === 1) {
+        const peroxyAcid = carbonyls.find(group => group.c === e.i && group.isPeroxyAcid);
+        const otherCarbonNeighbors = adj[c].filter(
+          edge => edge.i !== e.i && atoms[edge.i].el === 'C' && edge.o === 1
+        ).length;
+        // P-65.1.4.2(1): use this compound prefix for a branch, not to turn
+        // an end-of-chain group into a longer parent (method (2)).
+        if (
+          peroxyAcid &&
+          peroxyAcid.peroxyOxygens.length === 2 &&
+          (parent.isCycle || otherCarbonNeighbors >= 2)
+        )
+          return simplePrefix('carbonoperoxoil');
+        return parent.sideRingCore && parent.sideRingCore.includes(e.i)
+          ? describeRingGroup(e.i, path)
+          : describeAlkyl(e.i, new Set(path), adj, atoms);
+      }
+      return e.o === 2 ? describeAlkylidene(e.i, c, new Set(path), adj, atoms) : null;
+    }
+    if (el === 'O') {
+      if (e.o === 2) return simplePrefix('oxo');
+      if (e.o !== 1) return null;
+      const other = adj[e.i].filter(x => x.i !== c && atoms[x.i].el !== 'H');
+      if (!other.length) return simplePrefix('hidroxi');
+      if (other.length === 1 && atoms[other[0].i].el === 'O' && other[0].o === 1) {
+        const terminal = other[0].i,
+          terminalNeighbors = adj[terminal].filter(x => atoms[x.i].el !== 'H');
+        if (
+          (atom.q || 0) === 0 &&
+          (atoms[terminal].q || 0) === 0 &&
+          terminalNeighbors.length === 1 &&
+          terminalNeighbors[0].i === e.i &&
+          terminalNeighbors[0].o === 1 &&
+          hydrogenCount(e.i) === 0 &&
+          hydrogenCount(terminal) === 1
+        )
+          return simplePrefix('hidroperoxi');
+        if (
+          (atom.q || 0) === 0 &&
+          (atoms[terminal].q || 0) === 0 &&
+          terminalNeighbors.length === 2 &&
+          terminalNeighbors.some(x => x.i === e.i && x.o === 1)
+        ) {
+          const root = terminalNeighbors.find(x => x.i !== e.i && atoms[x.i].el === 'C' && x.o === 1)?.i;
+          if (root !== undefined) {
+            const alkyl = describeAlkyl(root, new Set([...path, e.i, terminal]), adj, atoms);
+            if (alkyl) return chalcogenylPrefix(alkyl, 'peroxi');
+          }
+        }
+      }
+      if (other.length !== 1 || atoms[other[0].i].el !== 'C' || other[0].o !== 1) return null;
+      const alkyl = describeAlkyl(other[0].i, new Set([...path, e.i]), adj, atoms);
+      return oxyPrefix(alkyl);
+    }
+    if (el === 'N') {
+      const ns = adj[e.i].filter(x => atoms[x.i].el !== 'H'),
+        os = ns.filter(x => atoms[x.i].el === 'O'),
+        carbon = ns.filter(x => atoms[x.i].el === 'C');
+      if ((atom.q || 0) === 0 && e.o === 2 && ns.length === 1 && ns[0].i === c) return simplePrefix('imino');
+      if (
+        (atom.q || 0) === 0 &&
+        e.o === 2 &&
+        carbon.length === ns.length &&
+        ns.filter(x => x.o === 2 && x.i === c).length === 1
+      ) {
+        const nSubRoots = carbon.filter(x => x.i !== c && x.o === 1);
+        if (nSubRoots.length === 1) {
+          const alkylName = describeAlkyl(nSubRoots[0].i, new Set([e.i]), adj, atoms);
+          if (alkylName) return chalcogenylPrefix(alkylName, 'azanililideno');
+        }
+      }
+      const nitroDoubleO = os.filter(x => x.o === 2),
+        nitroSingleO = os.filter(x => x.o === 1);
+      if (
+        atom.q === 1 &&
+        e.o === 1 &&
+        ns.length === 3 &&
+        carbon.length === 1 &&
+        carbon[0].o === 1 &&
+        nitroDoubleO.length === 1 &&
+        (atoms[nitroDoubleO[0].i].q || 0) === 0 &&
+        nitroSingleO.length === 1 &&
+        atoms[nitroSingleO[0].i].q === -1
+      )
+        return simplePrefix('nitro');
+      // P-66.1.1.4.4: an N-acyl amino group is cited as the amide name with -amide changed to
+      // -amido (propanamido, benzamido, 2-methoxypropanamido); acetamido is retained.
+      const parentN = ns.find(x => x.i === c),
+        acylN = ns.find(
+          x => x.i !== c && atoms[x.i].el === 'C' && adj[x.i].some(y => atoms[y.i].el === 'O' && y.o >= 1.75)
+        );
+      if (atom.q === 0 && e.o === 1 && ns.length === 2 && parentN?.o === 1 && acylN?.o === 1) {
+        const side = new Set(collectConnectedAtoms(acylN.i, new Set([e.i]), adj, atoms));
+        if (!side.has(c) && !path.some(i => side.has(i))) {
+          const fragment = extractAcidFragment(input, idx, side, acylN.i, e.i, 'N'),
+            amideName = fragment ? nameStructureIUPACInternal(fragment) : null;
+          const acylamino = acylaminoPrefixFromAmideName(amideName);
+          if (acylamino) return acylamino;
+        }
+        return null;
+      }
+      if (
+        atom.q === 0 &&
+        e.o === 1 &&
+        carbon.length === ns.length &&
+        ns.every(x => x.o === 1) &&
+        carbon.filter(x => x.i === c).length === 1
+      ) {
+        // An acyl on this nitrogen with another substituent is N-alkyl acylamido (not provided yet).
+        if (carbon.some(x => x.i !== c && isAcylCarbon(x.i, new Set([e.i]), adj, atoms))) return null;
+        const otherGroups = carbon
+          .filter(x => x.i !== c)
+          .map(x => describeAlkyl(x.i, new Set([e.i]), adj, atoms));
+        if (otherGroups.every(Boolean)) return aminoPrefix(otherGroups);
+      }
+      return null;
+    }
+    if (el === 'S') {
+      if ((atom.q || 0) !== 0) return null;
+      const ns = adj[e.i].filter(x => atoms[x.i].el !== 'H'),
+        carbons = ns.filter(x => atoms[x.i].el === 'C' && x.o === 1),
+        oxoCount = ns.filter(x => atoms[x.i].el === 'O' && x.o >= 1.75).length;
+      const hydroxyCount = ns.filter(
+        x => atoms[x.i].el === 'O' && x.o === 1 && adj[x.i].filter(y => atoms[y.i].el !== 'H').length === 1
+      ).length;
+      const nitrogens = ns.filter(x => atoms[x.i].el === 'N' && x.o === 1);
+      if (
+        carbons.length === 1 &&
+        nitrogens.length === 1 &&
+        oxoCount === 2 &&
+        hydroxyCount === 0 &&
+        ns.length === carbons.length + nitrogens.length + oxoCount
+      ) {
+        const nitrogen = nitrogens[0].i,
+          nitrogenNeighbors = adj[nitrogen].filter(x => atoms[x.i].el !== 'H');
+        if (
+          (atoms[nitrogen].q || 0) === 0 &&
+          nitrogenNeighbors.length === 1 &&
+          nitrogenNeighbors[0].i === e.i &&
+          hydrogenCount(nitrogen) === 2
+        )
+          return principal.kind === 'sulfonamide' && principal.centers.includes(c)
+            ? null
+            : simplePrefix('sulfamoil');
+      }
+      if (
+        carbons.length === 1 &&
+        carbons[0].i === c &&
+        hydroxyCount === 1 &&
+        (oxoCount === 1 || oxoCount === 2) &&
+        ns.length === carbons.length + hydroxyCount + oxoCount
+      )
+        return simplePrefix(oxoCount === 2 ? 'sulfo' : 'sulfino');
+      if (carbons.length === 1 && carbons[0].i === c && oxoCount === 0 && ns.length === 1)
+        return simplePrefix('sulfanil');
+      if (
+        carbons.length === 2 &&
+        carbons.some(x => x.i === c) &&
+        oxoCount <= 2 &&
+        ns.length === carbons.length + oxoCount
+      ) {
+        const other = carbons.find(x => x.i !== c),
+          alkyl = describeAlkyl(other.i, new Set([...path, e.i]), adj, atoms);
+        if (!alkyl) return null;
+        if (oxoCount === 0) return chalcogenylPrefix(alkyl, 'sulfanil');
+        return sulfurAcylPrefix(other.i, e.i, oxoCount, path, alkyl);
+      }
+      return null;
+    }
+    if (el === 'P') {
+      if ((atom.q || 0) !== 0) return null;
+      const ns = adj[e.i].filter(x => atoms[x.i].el !== 'H'),
+        carbons = ns.filter(x => atoms[x.i].el === 'C' && x.o === 1),
+        oxo = ns.filter(x => atoms[x.i].el === 'O' && x.o >= 1.75),
+        hydroxy = ns.filter(
+          x => atoms[x.i].el === 'O' && x.o === 1 && adj[x.i].filter(y => atoms[y.i].el !== 'H').length === 1
+        );
+      return carbons.length === 1 &&
+        carbons[0].i === c &&
+        oxo.length === 1 &&
+        hydroxy.length === 2 &&
+        ns.length === 4
+        ? simplePrefix('fosfono')
+        : null;
+    }
+    const halogen = { F: 'fluoro', Cl: 'cloro', Br: 'bromo', I: 'iodo' }[el];
+    return halogen && e.o === 1 && adj[e.i].filter(x => atoms[x.i].el !== 'H').length === 1
+      ? simplePrefix(halogen)
+      : null;
+  }
+  function isDetachablePrefix(c, label) {
+    if (!principal.centers.includes(c)) return true;
+    if (isPrefix(label, 'oxo') && ['acid', 'amide', 'aldehyde', 'ketone'].includes(principal.kind))
+      return false;
+    if (isPrefix(label, 'hidroxi') && ['acid', 'alcohol'].includes(principal.kind)) return false;
+    if (isPrefix(label, 'amino') && ['amide', 'amine'].includes(principal.kind)) return false;
+    return true;
+  }
+  return { externalLabel, isDetachablePrefix };
+}

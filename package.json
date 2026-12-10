@@ -1,13 +1,20 @@
 {
   "name": "molecul-rio",
-  "version": "0.9.1",
+  "version": "0.10.0",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node --test"
+    "test": "node --test",
+    "lint": "eslint",
+    "format": "prettier --write src/modules/nomenclature.js src/modules/nomenclature tests/nomenclature.test.mjs",
+    "format:check": "prettier --check src/modules/nomenclature.js src/modules/nomenclature tests/nomenclature.test.mjs"
   },
   "devDependencies": {
-    "esbuild": "^0.28.2"
+    "@eslint/js": "9.39.5",
+    "esbuild": "^0.28.2",
+    "eslint": "9.39.5",
+    "globals": "17.15.0",
+    "prettier": "3.10.2"
   }
 }

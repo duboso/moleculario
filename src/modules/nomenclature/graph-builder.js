@@ -1,0 +1,262 @@
+import { ChargeModel, implicitH } from '../chemistry.js';
+import { MAX_BONDS, MAX_LAYOUT_ATOMS } from '../constants.js';
+import { validateGraph } from '../graph.js';
+import { applyIUPACStereo } from './cip.js';
+import {
+  IUPAC_CHALCOGENYL_LINKS,
+  IUPAC_SIMPLE_PREFIX_STRUCTURES,
+  IUPAC_SULFUR_ACYL_SUBSTITUENTS,
+  parseAcylPrefixName,
+  parseAcylaminoPrefixName,
+  parseAcyloxyPrefixName,
+  requirePrefixTree
+} from './prefixes.js';
+import { IUPAC_SUFFIX_STRUCTURES } from './suffixes.js';
+export function addNameAtom(g, el) {
+  if (g.atoms.length >= MAX_LAYOUT_ATOMS)
+    throw new Error('A estrutura está limitada a ' + MAX_LAYOUT_ATOMS + ' átomos.');
+  const i = g.atoms.length;
+  g.atoms.push({ el, q: 0, x: 0, y: 0 });
+  return i;
+}
+export function addNameBond(g, a, b, o = 1) {
+  if (g.bonds.length >= MAX_BONDS) throw new Error('A estrutura está limitada a ' + MAX_BONDS + ' ligações.');
+  g.bonds.push({ a, b, o });
+}
+export function setNamedBondOrder(g, a, b, o) {
+  const bond = g.bonds.find(edge => (edge.a === a && edge.b === b) || (edge.a === b && edge.b === a));
+  if (!bond) return false;
+  bond.o = o;
+  return true;
+}
+/* Builds the structure of a prefix tree (name-tree.js) and bonds it to atom `at`. */
+export function addPrefix(g, at, prefix) {
+  BUILD_PREFIX[prefix.kind](g, at, prefix);
+}
+/* The structure of a prefix read from a name, by its internal spelling. */
+export function addNamedPrefix(g, at, name) {
+  addPrefix(g, at, requirePrefixTree(name));
+}
+function addOwnPrefixes(g, atoms, prefixes) {
+  for (const { loc, prefix } of prefixes) addPrefix(g, atoms[loc - 1], prefix);
+}
+/* An alkyl chain (P-29.2) bonded through its free valence, with bond order 1 (alkyl) or 2 (alkylidene). */
+function addChain(g, at, { length, attachment, prefixes = [] }, order) {
+  const chain = Array.from({ length }, () => addNameAtom(g, 'C'));
+  for (let i = 1; i < chain.length; i++) addNameBond(g, chain[i - 1], chain[i]);
+  addNameBond(g, at, chain[attachment - 1], order);
+  addOwnPrefixes(g, chain, prefixes);
+}
+/* Copies a fragment graph whose free valence is on atom `attachment`. */
+function addFragment(g, at, fragment) {
+  const offset = g.atoms.length;
+  for (const atom of fragment.graph.atoms) {
+    const i = addNameAtom(g, atom.el);
+    g.atoms[i].q = atom.q || 0;
+    if (atom.stereo)
+      g.atoms[i].stereo = {
+        ...atom.stereo,
+        refs: atom.stereo.refs.map(ref => (ref === null ? null : ref + offset))
+      };
+  }
+  for (const bond of fragment.graph.bonds) g.bonds.push({ ...bond, a: bond.a + offset, b: bond.b + offset });
+  addNameBond(g, at, fragment.nitrogen + offset);
+}
+function requireFragment(fragment, prefix) {
+  if (!fragment) throw new Error('O prefixo ' + prefix.text + ' ainda não é suportado.');
+  return fragment;
+}
+const BUILD_PREFIX = Object.freeze({
+  simple: (g, at, prefix) => addSuffixGroup(g, at, IUPAC_SIMPLE_PREFIX_STRUCTURES[prefix.name]),
+  alkyl: (g, at, prefix) => addChain(g, at, prefix, 1),
+  alkylidene: (g, at, prefix) => addChain(g, at, prefix, 2),
+  ring: (g, at, { size, aromatic, prefixes }) => {
+    const ring = Array.from({ length: size }, () => addNameAtom(g, 'C'));
+    addNameBond(g, at, ring[0]);
+    for (let i = 0; i < size; i++)
+      addNameBond(g, ring[i], ring[(i + 1) % size], aromatic && i % 2 === 0 ? 2 : 1);
+    addOwnPrefixes(g, ring, prefixes);
+  },
+  chalcogenyl: (g, at, { group, ending }) => {
+    const link = IUPAC_CHALCOGENYL_LINKS[ending];
+    addPrefix(g, addSuffixGroup(g, at, link.atoms)[link.groupAt], group);
+  },
+  amino: (g, at, { substituents }) => {
+    const nitrogen = addNameAtom(g, 'N');
+    addNameBond(g, at, nitrogen);
+    for (const substituent of substituents) addPrefix(g, nitrogen, substituent);
+  },
+  acyl: (g, at, prefix) => {
+    // P-65.3.2.3: alkanesulfinyl and alkanesulfonyl groups.
+    const sulfurAcyl = IUPAC_SULFUR_ACYL_SUBSTITUENTS[prefix.name];
+    if (sulfurAcyl) {
+      const oxo = Array.from({ length: sulfurAcyl.oxoCount }, () => ['O', 0, 2]),
+        [sulfur] = addSuffixGroup(g, at, [['S', -1, 1], ...oxo]);
+      addChain(g, sulfur, sulfurAcyl, 1);
+      return;
+    }
+    addFragment(g, at, requireFragment(parseAcylPrefixName(prefix.name), prefix));
+  },
+  acyloxy: (g, at, prefix) =>
+    addFragment(g, at, requireFragment(parseAcyloxyPrefixName(prefix.text), prefix)),
+  acylamino: (g, at, prefix) =>
+    addFragment(g, at, requireFragment(parseAcylaminoPrefixName(prefix.name), prefix))
+});
+/* Adds the atoms of a suffix group (IUPAC_SUFFIX_STRUCTURES) at parent atom `at`. */
+/* Adds the atoms of a group given as [element, attached to, bond order, charge] entries (see
+   IUPAC_SUFFIX_STRUCTURES) at atom `at`; returns the new atoms. */
+function addSuffixGroup(g, at, structure) {
+  const added = [];
+  for (const [element, attachedTo, order, charge = 0] of structure) {
+    const atom = addNameAtom(g, element);
+    g.atoms[atom].q = charge;
+    addNameBond(g, attachedTo < 0 ? at : added[attachedTo], atom, order);
+    added.push(atom);
+  }
+  return added;
+}
+export function makeNamedChain(n, cyclic, parent, prefixes) {
+  const g = { atoms: [], bonds: [] };
+  for (let i = 0; i < n; i++) addNameAtom(g, 'C');
+  for (let i = 0; i < n - 1; i++) addNameBond(g, i, i + 1);
+  if (cyclic && n > 2) addNameBond(g, n - 1, 0);
+  for (const loc of parent.doubles || []) {
+    const a = loc - 1,
+      b = loc % n;
+    if (loc < 1 || loc > n - 1 + (cyclic ? 1 : 0))
+      throw new Error('Locante de ligação dupla fora da cadeia.');
+    const bond = g.bonds.find(x => (x.a === a && x.b === b) || (x.a === b && x.b === a));
+    if (!bond) throw new Error('Locante de insaturação inválido.');
+    bond.o = 2;
+  }
+  for (const loc of parent.triples || []) {
+    const a = loc - 1,
+      b = loc % n;
+    if (loc < 1 || loc > n - 1 + (cyclic ? 1 : 0))
+      throw new Error('Locante de ligação tripla fora da cadeia.');
+    const bond = g.bonds.find(x => (x.a === a && x.b === b) || (x.a === b && x.b === a));
+    if (!bond) throw new Error('Locante de insaturação inválido.');
+    bond.o = 3;
+  }
+  const valid = loc => Number.isInteger(loc) && loc >= 1 && loc <= n;
+  for (const p of prefixes) {
+    if (!valid(p.loc)) throw new Error('Locante de substituinte fora da cadeia: ' + p.loc + '.');
+    addPrefix(g, p.loc - 1, p.prefix);
+  }
+  const positions = parent.locants && parent.locants.length ? parent.locants : [1],
+    structure = IUPAC_SUFFIX_STRUCTURES[parent.kind] || [];
+  for (const loc of positions) {
+    if (!valid(loc)) throw new Error('Locante de grupo funcional fora da cadeia: ' + loc + '.');
+    addSuffixGroup(g, loc - 1, structure);
+  }
+  return g;
+}
+export function validateNamedGraph(g) {
+  validateGraph(g);
+  const sums = new Array(g.atoms.length).fill(0);
+  for (const b of g.bonds) {
+    sums[b.a] += b.o;
+    sums[b.b] += b.o;
+  }
+  for (let i = 0; i < g.atoms.length; i++) {
+    const atom = g.atoms[i],
+      charge = atom.q || 0,
+      hydrogens = implicitH(atom.el, charge, sums[i]);
+    if (ChargeModel.inferFormalCharge(atom.el, sums[i] + hydrogens) !== charge)
+      throw new Error('A estrutura produzida pelo nome tem valência inválida no átomo ' + (i + 1) + '.');
+  }
+  return g;
+}
+/* Completes a structure read from a name: validates it, attaches the substituents located at N
+   and N′ to the nitrogen of the suffix (amine, imine, amide, hydrazide; P-62.2.1.1.2,
+   P-66.1.1.4.3) and applies the CIP stereodescriptors. */
+export function completeNamedStructure(g, suffix, stereo, n, cyclic) {
+  g = validateNamedGraph(g);
+  if (suffix.nSubstituents.length || suffix.nPrimeSubstituents.length) {
+    const adj = g.atoms.map(() => []);
+    for (const b of g.bonds) {
+      adj[b.a].push({ i: b.b, o: b.o });
+      adj[b.b].push({ i: b.a, o: b.o });
+    }
+    const amineParentLocants = suffix.kind === 'amine' ? (suffix.locants.length ? suffix.locants : [1]) : [];
+    const imineParentLocants = suffix.kind === 'imine' ? (suffix.locants.length ? suffix.locants : [1]) : [];
+    const amineNs = amineParentLocants.length
+      ? g.atoms
+          .map((a, i) =>
+            a.el === 'N' && adj[i].some(e => e.o === 1 && amineParentLocants.includes(e.i + 1)) ? i : -1
+          )
+          .filter(i => i >= 0)
+      : [];
+    const imineNs = imineParentLocants.length
+      ? g.atoms
+          .map((a, i) =>
+            a.el === 'N' &&
+            adj[i].some(e => e.o >= 1.75 && g.atoms[e.i].el === 'C' && imineParentLocants.includes(e.i + 1))
+              ? i
+              : -1
+          )
+          .filter(i => i >= 0)
+      : [];
+    const amideNs = g.atoms
+      .map((a, i) =>
+        a.el === 'N' &&
+        adj[i].some(
+          e => g.atoms[e.i].el === 'C' && adj[e.i].some(x => g.atoms[x.i].el === 'O' && x.o >= 1.75)
+        )
+          ? i
+          : -1
+      )
+      .filter(i => i >= 0);
+    const freeAmineNs = g.atoms
+      .map((a, i) =>
+        a.el === 'N' &&
+        !amideNs.includes(i) &&
+        adj[i].filter(e => g.atoms[e.i].el !== 'H').length === 1 &&
+        adj[i].some(e => g.atoms[e.i].el === 'C' && e.o === 1)
+          ? i
+          : -1
+      )
+      .filter(i => i >= 0);
+    const targets = amineNs.length
+      ? amineNs
+      : imineNs.length
+        ? imineNs
+        : amideNs.length
+          ? amideNs
+          : freeAmineNs;
+    const hydrazidePairs = amideNs.flatMap(proximal =>
+      adj[proximal]
+        .filter(edge => edge.o === 1 && g.atoms[edge.i].el === 'N')
+        .map(edge => ({ proximal, terminal: edge.i }))
+    );
+    if (suffix.nSubstituents.length) {
+      if (hydrazidePairs.length !== 1 && targets.length !== 1) return null;
+      const target = hydrazidePairs.length === 1 ? hydrazidePairs[0].proximal : targets[0];
+      for (const substituent of suffix.nSubstituents) addPrefix(g, target, substituent);
+    }
+    if (suffix.nPrimeSubstituents.length) {
+      if (hydrazidePairs.length !== 1) return null;
+      for (const substituent of suffix.nPrimeSubstituents)
+        addPrefix(g, hydrazidePairs[0].terminal, substituent);
+    }
+    g = validateNamedGraph(g);
+  }
+  return applyIUPACStereo(g, stereo, n, cyclic);
+}
+/* The structure described by a substitutive name description (see describeSubstitutiveName):
+   the inverse of renderSubstitutiveName. An aromatic parent is built in a Kekulé form. */
+export function buildSubstitutiveStructure({ parent, suffix, prefixes, stereo }) {
+  const chain = {
+    kind: suffix.kind,
+    doubles: parent.aromatic ? [1, 3, 5] : parent.doubles,
+    triples: parent.triples,
+    locants: suffix.locants
+  };
+  return completeNamedStructure(
+    makeNamedChain(parent.length, parent.cyclic, chain, prefixes),
+    suffix,
+    stereo,
+    parent.length,
+    parent.cyclic
+  );
+}

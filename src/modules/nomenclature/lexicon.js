@@ -1,0 +1,271 @@
+import { norm } from '../constants.js';
+import { normalizeEnclosingMarks } from './prefixes.js';
+/* ================= Nomenclatura IUPAC local =================
+   Parser e gerador compartilham dados de cadeias, locantes, substituintes e sufixos.
+   Grafos ou padrões ainda não cobertos retornam null, sem forçar um palpite. */
+export const IUPAC_ROOTS = [
+  ['icos', 20],
+  ['eicos', 20],
+  ['nonadec', 19],
+  ['octadec', 18],
+  ['heptadec', 17],
+  ['hexadec', 16],
+  ['pentadec', 15],
+  ['tetradec', 14],
+  ['tridec', 13],
+  ['dodec', 12],
+  ['undec', 11],
+  ['dec', 10],
+  ['non', 9],
+  ['oct', 8],
+  ['hept', 7],
+  ['hex', 6],
+  ['pent', 5],
+  ['but', 4],
+  ['prop', 3],
+  ['et', 2],
+  ['met', 1]
+];
+export const IUPAC_STEMS = {
+  1: 'met',
+  2: 'et',
+  3: 'prop',
+  4: 'but',
+  5: 'pent',
+  6: 'hex',
+  7: 'hept',
+  8: 'oct',
+  9: 'non',
+  10: 'dec',
+  11: 'undec',
+  12: 'dodec',
+  13: 'tridec',
+  14: 'tetradec',
+  15: 'pentadec',
+  16: 'hexadec',
+  17: 'heptadec',
+  18: 'octadec',
+  19: 'nonadec',
+  20: 'icos'
+};
+/* Stems are tabulated up to icosane (20). Longer parents need the numerical terms of P-14.2.1,
+   not provided yet, so larger parents are not named. */
+export const IUPAC_MAX_STEM_LENGTH = Math.max(...Object.keys(IUPAC_STEMS).map(Number));
+/* Bound on the size of the structures named: the parent and numbering searches are exhaustive. */
+export const IUPAC_MAX_NAMED_ATOMS = 40;
+
+export const IUPAC_MULTIPLIERS = Object.freeze({
+  2: 'di',
+  3: 'tri',
+  4: 'tetra',
+  5: 'penta',
+  6: 'hexa',
+  7: 'hepta',
+  8: 'octa',
+  9: 'nona',
+  10: 'deca',
+  11: 'undeca',
+  12: 'dodeca',
+  13: 'trideca',
+  14: 'tetradeca',
+  15: 'pentadeca',
+  16: 'hexadeca',
+  17: 'heptadeca',
+  18: 'octadeca',
+  19: 'nonadeca',
+  20: 'icosa'
+});
+/* P-16.9.2: bis, tris… multiply compound or complex prefixes, and simple ones whose basic multiplied form would be ambiguous. */
+export const IUPAC_COMPLEX_MULTIPLIERS = Object.freeze({
+  2: 'bis',
+  3: 'tris',
+  4: 'tetrakis',
+  5: 'pentakis',
+  6: 'hexakis',
+  7: 'heptakis',
+  8: 'octakis',
+  9: 'nonakis',
+  10: 'decakis'
+});
+/* Base spellings of substituent prefixes (Portuguese and English) and their internal names. Alkyl,
+   alkoxy, alkylidene, acyl and alkyl-chalcogenyl prefixes are generated in prefixes.js; compound
+   prefixes are parsed. */
+export const IUPAC_BASE_PREFIX_SPELLINGS = Object.freeze({
+  hidroxi: 'hidroxi',
+  hydroxy: 'hidroxi',
+  amino: 'amino',
+  fluoro: 'fluoro',
+  cloro: 'cloro',
+  chloro: 'cloro',
+  bromo: 'bromo',
+  iodo: 'iodo',
+  oxo: 'oxo',
+  sulfanil: 'sulfanil',
+  sulfanyl: 'sulfanil',
+  sulfo: 'sulfo',
+  sulfino: 'sulfino',
+  hidroperoxi: 'hidroperoxi',
+  hydroperoxy: 'hidroperoxi',
+  carbonoperoxoil: 'carbonoperoxoil',
+  carbonoperoxoyl: 'carbonoperoxoil',
+  hydroperoxycarbonyl: 'carbonoperoxoil',
+  imino: 'imino',
+  phosphono: 'fosfono',
+  fosfono: 'fosfono',
+  nitro: 'nitro',
+  ciano: 'ciano',
+  cyano: 'ciano',
+  sulfamoil: 'sulfamoil',
+  sulfamoyl: 'sulfamoil',
+  acetamido: 'acetamido',
+  benzamido: 'benzamido',
+  fenil: 'fenil',
+  phenyl: 'fenil'
+});
+/* P-16.9.1: prefixes that carry no substituent prefix of their own. The generated simple prefixes
+   (alkyl, alkylidene, acyl…) are added in prefixes.js. */
+export const IUPAC_BASE_SIMPLE_PREFIXES = Object.freeze([
+  'ciano',
+  'hidroxi',
+  'amino',
+  'fluoro',
+  'cloro',
+  'bromo',
+  'iodo',
+  'oxo',
+  'sulfanil',
+  'sulfo',
+  'sulfino',
+  'hidroperoxi',
+  'carbonoperoxoil',
+  'imino',
+  'fosfono',
+  'nitro',
+  'sulfamoil',
+  'acetamido',
+  'fenil'
+]);
+const IUPAC_ENGLISH_STEMS = Object.freeze([
+  ['meth', 'met'],
+  ['eth', 'et'],
+  ['prop', 'prop'],
+  ['but', 'but'],
+  ['pent', 'pent'],
+  ['hex', 'hex'],
+  ['hept', 'hept'],
+  ['oct', 'oct'],
+  ['non', 'non'],
+  ['dec', 'dec'],
+  ['undec', 'undec'],
+  ['dodec', 'dodec'],
+  ['tridec', 'tridec'],
+  ['tetradec', 'tetradec'],
+  ['pentadec', 'pentadec'],
+  ['hexadec', 'hexadec'],
+  ['heptadec', 'heptadec'],
+  ['octadec', 'octadec'],
+  ['nonadec', 'nonadec'],
+  ['eicos', 'icos'],
+  ['icos', 'icos']
+]);
+const IUPAC_ENGLISH_TRANSLATIONS = Object.freeze(
+  [
+    ...IUPAC_ENGLISH_STEMS.flatMap(([english, localized]) => [
+      [english + 'anoyl', localized + 'anoil'],
+      [english + 'anamide', localized + 'anamida'],
+      [english + 'ane', localized + 'ano'],
+      [english + 'an', localized + 'an'],
+      [english + 'ene', localized + 'eno'],
+      [english + 'yne', localized + 'ino'],
+      [english + 'yn', localized + 'in'],
+      [english + 'ylidene', localized + 'ilideno'],
+      [english + 'yl', localized + 'il'],
+      [english + 'oxy', localized + 'oxi']
+    ]),
+    ['acetamide', 'etanamida'],
+    ['formamide', 'metanamida'],
+    ['acetyl', 'etanoil'],
+    ['formyl', 'metanoil'],
+    ['hydroperoxycarbonyl', 'carbonoperoxoil'],
+    ['carbonoperoxoyl', 'carbonoperoxoil'],
+    ['sulfanyl', 'sulfanil'],
+    ['sulfinyl', 'sulfinil'],
+    ['sulfonyl', 'sulfonil'],
+    ['hydroperoxy', 'hidroperoxi'],
+    ['peroxy', 'peroxi'],
+    ['hydroxy', 'hidroxi'],
+    ['phenyl', 'fenil'],
+    ['phenol', 'fenol'],
+    ['aniline', 'anilina'],
+    ['benzene', 'benzeno'],
+    ['cyclo', 'ciclo'],
+    ['thia', 'tia'],
+    ['carboxylicacid', 'carboxilico'],
+    ['carboperoxoicacid', 'carboperoxoico'],
+    ['peroxoicacid', 'peroxoico'],
+    ['sulfonicacid', 'sulfonico'],
+    ['sulfinicacid', 'sulfinico'],
+    ['phosphonicacid', 'fosfonico'],
+    ['sulfamoyl', 'sulfamoil'],
+    ['carbonitrile', 'carbonitrila'],
+    ['aldehyde', 'aldeido'],
+    ['oicacid', 'oico'],
+    ['hydrazide', 'hidrazida'],
+    ['amine', 'amina'],
+    ['amide', 'amida'],
+    ['nitrile', 'nitrila'],
+    ['thiol', 'tiol'],
+    ['one', 'ona'],
+    ['ylidene', 'ilideno'],
+    ['oxy', 'oxi'],
+    ['yl', 'il'],
+    ['-ene', '-eno'],
+    ['-yne', '-ino'],
+    // Unsaturation endings (P-31.1.4.2.4): English y is Portuguese i, and the final e of the
+    // name is o; multiplied endings keep their multiplier (buta-1,3-diene, but-3-yn-2-one).
+    ...Object.values(IUPAC_MULTIPLIERS).flatMap(multiplier =>
+      multiplier === 'mono'
+        ? []
+        : [
+            [multiplier + 'ene', multiplier + 'eno'],
+            [multiplier + 'yne', multiplier + 'ino']
+          ]
+    ),
+    ['yne', 'ino'],
+    ['yn', 'in']
+  ].sort((left, right) => right[0].length - left[0].length)
+);
+/* Portuguese spelling doubles s or r after a vowel at a morpheme junction (metanossulfônico).
+   Every s/r-initial morpheme of this vocabulary starts with "sulf"; names are read and built
+   in the undoubled internal form. */
+const PORTUGUESE_DOUBLED_JUNCTION = /([aeiou])s(?=sulf)/g;
+export function normalizeEnglishIUPACName(name) {
+  const source = norm(name).replace(/\s+/g, '').replace(/[’']/g, '′');
+  let normalized = '';
+  for (let cursor = 0; cursor < source.length;) {
+    const translation = IUPAC_ENGLISH_TRANSLATIONS.find(([token]) => source.startsWith(token, cursor));
+    if (translation) {
+      normalized += translation[1];
+      cursor += translation[0].length;
+    } else normalized += source[cursor++];
+  }
+  return normalizeEnclosingMarks(normalized.replace(PORTUGUESE_DOUBLED_JUNCTION, '$1'));
+}
+/* Portuguese spelling of the internal name: s doubles after a vowel at a morpheme junction
+   (metanossulfônico, dissulfeto) and accented morphemes take their written accents. The parser
+   reverses both through norm() and PORTUGUESE_DOUBLED_JUNCTION. */
+const PORTUGUESE_ACCENTED_MORPHEMES = Object.freeze([
+  [/carboxilico/g, 'carboxílico'],
+  [/sulfonico/g, 'sulfônico'],
+  [/sulfinico/g, 'sulfínico'],
+  [/fosfonico/g, 'fosfônico'],
+  [/aldeido/g, 'aldeído'],
+  [/oila\b/g, 'oíla']
+]);
+export function localizePortugueseSpelling(name) {
+  if (typeof name !== 'string') return name;
+  let spelled = name.replace(/([aeiou])(?=sulf)/g, '$1s');
+  for (const [pattern, accented] of PORTUGUESE_ACCENTED_MORPHEMES)
+    spelled = spelled.replace(pattern, accented);
+  return spelled;
+}

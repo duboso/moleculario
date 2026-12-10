@@ -1,0 +1,67 @@
+# Estruturas e nomes adicionais do retrato da nomenclatura (uma entrada por linha).
+# Cada linha é tentada como SMILES e como nome.
+C[C@@H](N)C(=O)O
+C/C=C/C
+C/C=C\C
+C[C@H](O)CC
+C1CC2CCC1C2
+C1CC2CC1CC2
+OC1CCOCC1
+OC1CCNCC1
+c1ccncc1
+c1ccoc1
+CC12CCC(CC1)CC2
+O=C1CCCCC1
+OC1CCCCC1O
+C1CCCCC1C1CCCCC1
+c1ccccc1Cc1ccccc1
+CC(C)(C)c1ccc(O)cc1
+CS(=O)(=O)O
+CS(=O)C
+CSSC
+COOC
+CC(=O)OC(C)=O
+CCP(=O)(O)O
+NNC(=O)C
+C=CC=O
+C#CC(O)C
+CC(C)=CC(=O)C
+OC(=O)C=CC(=O)O
+OC(=O)/C=C/C(=O)O
+N#CC#N
+ClC(Cl)(Cl)Cl
+FC(F)(F)C(=O)O
+CCCCCCCCCCCCCCCCCCCCCC
+OCC(O)CO
+OC1C(O)C(O)C(O)C(O)C1O
+OC[C@H]1O[C@H](O)[C@H](O)[C@@H](O)[C@@H]1O
+CC(=O)c1ccccc1
+O=Cc1ccccc1
+CN1CCCC1
+C1CCOC1
+C1COCCO1
+NCCN
+CNC(=O)NC
+N=C(N)N
+OO
+CCOO
+OC(=O)OO
+CC(=O)OO
+O=C1CCCCC1C(=O)O
+C1CC1C1CC1
+clorobenzamida
+benzenamina
+benzenol
+benzenoamina
+aminobenzeno
+ácido benzenocarboxílico
+ácido 4-clorobenzenocarboperoxoico
+4-metilbenzenocarbohidrazida
+2-(acetyloxy)benzoic acid
+ácido 2-(acetiloxi)benzoico
+4-acetilfenol
+N,N-bis(2-cloroetil)etanamina
+2-ethoxy-N-ethylethan-1-amine
+1-pentoxybutane
+bromochlorofluoromethane
+4-(ethylmethylamino)butan-2-one

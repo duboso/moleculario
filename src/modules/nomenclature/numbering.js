@@ -1,0 +1,296 @@
+import { cipDoubleDescriptor, cipGraphContext, cipTetraDescriptor } from './cip.js';
+import { comparePrefixes } from './name-tree.js';
+import { parentHydride, parentNumberings } from './parent-hydride.js';
+/* P-31.1.4: two sets of locants are compared term by term in increasing order of numerical value;
+   the first point of difference decides. A missing term ranks after any present one. */
+export function compareLocantLists(a, b) {
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const d = (a[i] ?? Infinity) - (b[i] ?? Infinity);
+    if (d) return d;
+  }
+  return 0;
+}
+/* A numbering key is the list of the criteria of a rule, in order of precedence, each a locant list
+   (or a list of descriptor ranks); the first criterion that differs decides (P-31.1.4). */
+export function compareNumberingKeys(a, b) {
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const d = compareLocantLists(a[i] ?? [], b[i] ?? []);
+    if (d) return d;
+  }
+  return 0;
+}
+const CIP_NUMBERING_PREFERENCE = Object.freeze({ Z: 0, R: 0, M: 0, r: 0, E: 1, S: 1, P: 1, s: 1 });
+export function stereochemicalDescriptorScore(descriptors) {
+  return descriptors
+    .map(descriptor => ({
+      priority:
+        descriptor.priority === undefined ? CIP_NUMBERING_PREFERENCE[descriptor.kind] : descriptor.priority,
+      loc: descriptor.loc
+    }))
+    .filter(descriptor => Number.isInteger(descriptor.loc) && descriptor.priority !== undefined)
+    .sort((a, b) => a.priority - b.priority || a.loc - b.loc)
+    .flatMap(descriptor => [descriptor.priority, descriptor.loc]);
+}
+function stereochemicalNumberingScore(descriptors, atomMap, bondMap) {
+  const mapped = [];
+  for (const descriptor of descriptors) {
+    if (!Number.isInteger(descriptor.loc) || CIP_NUMBERING_PREFERENCE[descriptor.kind] === undefined)
+      continue;
+    const loc = (descriptor.kind === 'E' || descriptor.kind === 'Z' ? bondMap : atomMap).get(descriptor.loc);
+    if (Number.isInteger(loc)) mapped.push({ priority: CIP_NUMBERING_PREFERENCE[descriptor.kind], loc });
+  }
+  return stereochemicalDescriptorScore(mapped);
+}
+function comparePrefixLocantTokens(a, b) {
+  const key = locant => {
+    const text = String(locant).trim();
+    if (/^[a-z]$/i.test(text)) return { rank: 1, value: text.toUpperCase() };
+    if (/^\d+$/.test(text)) return { rank: 3, value: Number(text) };
+    return { rank: 2, value: text };
+  };
+  const left = key(a),
+    right = key(b),
+    rankDifference = left.rank - right.rank;
+  if (rankDifference) return rankDifference;
+  if (left.value === right.value) return 0;
+  if (typeof left.value === 'number' && typeof right.value === 'number') return left.value - right.value;
+  return String(left.value).localeCompare(String(right.value), 'pt');
+}
+export function comparePrefixLocants(a, b) {
+  const left = Array.isArray(a) ? a : [a],
+    right = Array.isArray(b) ? b : [b];
+  for (let i = 0; i < Math.min(left.length, right.length); i++) {
+    const difference = comparePrefixLocantTokens(left[i], right[i]);
+    if (difference) return difference;
+  }
+  return left.length - right.length;
+}
+function numberingScore(parent, prefixes, n, atomMap, bondMap, ignoreUnsaturation = false) {
+  const atomLoc = loc => atomMap.get(loc),
+    bondLoc = loc => bondMap.get(loc);
+  const suffix = (parent.locants || []).map(atomLoc).sort((a, b) => a - b);
+  const unsaturation = ignoreUnsaturation
+    ? []
+    : [...(parent.doubles || []), ...(parent.triples || [])].map(bondLoc).sort((a, b) => a - b);
+  const doubleUnsaturation = ignoreUnsaturation
+    ? []
+    : (parent.doubles || []).map(bondLoc).sort((a, b) => a - b);
+  const groups = new Map();
+  for (const p of prefixes) {
+    if (!groups.has(p.prefix)) groups.set(p.prefix, []);
+    groups.get(p.prefix).push(atomLoc(p.loc));
+  }
+  const names = [...groups.keys()].sort(comparePrefixes),
+    allLocants = [...groups.values()].flat().sort((a, b) => a - b);
+  const firstPrefix = names.length ? groups.get(names[0]).sort((a, b) => a - b) : [];
+  return [...suffix, 0, ...unsaturation, 0, ...doubleUnsaturation, 0, ...allLocants, 0, ...firstPrefix];
+}
+export function hasPreferredNumbering(
+  parent,
+  prefixes,
+  n,
+  cyclic,
+  ignoreUnsaturation = false,
+  stereoDescriptors = []
+) {
+  const atomIdentity = new Map(Array.from({ length: n }, (_, i) => [i + 1, i + 1]));
+  const bondIdentity = new Map(Array.from({ length: n - 1 + (cyclic ? 1 : 0) }, (_, i) => [i + 1, i + 1]));
+  const baseline = numberingScore(parent, prefixes, n, atomIdentity, bondIdentity, ignoreUnsaturation),
+    baselineStereo = stereochemicalNumberingScore(stereoDescriptors, atomIdentity, bondIdentity),
+    maps = [];
+  if (cyclic) {
+    for (let start = 0; start < n; start++)
+      for (const direction of [1, -1]) {
+        const atomMap = new Map();
+        for (let pos = 1; pos <= n; pos++)
+          atomMap.set(((start + direction * (pos - 1) + n * 2) % n) + 1, pos);
+        const bondMap = new Map();
+        for (let loc = 1; loc <= n; loc++) {
+          const a = atomMap.get(loc),
+            b = atomMap.get(loc === n ? 1 : loc + 1);
+          bondMap.set(loc, Math.abs(a - b) === 1 ? Math.min(a, b) : n);
+        }
+        maps.push([atomMap, bondMap]);
+      }
+  } else {
+    const atomMap = new Map(Array.from({ length: n }, (_, i) => [i + 1, n - i]));
+    const bondMap = new Map(Array.from({ length: Math.max(0, n - 1) }, (_, i) => [i + 1, n - i - 1]));
+    maps.push([atomMap, bondMap]);
+  }
+  return maps.every(([atomMap, bondMap]) => {
+    const structural = compareLocantLists(
+      numberingScore(parent, prefixes, n, atomMap, bondMap, ignoreUnsaturation),
+      baseline
+    );
+    return (
+      structural > 0 ||
+      (structural === 0 &&
+        compareLocantLists(
+          stereochemicalNumberingScore(stereoDescriptors, atomMap, bondMap),
+          baselineStereo
+        ) >= 0)
+    );
+  });
+}
+export function validNamedParent(parent, n, cyclic) {
+  const maxBond = n - 1 + (cyclic ? 1 : 0),
+    allBonds = [...(parent.doubles || []), ...(parent.triples || [])];
+  if (
+    allBonds.some(x => !Number.isInteger(x) || x < 1 || x > maxBond) ||
+    new Set(parent.doubles || []).size !== (parent.doubles || []).length ||
+    new Set(parent.triples || []).size !== (parent.triples || []).length
+  )
+    return false;
+  if ((parent.doubles || []).some(x => (parent.triples || []).includes(x))) return false;
+  if ((parent.locants || []).some(x => !Number.isInteger(x) || x < 1 || x > n)) return false;
+  return true;
+}
+/* P-64.1: a ketone carbon is bonded to two carbon atoms; at a chain end the second one must come
+   from a carbon-attached prefix (1-phenylethan-1-one), otherwise the group is an aldehyde. */
+export function ketoneLocantsBondedToCarbon(parent, prefixes, n, cyclic) {
+  if (parent.kind !== 'ketone' || cyclic) return true;
+  const carbonPrefixAt = loc =>
+    prefixes.some(entry => entry.loc === loc && ['ring', 'alkyl'].includes(entry.prefix.kind));
+  return (parent.locants || []).every(loc => (loc > 1 && loc < n) || (n > 1 && carbonPrefixAt(loc)));
+}
+export function hasLongestNamedParent(parent, prefixes, n, cyclic) {
+  if (cyclic) return true;
+  const suffixLocants = parent.locants || [];
+  for (const p of prefixes) {
+    const branch = p.prefix;
+    if (branch.kind !== 'alkyl') continue;
+    const leftKeepsSuffix = suffixLocants.every(loc => loc <= p.loc),
+      rightKeepsSuffix = suffixLocants.every(loc => loc >= p.loc);
+    if (leftKeepsSuffix && branch.attachment + p.loc > n) return false;
+    if (rightKeepsSuffix && branch.length - branch.attachment + 1 + n - p.loc + 1 > n) return false;
+  }
+  return true;
+}
+export function sameLocantSet(a, b) {
+  const x = a.slice().sort((u, v) => u - v),
+    y = b.slice().sort((u, v) => u - v);
+  return x.length === y.length && x.every((loc, i) => loc === y[i]);
+}
+function parentNumberingSymmetries(n, cyclic, doubles, triples, suffixLocs) {
+  const candidates = [];
+  if (cyclic) {
+    for (let shift = 0; shift < n; shift++)
+      for (const direction of [1, -1]) {
+        const atom = loc => ((((shift + direction * (loc - 1)) % n) + n) % n) + 1;
+        const bond = loc => {
+          const a = atom(loc),
+            b = atom(loc === n ? 1 : loc + 1),
+            aNext = a === n ? 1 : a + 1,
+            bNext = b === n ? 1 : b + 1;
+          return b === aNext ? a : a === bNext ? b : null;
+        };
+        candidates.push({ atom, bond });
+      }
+  } else {
+    candidates.push({ atom: loc => loc, bond: loc => loc });
+    if (n > 1) candidates.push({ atom: loc => n + 1 - loc, bond: loc => n - loc });
+  }
+  return candidates.filter(
+    map =>
+      sameLocantSet(suffixLocs.map(map.atom), suffixLocs) &&
+      sameLocantSet(doubles.map(map.bond), doubles) &&
+      sameLocantSet(triples.map(map.bond), triples)
+  );
+}
+export function parentIsVertexTransitive(n, cyclic, doubles, triples, suffixLocs) {
+  if (n <= 1) return true;
+  return (
+    new Set(parentNumberingSymmetries(n, cyclic, doubles, triples, suffixLocs).map(map => map.atom(1)))
+      .size === n
+  );
+}
+export function canOmitSuffixLocantForSymmetry(n, cyclic, doubles, triples, locants) {
+  return locants.length === 1 && parentIsVertexTransitive(n, cyclic, doubles, triples, []);
+}
+
+/* P-31.1.4: the numbering of a parent is chosen by comparing, in order, the locants of the
+   principal characteristic groups, of the multiple bonds (all, then double bonds), of all
+   substituent prefixes together, of the prefix cited first in alphanumerical order, and finally
+   the CIP stereodescriptors (P-31.1.4.3.4, P-92.1.4). createOrientationScorer returns that
+   comparison key for a parent path read in a given direction. */
+export function createOrientationScorer(view, principal, parent, labeler) {
+  const { atoms, adj, cipGraph } = view;
+  function pathStereoDescriptors(path) {
+    const descriptors = [];
+    for (let loc = 1; loc <= path.length; loc++) {
+      const atomIndex = path[loc - 1];
+      if (atoms[atomIndex].stereo) {
+        let kind = null;
+        try {
+          kind = cipTetraDescriptor(cipGraphContext(cipGraph), atomIndex);
+        } catch (_) {
+          /* unsupported descriptor is rejected after parent selection */
+        }
+        if (kind) descriptors.push({ loc, kind });
+      }
+      const next = loc === path.length ? (parent.isCycle ? path[0] : undefined) : path[loc];
+      if (next === undefined) continue;
+      const bond = cipGraph.bonds.find(
+        edge =>
+          edge.o === 2 &&
+          ((edge.a === atomIndex && edge.b === next) || (edge.b === atomIndex && edge.a === next))
+      );
+      if (bond) {
+        let kind = null;
+        try {
+          kind = cipDoubleDescriptor(cipGraphContext(cipGraph), bond);
+        } catch (_) {
+          /* unsupported descriptor is rejected after parent selection */
+        }
+        if (kind) descriptors.push({ loc, kind });
+      }
+    }
+    return descriptors;
+  }
+  function orientationScore(path) {
+    const suffix = principal.centers
+        .filter(i => path.includes(i))
+        .map(i => path.indexOf(i) + 1)
+        .sort((a, b) => a - b),
+      uns = [],
+      doubleUns = [];
+    if (!parent.aromatic) {
+      for (let k = 0; k < path.length - 1; k++) {
+        const e = parent.skeleton.cadj.get(path[k]).find(x => x.i === path[k + 1]);
+        if (e && e.o > 1) {
+          uns.push(k + 1);
+          if (e.o < 2.75) doubleUns.push(k + 1);
+        }
+      }
+      if (parent.isCycle) {
+        const e = parent.skeleton.cadj.get(path[path.length - 1]).find(x => x.i === path[0]);
+        if (e && e.o > 1) {
+          uns.push(path.length);
+          if (e.o < 2.75) doubleUns.push(path.length);
+        }
+      }
+    }
+    const groups = new Map();
+    for (let k = 0; k < path.length; k++)
+      for (const e of adj[path[k]])
+        if (atoms[e.i].el !== 'H' && !path.includes(e.i)) {
+          const label = labeler.externalLabel(path[k], e, path);
+          if (label && labeler.isDetachablePrefix(path[k], label)) {
+            if (!groups.has(label)) groups.set(label, []);
+            groups.get(label).push(k + 1);
+          }
+        }
+    const names = [...groups.keys()].sort(comparePrefixes),
+      allLocants = [...groups.values()].flat().sort((a, b) => a - b);
+    const firstPrefix = names.length ? groups.get(names[0]).sort((a, b) => a - b) : [];
+    const stereoScore = stereochemicalDescriptorScore(pathStereoDescriptors(path));
+    return [suffix, uns, doubleUns, allLocants, firstPrefix, stereoScore];
+  }
+  return orientationScore;
+}
+/* Numbers the parent: of the numberings the parent hydride admits, the one P-31.1.4 prefers. */
+export function chooseParentNumbering(parent, orientationScore) {
+  const candidates = parentNumberings(parentHydride(parent));
+  candidates.sort((a, b) => compareNumberingKeys(orientationScore(a), orientationScore(b)));
+  parent.parentPath = candidates[0];
+}
