@@ -13,7 +13,7 @@ import {
   parseAcyloxyPrefixName,
   requirePrefixTree
 } from './prefixes.js';
-import { PRIMED_LOCANT_OFFSET } from './lexicon.js';
+import { PRIMED_LOCANT_OFFSET, readNitrogenLocant } from './lexicon.js';
 import { IUPAC_SUFFIX_STRUCTURES } from './suffixes.js';
 export function addNameAtom(g, el) {
   if (g.atoms.length >= MAX_LAYOUT_ATOMS)
@@ -143,6 +143,21 @@ const BUILD_PREFIX = Object.freeze({
     }
     addFragment(g, at, requireFragment(parseAcylPrefixName(prefix.name), prefix));
   },
+  oxycarbonyl: (g, at, { oxy }) => {
+    const [carbon] = addSuffixGroup(g, at, [
+      ['C', -1, 1],
+      ['O', 0, 2]
+    ]);
+    addPrefix(g, carbon, oxy);
+  },
+  carbamoyl: (g, at, { substituents }) => {
+    const [, , nitrogen] = addSuffixGroup(g, at, [
+      ['C', -1, 1],
+      ['O', 0, 2],
+      ['N', 0, 1]
+    ]);
+    for (const substituent of substituents) addPrefix(g, nitrogen, substituent);
+  },
   acyloxy: (g, at, prefix) =>
     addFragment(g, at, requireFragment(parseAcyloxyPrefixName(prefix.text), prefix)),
   acylamino: (g, at, prefix) =>
@@ -161,6 +176,9 @@ function addSuffixGroup(g, at, structure) {
   }
   return added;
 }
+/* The suffix groups of a structure built from a name, [{loc, atoms}] in the order of their
+   locants: the nitrogen prefixes with a superscript locant (N1, N′3) are attached through them. */
+const SUFFIX_GROUPS = new WeakMap();
 export function makeNamedChain(n, cyclic, parent, prefixes, elements = null) {
   const g = { atoms: [], bonds: [] };
   for (let i = 0; i < n; i++) addNameAtom(g, elements?.[i] ?? 'C');
@@ -191,10 +209,12 @@ export function makeNamedChain(n, cyclic, parent, prefixes, elements = null) {
   }
   const positions = parent.locants && parent.locants.length ? parent.locants : [1],
     structure = IUPAC_SUFFIX_STRUCTURES[parent.kind] || [];
+  const groups = [];
   for (const loc of positions) {
     if (!valid(loc)) throw new NomenclatureError('Locante de grupo funcional fora da cadeia: ' + loc + '.');
-    addSuffixGroup(g, loc - 1, structure);
+    groups.push({ loc, atoms: addSuffixGroup(g, loc - 1, structure) });
   }
+  SUFFIX_GROUPS.set(g, groups);
   return g;
 }
 export function validateNamedGraph(g) {
@@ -221,81 +241,117 @@ export function validateNamedGraph(g) {
   }
   return g;
 }
-/* Completes a structure read from a name: validates it, attaches the substituents located at N
-   and N′ to the nitrogen of the suffix (amine, imine, amide, hydrazide; P-62.2.1.1.2,
-   P-66.1.1.4.3) and applies the CIP stereodescriptors. */
+/* Completes a structure read from a name: validates it, attaches the prefixes located at a suffix
+   nitrogen (amine, imine, amide, hydrazide; P-62.2.1.1.2, P-66.1.1.3.1) and applies the CIP
+   stereodescriptors. A locant with a superscript (N1, N′3) names the nitrogen of the suffix group
+   on that parent atom (the second group there when primed, P-62.2.4.1.2); N and N′ name the only
+   suffix nitrogen, or the two nitrogens of a hydrazide. */
 export function completeNamedStructure(g, suffix, stereo, n, cyclic) {
   g = validateNamedGraph(g);
-  if (suffix.nSubstituents.length || suffix.nPrimeSubstituents.length) {
-    const adj = g.atoms.map(() => []);
-    for (const b of g.bonds) {
-      adj[b.a].push({ i: b.b, o: b.o });
-      adj[b.b].push({ i: b.a, o: b.o });
-    }
-    const amineParentLocants = suffix.kind === 'amine' ? (suffix.locants.length ? suffix.locants : [1]) : [];
-    const imineParentLocants = suffix.kind === 'imine' ? (suffix.locants.length ? suffix.locants : [1]) : [];
-    const amineNs = amineParentLocants.length
-      ? g.atoms
-          .map((a, i) =>
-            a.el === 'N' && adj[i].some(e => e.o === 1 && amineParentLocants.includes(e.i + 1)) ? i : -1
-          )
-          .filter(i => i >= 0)
-      : [];
-    const imineNs = imineParentLocants.length
-      ? g.atoms
-          .map((a, i) =>
-            a.el === 'N' &&
-            adj[i].some(e => e.o >= 1.75 && g.atoms[e.i].el === 'C' && imineParentLocants.includes(e.i + 1))
-              ? i
-              : -1
-          )
-          .filter(i => i >= 0)
-      : [];
-    const amideNs = g.atoms
-      .map((a, i) =>
-        a.el === 'N' &&
-        adj[i].some(
-          e => g.atoms[e.i].el === 'C' && adj[e.i].some(x => g.atoms[x.i].el === 'O' && x.o >= 1.75)
-        )
-          ? i
-          : -1
-      )
-      .filter(i => i >= 0);
-    const freeAmineNs = g.atoms
-      .map((a, i) =>
-        a.el === 'N' &&
-        !amideNs.includes(i) &&
-        adj[i].filter(e => g.atoms[e.i].el !== 'H').length === 1 &&
-        adj[i].some(e => g.atoms[e.i].el === 'C' && e.o === 1)
-          ? i
-          : -1
-      )
-      .filter(i => i >= 0);
-    const targets = amineNs.length
-      ? amineNs
-      : imineNs.length
-        ? imineNs
-        : amideNs.length
-          ? amideNs
-          : freeAmineNs;
-    const hydrazidePairs = amideNs.flatMap(proximal =>
-      adj[proximal]
-        .filter(edge => edge.o === 1 && g.atoms[edge.i].el === 'N')
-        .map(edge => ({ proximal, terminal: edge.i }))
-    );
-    if (suffix.nSubstituents.length) {
-      if (hydrazidePairs.length !== 1 && targets.length !== 1) return null;
-      const target = hydrazidePairs.length === 1 ? hydrazidePairs[0].proximal : targets[0];
-      for (const substituent of suffix.nSubstituents) addPrefix(g, target, substituent);
-    }
-    if (suffix.nPrimeSubstituents.length) {
-      if (hydrazidePairs.length !== 1) return null;
-      for (const substituent of suffix.nPrimeSubstituents)
-        addPrefix(g, hydrazidePairs[0].terminal, substituent);
+  const nitrogenPrefixes = suffix.nitrogenPrefixes ?? [];
+  if (nitrogenPrefixes.length) {
+    const groups = SUFFIX_GROUPS.get(g) ?? [];
+    const locatedTarget = ({ at, primes }) => {
+      const group = groups.filter(item => item.loc === at)[primes];
+      const nitrogen = group?.atoms.find(atom => g.atoms[atom].el === 'N');
+      if (nitrogen === undefined || IUPAC_SUFFIX_KINDS_WITH_N_PAIR.has(suffix.kind))
+        throw new NomenclatureError('Locante de nitrogênio sem grupo correspondente: N' + at + '.');
+      return nitrogen;
+    };
+    const unlocated = unlocatedNitrogenTargets(g, suffix);
+    for (const { loc, prefix } of nitrogenPrefixes) {
+      const locant = readNitrogenLocant(loc);
+      const target = locant.at === null ? unlocated[locant.primes] : locatedTarget(locant);
+      if (target === undefined || target === null) return null;
+      addPrefix(g, target, prefix);
     }
     g = validateNamedGraph(g);
   }
+  if (suffix.esterOrganyls?.length) g = attachEsterOrganyls(g, suffix.esterOrganyls);
   return applyIUPACStereo(g, stereo, n, cyclic, takePrefixStereodescriptors(g));
+}
+/* P-65.6.3.2.1: the organyl groups of an ester replace the hydrogen atoms of its acid groups,
+   each on the group at its locant, or in order when no locant is cited. Every acid group of the
+   anion carries one. */
+function attachEsterOrganyls(g, organyls) {
+  const free = (SUFFIX_GROUPS.get(g) ?? []).slice(),
+    hydroxyl = group =>
+      group.atoms.find(
+        atom =>
+          g.atoms[atom].el === 'O' &&
+          g.bonds.filter(bond => bond.a === atom || bond.b === atom).every(bond => bond.o === 1)
+      );
+  if (free.length !== organyls.length || free.some(group => hydroxyl(group) === undefined))
+    throw new NomenclatureError('Os grupos organila não correspondem aos grupos ácidos do ânion.');
+  for (const { loc, prefix } of organyls) {
+    const index = loc === null ? 0 : free.findIndex(group => group.loc === loc);
+    if (index < 0) throw new NomenclatureError('Locante de grupo organila sem grupo ácido: ' + loc + '.');
+    addPrefix(g, hydroxyl(free[index]), prefix);
+    free.splice(index, 1);
+  }
+  return validateNamedGraph(g);
+}
+/* Suffixes whose group holds two substitutable nitrogens, told apart as N and N′ (hydrazides). */
+const IUPAC_SUFFIX_KINDS_WITH_N_PAIR = new Set(['hydrazide', 'carbohydrazide']);
+/* The nitrogens named by N and N′ without superscript: [N, N′]. N is the one nitrogen of the
+   suffix (amine, imine, amide) or the proximal nitrogen of a hydrazide, N′ its terminal one. */
+function unlocatedNitrogenTargets(g, suffix) {
+  const adj = g.atoms.map(() => []);
+  for (const b of g.bonds) {
+    adj[b.a].push({ i: b.b, o: b.o });
+    adj[b.b].push({ i: b.a, o: b.o });
+  }
+  const amineParentLocants = suffix.kind === 'amine' ? (suffix.locants.length ? suffix.locants : [1]) : [];
+  const imineParentLocants = suffix.kind === 'imine' ? (suffix.locants.length ? suffix.locants : [1]) : [];
+  const amineNs = amineParentLocants.length
+    ? g.atoms
+        .map((a, i) =>
+          a.el === 'N' && adj[i].some(e => e.o === 1 && amineParentLocants.includes(e.i + 1)) ? i : -1
+        )
+        .filter(i => i >= 0)
+    : [];
+  const imineNs = imineParentLocants.length
+    ? g.atoms
+        .map((a, i) =>
+          a.el === 'N' &&
+          adj[i].some(e => e.o >= 1.75 && g.atoms[e.i].el === 'C' && imineParentLocants.includes(e.i + 1))
+            ? i
+            : -1
+        )
+        .filter(i => i >= 0)
+    : [];
+  const amideNs = g.atoms
+    .map((a, i) =>
+      a.el === 'N' &&
+      adj[i].some(e => g.atoms[e.i].el === 'C' && adj[e.i].some(x => g.atoms[x.i].el === 'O' && x.o >= 1.75))
+        ? i
+        : -1
+    )
+    .filter(i => i >= 0);
+  const freeAmineNs = g.atoms
+    .map((a, i) =>
+      a.el === 'N' &&
+      !amideNs.includes(i) &&
+      adj[i].filter(e => g.atoms[e.i].el !== 'H').length === 1 &&
+      adj[i].some(e => g.atoms[e.i].el === 'C' && e.o === 1)
+        ? i
+        : -1
+    )
+    .filter(i => i >= 0);
+  const targets = amineNs.length
+    ? amineNs
+    : imineNs.length
+      ? imineNs
+      : amideNs.length
+        ? amideNs
+        : freeAmineNs;
+  const hydrazidePairs = amideNs.flatMap(proximal =>
+    adj[proximal]
+      .filter(edge => edge.o === 1 && g.atoms[edge.i].el === 'N')
+      .map(edge => ({ proximal, terminal: edge.i }))
+  );
+  if (hydrazidePairs.length === 1) return [hydrazidePairs[0].proximal, hydrazidePairs[0].terminal];
+  return [targets.length === 1 ? targets[0] : null, null];
 }
 /* Stereodescriptors read inside substituent prefixes (P-93.5), tied to the atoms built for them.
    They are applied with those of the parent once the whole structure exists, since CIP ranking

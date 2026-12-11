@@ -1,11 +1,6 @@
 import { PRIMED_LOCANT_OFFSET } from './lexicon.js';
 import { compareNumberingKeys } from './locants.js';
-import {
-  carbonSkeletonComponents,
-  collectSubstituentAtoms,
-  joinsIdenticalRing,
-  skeletalRingHeteroatoms
-} from './perception.js';
+import { collectSubstituentAtoms, joinsIdenticalRing, skeletalRingHeteroatoms } from './perception.js';
 import { isBenzeneRing, perceiveRings } from './ring-perception.js';
 import {
   classifyHeteromonocycle,
@@ -120,228 +115,103 @@ function classifyRing(ring, cadj, atoms) {
   );
   return name && { mancude: kind.mancude, indicatedAtoms, name: name.base + name.vowel };
 }
-/* acceptRingTie: between rings that tie, take the first instead of refusing (the identical rings
-   of a multiplicative name, multiplicative.js). */
-export function selectParentSkeleton(view, groups, principal, { acceptRingTie = false } = {}) {
-  const { atoms, adj, edges } = view,
+/* The parent hydride (P-44) and the description of the skeleton it is chosen from. The candidates
+   are the rings and ring assemblies of the carbon skeleton (with its ring heteroatoms) and the
+   chains of its ring-free trees, compared by parentCandidateKey. Candidates that tie on every
+   criterion are told apart by the numbering of each (P-45.2.2, P-45.2.3; selectNumberedParent in
+   substitutive.js): tieIndex chooses one of them, and parent.ties gives their number. Returns
+   null when the senior candidate is a hydride not provided here (fused, bridged or spiro systems,
+   ring assemblies of more than two rings). */
+export function selectParentSkeleton(view, groups, principal, { tieIndex = 0 } = {}) {
+  const { atoms, adj } = view,
     allCs = [...view.carbons, ...skeletalRingHeteroatoms(view)],
     { nitriles, hydrazides } = groups,
-    { kind, attachedGroups, amides } = principal;
+    { kind, attachedGroups, amides, amineGroups = [] } = principal;
   let { centers } = principal;
-  let skeleton = carbonSkeleton(view, allCs),
-    hydrazideParentCarbonNeighbors = [];
+  let hydrazideParentCarbonNeighbors = [];
   // P-66.3.1: the hydrazide carbonyl carbon is part of the suffix, not of the parent.
   if (kind === 'hydrazide') {
     const group = hydrazides[0];
     hydrazideParentCarbonNeighbors = adj[group.attachment].filter(
       edge => atoms[edge.i].el === 'C' && edge.i !== group.carbonyl
     );
-    skeleton = carbonSkeleton(
-      view,
-      allCs.filter(i => i !== group.carbonyl)
-    );
   }
-  let { cs, cset, cadj, cedges } = skeleton;
-  // P-44.1: the parent hydride is one carbon skeleton component, chosen for the most principal
-  // characteristic groups (P-44.1.1), then rings before chains (P-44.1.2.2), then the chain
-  // criteria of P-44.3 (length, multiple bonds, double bonds) and P-45.2.1. Every other component is part of a
-  // substituent, named outward from the parent whatever its depth.
-  const { components: carbonComponents } = carbonSkeletonComponents(allCs, adj, atoms);
-  const detachedCarbons = new Set();
-  if (carbonComponents.length > 1) {
-    const centersIn = component => centers.filter(center => component.has(center)).length;
-    const componentScore = component => {
-      const carbonAdj = new Map(
-        [...component].map(atom => [
-          atom,
-          adj[atom].filter(edge => component.has(edge.i)).map(edge => edge.i)
-        ])
-      );
-      const edgeCount = [...carbonAdj.values()].reduce((sum, neighbors) => sum + neighbors.length, 0) / 2;
-      if (edgeCount !== component.size - 1) return [centersIn(component), 1, component.size, 0, 0, 0, 0];
-      const leaves = [...carbonAdj].filter(([, neighbors]) => neighbors.length <= 1).map(([atom]) => atom),
-        best = [0, 0, 0, 0, 0];
-      for (let i = 0; i < leaves.length; i++)
-        for (let j = i; j < leaves.length; j++) {
-          const previous = new Map([[leaves[i], -1]]),
-            todo = [leaves[i]];
-          for (let p = 0; p < todo.length; p++) {
-            const atom = todo[p];
-            if (atom === leaves[j]) break;
-            for (const next of carbonAdj.get(atom))
-              if (!previous.has(next)) {
-                previous.set(next, atom);
-                todo.push(next);
-              }
-          }
-          if (!previous.has(leaves[j])) continue;
-          const path = [];
-          for (let atom = leaves[j]; atom !== -1; atom = previous.get(atom)) path.push(atom);
-          path.reverse();
-          let multiple = 0,
-            doubles = 0;
-          for (let p = 0; p < path.length - 1; p++) {
-            const bond = adj[path[p]].find(edge => edge.i === path[p + 1]);
-            if (bond?.o > 1) {
-              multiple++;
-              if (bond.o < 2.75) doubles++;
-            }
-          }
-          // P-45.2.1: then the chain bearing more substituent prefixes.
-          const prefixes = path.reduce(
-            (count, atom) =>
-              count + adj[atom].filter(edge => atoms[edge.i].el !== 'H' && !path.includes(edge.i)).length,
-            0
-          );
-          const candidate = [
-            centers.filter(center => path.includes(center)).length,
-            path.length,
-            multiple,
-            doubles,
-            prefixes
-          ];
-          for (let p = 0; p < candidate.length; p++)
-            if (candidate[p] !== best[p]) {
-              if (candidate[p] > best[p]) best.splice(0, best.length, ...candidate);
-              break;
-            }
-        }
-      return [centersIn(component), 0, ...best];
-    };
-    const candidates = carbonComponents
-      .filter(component => !centers.length || centersIn(component))
-      .map(component => ({ component, score: componentScore(component) }));
-    candidates.sort((left, right) => {
-      for (let i = 0; i < left.score.length; i++)
-        if (left.score[i] !== right.score[i]) return right.score[i] - left.score[i];
-      return 0;
-    });
-    const parentComponent = candidates[0].component;
-    for (const carbon of allCs) if (!parentComponent.has(carbon)) detachedCarbons.add(carbon);
-    centers = centers.filter(center => parentComponent.has(center));
-  }
-  const hydrazideAuxiliaryCarbons =
-    kind === 'hydrazide'
-      ? hydrazides.flatMap(group => [
-          group.carbonyl,
-          ...group.proximalNSubRoots.flatMap(root =>
-            collectSubstituentAtoms(root, new Set([group.nitrogen]), adj, atoms)
-          ),
-          ...group.terminalNSubRoots.flatMap(root =>
-            collectSubstituentAtoms(root, new Set([group.terminalNitrogen]), adj, atoms)
-          )
-        ])
-      : [];
-  const cyanoCarbons = kind === 'nitrile' ? [] : nitriles.map(group => group.c);
+  // Carbon atoms that belong to the suffix or to its N-prefixes, or are cited as cyano: never part
+  // of the parent.
   const auxiliaryCarbons = new Set([
-    ...detachedCarbons,
-    ...cyanoCarbons,
-    ...attachedGroups.map(group => group.carbon),
-    ...hydrazideAuxiliaryCarbons
+    ...(kind === 'nitrile' ? [] : nitriles.map(group => group.c)),
+    ...attachedGroups.map(group => group.carbon)
   ]);
-  for (const amide of amides) {
-    const nitrogen = amide.nSingle[0];
-    if (kind === 'amide' && centers.includes(amide.c)) {
-      for (const edge of adj[nitrogen])
-        if (edge.i !== amide.c && atoms[edge.i].el === 'C')
-          for (const i of collectSubstituentAtoms(edge.i, new Set([nitrogen]), adj, atoms))
+  if (kind === 'hydrazide')
+    for (const group of hydrazides) {
+      auxiliaryCarbons.add(group.carbonyl);
+      for (const [roots, nitrogen] of [
+        [group.proximalNSubRoots, group.nitrogen],
+        [group.terminalNSubRoots, group.terminalNitrogen]
+      ])
+        for (const root of roots)
+          for (const i of collectSubstituentAtoms(root, new Set([nitrogen]), adj, atoms))
             auxiliaryCarbons.add(i);
     }
-  }
-  if (auxiliaryCarbons.size) {
-    cs = allCs.filter(i => !auxiliaryCarbons.has(i));
-    cset = new Set(cs);
-    cadj = new Map(cs.map(i => [i, []]));
-    cedges = [];
-    for (const e of edges)
-      if (cset.has(e.a) && cset.has(e.c)) {
-        cadj.get(e.a).push({ i: e.c, o: e.o });
-        cadj.get(e.c).push({ i: e.a, o: e.o });
-        cedges.push(e);
-      }
-  }
-  // Ring systems of the parent component (P-44.1.2.2). Only monocycles are provided as parents and
-  // ring substituents here; polycyclic systems (fused, bridged, spiro) need their own names.
-  const { ringAtoms, systems } = perceiveRings(cset, adj),
-    monocycles = systems.map(system => system.cycle);
-  if (systems.some(system => system.rank !== 1 || system.atoms.size < 3)) return null;
-  // P-44.1.1: the parent holds the most principal groups (a ring holds those it bears as
-  // -carboxylic acid and the like); P-44.1.2.2: then a ring outranks a chain. Between rings
-  // (P-44.2.1, P-44.2.2.2.7, P-44.4.1): more rings (a ring assembly counts its rings), more
-  // skeletal atoms, more multiple bonds, more double bonds (a benzene ring counts three).
-  // A tie between rings needs a multiplicative name (P-15.3, multiplicative.js).
+  if (kind === 'amide')
+    for (const amide of amides.filter(item => centers.includes(item.c))) {
+      const nitrogen = amide.nSingle[0];
+      // An N-substituent that holds another principal amide group (N-acetylacetamide) is itself
+      // a candidate parent.
+      for (const edge of adj[nitrogen])
+        if (edge.i !== amide.c && atoms[edge.i].el === 'C') {
+          const side = collectSubstituentAtoms(edge.i, new Set([nitrogen]), adj, atoms);
+          if (!side.some(i => centers.includes(i))) for (const i of side) auxiliaryCarbons.add(i);
+        }
+    }
+  const whole = carbonSkeleton(
+    view,
+    allCs.filter(i => !auxiliaryCarbons.has(i))
+  );
   const attachable = Boolean(suffixForm(kind)?.attachedForm) && kind !== 'hydrazide';
+  // P-45.2.1: the prefixes on the nitrogen atoms of the suffix groups at an atom count too.
+  const nitrogenPrefixesAt = atom =>
+    amineGroups
+      .filter(group => group.roots.includes(atom))
+      .reduce((sum, group) => sum + group.roots.length - 1, 0) +
+    (kind === 'amide' && centers.includes(atom)
+      ? amides
+          .filter(amide => amide.c === atom)
+          .reduce(
+            (sum, amide) =>
+              sum + adj[amide.nSingle[0]].filter(edge => edge.i !== atom && atoms[edge.i].el === 'C').length,
+            0
+          )
+      : 0);
+  const candidates = parentCandidates(view, whole, centers, attachable, nitrogenPrefixesAt);
+  if (!candidates.length) return null;
+  const ties = candidates.filter(candidate => !compareKeys(candidate.key, candidates[0].key)),
+    pick = ties[tieIndex];
+  if (!pick || pick.unsupported) return null;
+  // The parent is in one connected part of the skeleton; the others are substituents.
+  const component = connectedPart(pick.atoms, whole.cadj);
+  const { cs, cset, cadj, cedges } = carbonSkeleton(
+    view,
+    whole.cs.filter(i => component.has(i))
+  );
+  const { ringAtoms, systems } = perceiveRings(cset, adj),
+    monocycles = systems.filter(system => system.rank === 1).map(system => system.cycle);
   const heldBy = ring =>
     centers.filter(c => ring.includes(c) || (attachable && adj[c].some(e => ring.includes(e.i))));
-  const unsaturation = cycle => {
-    if (isBenzeneRing(cycle, adj, atoms)) return [3, 3];
-    let multiple = 0,
-      doubles = 0;
-    cycle.forEach((atom, k) => {
-      const order = cadj.get(atom).find(edge => edge.i === cycle[(k + 1) % cycle.length])?.o ?? 1;
-      if (order > 1) multiple++;
-      if (order > 1 && order < 2.75) doubles++;
-    });
-    return [multiple, doubles];
-  };
-  // P-28.1: identical monocycles joined directly by single bonds form a ring assembly.
-  const identicalNeighbors = cycle =>
-    monocycles.filter(
-      other =>
-        other !== cycle &&
-        cycle.some(atom =>
-          cadj
-            .get(atom)
-            .some(
-              edge => edge.o === 1 && other.includes(edge.i) && joinsIdenticalRing(atom, edge.i, adj, atoms)
-            )
-        )
-    );
-  const candidates = monocycles.map(cycle => ({ rings: [cycle] }));
-  for (const cycle of monocycles)
-    for (const other of identicalNeighbors(cycle))
-      if (monocycles.indexOf(cycle) < monocycles.indexOf(other)) candidates.push({ rings: [cycle, other] });
-  for (const candidate of candidates) {
-    const atomsOf = candidate.rings.flat(),
-      [multiple, doubles] = unsaturation(candidate.rings[0]);
-    // P-44.1.1, then P-44.2.1 (a)–(g), then P-44.4.1 (a, b).
-    const hetero = ringHeteroatomKey(atomsOf, atoms);
-    candidate.score = [
-      heldBy(atomsOf).length,
-      ...hetero.first,
-      candidate.rings.length,
-      atomsOf.length,
-      ...hetero.last,
-      multiple * candidate.rings.length,
-      doubles * candidate.rings.length
-    ];
-  }
-  const compareScores = (left, right) => {
-    for (let i = 0; i < left.length; i++) if (left[i] !== right[i]) return right[i] - left[i];
-    return 0;
-  };
-  candidates.sort((left, right) => compareScores(left.score, right.score));
-  // The chain that can hold the most principal groups, in the ring-free carbon trees.
-  const chainTrees = treesOf(
-      cs.filter(i => !ringAtoms.has(i)),
-      cadj
-    ).map(tree => ({ tree, held: mostCentersOnPath(tree, cadj, centers) })),
-    bestTree = chainTrees.sort((left, right) => right.held - left.held)[0];
-  const ringHeld = candidates[0]?.score[0] ?? -1,
-    chainHeld = bestTree?.held ?? -1;
   let principalRings = null;
-  if (candidates.length && (centers.length ? ringHeld > 0 && ringHeld >= chainHeld : true)) {
-    if (!acceptRingTie && candidates.length > 1 && !compareScores(candidates[0].score, candidates[1].score))
-      return null;
-    principalRings = candidates[0].rings;
+  if (pick.rings) {
+    principalRings = pick.rings;
     // A ring assembly of more than two rings (terphenyl, P-28.3) is not provided here.
-    if (principalRings.some(ring => identicalNeighbors(ring).some(other => !principalRings.includes(other))))
+    if (
+      principalRings.some(ring =>
+        identicalNeighborRings(ring, monocycles, cadj, adj, atoms).some(
+          other => !principalRings.some(own => own.includes(other[0]))
+        )
+      )
+    )
       return null;
     centers = heldBy(principalRings.flat());
-  } else if (centers.length) {
-    if (!bestTree?.held) return null;
-    centers = centers.filter(center => bestTree.tree.has(center));
-  }
+  } else centers = centers.filter(center => pick.tree.has(center));
   const principalCycle = principalRings?.[0] ?? null;
   const ringCore = principalRings ? principalRings.flat() : [];
   let aromatic = Boolean(principalCycle) && isBenzeneRing(principalCycle, adj, atoms);
@@ -364,7 +234,10 @@ export function selectParentSkeleton(view, groups, principal, { acceptRingTie = 
     };
     const [first, second] = principalRings;
     const heteroRings = principalRings.some(ring => ring.some(atom => atoms[atom].el !== 'C'));
-    const supported = heteroRings || aromatic || principalRings.every(ring => unsaturation(ring)[0] === 0);
+    const supported =
+      heteroRings ||
+      aromatic ||
+      principalRings.every(ring => ringUnsaturation(ring, cadj, adj, atoms)[0] === 0);
     if (!supported) return null;
     // P-28.2.1: each ring keeps its own numbering; the junction atoms get the lowest locants it
     // allows (parentNumberings).
@@ -415,24 +288,9 @@ export function selectParentSkeleton(view, groups, principal, { acceptRingTie = 
       aromatic = false;
     }
     isCycle = false;
-    // With a ring substituent, the parent chain is the ring-free carbon tree holding the principal
-    // groups; carbons reached only through the ring belong to the ring substituent.
-    pathCs = cs;
-    if (ringAtoms.size) {
-      const free = new Set(cs.filter(i => !ringAtoms.has(i))),
-        seed = centers[0];
-      if (seed === undefined) return null;
-      const reached = new Set([seed]),
-        todo = [seed];
-      for (let p = 0; p < todo.length; p++)
-        for (const edge of cadj.get(todo[p]))
-          if (free.has(edge.i) && !reached.has(edge.i)) {
-            reached.add(edge.i);
-            todo.push(edge.i);
-          }
-      if (centers.some(center => !reached.has(center))) return null;
-      pathCs = [...reached];
-    }
+    // The parent chain is chosen in the ring-free carbon tree of the candidate; carbons reached only
+    // through a ring belong to the ring substituent.
+    pathCs = [...pick.tree];
     // The chain is chosen in a tree: carbons forming a ring here cannot be part of a chain.
     const pathSet = new Set(pathCs),
       pathEdges = cedges.filter(e => pathSet.has(e.a) && pathSet.has(e.c));
@@ -451,6 +309,7 @@ export function selectParentSkeleton(view, groups, principal, { acceptRingTie = 
     };
   }
   const parent = {
+    ties: ties.length,
     skeleton: { allCs, cs, cset, cadj, cedges },
     hetero,
     hydrazideParentCarbonNeighbors,
@@ -465,6 +324,169 @@ export function selectParentSkeleton(view, groups, principal, { acceptRingTie = 
   };
   principal.centers = centers;
   return parent;
+}
+/* ---------------------------------------------------------------- candidates (P-44, P-45.2.1) */
+
+/* The multiple bonds and double bonds of a monocycle; benzene counts three of each. */
+function ringUnsaturation(cycle, cadj, adj, atoms) {
+  if (isBenzeneRing(cycle, adj, atoms)) return [3, 3];
+  let multiple = 0,
+    doubles = 0;
+  cycle.forEach((atom, k) => {
+    const order = cadj.get(atom).find(edge => edge.i === cycle[(k + 1) % cycle.length])?.o ?? 1;
+    if (order > 1) multiple++;
+    if (order > 1 && order < 2.75) doubles++;
+  });
+  return [multiple, doubles];
+}
+/* P-28.1: the monocycles joined to `cycle` by a single bond that are identical to it. */
+function identicalNeighborRings(cycle, monocycles, cadj, adj, atoms) {
+  return monocycles.filter(
+    other =>
+      other !== cycle &&
+      cycle.some(atom =>
+        cadj
+          .get(atom)
+          .some(
+            edge => edge.o === 1 && other.includes(edge.i) && joinsIdenticalRing(atom, edge.i, adj, atoms)
+          )
+      )
+  );
+}
+/* The atoms of the skeleton connected to `start` (a list of atoms). */
+function connectedPart(start, cadj) {
+  const part = new Set(start),
+    todo = [...start];
+  for (let p = 0; p < todo.length; p++)
+    for (const edge of cadj.get(todo[p]))
+      if (!part.has(edge.i)) {
+        part.add(edge.i);
+        todo.push(edge.i);
+      }
+  return part;
+}
+/* Keys are compared criterion by criterion, the greater value being senior. */
+function compareKeys(left, right) {
+  for (let i = 0; i < Math.max(left.length, right.length); i++)
+    if ((left[i] ?? -Infinity) !== (right[i] ?? -Infinity))
+      return (right[i] ?? -Infinity) - (left[i] ?? -Infinity);
+  return 0;
+}
+/* P-45.2.1: the substituent prefixes a candidate parent would bear: its bonds to other atoms
+   (the principal groups count alike on candidates that hold as many), and the prefixes on the
+   nitrogen atoms of its suffix groups (N1-(2-aminoethyl)-N1,N2,N2-trimethylethane-1,2-diamine,
+   P-62.2.4.1.3). */
+function prefixCount(members, adj, atoms, nitrogenPrefixesAt) {
+  const inside = new Set(members);
+  return members.reduce(
+    (count, atom) =>
+      count +
+      adj[atom].filter(edge => atoms[edge.i].el !== 'H' && !inside.has(edge.i)).length +
+      nitrogenPrefixesAt(atom),
+    0
+  );
+}
+/* The candidate parent hydrides of a skeleton, senior first, each {key, atoms} with `rings` (one
+   ring, two for an assembly) or `tree` (the ring-free tree of a chain); `unsupported` marks a
+   polycyclic system, which has no name here. The key, compared criterion by criterion:
+     P-44.1.1    the most principal groups (a ring holds those it bears as -carboxylic acid…)
+     P-44.1.2.2  a ring before a chain
+     rings       P-44.2.1 (a)–(g): heteroatoms, number of rings, of skeletal atoms, of each
+                 heteroatom; P-44.4.1: multiple bonds, double bonds
+     chains      P-44.3: length, multiple bonds, double bonds (the best chain of each tree)
+     P-45.2.1    the most substituent prefixes */
+function parentCandidates(view, skeleton, centers, attachable, nitrogenPrefixesAt) {
+  const { atoms, adj } = view,
+    { cs, cset, cadj } = skeleton;
+  const { ringAtoms, systems } = perceiveRings(cset, adj);
+  const heldBy = members =>
+    centers.filter(c => members.includes(c) || (attachable && adj[c].some(e => members.includes(e.i))))
+      .length;
+  const ringKey = (members, ringCount, multiple, doubles) => {
+    const hetero = ringHeteroatomKey(members, atoms);
+    return [
+      heldBy(members),
+      1,
+      ...hetero.first,
+      ringCount,
+      members.length,
+      ...hetero.last,
+      multiple,
+      doubles,
+      prefixCount(members, adj, atoms, nitrogenPrefixesAt)
+    ];
+  };
+  const candidates = [];
+  const monocycles = systems
+    .filter(system => system.rank === 1 && system.atoms.size >= 3)
+    .map(system => system.cycle);
+  for (const system of systems)
+    if (system.rank !== 1 || system.atoms.size < 3) {
+      const members = [...system.atoms];
+      candidates.push({ atoms: members, unsupported: true, key: ringKey(members, system.rank, 0, 0) });
+    }
+  for (const cycle of monocycles) {
+    const [multiple, doubles] = ringUnsaturation(cycle, cadj, adj, atoms);
+    candidates.push({ atoms: cycle, rings: [cycle], key: ringKey(cycle, 1, multiple, doubles) });
+    // P-28.1: identical monocycles joined directly by a single bond form a ring assembly.
+    for (const other of identicalNeighborRings(cycle, monocycles, cadj, adj, atoms))
+      if (monocycles.indexOf(cycle) < monocycles.indexOf(other)) {
+        const members = [...cycle, ...other];
+        candidates.push({
+          atoms: members,
+          rings: [cycle, other],
+          key: ringKey(members, 2, 2 * multiple, 2 * doubles)
+        });
+      }
+  }
+  for (const tree of treesOf(
+    cs.filter(i => !ringAtoms.has(i)),
+    cadj
+  )) {
+    let best = null;
+    for (const path of treePaths(tree, cadj)) {
+      let multiple = 0,
+        doubles = 0;
+      for (let p = 0; p < path.length - 1; p++) {
+        const order = cadj.get(path[p]).find(edge => edge.i === path[p + 1]).o;
+        if (order > 1) multiple++;
+        if (order > 1 && order < 2.75) doubles++;
+      }
+      const key = [
+        centers.filter(center => path.includes(center)).length,
+        0,
+        path.length,
+        multiple,
+        doubles,
+        prefixCount(path, adj, atoms, nitrogenPrefixesAt)
+      ];
+      if (!best || compareKeys(key, best.key) < 0) best = { key, path };
+    }
+    if (best) candidates.push({ atoms: best.path, tree, key: best.key });
+  }
+  return candidates.sort((left, right) => compareKeys(left.key, right.key));
+}
+/* The paths between two leaves of a tree (a single atom is a path of one). */
+function treePaths(tree, cadj) {
+  const inTree = atom => tree.has(atom),
+    leaves = [...tree].filter(atom => cadj.get(atom).filter(edge => inTree(edge.i)).length <= 1),
+    paths = [];
+  for (let i = 0; i < leaves.length; i++) {
+    const previous = new Map([[leaves[i], -1]]),
+      todo = [leaves[i]];
+    for (let p = 0; p < todo.length; p++)
+      for (const edge of cadj.get(todo[p]))
+        if (inTree(edge.i) && !previous.has(edge.i)) {
+          previous.set(edge.i, todo[p]);
+          todo.push(edge.i);
+        }
+    for (let j = i; j < leaves.length; j++) {
+      const path = [];
+      for (let atom = leaves[j]; atom !== -1; atom = previous.get(atom)) path.push(atom);
+      paths.push(path.reverse());
+    }
+  }
+  return paths;
 }
 /* P-44.3: the parent chain is, in order, the one with the most principal groups, the longest,
    with the most multiple bonds and double bonds, then the one whose numbering gives the lowest
@@ -701,24 +723,4 @@ function treesOf(carbons, cadj) {
     trees.push(tree);
   }
   return trees;
-}
-/* The most principal groups one chain of a carbon tree can hold (P-44.1.1): the best path between
-   two of its atoms. */
-function mostCentersOnPath(tree, cadj, centers) {
-  const inTree = centers.filter(center => tree.has(center));
-  if (inTree.length <= 1) return inTree.length;
-  let best = 0;
-  for (const start of tree) {
-    // Paths from `start`: the number of centers on the path to every other atom of the tree.
-    const count = new Map([[start, inTree.includes(start) ? 1 : 0]]),
-      todo = [start];
-    for (let p = 0; p < todo.length; p++)
-      for (const edge of cadj.get(todo[p]))
-        if (tree.has(edge.i) && !count.has(edge.i)) {
-          count.set(edge.i, count.get(todo[p]) + (inTree.includes(edge.i) ? 1 : 0));
-          todo.push(edge.i);
-        }
-    best = Math.max(best, ...count.values());
-  }
-  return best;
 }

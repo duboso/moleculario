@@ -2,12 +2,12 @@ import { rethrowUnlessRefusal } from './errors.js';
 import {
   nameSimpleAcidAnhydride,
   nameSimpleAcyclicImide,
-  nameSimpleEster,
   nameAcylHalide,
   nameSimpleRetainedHydrazide
 } from './functional-class.js';
 import { localizePortugueseSpelling } from './lexicon.js';
 import { parseIUPACName } from './parser.js';
+import { namePolyolEster } from './esters.js';
 import { nameMultiplicative } from './multiplicative.js';
 import { createMoleculeView } from './perception.js';
 import { nameSimpleAcyclicReplacement, nameSimpleCyclicReplacement } from './replacement.js';
@@ -33,6 +33,51 @@ export function nameStructureIUPACInternal(input) {
 export function nameStructureIUPAC(input) {
   return localizePortugueseSpelling(nameStructureIUPACInternal(input));
 }
+/* Names of substructures (amide fragments of acylamino prefixes, P-66.1.1.4.4), memoized by
+   structure: the tied parents of P-45 each name the fragments on their side, and nested fragments
+   (a peptide's residues) would otherwise be named again at every level. A cached name is reused
+   only for a structure equivalent to the one it was made for (namedGraphsEquivalent), so a
+   collision of the grouping key never yields a wrong name. */
+const FRAGMENT_NAME_CACHE_LIMIT = 512;
+const fragmentNames = new Map();
+export function nameFragmentIUPAC(input) {
+  const key = structureKey(input),
+    entries = fragmentNames.get(key) ?? [];
+  const known = entries.find(entry => namedGraphsEquivalent(input, entry.graph));
+  if (known) return known.name;
+  const name = nameStructureIUPACInternal(input);
+  if (fragmentNames.size >= FRAGMENT_NAME_CACHE_LIMIT && !fragmentNames.has(key))
+    fragmentNames.delete(fragmentNames.keys().next().value);
+  fragmentNames.set(key, [...entries, { graph: input, name }]);
+  return name;
+}
+/* A key equal for equivalent structures: the multiset of atom labels (element, charge, stereo
+   mark) refined by their neighbourhoods and bond orders (three rounds of Weisfeiler–Lehman). */
+function structureKey({ atoms, bonds }) {
+  const index = new Map(atoms.map((atom, i) => [atom.id ?? i, i])),
+    neighbours = atoms.map(() => []);
+  for (const bond of bonds) {
+    const a = index.get(bond.a),
+      b = index.get(bond.b);
+    if (a === undefined || b === undefined) continue;
+    neighbours[a].push([b, bond.o + (bond.dir ? 'd' : '')]);
+    neighbours[b].push([a, bond.o + (bond.dir ? 'd' : '')]);
+  }
+  let labels = atoms.map(atom => `${atom.el}${atom.q || 0}${atom.stereo ? '@' : ''}`);
+  for (let round = 0; round < 3; round++)
+    labels = labels.map(
+      (label, i) =>
+        label +
+        '(' +
+        neighbours[i]
+          .map(([j, order]) => order + labels[j])
+          .sort()
+          .join(',') +
+        ')'
+    );
+  return labels.sort().join(';');
+}
+
 export function nameMoleculeIUPAC(input) {
   return nameStructureIUPAC(input);
 }
@@ -50,8 +95,6 @@ export function nameStructureIUPACCandidate(input) {
   if (mononuclearName) return mononuclearName;
   const anhydrideName = nameSimpleAcidAnhydride(input);
   if (anhydrideName) return anhydrideName;
-  const esterName = nameSimpleEster(view);
-  if (esterName) return esterName;
   const acylHalideName = nameAcylHalide(view);
   if (acylHalideName) return acylHalideName;
   const acyclicImideName = nameSimpleAcyclicImide(input);
@@ -65,5 +108,5 @@ export function nameStructureIUPACCandidate(input) {
   const retainedHydrazideName = nameSimpleRetainedHydrazide(input);
   if (retainedHydrazideName) return retainedHydrazideName;
   // P-51.3: a multiplicative name is preferred to a substitutive one when its criteria are met.
-  return nameMultiplicative(view) || nameSubstitutive(view);
+  return namePolyolEster(view) || nameMultiplicative(view) || nameSubstitutive(view);
 }

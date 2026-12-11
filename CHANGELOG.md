@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.10.5
+
+### Nomenclatura (fase A: acíclicos)
+
+- Poliaminas e poliamidas com locantes N sobrescritos (P-62.2.4, P-66.1.1.3): `N¹,N¹-dimetiletano-1,2-diamina`, `N¹-(2-aminoetil)etano-1,2-diamina` (antes nome multiplicativo, que não é o preferido), `N⁴,2-dimetilpentano-2,4-diamina`, `N¹,N⁵-dimetilpentanodiamida`. Cerca de mil poliaminas do retrato ganharam nome.
+- Escolha entre cadeias candidatas empatadas pelos critérios da P-45: menores locantes, ordem de citação e ordem alfanumérica (P-45.5). Alguns nomes mudaram para a forma correta: `1-(2-hidroxietoxi)etan-1-ol` (antes `2-(1-hidroxietoxi)etan-1-ol`), `N-(2-cloroetil)-2-etoxietan-1-amina`, `1-[(propan-2-il)oxi]propano`.
+- Ésteres de diácidos e poliácidos (P-65.6.3.3.2): `butanodioato de dimetila`, `butanodioato de etila e metila`, `butano-1,1,3-tricarboxilato de 1,1-dietila e 3-metila`; de polióis (P-65.6.3.3.3.1): `diacetato de etano-1,2-di-ila`, `triacetato de propano-1,2,3-tri-ila`, `diacetato de 1,4-fenileno`; com vários componentes (P-65.6.3.3.4.2): `butanodioato de 2-(acetiloxi)etila e metila`, `3-(benzoiloxi)benzoato de fenila`. Organilas de anel também: `acetato de fenila`.
+- Prefixos `carboxi`, `metoxicarbonil`, `fenoxicarbonil`, `carbamoil`, `(dimetilcarbamoil)`, `carbonocloridoil` (antes `[metoxi(oxo)metil]`, `[amino(oxo)metil]`), `fenoxi` e `(N-metilacetamido)`.
+
+### Nomenclatura (fase B: multiplicativa)
+
+- Grupos centrais compostos (P-15.3.1.2): `1,1′-[oxibis(metileno)]dibenzeno` (antes `[(fenilmetoxi)metil]benzeno`), `1,1′-[etano-1,2-di-ilbis(oxi)]dibenzeno`, `1,1′-[oxidi(etano-2,1-di-il)]dibenzeno`, `4,4′-[1,4-fenilenobis(oxi)]difenol`.
+- Grupos centrais substituídos: `4,4′-(2,2-dimetilpropano-1,3-di-il)difenol`, `4,4′-(clorometileno)difenol`.
+- Estereodescritores (P-93.5): `1,1′-[(1E)-eteno-1,2-di-il]dibenzeno` (estilbeno), `(2S,2′S)-4,4′-oxidi(butan-2-ol)`, `(2R,2′S)-4,4′-oxidi(butan-2-ol)`.
+- Unidades com locantes N (P-15.3.2.2): `3,3′-sulfanodi-ilbis(N,N-dimetilpropanamida)`, `N¹,N¹′-metilenodi(benzeno-1,4-diamina)`, `N,N′-[oxidi(4,1-fenileno)]diacetamida`, `2,2′-oxibis(N,N-dimetiletan-1-amina)`.
+- Ésteres de polióis com grupo substituído: `diacetato de 2-hidroxipropano-1,3-di-ila`, `diacetato de 2-oxopropano-1,3-di-ila`. Com grupo polivalente composto (`CC(=O)OCCOCCOC(=O)C`), o nome continua recusado até a forma ser confirmada no Blue Book.
+- Os nomes de fragmentos (amidas dos prefixos acilamino) são memorizados pela estrutura, com reaproveitamento só após confirmar a equivalência; sem isso, o desempate da P-45 renomearia os mesmos fragmentos a cada nível de um peptídeo.
+- No retrato completo, comparado com a 0.10.4: 24 959 de 25 681 estruturas com nome (antes 22 829), nenhum nome perdido, 341 nomes corrigidos.
+
 ## 0.10.4
 
 ### Nomenclatura

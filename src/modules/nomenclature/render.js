@@ -1,6 +1,13 @@
 import { citeLocant, parentBase } from './lexicon.js';
 import { heteromonocycleHydrideName, hydroPrefix } from './heteromonocycles.js';
-import { citePrefix, citeUnlocatedLaterPrefix, comparePrefixes, multipliedPrefix } from './name-tree.js';
+import {
+  citeOrganylGroup,
+  citePrefix,
+  citeUnlocatedLaterPrefix,
+  comparePrefixes,
+  groupPrefixLocants,
+  multipliedPrefix
+} from './name-tree.js';
 import {
   canOmitSuffixLocantForSymmetry,
   comparePrefixLocants,
@@ -23,16 +30,16 @@ function linkedSuffix(base, locants, suffix, vowel = 'o', cite = citeLocant) {
   );
 }
 /* Cites the prefixes of a name in alphanumerical order (P-14.5) with their locants, including
-   N/N′. When locants are omitted, P-16.5.1.3 encloses every prefix after the first. */
-export function citeNamePrefixes(groups, nSubstituents, nPrimeSubstituents, omitPrefixLocants) {
+   those on a suffix nitrogen (nitrogenPrefixes: [{loc: 'N', 'N′', 'N1'…, prefix}]). When locants
+   are omitted, P-16.5.1.3 encloses every prefix after the first. */
+export function citeNamePrefixes(groups, nitrogenPrefixes, omitPrefixLocants) {
   const locants = new Map(),
     add = (prefix, locant) => {
       if (!locants.has(prefix)) locants.set(prefix, []);
       locants.get(prefix).push(locant);
     };
   for (const [prefix, numeric] of groups) for (const locant of numeric) add(prefix, locant);
-  for (const prefix of nSubstituents) add(prefix, 'N');
-  for (const prefix of nPrimeSubstituents) add(prefix, 'N′');
+  for (const { loc, prefix } of nitrogenPrefixes) add(prefix, loc);
   if ([...locants.values()].some(list => list.length > IUPAC_MAX_MULTIPLIER_COUNT)) return null;
   const entries = [...locants]
     .map(([prefix, list]) => [prefix, list.sort(comparePrefixLocants)])
@@ -63,8 +70,7 @@ export function renderName(
   cyclic = false,
   aromatic = false,
   parentLength = 0,
-  nSubstituents = [],
-  nPrimeSubstituents = [],
+  nitrogenPrefixes = [],
   { vowel = 'o', positionsEquivalent = true, addedHydrogen = [] } = {}
 ) {
   // P-14.7.2: added hydrogen in parentheses after the suffix locants, 2(1H), 2,4(1H,3H).
@@ -80,11 +86,9 @@ export function renderName(
   }
   if ([...groups.values()].some(locs => locs.length > IUPAC_MAX_MULTIPLIER_COUNT)) return null;
   const prefixCount =
-    [...groups.values()].reduce((count, locants) => count + locants.length, 0) +
-    nSubstituents.length +
-    nPrimeSubstituents.length;
+    [...groups.values()].reduce((count, locants) => count + locants.length, 0) + nitrogenPrefixes.length;
   const nitrogenSuffix = IUPAC_N_SUBSTITUTABLE_SUFFIX_KINDS.includes(kind),
-    parentPositionPrefixes = prefixCount - nSubstituents.length - nPrimeSubstituents.length;
+    parentPositionPrefixes = prefixCount - nitrogenPrefixes.length;
   // Retained names of chains with their suffix (acetic acid, formamide…), within the substitution
   // each one admits; an acid halide is named from the acyl group of the acid (acetyl chloride).
   const retained =
@@ -107,7 +111,7 @@ export function renderName(
       !nitrogenSuffix &&
       positionsEquivalent &&
       parentIsVertexTransitive(parentLength, cyclic, doubles, triples, suffixLocs));
-  const prefix = citeNamePrefixes(groups, nSubstituents, nPrimeSubstituents, omitPrefixLocants);
+  const prefix = citeNamePrefixes(groups, nitrogenPrefixes, omitPrefixLocants);
   if (prefix === null) return null;
   const hydride = base + vowel;
   let body = hydride;
@@ -153,7 +157,24 @@ export function renderName(
 /* Writes a substitutive name from its description (see describeSubstitutiveName):
    stereodescriptors, prefixes, parent hydride with its unsaturation, suffix, and the class word
    "ácido" for acids (P-65.1.1). */
-export function renderSubstitutiveName({ parent, suffix, prefixes, stereo, attachmentLocants }) {
+export function renderSubstitutiveName(description) {
+  const name = renderSubstitutiveBody(description),
+    { esterOrganyls = [], esterLocants = false } = description.suffix;
+  return name && esterOrganyls.length ? renderEsterName(name, esterOrganyls, esterLocants) : name;
+}
+/* P-65.6.3.2.1: an ester is named as its acid, with the anion name (-ic acid → -ate) followed by
+   "de" and the organyl groups as separate words in alphanumerical order, joined by "e", with
+   multiplying prefixes and, when they are needed, the locants of the acid groups they are on
+   (P-65.6.3.3.2: butanodioato de dimetila, butano-1,1,3-tricarboxilato de 1,1-dietila e
+   3-metila). */
+function renderEsterName(acidName, organyls, citeLocants) {
+  if (!acidName.startsWith('ácido ') || !acidName.endsWith('ico')) return null;
+  const anion = acidName.slice('ácido '.length, -'ico'.length) + 'ato',
+    groups = [...groupPrefixLocants(organyls)].sort(([left], [right]) => comparePrefixes(left, right)),
+    words = groups.map(([prefix, locants]) => citeOrganylGroup(prefix, locants, citeLocants));
+  return words.every(Boolean) ? anion + ' de ' + words.join(' e ') : null;
+}
+function renderSubstitutiveBody({ parent, suffix, prefixes, stereo, attachmentLocants }) {
   const { length, cyclic, aromatic, doubles, triples } = parent,
     { kind } = suffix;
   if (parent.assembly) return renderRingAssemblyName(parent, suffix, prefixes);
@@ -195,8 +216,7 @@ export function renderSubstitutiveName({ parent, suffix, prefixes, stereo, attac
     cyclic,
     aromatic,
     length,
-    suffix.nSubstituents,
-    suffix.nPrimeSubstituents,
+    suffix.nitrogenPrefixes,
     {
       vowel: heteroName ? heteroName.vowel : 'o',
       positionsEquivalent: !heteroName && !freeValences,
@@ -238,7 +258,7 @@ function renderHeteroRingAssemblyName(hetero, junction, kind, prefix) {
    of the second ring are primed. */
 function renderRingAssemblyName(
   { length, aromatic, hetero, junction },
-  { kind, locants, nSubstituents, nPrimeSubstituents },
+  { kind, locants, nitrogenPrefixes },
   prefixes
 ) {
   const groups = new Map();
@@ -246,7 +266,7 @@ function renderRingAssemblyName(
     if (!groups.has(prefix)) groups.set(prefix, []);
     groups.get(prefix).push(loc);
   }
-  const prefix = citeNamePrefixes(groups, nSubstituents, nPrimeSubstituents, false);
+  const prefix = citeNamePrefixes(groups, nitrogenPrefixes, false);
   if (prefix === null) return null;
   if (hetero) return renderHeteroRingAssemblyName(hetero, junction, kind, prefix);
   const junctionLocants = '1,1′-',

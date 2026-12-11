@@ -30,11 +30,13 @@ import { comparePrefixLocants } from './numbering.js';
                                                        mancude}, as in heteromonocycles.js
      ringAssembly {size, aromatic, attachment,         [1,1′-biphenyl]-4-yl,
                    prefixes}                           4′-chloro[1,1′-biphenyl]-4-yl (P-28, P-29.3)
-     chalcogenyl  {group, ending}                      ethoxy, (propan-2-yl)oxy, methylsulfanyl,
+     chalcogenyl  {group, ending}                      ethoxy, (propan-2-yl)oxy, phenoxy, methylsulfanyl,
                                                        ethylperoxy, methylazanylylidene (P-63.2.2, P-68)
      amino        {substituents}                       dimethylamino, ethyl(methyl)amino (P-62.2.1.1.1)
      acyl         {name, substituted}                  ethanoyl, benzoyl, methanesulfonyl (P-65.1.7)
      acyloxy      {acyl}                               ethanoyloxy (P-65.6.3.3)
+     oxycarbonyl  {oxy}                                methoxycarbonyl, phenoxycarbonyl (P-65.6.3.2.3)
+     carbamoyl    {substituents}                       methylcarbamoyl, ethyl(methyl)carbamoyl (P-66.1.1.4.3)
      acylamino    {name, substituted}                  acetamido, propanamido (P-66.1.1.4.4)
 
    `prefixes` are lists of {loc, prefix}. Acyl and acylamino prefixes are still described by the
@@ -114,6 +116,23 @@ export function citePrefix(prefix, locants, omitLocants = false) {
   const body = multipliedPrefix(prefix, locants.length);
   if (!body) return null;
   return (omitLocants || !locants.length ? '' : locants.map(citeLocant).join(',') + '-') + body;
+}
+/* An organyl group cited as a separate word, the substituent name with the ending -a in
+   Portuguese (metila, 2-cloroetila), multiplied like a prefix: dimetila, bis(2-cloroetila),
+   di(propan-2-ila) (P-65.6.3.2.1, P-16.3). */
+export function citeOrganylGroup(prefix, locants, citeLocants = true) {
+  const word = prefix.text + 'a',
+    count = locants.length;
+  let body;
+  if (count === 1) body = word;
+  else if (multiplicationNeedsComplexPrefix(prefix))
+    body = IUPAC_COMPLEX_MULTIPLIERS[count] && IUPAC_COMPLEX_MULTIPLIERS[count] + enclose(word);
+  else
+    body =
+      IUPAC_MULTIPLIERS[count] &&
+      IUPAC_MULTIPLIERS[count] + (multipliedSimplePrefixNeedsEnclosure(prefix.text) ? enclose(word) : word);
+  if (!body) return null;
+  return (citeLocants ? locants.map(citeLocant).join(',') + '-' : '') + body;
 }
 /* P-16.5.1.3: without locants, prefixes after the first cited one are enclosed even when simple;
    a multiplying prefix stays outside (dichloro(fluoro)methyl, ethyldi(methyl)phosphane). */
@@ -213,6 +232,9 @@ function isContractedAlkoxy(node) {
     group.length <= IUPAC_CONTRACTED_ALKOXY_MAX_LENGTH
   );
 }
+function isPhenoxy(node) {
+  return node.ending === 'oxi' && node.group.kind === 'ring' && node.group.aromatic && node.group.size === 6;
+}
 /* Prefixes on a one-carbon group carry no locants (P-14.3.4). */
 function citeOwnPrefixes(prefixes, length) {
   return prefixes.length ? citePrefixGroups(groupPrefixLocants(prefixes), length === 1) : '';
@@ -257,6 +279,11 @@ const SPELL = {
     return own === null ? null : own + '[1,1′-bifenil]-' + citeLocant(node.attachment) + '-il';
   },
   chalcogenyl: node => {
+    // P-63.2.2.2: phenoxy is contracted like the short alkoxy groups (4-chlorophenoxy).
+    if (isPhenoxy(node)) {
+      const own = citeOwnPrefixes(node.group.prefixes, node.group.size);
+      return own === null ? null : own + 'fenoxi';
+    }
     if (!isContractedAlkoxy(node)) return citeInComposite(node.group) + node.ending;
     const own = citeOwnPrefixes(node.group.prefixes, node.group.length);
     return own === null
@@ -270,8 +297,17 @@ const SPELL = {
     );
     return own === null ? null : own + 'amino';
   },
+  carbamoyl: node => {
+    const own = citePrefixGroups(
+      groupPrefixLocants(node.substituents.map(prefix => ({ prefix, loc: 'N' }))),
+      true
+    );
+    return own === null ? null : own + 'carbamoil';
+  },
   acyl: node => node.name,
   acyloxy: node => citeInComposite(node.acyl) + 'oxi',
+  // P-65.6.3.2.3: an ester group -CO-OR whose carbon is not in a chain, "<R-oxy>carbonyl".
+  oxycarbonyl: node => citeInComposite(node.oxy) + 'carbonil',
   acylamino: node => node.name
 };
 /* P-16.9.1: a simple prefix has no substituent prefix of its own; compound prefixes do. */
@@ -283,10 +319,14 @@ const COMPOUND = {
   heteroRing: node => node.prefixes.length > 0,
   ringAssembly: () => true,
   chalcogenyl: node =>
-    !(isContractedAlkoxy(node) && node.group.prefixes.length === 0 && node.group.stereo.length === 0),
+    isPhenoxy(node)
+      ? node.group.prefixes.length > 0
+      : !(isContractedAlkoxy(node) && node.group.prefixes.length === 0 && node.group.stereo.length === 0),
   amino: () => true,
   acyl: node => node.substituted,
   acyloxy: () => true,
+  oxycarbonyl: () => true,
+  carbamoyl: () => true,
   acylamino: node => node.substituted
 };
 
@@ -365,6 +405,13 @@ export function aminoPrefix(substituents) {
     ? intern({ kind: 'amino', substituents: Object.freeze(substituents.slice().sort(comparePrefixes)) })
     : null;
 }
+/* P-66.1.1.4.3: -CO-NH2 is carbamoyl; the substituents of its nitrogen are cited before it. */
+export function carbamoylPrefix(substituents) {
+  if (!substituents.length) return simplePrefix('carbamoil');
+  return substituents.length <= 2 && substituents.every(Boolean)
+    ? intern({ kind: 'carbamoyl', substituents: Object.freeze(substituents.slice().sort(comparePrefixes)) })
+    : null;
+}
 export function acylPrefix(name, substituted) {
   return name ? intern({ kind: 'acyl', name, substituted }) : null;
 }
@@ -374,11 +421,17 @@ export function acyloxyPrefix(acyl) {
 export function acylaminoPrefix(name, substituted) {
   return name ? intern({ kind: 'acylamino', name, substituted }) : null;
 }
-/* "<group>oxy": acyloxy for an acyl group, alkoxy for an alkyl group (P-63.2.2, P-65.6.3.3). */
+/* "<group>oxy": acyloxy for an acyl group; alkoxy, aryloxy or heterocyclyloxy for a carbon group
+   (P-63.2.2, P-65.6.3.3). */
+const OXY_GROUP_KINDS = new Set(['alkyl', 'ring', 'heteroRing', 'ringAssembly']);
 export function oxyPrefix(group) {
   if (!group) return null;
   if (group.kind === 'acyl') return acyloxyPrefix(group);
-  return group.kind === 'alkyl' ? chalcogenylPrefix(group, 'oxi') : null;
+  return OXY_GROUP_KINDS.has(group.kind) ? chalcogenylPrefix(group, 'oxi') : null;
+}
+/* P-65.6.3.2.3: the ester group -CO-O-R as a prefix, from its oxy prefix (methoxy → methoxycarbonyl). */
+export function oxycarbonylPrefix(oxy) {
+  return oxy?.kind === 'chalcogenyl' && oxy.ending === 'oxi' ? intern({ kind: 'oxycarbonyl', oxy }) : null;
 }
 export function isPrefix(prefix, name) {
   return prefix?.kind === 'simple' && prefix.name === name;

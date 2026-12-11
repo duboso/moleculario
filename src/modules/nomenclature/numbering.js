@@ -2,6 +2,7 @@ import { rethrowUnlessRefusal } from './errors.js';
 import { cipDoubleDescriptor, cipGraphContext, cipTetraDescriptor } from './cip.js';
 import { comparePrefixes } from './name-tree.js';
 import { hydroDescriptions } from './heteromonocycles.js';
+import { readNitrogenLocant } from './lexicon.js';
 import { compareLocantLists, compareNumberingKeys } from './locants.js';
 import { hydrideBonds, hydrideLocant, parentHydride, parentNumberings } from './parent-hydride.js';
 const CIP_NUMBERING_PREFERENCE = Object.freeze({ Z: 0, R: 0, M: 0, r: 0, E: 1, S: 1, P: 1, s: 1 });
@@ -26,11 +27,16 @@ function stereochemicalNumberingScore(descriptors, atomMap, bondMap) {
   }
   return stereochemicalDescriptorScore(mapped);
 }
+/* P-14.3.5: italic letter locants are lower than numerals. Nitrogen locants (N, N′, N1, N′3) are
+   ordered by their superscript, then their primes (N1, N1, N′1, N2…); other letter locants come
+   next, then numerals. */
 function comparePrefixLocantTokens(a, b) {
   const key = locant => {
     if (typeof locant === 'number') return { rank: 3, value: locant };
-    const text = String(locant).trim();
-    if (/^[a-z]$/i.test(text)) return { rank: 1, value: text.toUpperCase() };
+    const text = String(locant).trim(),
+      nitrogen = readNitrogenLocant(text);
+    if (nitrogen) return { rank: 1, value: (nitrogen.at ?? 0) * 100 + nitrogen.primes };
+    if (/^[a-z]$/i.test(text)) return { rank: 2, value: text.toUpperCase() };
     if (/^\d+$/.test(text)) return { rank: 3, value: Number(text) };
     return { rank: 2, value: text };
   };
@@ -276,27 +282,64 @@ export function createOrientationScorer(view, principal, parent, labeler, attach
       }
     uns.sort(byValue);
     doubleUns.sort(byValue);
-    const groups = new Map();
+    // Prefix locants: numerals on the parent, and the superscripts of the nitrogen locants of the
+    // suffix groups (N1, N3). P-14.3.5: letter locants are lower than numerals; as all numberings
+    // cite the same number of N locants, the numerals decide first, then the superscripts
+    // (N4,2-dimethylpentane-2,4-diamine; N1-ethyl-N3-methylpropane-1,3-diamine).
+    const groups = new Map(),
+      add = (label, kind, loc) => {
+        if (!groups.has(label)) groups.set(label, { numerals: [], nitrogen: [] });
+        groups.get(label)[kind].push(loc);
+      };
     for (let k = 0; k < path.length; k++)
       for (const e of adj[path[k]])
         if (atoms[e.i].el !== 'H' && !path.includes(e.i)) {
-          const label = labeler.externalLabel(path[k], e, path);
-          if (label && labeler.isDetachablePrefix(path[k], label)) {
-            if (!groups.has(label)) groups.set(label, []);
-            groups.get(label).push(locant(k));
+          const onNitrogen = labeler.suffixNitrogenPrefixes(path[k], e);
+          if (onNitrogen) {
+            for (const label of onNitrogen) add(label, 'nitrogen', locant(k));
+            continue;
           }
+          const label = labeler.externalLabel(path[k], e, path);
+          if (label && labeler.isDetachablePrefix(path[k], label)) add(label, 'numerals', locant(k));
         }
     const names = [...groups.keys()].sort(comparePrefixes),
-      allLocants = [...groups.values()].flat().sort(byValue);
-    const firstPrefix = names.length ? groups.get(names[0]).sort(byValue) : [];
+      locantsOf = (kind, labels) => labels.flatMap(label => groups.get(label)[kind]).sort(byValue),
+      allLocants = locantsOf('numerals', names),
+      allNitrogenLocants = locantsOf('nitrogen', names),
+      // P-31.1.4.3.4, P-45.2.3: the locants in the order the prefixes are cited (an N locant,
+      // lower than any numeral, as -1), then the superscripts of the N locants in that order
+      // ('N,2' is lower than '2,N').
+      citationOrder = [
+        ...names.flatMap(label => [
+          ...groups.get(label).nitrogen.map(() => -1),
+          ...groups.get(label).numerals.slice().sort(byValue)
+        ]),
+        ...names.flatMap(label => groups.get(label).nitrogen.slice().sort(byValue))
+      ];
     const stereoScore = stereochemicalDescriptorScore(pathStereoDescriptors(path));
-    const valences = attachments
-      .filter(i => path.includes(i))
-      .map(i => locant(path.indexOf(i)))
-      .sort(byValue);
-    const principalAndValences = attachments.length ? [suffix, valences] : [suffix];
+    // A free valence on a suffix nitrogen counts at the parent atom that bears the nitrogen; one
+    // on a carbon atom must be on the parent.
+    if (attachments.some(i => !path.includes(i) && atoms[i].el === 'C')) return [[Infinity]];
+    const onPath = attachments
+        .map(i => (path.includes(i) ? i : adj[i].find(edge => path.includes(edge.i))?.i))
+        .filter(i => i !== undefined),
+      valences = onPath.map(i => locant(path.indexOf(i))).sort(byValue);
+    const principalAndValences = attachments.length ? [suffix, valences] : [suffix],
+      // Last, between numberings still tied, the free valences in the order given: the first takes
+      // the lower locant (the arms of a composite central group are numbered from the unit side,
+      // oxybis(ethane-2,1-diyl), P-15.3).
+      valenceOrder = onPath.map(i => locant(path.indexOf(i)));
     if (!parent.hetero?.partial)
-      return [...principalAndValences, uns, doubleUns, allLocants, firstPrefix, stereoScore];
+      return [
+        ...principalAndValences,
+        uns,
+        doubleUns,
+        allLocants,
+        allNitrogenLocants,
+        citationOrder,
+        stereoScore,
+        valenceOrder
+      ];
     // P-14.4 (b)–(e) for a partially hydrogenated ring: indicated hydrogen, then the principal
     // groups, then added hydrogen, then hydro prefixes.
     const hydrogenation = ringHydrogenation(view, principal, parent, path);
@@ -307,8 +350,10 @@ export function createOrientationScorer(view, principal, parent, labeler, attach
       hydrogenation.added,
       hydrogenation.hydro,
       allLocants,
-      firstPrefix,
-      stereoScore
+      allNitrogenLocants,
+      citationOrder,
+      stereoScore,
+      valenceOrder
     ];
   }
   return orientationScore;

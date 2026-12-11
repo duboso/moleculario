@@ -143,11 +143,12 @@ A nomenclatura segue o Blue Book da IUPAC (recomendações de 2013), sempre por 
 | `parser.js`, `graph-builder.js` | Leitura de nomes (um leitor por operação de nomenclatura) e construção da estrutura a partir da descrição |
 | `suffixes.js` | Tabela única dos sufixos (`IUPAC_SUFFIX_FORMS`): classe P-41, forma de citação, grafia, estrutura e propriedades de cada um |
 | `lexicon.js`, `prefixes.js` | Raízes, prefixos, nomes retidos e a gramática dos prefixos |
-| `functional-class.js`, `replacement.js`, `ring-systems.js` | Ésteres, anidridos e imidas; nomenclatura de substituição; leitura de heterociclos saturados e von Baeyer |
+| `esters.js` | Ésteres de polióis com ácidos iguais (P-65.6.3.3.3.1); os demais ésteres são o ácido como grupo principal, com as organilas no sufixo (`esterOrganyls`) |
+| `functional-class.js`, `replacement.js`, `ring-systems.js` | Anidridos, haletos de acila e imidas; nomenclatura de substituição; leitura de heterociclos saturados e von Baeyer |
 | `heteromonocycles.js` | Heteromonociclos (P-22.2): nomes retidos e de Hantzsch–Widman, saturados e mancude, hidrogênio indicado e numeração; usado pelo hidreto parental, pelos prefixos e pelo leitor |
 | `locants.js` | Comparação de listas de locantes e de chaves de numeração (módulo folha, sem importações) |
 | `mononuclear.js` | Hidretos parentais mononucleares (P-21.1): azano, oxidano, sulfano… |
-| `multiplicative.js` | Nomenclatura multiplicativa (P-15.3, P-51.3): unidades idênticas, grupo central, gerador e leitor |
+| `multiplicative.js` | Nomenclatura multiplicativa (P-15.3, P-51.3): unidades idênticas, grupo central simples, substituído ou composto, estereodescritores (unidades com linha, grupo central), locantes N; gerador e leitor |
 | `cip.js` | Descritores estereoquímicos CIP |
 | `verification.js` | Contabilidade de átomos e ligações e equivalência de grafos |
 | `errors.js` | `NomenclatureError`, a recusa de um nome ou de uma estrutura |
@@ -155,6 +156,8 @@ A nomenclatura segue o Blue Book da IUPAC (recomendações de 2013), sempre por 
 No app, a nomenclatura roda num worker próprio (`src/workers/naming-worker.js`), tanto para dar nome à estrutura desenhada quanto para ler um nome digitado na busca; assim, um nome demorado não trava o editor nem interrompe o cálculo 3D. Só um pedido de nome fica em andamento por vez: se a estrutura mudar enquanto ele roda, o nome da estrutura atual é pedido em seguida, e um pedido já sem utilidade que passe de 400 ms é abandonado (o worker é recriado). O aviso "calculando o nome IUPAC…" só aparece se a espera passar de 200 ms.
 
 O gerador e o leitor compartilham a mesma descrição de um nome substitutivo (hidreto parental, sufixo, prefixos e estereodescritores): `renderSubstitutiveName` a escreve e `buildSubstitutiveStructure` reconstrói a estrutura a partir dela. Os dados de sufixos, nomes retidos e prefixos ficam em tabelas únicas, usadas pelos dois lados.
+
+Os grupos presos ao sufixo têm locante próprio na descrição: prefixos no N de aminas, amidas e hidrazidas (`nitrogenPrefixes`, com `N`, `N′`, `N1`, `N′3`, escritos como N¹) e organilas de ésteres (`esterOrganyls`, no locante do grupo ácido). O leitor os prende ao átomo do grupo do sufixo naquele locante (`completeNamedStructure`). Quando a P-44 deixa candidatos a pai empatados, todos são numerados e descritos, e a escolha segue a P-45 (`describeSubstitutiveStructure`).
 
 Os prefixos da descrição são árvores (`name-tree.js`): um prefixo é descrito pelo que o compõe (uma alquila pelo comprimento, pelo locante da valência livre e pelos próprios prefixos; um alcóxi pela sua alquila; um amino pelos substituintes do N), e a grafia sai de um único lugar, com as regras de parênteses e multiplicadores. As mesmas árvores servem aos dois sentidos: o gerador as constrói a partir da estrutura (`substituents.js`), o leitor as lê do nome (`readPrefixTree`, em `prefixes.js`) e o montador as transforma em átomos (`addPrefix`, em `graph-builder.js`), por tipo de nó. A estrutura dos prefixos simples fica numa tabela (`IUPAC_SIMPLE_PREFIX_STRUCTURES`), no mesmo formato da tabela de sufixos.
 

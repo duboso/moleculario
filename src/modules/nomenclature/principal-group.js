@@ -1,7 +1,6 @@
 import { hasClassSeniorToEster } from './functional-class.js';
-import { comparePrefixNames } from './name-tree.js';
-import { collectSubstituentAtoms, skeletalRingHeteroatoms } from './perception.js';
-import { carbonParentGroupInfo, describeAlkyl } from './substituents.js';
+import { collectSubstituentAtoms } from './perception.js';
+import { describeAlkyl } from './substituents.js';
 import { IUPAC_FUNCTIONAL_GROUP_SENIORITY, IUPAC_MAX_MULTIPLIER_COUNT, suffixForm } from './suffixes.js';
 /* P-41: the principal characteristic group is the senior class present, cited as the suffix.
    Returns {kind, centers, ...} (kind null when the compound has no principal group), or null
@@ -21,80 +20,18 @@ export function selectPrincipalCharacteristicGroup(view, groups) {
     hydroxyCarbons,
     amineGroups
   } = groups;
-  // P-65.6.3.2.1: an ester that is the principal group is named by functional class nomenclature
-  // (nameSimpleEster); here it can only be a subordinate group of a more senior class.
-  if (carbonyls.some(group => group.isEster) && !hasClassSeniorToEster(atoms, adj)) return null;
-  let amines = amineGroups.filter(group => group.roots.length === 1).map(group => group.roots[0]),
-    principalAmine = null;
-  if (amineGroups.length === 1 && amineGroups[0].roots.length > 1) {
-    const ringHeteroatoms = new Set(skeletalRingHeteroatoms(view)),
-      group = amineGroups[0],
-      options = group.roots.map(root => ({
-        root,
-        info: carbonParentGroupInfo(root, group.nitrogen, adj, atoms, ringHeteroatoms)
-      }));
-    const disjoint = options.every((option, i) =>
-      options
-        .slice(0, i)
-        .every(
-          previous =>
-            !previous.info ||
-            ![...(option.info?.component || [])].some(atom => previous.info.component.has(atom))
-        )
-    );
-    if (disjoint && options.every(option => option.info)) {
-      // P-44.1.2.2 and P-44.3 (ring, chain length, unsaturation, suffix locant), then P-45.2:
-      // more substituent prefixes, lower prefix locants, then the prefix first in alphanumerical order.
-      const prefixesOf = option => (option.info.alkylInfo ? option.info.alkylInfo.prefixes : []);
-      const prefixLocants = option =>
-        prefixesOf(option)
-          .map(prefix => prefix.loc)
-          .sort((a, b) => a - b);
-      const prefixNames = option =>
-        prefixesOf(option)
-          .map(entry => entry.prefix.text)
-          .sort(comparePrefixNames);
-      const compareLists = (left, right, compare) => {
-        for (let i = 0; i < Math.max(left.length, right.length); i++) {
-          if (left[i] === undefined || right[i] === undefined) return left.length - right.length;
-          const difference = compare(left[i], right[i]);
-          if (difference) return difference;
-        }
-        return 0;
-      };
-      const compareParents = (a, b) =>
-        Number(b.info.ringParent) - Number(a.info.ringParent) ||
-        b.info.parentLength - a.info.parentLength ||
-        b.info.unsaturationCount - a.info.unsaturationCount ||
-        a.info.attachmentLocant - b.info.attachmentLocant ||
-        prefixesOf(b).length - prefixesOf(a).length ||
-        compareLists(prefixLocants(a), prefixLocants(b), (x, y) => x - y) ||
-        compareLists(prefixNames(a), prefixNames(b), comparePrefixNames);
-      options.sort(compareParents);
-      const tied = options.filter(option => compareParents(option, options[0]) === 0),
-        sameParent = tied.every(option => option.info.alkylName === tied[0].info.alkylName);
-      if (sameParent) {
-        const selected = options[0],
-          sideOptions = options.filter(option => option !== selected);
-        if (sideOptions.every(option => option.info.alkylName)) {
-          principalAmine = {
-            nitrogen: group.nitrogen,
-            attachment: selected.root,
-            otherRoots: options.filter(option => option !== selected).map(option => option.root),
-            nSubstituents: options.filter(option => option !== selected).map(option => option.info.alkylName),
-            auxiliaryCarbons: new Set(
-              options
-                .filter(option => option !== selected)
-                .flatMap(option =>
-                  collectSubstituentAtoms(option.root, new Set([group.nitrogen]), adj, atoms)
-                )
-            )
-          };
-          amines = [selected.root];
-        }
-      }
-    }
-  }
+  // P-65.6.3.2.1: when esters are the senior class, an ester is named from its acid: the acid
+  // component is chosen and numbered as the parent acid would be, and the organyl groups on its
+  // oxygen atoms are cited as separate words (butanodioato de dimetila). The other ester groups
+  // are prefixes (acyloxy, alkoxycarbonyl; P-65.6.3.3.4.2). Below a senior class, every ester
+  // group is a prefix.
+  const esters = hasClassSeniorToEster(atoms, adj) ? [] : esterLinks(view, carbonyls);
+  if (!esters) return null;
+  // P-62.2.4: every amine nitrogen is a principal group when amines are the senior class. On the
+  // parent it is expressed by the suffix at the carbon atom that bears it, and its other carbon
+  // groups are N-prefixes (N-methylethanamine, N1,N1-dimethylethane-1,2-diamine); the parent
+  // (P-44) is chosen among the carbon atoms bonded to amine nitrogens (substitutive.js).
+  const amines = amineGroups.flatMap(group => group.roots);
   let principalImine = null;
   if (imines.length === 1 && imines[0].nSubRoots.length === 1) {
     const group = imines[0],
@@ -112,7 +49,7 @@ export function selectPrincipalCharacteristicGroup(view, groups) {
   const aldehydes = carbonyls.filter(x => x.isAldehyde),
     ketones = carbonyls.filter(x => x.isKetone);
   const functionalGroupCandidates = {
-    acid: acids.map(x => x.c),
+    acid: [...acids.map(x => x.c), ...esters.map(link => link.carbonyl)],
     peroxyAcid: carbonyls.filter(x => x.isPeroxyAcid).map(x => x.c),
     sulfonicAcid: sulfurAcids.filter(x => x.kind === 'sulfonicAcid').map(x => x.center),
     sulfinicAcid: sulfurAcids.filter(x => x.kind === 'sulfinicAcid').map(x => x.center),
@@ -141,14 +78,6 @@ export function selectPrincipalCharacteristicGroup(view, groups) {
       break;
     }
   }
-  // P-41: an amine that outranks the chosen class must be the suffix. Secondary and tertiary
-  // amines are expressed as suffixes only through principalAmine; otherwise no name is given.
-  const amineSeniority = IUPAC_FUNCTIONAL_GROUP_SENIORITY.indexOf('amine');
-  const unexpressedAmine = amineGroups.some(
-    group => group.roots.length > 1 && (!principalAmine || principalAmine.nitrogen !== group.nitrogen)
-  );
-  if (unexpressedAmine && (!kind || IUPAC_FUNCTIONAL_GROUP_SENIORITY.indexOf(kind) >= amineSeniority))
-    return null;
   if (kind === 'hydrazide') {
     if (hydrazides.length !== 1 || !centers.includes(hydrazides[0].attachment)) return null;
   }
@@ -157,7 +86,9 @@ export function selectPrincipalCharacteristicGroup(view, groups) {
   // carbon atoms that bear them (propane-1,2,3-tricarboxylic acid).
   let attachedGroups = [];
   const form = suffixForm(kind);
-  if (form?.attachedForm && kind !== 'hydrazide' && centers.length > 2) {
+  // Esters count per acid component: the organyl groups are not part of it.
+  const groupsOnOneComponent = esters.length ? largestAcidComponent(view, esters) : centers.length;
+  if (form?.attachedForm && kind !== 'hydrazide' && groupsOnOneComponent > 2) {
     const centerSet = new Set(centers);
     attachedGroups = attachGroupsToParent(view, centers, atom => !centerSet.has(atom));
     if (!attachedGroups) return null;
@@ -172,10 +103,48 @@ export function selectPrincipalCharacteristicGroup(view, groups) {
     amides,
     acidHalides,
     aldehydes,
-    principalAmine,
+    amineGroups: kind === 'amine' ? amineGroups : [],
+    esters,
     principalImine,
     attachedGroups
   };
+}
+/* P-65.6.1: the ester groups R-CO-O-R′: [{carbonyl, oxygen, root}], root being the carbon atom of
+   the organyl group R′ bonded to the oxygen. Null when an ester closes a ring through its organyl
+   group (lactones are named as heterocycles; macrocyclic ones are not provided). */
+function esterLinks(view, carbonyls) {
+  const { atoms, adj } = view,
+    links = [];
+  for (const group of carbonyls.filter(item => item.isEster)) {
+    const [oxygen] = group.esterO,
+      root = adj[oxygen].find(edge => edge.i !== group.c && atoms[edge.i].el === 'C')?.i;
+    if ((atoms[oxygen].q || 0) !== 0 || root === undefined) return null;
+    if (collectSubstituentAtoms(root, new Set([oxygen]), adj, atoms).includes(group.c)) return null;
+    links.push({ carbonyl: group.c, oxygen, root });
+  }
+  return links;
+}
+/* The largest number of ester groups on one acid component, the part of the structure joined to
+   their carbonyl carbons without crossing an ester oxygen-organyl bond. */
+function largestAcidComponent(view, esters) {
+  const { atoms, adj } = view,
+    cut = new Set(esters.flatMap(({ oxygen, root }) => [oxygen + '-' + root, root + '-' + oxygen])),
+    component = new Map();
+  for (const start of esters.map(link => link.carbonyl)) {
+    if (component.has(start)) continue;
+    const todo = [start];
+    component.set(start, start);
+    for (let p = 0; p < todo.length; p++)
+      for (const edge of adj[todo[p]])
+        if (atoms[edge.i].el !== 'H' && !component.has(edge.i) && !cut.has(todo[p] + '-' + edge.i)) {
+          component.set(edge.i, start);
+          todo.push(edge.i);
+        }
+  }
+  const counts = new Map();
+  for (const { carbonyl } of esters)
+    counts.set(component.get(carbonyl), (counts.get(component.get(carbonyl)) || 0) + 1);
+  return Math.max(...counts.values());
 }
 /* The carbon atoms of principal groups (centers) with the parent atoms they are bonded to:
    [{carbon, attachment}], or null when one has no single-bonded carbon neighbor that `onParent`

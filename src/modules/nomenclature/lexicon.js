@@ -108,6 +108,18 @@ export const IUPAC_BASE_PREFIX_SPELLINGS = Object.freeze({
   carbonoperoxoil: 'carbonoperoxoil',
   carbonoperoxoyl: 'carbonoperoxoil',
   hydroperoxycarbonyl: 'carbonoperoxoil',
+  carboxi: 'carboxi',
+  carboxy: 'carboxi',
+  carbamoil: 'carbamoil',
+  carbamoyl: 'carbamoil',
+  carbonofluoridoil: 'carbonofluoridoil',
+  carbonofluoridoyl: 'carbonofluoridoil',
+  carbonocloridoil: 'carbonocloridoil',
+  carbonochloridoyl: 'carbonocloridoil',
+  carbonobromidoil: 'carbonobromidoil',
+  carbonobromidoyl: 'carbonobromidoil',
+  carbonoiodidoil: 'carbonoiodidoil',
+  carbonoiodidoyl: 'carbonoiodidoil',
   imino: 'imino',
   phosphono: 'fosfono',
   fosfono: 'fosfono',
@@ -137,6 +149,12 @@ export const IUPAC_BASE_SIMPLE_PREFIXES = Object.freeze([
   'sulfino',
   'hidroperoxi',
   'carbonoperoxoil',
+  'carboxi',
+  'carbamoil',
+  'carbonofluoridoil',
+  'carbonocloridoil',
+  'carbonobromidoil',
+  'carbonoiodidoil',
   'imino',
   'fosfono',
   'nitro',
@@ -188,6 +206,11 @@ const IUPAC_ENGLISH_TRANSLATIONS = Object.freeze(
     ['formate', 'formato'],
     ['hydroperoxycarbonyl', 'carbonoperoxoil'],
     ['carbonoperoxoyl', 'carbonoperoxoil'],
+    ['carboxy', 'carboxi'],
+    ['fluoridoyl', 'fluoridoil'],
+    ['chloridoyl', 'cloridoil'],
+    ['bromidoyl', 'bromidoil'],
+    ['iodidoyl', 'iodidoil'],
     ['sulfanyl', 'sulfanil'],
     // Multiplying groups (P-15.3, multiplicative.js): 2,2′-oxydi(ethan-1-ol), 1,1′-methylenedibenzene.
     ['methylene', 'metileno'],
@@ -379,7 +402,32 @@ export function restoreStereodescriptors(text) {
    the prime. */
 export const PRIMED_LOCANT_OFFSET = 0.5;
 export function citeLocant(locant) {
-  return typeof locant === 'number' && !Number.isInteger(locant) ? Math.floor(locant) + '′' : String(locant);
+  if (typeof locant === 'number') return Number.isInteger(locant) ? String(locant) : Math.floor(locant) + '′';
+  const nitrogen = readNitrogenLocant(locant);
+  return nitrogen?.at ? 'N' + '′'.repeat(nitrogen.primes) + superscriptDigits(nitrogen.at) : String(locant);
+}
+/* P-62.2.4.1.2, P-66.1.1.3.1.1, P-14.3.1: a locant on the nitrogen atom of a suffix group. With one
+   such group it is N (N′ for the second nitrogen of a hydrazide); with several, the locant of the
+   parent atom that bears the group is a superscript (N1, N3), and a second group on the same
+   parent atom is primed (N′3). Kept as text ('N', 'N′', 'N1', 'N′3'), written with superscript
+   digits (N¹, N′³). */
+export function nitrogenLocant(at = null, primes = 0) {
+  return 'N' + '′'.repeat(primes) + (at === null ? '' : String(at));
+}
+/* {primes, at} of a nitrogen locant (at null when it has no superscript), or null. Accepts the
+   superscript and plain digits, upper or lower case (as names are read after case folding). */
+export function readNitrogenLocant(text) {
+  const match = /^[Nn](′*)([0-9⁰¹²³⁴⁵⁶⁷⁸⁹]*)$/.exec(String(text));
+  if (!match) return null;
+  const digits = [...match[2]]
+    .map(ch => (/\d/.test(ch) ? ch : String(SUPERSCRIPT_DIGITS.indexOf(ch))))
+    .join('');
+  if (digits && !(Number(digits) >= 1)) return null;
+  return { primes: match[1].length, at: digits ? Number(digits) : null };
+}
+const SUPERSCRIPT_DIGITS = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+function superscriptDigits(number) {
+  return [...String(number)].map(digit => SUPERSCRIPT_DIGITS[+digit]).join('');
 }
 /* The numeric value of a written locant ("4" → 4, "4′" → 4.5), or NaN. */
 export function readLocant(text) {

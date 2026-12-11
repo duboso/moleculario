@@ -699,7 +699,8 @@ test('secondary and tertiary amines choose the parent by P-44 and P-45.2', () =>
     ['CCNCCCl', '2-cloro-N-etiletan-1-amina'],
     ['CCOCCN(C)C', '2-etoxi-N,N-dimetiletan-1-amina'],
     ['ClCCNCCCl', '2-cloro-N-(2-cloroetil)etan-1-amina'],
-    ['CCOCCNCCCl', '2-cloro-N-(2-etoxietil)etan-1-amina'],
+    // P-45.2.3: locants in the order of citation, N lower than numerals ('N,2' before '2,N').
+    ['CCOCCNCCCl', 'N-(2-cloroetil)-2-etoxietan-1-amina'],
     ['CCNC(C)COC', 'N-etil-1-metoxipropan-2-amina'],
     ['CCSCCN', '2-(etilsulfanil)etan-1-amina']
   ])
@@ -752,8 +753,98 @@ test('the parent is one carbon component; everything else is a substituent at an
     ['CCSCCOC', '1-(etilsulfanil)-2-metoxietano']
   ])
     assertRoundTrip(smiles, expected);
-  // A principal amine that cannot yet be cited as a suffix is not turned into a prefix (P-41).
-  assert.equal(nomenclature.nameMoleculeIUPAC(namingGraphFromSmiles('CCNCCNCC')), null);
+  // Every amine nitrogen is a principal group: the parent holds the most of them (P-44.1.1).
+  assertRoundTrip('CCNCCNCC', 'N¹,N²-dietiletano-1,2-diamina');
+});
+
+test('polyamines and polyamides locate N-prefixes with superscript locants (P-62.2.4, P-66.1.1.3)', () => {
+  for (const [smiles, expected] of [
+    ['CCNCCCNC', 'N¹-etil-N³-metilpropano-1,3-diamina'],
+    ['CCNC(CC)(NC)CCC', 'N³-etil-N′³-metilhexano-3,3-diamina'],
+    ['CC(C)(N)CC(C)NC', 'N⁴,2-dimetilpentano-2,4-diamina'],
+    ['CNC(CN)CCCN', 'N²-metilpentano-1,2,5-triamina'],
+    ['CCNC(CNC)CCCN', 'N²-etil-N¹-metilpentano-1,2,5-triamina'],
+    ['CN(C)CCN', 'N¹,N¹-dimetiletano-1,2-diamina'],
+    ['NCCNCCN', 'N¹-(2-aminoetil)etano-1,2-diamina'],
+    ['CN(C)CCN(C)CCN', 'N¹-(2-aminoetil)-N¹,N²,N²-trimetiletano-1,2-diamina'],
+    ['Nc1ccc(Nc2ccccc2)cc1', 'N¹-fenilbenzeno-1,4-diamina'],
+    ['c1ccccc1NC1CCCCC1', 'N-ciclohexilanilina'],
+    ['CCCCNC1CC1', 'N-butilciclopropanamina'],
+    ['CNC(=O)CCC(N)=O', 'N¹-metilbutanodiamida'],
+    ['CNC(=O)CCCC(=O)NC', 'N¹,N⁵-dimetilpentanodiamida'],
+    ['CNC(=O)CC(=O)NC', 'N¹,N³-dimetilpropanodiamida'],
+    ['CNC(=O)C(=O)NC', 'N¹,N²-dimetiloxamida']
+  ])
+    assertRoundTrip(smiles, expected);
+  // Nitrogen locants written with plain digits are read too.
+  const read = nomenclature.parseIUPACName('N1,N1-dimethylethane-1,2-diamine');
+  read.atoms.forEach((atom, id) => {
+    atom.id = id;
+  });
+  assert.equal(nomenclature.nameMoleculeIUPAC(read), 'N¹,N¹-dimetiletano-1,2-diamina');
+});
+
+test('multiplicative names with composite or substituted central groups, stereodescriptors and N locants (P-15.3)', () => {
+  for (const [smiles, expected] of [
+    // P-15.3.1.2: composite central groups; arms cited from the central part, unit side lower.
+    ['c1ccccc1COCc1ccccc1', '1,1′-[oxibis(metileno)]dibenzeno'],
+    ['c1ccccc1OCCOc1ccccc1', '1,1′-[etano-1,2-di-ilbis(oxi)]dibenzeno'],
+    ['c1ccccc1CCOCCc1ccccc1', '1,1′-[oxidi(etano-2,1-di-il)]dibenzeno'],
+    ['c1ccccc1OCOc1ccccc1', '1,1′-[metilenobis(oxi)]dibenzeno'],
+    ['Oc1ccc(cc1)Oc1ccc(cc1)Oc1ccc(O)cc1', '4,4′-[1,4-fenilenobis(oxi)]difenol'],
+    // Substituted central groups.
+    ['Oc1ccc(CC(C)(C)Cc2ccc(O)cc2)cc1', '4,4′-(2,2-dimetilpropano-1,3-di-il)difenol'],
+    ['Oc1ccc(cc1)C(Cl)c1ccc(O)cc1', '4,4′-(clorometileno)difenol'],
+    // P-93.5: descriptors of the central group and of the units (primed locants).
+    ['c1ccccc1/C=C/c1ccccc1', '1,1′-[(1E)-eteno-1,2-di-il]dibenzeno'],
+    ['C[C@H](O)CCOCC[C@H](C)O', '(2S,2′S)-4,4′-oxidi(butan-2-ol)'],
+    ['C[C@@H](O)CCOCC[C@H](C)O', '(2R,2′S)-4,4′-oxidi(butan-2-ol)'],
+    // P-15.3.2.2: units with N-prefixes, and free valences on a suffix nitrogen.
+    ['CN(C)C(=O)CCSCCC(=O)N(C)C', '3,3′-sulfanodi-ilbis(N,N-dimetilpropanamida)'],
+    ['CNc1ccc(Oc2ccc(NC)cc2)cc1', '4,4′-oxibis(N-metilanilina)'],
+    ['Nc1ccc(NCNc2ccc(N)cc2)cc1', 'N¹,N¹′-metilenodi(benzeno-1,4-diamina)'],
+    ['CC(=O)Nc1ccc(Oc2ccc(NC(C)=O)cc2)cc1', 'N,N′-[oxidi(4,1-fenileno)]diacetamida'],
+    // A polyol with a substituted polyvalent group (P-65.6.3.3.3.1).
+    ['CC(=O)OCC(O)COC(C)=O', 'diacetato de 2-hidroxipropano-1,3-di-ila']
+  ])
+    assertRoundTrip(smiles, expected);
+});
+
+test('esters of polyacids and polyols, and ester groups as prefixes (P-65.6.3.2, P-65.6.3.3)', () => {
+  for (const [smiles, expected] of [
+    // P-65.6.3.3.2: one acid, several organyl groups; locants only when they are needed.
+    ['COC(=O)CCC(=O)OC', 'butanodioato de dimetila'],
+    ['CCOC(=O)CCC(=O)OC', 'butanodioato de etila e metila'],
+    ['CCOC(=O)CC(C)C(=O)OC', '2-metilbutanodioato de 4-etila e 1-metila'],
+    ['CCOC(=O)C(C(=O)OCC)CC(C)C(=O)OC', 'butano-1,1,3-tricarboxilato de 1,1-dietila e 3-metila'],
+    ['ClCCOC(=O)CC(=O)OCCCl', 'propanodioato de bis(2-cloroetila)'],
+    ['COC(=O)c1ccc(cc1)C(=O)OC', 'benzeno-1,4-dicarboxilato de dimetila'],
+    ['C[C@H](O)C(=O)OC', '(2S)-2-hidroxipropanoato de metila'],
+    // P-65.6.3.3.3.1: one polyol, identical acids.
+    ['CC(=O)OCCOC(C)=O', 'diacetato de etano-1,2-di-ila'],
+    ['CC(=O)OCC(COC(C)=O)OC(C)=O', 'triacetato de propano-1,2,3-tri-ila'],
+    ['ClCC(=O)OCCCOC(=O)CCl', 'bis(cloroacetato) de propano-1,3-di-ila'],
+    ['CC(=O)Oc1ccc(OC(C)=O)cc1', 'diacetato de 1,4-fenileno'],
+    // P-65.6.3.3.4.2: the senior acid is the anion; the senior alcohol component is the organyl.
+    ['CC(=O)OCCOC(=O)CCC(=O)OC', 'butanodioato de 2-(acetiloxi)etila e metila'],
+    ['CC(=O)OCCOC(=O)CC(=O)OCCOC(C)=O', 'propanodioato de bis[2-(acetiloxi)etila]'],
+    ['O=C(Oc1ccccc1)c1cccc(OC(=O)c2ccccc2)c1', '3-(benzoiloxi)benzoato de fenila'],
+    ['COC(=O)c1cccc(OC(=O)CCC(=O)Oc2cccc(C(=O)OC)c2)c1', 'butanodioato de bis[3-(metoxicarbonil)fenila]'],
+    ['COC(=O)CCC(=O)Oc1ccc(OC(=O)CC(=O)OCC)cc1', 'butanodioato de 4-[(3-etoxi-3-oxopropanoil)oxi]fenila e metila'],
+    ['CC(=O)Oc1ccc(cc1)-c1ccc(OC(C)=O)cn1', 'acetato de 6-[4-(acetiloxi)fenil]piridin-3-ila'],
+    ['CC(=O)OCCc1ccccc1OC(C)=O', 'acetato de 2-[2-(acetiloxi)etil]fenila'],
+    ['CC(=O)OCCc1ccccc1COC(C)=O', 'acetato de 2-{2-[(acetiloxi)metil]fenil}etila'],
+    ['COC(=O)c1cc(Oc2cccc(c2)C(=O)OCC)ccc1Cl', '2-cloro-5-[3-(etoxicarbonil)fenoxi]benzoato de metila'],
+    // P-65.1.2.3, P-65.6.3.2.3, P-66.1.1.4.3, P-66.1.1.4.4: one-carbon groups and acylamido.
+    ['COC(=O)c1ccc(cc1)C(=O)O', 'ácido 4-(metoxicarbonil)benzoico'],
+    ['NC(=O)c1ccc(C(=O)OC)cc1', '4-carbamoilbenzoato de metila'],
+    ['CN(CC)C(=O)c1ccc(C(=O)O)cc1', 'ácido 4-[etil(metil)carbamoil]benzoico'],
+    ['ClC(=O)c1ccc(C(=O)O)cc1', 'ácido 4-carbonocloridoilbenzoico'],
+    ['OC(=O)c1ccc(N(C)C(C)=O)cc1', 'ácido 4-(N-metilacetamido)benzoico'],
+    // P-63.2.2.2: phenoxy.
+    ['OCCOc1ccc(Cl)cc1', '2-(4-clorofenoxi)etan-1-ol']
+  ])
+    assertRoundTrip(smiles, expected);
 });
 
 test('rings as substituents of chains and of other rings (P-29.2, P-32.1, P-44.1)', () => {

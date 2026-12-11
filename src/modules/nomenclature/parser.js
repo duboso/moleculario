@@ -3,7 +3,6 @@ import { NomenclatureError, rethrowUnlessRefusal } from './errors.js';
 import {
   addNameAtom,
   addNameBond,
-  addNamedPrefix,
   addPrefix,
   buildSubstitutiveStructure,
   completeNamedStructure,
@@ -18,9 +17,11 @@ import {
   IUPAC_ROOTS,
   IUPAC_STEMS,
   normalizeEnclosingMarks,
+  nitrogenLocant,
   normalizeEnglishIUPACName,
   protectStereodescriptors,
   readLocant,
+  readNitrogenLocant,
   restoreStereodescriptors
 } from './lexicon.js';
 import {
@@ -39,7 +40,7 @@ import {
 } from './prefixes.js';
 import { nameSimpleAcyclicReplacement, nameSimpleCyclicReplacement } from './replacement.js';
 import { allHeterocycleParents, readMancudeHeteromonocycleName } from './heteromonocycles.js';
-import { readMultiplicativeName } from './multiplicative.js';
+import { buildCentralGroup, readMultiplicativeName } from './multiplicative.js';
 import {
   buildNamedSaturatedHeterocycle,
   buildNamedVonBaeyer,
@@ -163,7 +164,8 @@ export function parseLocantList(raw, expected = null) {
     ? locants
     : null;
 }
-/* Takes the prefixes located at N or N′ out of a name, leaving the carbon-located ones in place.
+const isNitrogenLocantText = text => readNitrogenLocant(text) !== null;
+/* Takes the prefixes located at a suffix nitrogen (N, N′, N1…) out of a name, leaving the carbon-located ones in place.
    A compound prefix is read from its enclosing marks, a simple one by the longest known spelling
    (P-16.5.1); a multiplier must match the number of locants (P-16.3). */
 function extractNitrogenLocatedPrefixes(name) {
@@ -174,14 +176,13 @@ function extractNitrogenLocatedPrefixes(name) {
   );
   const multiplierNames = Object.keys(multipliers).sort((a, b) => b.length - a.length);
   const simpleSpellings = Object.keys(IUPAC_PREFIXES).sort((a, b) => b.length - a.length);
-  const locantSet = /(^|-)((?:n′?|\d+)(?:,(?:n′?|\d+))*)-/g,
-    n = [],
-    nPrime = [];
+  const locantSet = /(^|-)((?:n′*[0-9⁰¹²³⁴⁵⁶⁷⁸⁹]*|\d+)(?:,(?:n′*[0-9⁰¹²³⁴⁵⁶⁷⁸⁹]*|\d+))*)-/g,
+    nitrogen = [];
   let rest = name,
     match;
   while ((match = locantSet.exec(rest))) {
     const locants = match[2].split(',');
-    if (!locants.some(locant => locant === 'n' || locant === 'n′')) continue;
+    if (!locants.some(isNitrogenLocantText)) continue;
     let at = match.index + match[0].length;
     const multiplier =
       multiplierNames.find(
@@ -211,9 +212,11 @@ function extractNitrogenLocatedPrefixes(name) {
     if (!substituent) continue;
     if (locants.length !== count) return null;
     for (const locant of locants)
-      if (locant === 'n') n.push(substituent);
-      else if (locant === 'n′') nPrime.push(substituent);
-    const carbonLocants = locants.filter(locant => locant !== 'n' && locant !== 'n′');
+      if (isNitrogenLocantText(locant)) {
+        const { at, primes } = readNitrogenLocant(locant);
+        nitrogen.push({ loc: nitrogenLocant(at, primes), name: substituent });
+      }
+    const carbonLocants = locants.filter(locant => !isNitrogenLocantText(locant));
     const kept = carbonLocants.length
       ? match[1] +
         carbonLocants.join(',') +
@@ -228,7 +231,7 @@ function extractNitrogenLocatedPrefixes(name) {
     rest = rest.slice(0, match.index) + kept + rest.slice(end);
     locantSet.lastIndex = match.index + kept.length;
   }
-  return { rest: rest.replace(/^-+/, '').replace(/--+/g, '-'), n, nPrime };
+  return { rest: rest.replace(/^-+/, '').replace(/--+/g, '-'), nitrogen };
 }
 const REPLACEMENT_MULTIPLIERS = Object.fromEntries(
   Object.entries(IUPAC_MULTIPLIERS).map(([count, prefix]) => [prefix, +count])
@@ -645,39 +648,6 @@ function readVonBaeyerName(name) {
   }
   return undefined;
 }
-/* Esters, "<acid anion> de <organyl>" (P-65.6.3.2.1), read as the acid whose OH carries the
-   organyl group. */
-function readEsterName(name) {
-  const { s, stereo } = name;
-  // P-65.6.3.2.1: "<acid anion> de <organyl>", read back as the acid whose OH carries the organyl group.
-  const esterName = /^(.*?)atode(.+?)a$/i.exec(s);
-  if (esterName) {
-    const organyl = recognizedPrefixName(esterName[2]);
-    const descriptor = stereo.length
-      ? '(' + stereo.map(item => (item.loc ?? '') + item.kind).join(',') + ')-'
-      : '';
-    const acidGraph = organyl ? parseIUPACName('ácido ' + descriptor + esterName[1] + 'ico') : null;
-    if (acidGraph) {
-      const acidAdj = acidGraph.atoms.map(() => []);
-      for (const b of acidGraph.bonds) {
-        acidAdj[b.a].push({ i: b.b, o: b.o });
-        acidAdj[b.b].push({ i: b.a, o: b.o });
-      }
-      const hydroxyls = acidGraph.atoms.flatMap((atom, i) =>
-        atom.el === 'C' && acidAdj[i].some(e => acidGraph.atoms[e.i].el === 'O' && e.o >= 1.75)
-          ? acidAdj[i]
-              .filter(e => acidGraph.atoms[e.i].el === 'O' && e.o === 1 && acidAdj[e.i].length === 1)
-              .map(e => e.i)
-          : []
-      );
-      if (hydroxyls.length === 1) {
-        addNamedPrefix(acidGraph, hydroxyls[0], organyl);
-        return validateNamedGraph(acidGraph);
-      }
-    }
-  }
-  return undefined;
-}
 /* Saturated heteromonocycles: retained and Hantzsch–Widman names (P-22.2.1, P-22.2.2). */
 function readHeterocycleName(name) {
   const { s, finish } = name;
@@ -705,7 +675,7 @@ function readHeterocycleName(name) {
    P-31.1.4). A name whose parent or numbering is not the preferred one is still read, with a
    warning, when no preferred reading exists. */
 function readSubstitutiveName(name) {
-  const { s, stereo, describe, nSubstituents, nPrimeSubstituents } = name;
+  const { s, stereo, describe, nitrogenPrefixes } = name;
   // Substitutive names: prefixes + parent hydride + unsaturation + suffix (substitutive-grammar.js).
   let nonPreferredCandidate = null;
   for (const { prefixText, hydride, parent, retained } of readSubstitutiveParents(s)) {
@@ -716,7 +686,7 @@ function readSubstitutiveName(name) {
     // acid and the like, a prefix without locant is on the one free carbon (chloroacetic acid).
     if (retained) {
       if (prefixes.length && retained.substitution !== 'all') continue;
-      if (retained.substitution === 'none' && (nSubstituents.length || nPrimeSubstituents.length)) continue;
+      if (retained.substitution === 'none' && nitrogenPrefixes.length) continue;
       const located = prefixes.map(entry => (entry.unlocated ? { ...entry, loc: n } : entry));
       prefixes = Object.defineProperty(located, 'hasUnlocated', { value: false });
     }
@@ -775,11 +745,105 @@ const NAME_READERS = Object.freeze([
   readAnhydrideName,
   readAcylHalideName,
   readVonBaeyerName,
-  readEsterName,
   readMancudeHeteromonocycleName,
   readHeterocycleName,
   readSubstitutiveName
 ]);
+/* P-65.6.3.2.1, P-65.6.3.3.2: "<anion> de <organyl groups>": {acid, organyls: [{loc, prefix}]},
+   the acid name (-ato → -ico) and each organyl group with the locant of its acid group (null when
+   not cited); undefined when the name is not an ester's, null when its organyl groups cannot be
+   read. Organyl groups are joined by "e" and multiplied like prefixes: "1,1-dietila e 3-metila",
+   "bis(2-cloroetila)". */
+function readEsterWords(source) {
+  const match = /^(\S+)ato\s+de\s+(\S.*)$/i.exec(source.trim());
+  if (!match) return undefined;
+  const organyls = [];
+  for (const word of match[2].trim().split(/\s+e\s+/)) {
+    const read = readOrganylWord(norm(protectStereodescriptors(word)));
+    if (!read) return null;
+    organyls.push(...read);
+  }
+  return { acid: match[1] + 'ico', organyls };
+}
+/* An organyl word: its own name first (2-cloroetila), then the locants of the acid groups before
+   it (3-metila, 1,1-dietila). */
+/* P-65.6.3.3.3.1: "<multiplied anion> de <polyvalent organyl group>" (diacetato de
+   etano-1,2-di-ila): the polyvalent group with one acid on each free valence, through the oxygen
+   of its acid group. Undefined when the name does not have this form. */
+function readPolyolEster(source) {
+  const match = /^(\S+)\s+de\s+(\S+)$/i.exec(source.trim());
+  if (!match) return undefined;
+  const organyl = normalizeEnclosingMarks(norm(match[2])),
+    central = buildCentralGroup(organyl.endsWith('ila') ? organyl.slice(0, -1) : organyl, parseIUPACName);
+  if (!central) return undefined;
+  const count = central.valences.length,
+    anions = normalizeEnclosingMarks(norm(match[1]));
+  let acid = null;
+  for (const multiplier of [IUPAC_COMPLEX_MULTIPLIERS[count], IUPAC_MULTIPLIERS[count]]) {
+    if (!multiplier || !anions.startsWith(multiplier)) continue;
+    const rest = anions.slice(multiplier.length),
+      anion = /^\((.*)\)$/.exec(rest)?.[1] ?? rest;
+    if (anion.endsWith('ato')) {
+      acid = anion.slice(0, -'ato'.length);
+      break;
+    }
+  }
+  if (!acid) return null;
+  const graph = { atoms: [...central.graph.atoms], bonds: [...central.graph.bonds] };
+  for (const valence of central.valences) {
+    const unit = parseIUPACName('ácido ' + acid + 'ico'),
+      hydroxyls = unit ? carboxylicHydroxylAtoms(unit) : [];
+    if (hydroxyls.length !== 1) return null;
+    const offset = graph.atoms.length;
+    graph.atoms.push(...unit.atoms);
+    graph.bonds.push(...unit.bonds.map(bond => ({ ...bond, a: bond.a + offset, b: bond.b + offset })));
+    graph.bonds.push({ a: valence, b: offset + hydroxyls[0], o: 1 });
+  }
+  return validateNamedGraph({
+    atoms: graph.atoms.map((atom, id) => ({ ...atom, id })),
+    bonds: graph.bonds
+  });
+}
+/* The OH oxygen atoms of the carboxylic acid groups of a graph. */
+function carboxylicHydroxylAtoms(graph) {
+  const bondsOf = atom => graph.bonds.filter(bond => bond.a === atom || bond.b === atom),
+    other = (bond, atom) => (bond.a === atom ? bond.b : bond.a);
+  return graph.atoms.flatMap((atom, i) => {
+    if (atom.el !== 'O' || bondsOf(i).length !== 1 || bondsOf(i)[0].o !== 1) return [];
+    const carbon = other(bondsOf(i)[0], i);
+    return graph.atoms[carbon].el === 'C' &&
+      bondsOf(carbon).some(bond => bond.o === 2 && graph.atoms[other(bond, carbon)].el === 'O')
+      ? [i]
+      : [];
+  });
+}
+function readOrganylWord(word) {
+  const located = /^((?:\d+′*)(?:,\d+′*)*)-(.+)$/.exec(word);
+  return (
+    readMultipliedOrganyl(word, null) ??
+    (located && readMultipliedOrganyl(located[2], located[1].split(',').map(readLocant)))
+  );
+}
+function readMultipliedOrganyl(body, locants) {
+  const organyl = text => {
+    const inner = normalizeEnclosingMarks(text).replace(/^\((.*)\)$/, '$1');
+    if (!inner.endsWith('a')) return null;
+    const name = recognizedPrefixName(inner.slice(0, -1));
+    return name && readPrefixTree(name);
+  };
+  const readings = [];
+  for (const multipliers of [IUPAC_COMPLEX_MULTIPLIERS, IUPAC_MULTIPLIERS])
+    for (const [count, multiplier] of Object.entries(multipliers))
+      if (+count > 1 && body.startsWith(multiplier)) readings.push([+count, body.slice(multiplier.length)]);
+  readings.push([1, body]);
+  for (const [count, text] of readings) {
+    if (locants && locants.length !== count) continue;
+    const prefix = organyl(text);
+    if (prefix)
+      return Array.from({ length: count }, (_, k) => ({ loc: locants ? locants[k] : null, prefix }));
+  }
+  return null;
+}
 export function parseIUPACName(name) {
   if (typeof name !== 'string') throw new NomenclatureError('O nome IUPAC deve ser texto.');
   if (name.length > MAX_SEARCH_CHARS)
@@ -790,40 +854,43 @@ export function parseIUPACName(name) {
   let source = restoreStereodescriptors(name.trim()).replace(/^[áa]cido\s*/i, '');
   const stereo = [];
   const descriptor = source.match(
-    /^\(\s*((?:\d+[RSEZrsez]|[RSEZrsez])(?:\s*,\s*(?:\d+[RSEZrsez]|[RSEZrsez]))*)\s*\)\s*-/
+    /^\(\s*((?:\d+[′']*[RSEZrsez]|[RSEZrsez])(?:\s*,\s*(?:\d+[′']*[RSEZrsez]|[RSEZrsez]))*)\s*\)\s*-/
   );
   if (descriptor) {
     for (const part of descriptor[1].split(',')) {
-      const m = /^(\d+)?([RSEZrsez])$/.exec(part.trim());
+      const m = /^(\d+)?([′']*)([RSEZrsez])$/.exec(part.trim());
       if (!m) return null;
       // E/Z have no lowercase meaning, so their case is normalized; r/s keep theirs.
-      const kind = m[2] === 'e' || m[2] === 'z' ? m[2].toUpperCase() : m[2];
-      stereo.push({ loc: m[1] ? +m[1] : null, kind });
+      const kind = m[3] === 'e' || m[3] === 'z' ? m[3].toUpperCase() : m[3];
+      // Primed locants belong to the units of a multiplicative name (P-15.3).
+      stereo.push({ loc: m[1] ? +m[1] : null, kind, ...(m[2] ? { primes: m[2].length } : {}) });
     }
     source = source.slice(descriptor[0].length);
   }
+  const polyolEster = readPolyolEster(source);
+  if (polyolEster !== undefined) return polyolEster;
+  // P-65.6.3.2.1: an ester, "<anion> de <organyl groups>", is read as its acid with the organyl
+  // groups on the oxygen atoms of the acid groups.
+  const ester = readEsterWords(source);
+  if (ester === null) return null;
+  if (ester) source = ester.acid;
+  const esterOrganyls = ester?.organyls ?? [];
   let raw = normalizeEnglishIUPACName(protectStereodescriptors(source));
   if (!raw) return null;
   raw = raw.replace(/^acido/i, '');
   let s = norm(raw);
   if (!s) return null;
-  const nSubstituents = [],
-    nPrimeSubstituents = [];
-  let invalidNPrefix = false;
-  {
-    const extracted = extractNitrogenLocatedPrefixes(s);
-    if (!extracted) invalidNPrefix = true;
-    else {
-      s = extracted.rest;
-      nSubstituents.push(...extracted.n.map(requirePrefixTree));
-      nPrimeSubstituents.push(...extracted.nPrime.map(requirePrefixTree));
-    }
-  }
-  if (invalidNPrefix) return null;
+  const extracted = extractNitrogenLocatedPrefixes(s);
+  if (!extracted) return null;
+  s = extracted.rest;
+  const nitrogenPrefixes = extracted.nitrogen.map(({ loc, name }) => ({
+    loc,
+    prefix: requirePrefixTree(name)
+  }));
   const finish = (g, n, cyclic, parent) =>
     completeNamedStructure(
       g,
-      { kind: parent?.kind ?? null, locants: parent?.locants || [], nSubstituents, nPrimeSubstituents },
+      { kind: parent?.kind ?? null, locants: parent?.locants || [], nitrogenPrefixes, esterOrganyls },
       stereo,
       n,
       cyclic
@@ -840,12 +907,14 @@ export function parseIUPACName(name) {
       triples: aromatic ? [] : parent.triples || [],
       assembly: Boolean(assembly)
     },
-    suffix: { kind: parent.kind ?? null, locants: parent.locants || [], nSubstituents, nPrimeSubstituents },
+    suffix: { kind: parent.kind ?? null, locants: parent.locants || [], nitrogenPrefixes, esterOrganyls },
     prefixes,
     stereo
   });
-  const reading = { s, stereo, finish, describe, nSubstituents, nPrimeSubstituents };
-  for (const read of NAME_READERS) {
+  const reading = { s, stereo, finish, describe, nitrogenPrefixes };
+  // Primed descriptor locants are those of a multiplicative name's units.
+  const readers = stereo.some(item => item.primes) ? [NAME_READERS[2]] : NAME_READERS;
+  for (const read of readers) {
     const graph = read(reading);
     if (graph !== undefined) return graph && completePrefixStereodescriptors(graph);
   }

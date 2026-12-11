@@ -5,9 +5,10 @@ import {
   cipTetraDescriptor,
   hasEquivalentTetrahedralLigands
 } from './cip.js';
-import { IUPAC_MAX_NAMED_ATOMS, IUPAC_MAX_STEM_LENGTH } from './lexicon.js';
-import { isPrefix } from './name-tree.js';
+import { IUPAC_MAX_NAMED_ATOMS, IUPAC_MAX_STEM_LENGTH, nitrogenLocant } from './lexicon.js';
+import { comparePrefixNames, isPrefix } from './name-tree.js';
 import { chooseParentNumbering, createOrientationScorer, ringHydrogenation } from './numbering.js';
+import { compareNumberingKeys } from './locants.js';
 import {
   hydrideBonds,
   hydrideLocant,
@@ -25,7 +26,8 @@ import { renderSubstitutiveName } from './render.js';
 import { nameSimpleVonBaeyerSystem } from './ring-systems.js';
 import { createPrefixLabeler, describeAlkyl } from './substituents.js';
 import { suffixForm } from './suffixes.js';
-import { createIUPACCoverageLedger } from './verification.js';
+import { createIUPACCoverageLedger, namedGraphsEquivalent } from './verification.js';
+import { parseIUPACName } from './parser.js';
 /* Substitutive nomenclature (P-15.1), in stages:
      perception      characteristic groups present (perception.js)
      P-41            principal characteristic group (principal-group.js)
@@ -43,7 +45,44 @@ export function nameSubstitutive(view) {
     if (vonBaeyer) return vonBaeyer;
   }
   const description = describeSubstitutiveStructure(view, analysis);
-  return description ? renderSubstitutiveName(description) : null;
+  if (!description) return null;
+  if (description.suffix.esterLocants && organylPlacementIsFree(view, description))
+    description.suffix.esterLocants = false;
+  return renderSubstitutiveName(description);
+}
+/* P-65.6.3.3.2: whether the locants of the organyl groups of an ester can be left out: every way
+   of placing the groups on the acid groups names this same structure (ethyl methyl
+   butanedioate, but 1-ethyl 4-methyl 2-methylbutanedioate). */
+function organylPlacementIsFree(view, description) {
+  const { esterOrganyls } = description.suffix,
+    locants = esterOrganyls.map(entry => entry.loc);
+  for (const order of distinctPermutations(esterOrganyls.map(entry => entry.prefix))) {
+    const placed = order.map((prefix, k) => ({ loc: locants[k], prefix })),
+      name = renderSubstitutiveName({
+        ...description,
+        suffix: { ...description.suffix, esterOrganyls: placed }
+      });
+    let graph = null;
+    try {
+      graph = name && parseIUPACName(name);
+    } catch (error) {
+      rethrowUnlessRefusal(error);
+    }
+    if (!graph || !namedGraphsEquivalent(view.input, graph)) return false;
+  }
+  return true;
+}
+function distinctPermutations(items) {
+  if (items.length <= 1) return [items];
+  const seen = new Set(),
+    result = [];
+  items.forEach((item, k) => {
+    if (seen.has(item)) return;
+    seen.add(item);
+    for (const rest of distinctPermutations([...items.slice(0, k), ...items.slice(k + 1)]))
+      result.push([item, ...rest]);
+  });
+  return result;
 }
 /* Perception and P-41: the characteristic groups and the principal one, or null. */
 export function analyzeCharacteristicGroups(view) {
@@ -57,34 +96,123 @@ export function analyzeCharacteristicGroups(view) {
    multiplicative.js); they must lie on the parent, and the description then gives their locants
    in the same order (attachmentLocants). */
 export function describeSubstitutiveStructure(view, { groups, principal }, attachments = []) {
-  const selected = selectNumberedParent(view, groups, principal, attachments);
-  if (!selected) return null;
-  const { parent, labeler } = selected;
-  if (attachments.some(atom => !parent.parentPath.includes(atom))) return null;
-  const description = describeSubstitutiveName(view, groups, principal, parent, labeler);
-  if (!description || !attachments.length) return description;
+  // P-45.5: of candidate parents still tied, the name first in alphanumerical order. Identical
+  // names on ring parents are identical units, named by multiplicative nomenclature (P-15.3).
+  let best = null,
+    identical = false;
+  for (const { parent, labeler, attempt } of selectNumberedParents(view, groups, principal, attachments)) {
+    const description = describeSubstitutiveName(view, groups, attempt, parent, labeler),
+      name = description && renderSubstitutiveName(description);
+    if (!name) continue;
+    // A free valence is on the parent or on the nitrogen of a suffix group (P-15.3.2.2).
+    if (
+      attachments.some(
+        atom => !parent.parentPath.includes(atom) && !description.suffix.nitrogenLocants.has(atom)
+      )
+    )
+      continue;
+    const comparison = best
+      ? compareOrganylSeniority(description, best.description) ||
+        compareNamesAlphanumerically(name, best.name)
+      : -1;
+    if (comparison < 0) [best, identical] = [{ parent, attempt, description, name }, false];
+    else if (comparison === 0) identical = true;
+  }
+  if (!best || (identical && best.parent.isCycle)) return null;
+  Object.assign(principal, best.attempt);
+  const { parent, description } = best;
+  if (!attachments.length) return description;
   const hydride = parentHydride(parent);
   return {
     ...description,
-    attachmentLocants: attachments.map(atom => hydrideLocant(hydride, parent.parentPath.indexOf(atom)))
+    attachmentLocants: attachments.map(atom =>
+      parent.parentPath.includes(atom)
+        ? hydrideLocant(hydride, parent.parentPath.indexOf(atom))
+        : description.suffix.nitrogenLocants.get(atom)
+    ),
+    // The locant of each atom of the parent hydride, for descriptors computed outside the
+    // fragment (multiplicative.js).
+    parentLocants: new Map(parent.parentPath.map((atom, k) => [atom, hydrideLocant(hydride, k)]))
   };
 }
-/* P-44 and P-31: the parent hydride and its numbering, with the prefix labeler; or null. */
-function selectNumberedParent(view, groups, principal, attachments = []) {
-  const parent = selectParentSkeleton(view, groups, principal);
-  if (!parent) return null;
-  const labeler = createPrefixLabeler(view, groups, principal, parent);
-  const orientationScore = createOrientationScorer(view, principal, parent, labeler, attachments);
-  if (!parent.isCycle && !selectParentChain(parent, principal, orientationScore)) return null;
-  if (!expressPrincipalGroupOnParent(view, groups, principal, parent)) return null;
-  if (parent.parentPath.length > IUPAC_MAX_STEM_LENGTH) return null;
-  chooseParentNumbering(parent, orientationScore);
-  return { parent, labeler };
+/* P-65.6.3.3.4.2: between esters of the same acid, the alcohol component cited as the organyl
+   group is the senior one, by the criteria of the parent hydride (P-44): a ring before a chain, a
+   nitrogenous heterocycle first, then the larger ring or the longer chain, then more
+   substituents. Negative when `left` cites the senior organyl group. */
+function compareOrganylSeniority(left, right) {
+  const keys = description =>
+    (description.suffix.esterOrganyls ?? [])
+      .map(entry => organylSeniorityKey(entry.prefix))
+      .sort((a, b) => compareSeniorityKeys(b, a));
+  const [a, b] = [keys(left), keys(right)];
+  for (let k = 0; k < Math.min(a.length, b.length); k++) {
+    const difference = compareSeniorityKeys(b[k], a[k]);
+    if (difference) return difference;
+  }
+  return 0;
 }
-/* The atoms of the parent hydride substitutive nomenclature chooses (P-44), or null; of rings
-   that tie, the first. */
+/* Lexicographic comparison of two lists of numbers. */
+function compareSeniorityKeys(a, b) {
+  for (let k = 0; k < Math.max(a.length, b.length); k++) {
+    const difference = (a[k] ?? 0) - (b[k] ?? 0);
+    if (difference) return difference;
+  }
+  return 0;
+}
+function organylSeniorityKey(prefix) {
+  const substituents = prefix.prefixes?.length ?? 0;
+  switch (prefix.kind) {
+    case 'heteroRing': {
+      const { elements } = prefix.hetero;
+      return [1, elements.includes('N') ? 1 : 0, elements.length, substituents];
+    }
+    case 'ring':
+      return [1, 0, prefix.size, substituents];
+    case 'ringAssembly':
+      return [1, 0, prefix.size, substituents];
+    case 'alkyl':
+      return [0, 0, prefix.length, substituents];
+    default:
+      return [0, 0, 0, substituents];
+  }
+}
+/* P-45.5: names compared letter by letter, locants (N locants included) aside, then by their
+   locants in order of citation. */
+const LOCANT_SET = /(?:N′*[⁰¹²³⁴⁵⁶⁷⁸⁹]*|\d+′*)(?:,(?:N′*[⁰¹²³⁴⁵⁶⁷⁸⁹]*|\d+′*))*-/g;
+function compareNamesAlphanumerically(left, right) {
+  const letters = name => name.replace(LOCANT_SET, '');
+  return comparePrefixNames(letters(left), letters(right)) || comparePrefixNames(left, right);
+}
+/* P-44 and P-31: the candidate parent hydrides and their numberings, with the prefix labeler of
+   each ([{parent, labeler, attempt}], attempt being the principal group as expressed on that
+   parent). Candidates that tie on the criteria of P-44 and P-45.2.1 are told apart by their
+   numberings (P-45.2.2, P-45.2.3: lowest locants for the prefixes, then in order of citation);
+   those still tied are all returned. */
+function selectNumberedParents(view, groups, principal, attachments = []) {
+  let best = [],
+    ties = 1;
+  for (let tieIndex = 0; tieIndex < ties; tieIndex++) {
+    const attempt = { ...principal },
+      parent = selectParentSkeleton(view, groups, attempt, { tieIndex });
+    if (!parent) continue;
+    ties = parent.ties;
+    const labeler = createPrefixLabeler(view, groups, attempt, parent);
+    const orientationScore = createOrientationScorer(view, attempt, parent, labeler, attachments);
+    if (!parent.isCycle && !selectParentChain(parent, attempt, orientationScore)) continue;
+    if (!expressPrincipalGroupOnParent(view, groups, attempt, parent)) continue;
+    if (parent.parentPath.length > IUPAC_MAX_STEM_LENGTH) continue;
+    chooseParentNumbering(parent, orientationScore);
+    const key = orientationScore(parent.parentPath),
+      comparison = best.length ? compareNumberingKeys(key, best[0].key) : -1;
+    if (comparison < 0) best = [{ parent, labeler, attempt, key }];
+    else if (comparison === 0) best.push({ parent, labeler, attempt, key });
+  }
+  return best;
+}
+/* The atoms of the parent hydride substitutive nomenclature chooses (P-44), or null; of
+   candidates that tie, the first (the identical units of a multiplicative name). */
 export function substitutiveParentAtoms(view, { groups, principal }) {
-  const parent = selectParentSkeleton(view, groups, principal, { acceptRingTie: true });
+  const parent = selectParentSkeleton(view, groups, principal);
   if (!parent) return null;
   if (!parent.isCycle) {
     const labeler = createPrefixLabeler(view, groups, principal, parent);
@@ -96,7 +224,7 @@ export function substitutiveParentAtoms(view, { groups, principal }) {
 /* The description of a substitutive name, independent of its spelling:
      parent   {length, cyclic, aromatic, doubles, triples,   (locants of multiple bonds)
                hetero}  heteromonocycle: {elements (by locant), indicated (locants), mancude}
-     suffix   {kind, locants, nSubstituents, nPrimeSubstituents}
+     suffix   {kind, locants, nitrogenPrefixes}  nitrogenPrefixes: [{loc: 'N', 'N′', 'N1'…, prefix}]
      prefixes [{loc, prefix}], prefix trees (name-tree.js)
      stereo   [{loc, kind}]  CIP descriptors on the parent
    Every atom and bond must be represented by the parent, the suffix or a prefix (coverage
@@ -115,7 +243,7 @@ function describeSubstitutiveName(view, groups, principal, parent, labeler) {
     hydrazides,
     hydroxyCarbons
   } = groups;
-  const { kind, centers, principalAmine, principalImine, attachedGroups } = principal;
+  const { kind, centers, amineGroups, principalImine, attachedGroups } = principal;
   // Acyl halides are named by functional class nomenclature, from their acyl group (P-65.5.1;
   // nameAcylHalide), not as a suffix.
   if (kind === 'acidHalide') return null;
@@ -180,34 +308,26 @@ function describeSubstitutiveName(view, groups, principal, parent, labeler) {
     )
   )
     return null;
-  const hydrazideNSubstituents = [],
-    hydrazideNPrimeSubstituents = [];
+  // Prefixes on the nitrogen atoms of the suffix groups: [{loc, prefixes}] for amines and amides,
+  // one entry per group, located once the parent is numbered (nitrogenPrefixLocants).
+  const nitrogenGroups = [],
+    hydrazidePrefixes = [],
+    esterOrganyls = [];
   if (suffixClass === 'hydrazide')
-    for (const group of hydrazides) {
-      for (const root of group.proximalNSubRoots) {
-        const name = describeAlkyl(root, new Set([group.nitrogen]), adj, atoms);
-        if (!name) return null;
-        hydrazideNSubstituents.push(name);
-      }
-      for (const root of group.terminalNSubRoots) {
-        const name = describeAlkyl(root, new Set([group.terminalNitrogen]), adj, atoms);
-        if (!name) return null;
-        hydrazideNPrimeSubstituents.push(name);
-      }
-    }
+    for (const group of hydrazides)
+      for (const [roots, nitrogen, loc] of [
+        [group.proximalNSubRoots, group.nitrogen, nitrogenLocant()],
+        [group.terminalNSubRoots, group.terminalNitrogen, nitrogenLocant(null, 1)]
+      ])
+        for (const root of roots) {
+          const prefix = describeAlkyl(root, new Set([nitrogen]), adj, atoms);
+          if (!prefix) return null;
+          hydrazidePrefixes.push({ loc, prefix });
+        }
   const consumed = new Set(),
     namedAtoms = new Set(parentPath),
     namedNitroAtoms = new Set(),
-    parentSet = new Set(parentPath),
-    nSubstituents =
-      kind === 'amine' && principalAmine
-        ? principalAmine.nSubstituents.slice()
-        : kind === 'imine' && principalImine
-          ? [principalImine.name]
-          : suffixClass === 'hydrazide'
-            ? hydrazideNSubstituents.slice()
-            : [],
-    nPrimeSubstituents = suffixClass === 'hydrazide' ? hydrazideNPrimeSubstituents.slice() : [];
+    parentSet = new Set(parentPath);
   const markNamed = i => {
     consumed.add(i);
     namedAtoms.add(i);
@@ -250,17 +370,34 @@ function describeSubstitutiveName(view, groups, principal, parent, labeler) {
       if (d.isAcid) for (const i of d.singleO) represented.add(i);
       if (d.isPeroxyAcid) for (const i of d.peroxyOxygens) represented.add(i);
       if (d.isAcidHalide) for (const i of d.halides) represented.add(i);
+      // P-65.6.3.2.1: the organyl group on the oxygen of an ester expressed by the suffix.
+      const ester = principal.esters?.find(link => link.carbonyl === d.c);
+      if (ester) {
+        const organyl = describeAlkyl(ester.root, new Set([ester.oxygen]), adj, atoms),
+          side = collectSubstituentAtoms(ester.root, new Set([ester.oxygen]), adj, atoms);
+        if (!organyl || side.some(i => parentSet.has(i))) return null;
+        for (const i of [ester.oxygen, ...side]) represented.add(i);
+        const bearer = parentSet.has(d.c)
+          ? d.c
+          : attachedGroups.find(group => group.carbon === d.c)?.attachment;
+        esterOrganyls.push({ loc: pos.get(bearer), prefix: organyl });
+      }
       if (d.isAmide)
         for (const i of d.nSingle) {
           represented.add(i);
+          const prefixes = [];
           for (const edge of adj[i])
             if (edge.i !== d.c && atoms[edge.i].el === 'C') {
               const alkylName = describeAlkyl(edge.i, new Set([i]), adj, atoms);
               if (!alkylName) return null;
-              nSubstituents.push(alkylName);
+              prefixes.push(alkylName);
               for (const atomIndex of collectSubstituentAtoms(edge.i, new Set([i]), adj, atoms))
                 represented.add(atomIndex);
             }
+          const bearer = parentSet.has(d.c)
+            ? d.c
+            : attachedGroups.find(group => group.carbon === d.c)?.attachment;
+          nitrogenGroups.push({ loc: pos.get(bearer), prefixes, nitrogen: i });
         }
       if (!markNamedGroup(represented)) return null;
     }
@@ -313,19 +450,24 @@ function describeSubstitutiveName(view, groups, principal, parent, labeler) {
           !markNamedGroup([c, e.i])
         )
           return null;
-  if (kind === 'amine') {
-    if (principalAmine) {
-      const represented = [principalAmine.nitrogen, principalAmine.attachment];
-      for (const root of principalAmine.otherRoots)
-        represented.push(...collectSubstituentAtoms(root, new Set([principalAmine.nitrogen]), adj, atoms));
+  // P-62.2.4: an amine nitrogen bonded to the parent is expressed by the suffix; its other carbon
+  // groups are its N-prefixes. One bonded to the parent at two atoms would close a ring.
+  if (kind === 'amine')
+    for (const group of amineGroups) {
+      const onParent = group.roots.filter(root => parentSet.has(root));
+      if (!onParent.length) continue;
+      if (onParent.length > 1) return null;
+      const represented = [group.nitrogen, onParent[0]],
+        prefixes = [];
+      for (const root of group.roots.filter(root => root !== onParent[0])) {
+        const prefix = describeAlkyl(root, new Set([group.nitrogen]), adj, atoms);
+        if (!prefix) return null;
+        prefixes.push(prefix);
+        represented.push(...collectSubstituentAtoms(root, new Set([group.nitrogen]), adj, atoms));
+      }
       if (!markNamedGroup(represented)) return null;
-    } else
-      for (const c of centers)
-        for (const e of adj[c])
-          // The nitrogen of the suffix is outside the parent (a ring nitrogen is skeletal).
-          if (atoms[e.i].el === 'N' && e.o === 1 && !parentSet.has(e.i) && !markNamedGroup([c, e.i]))
-            return null;
-  }
+      nitrogenGroups.push({ loc: pos.get(onParent[0]), prefixes, nitrogen: group.nitrogen });
+    }
   const suffixLocs = (kind === 'alcohol' ? hydroxyCarbons : centers)
     .map(i => pos.get(i))
     .filter(Boolean)
@@ -415,8 +557,54 @@ function describeSubstitutiveName(view, groups, principal, parent, labeler) {
         ? hydride.junction.map(atom => locant(parentPath.indexOf(atom))).sort((a, b) => a - b)
         : null
     },
-    suffix: { kind, locants: suffixLocs, nSubstituents, nPrimeSubstituents },
+    suffix: {
+      kind,
+      locants: suffixLocs,
+      nitrogenPrefixes:
+        kind === 'imine' && principalImine
+          ? [{ loc: nitrogenLocant(), prefix: principalImine.name }]
+          : [...hydrazidePrefixes, ...nitrogenPrefixLocants(nitrogenGroups)],
+      // The N locant of each suffix nitrogen, for a free valence there (multiplicative.js).
+      nitrogenLocants: new Map(
+        [...nitrogenGroupLocants(nitrogenGroups)].map(([group, loc]) => [group.nitrogen, loc])
+      ),
+      esterOrganyls: esterOrganyls.sort((a, b) => a.loc - b.loc),
+      // P-65.6.3.3.2: locants for different organyl groups, unless every way of placing them
+      // describes this structure (nameSubstitutive drops them then).
+      esterLocants: new Set(esterOrganyls.map(entry => entry.prefix)).size > 1
+    },
     prefixes: substituents,
     stereo
   };
+}
+/* P-62.2.4.1.2, P-66.1.1.3.1: the locants of the prefixes on the nitrogen atoms of the suffix
+   groups ([{loc, prefixes}], one entry per group). With one group they are N; with several, the
+   parent locant of the group is a superscript (N1-ethyl-N3-methylpropane-1,3-diamine,
+   N1,N5-dimethylpentanediamide). Of two groups on one parent atom, the second is primed, the
+   more substituted one, then the one whose first prefix is cited first, keeping N
+   (N3-ethyl-N′3-methylhexane-3,3-diamine). */
+function nitrogenPrefixLocants(groups) {
+  const labels = nitrogenGroupLocants(groups);
+  return groups.flatMap(group => group.prefixes.map(prefix => ({ loc: labels.get(group), prefix })));
+}
+/* The N locant of each nitrogen group (Map group → locant): N for the only one; otherwise N with
+   the locant of its carbon atom, primed for a second group on the same atom (P-62.2.4.1.2), the
+   group with more prefixes, then with the first-cited prefix, taking the unprimed one. */
+function nitrogenGroupLocants(groups) {
+  if (groups.length === 1) return new Map([[groups[0], nitrogenLocant()]]);
+  const firstCited = group => group.prefixes.map(prefix => prefix.text).sort(comparePrefixNames)[0] ?? '';
+  const ordered = groups
+    .slice()
+    .sort(
+      (a, b) =>
+        a.loc - b.loc ||
+        b.prefixes.length - a.prefixes.length ||
+        comparePrefixNames(firstCited(a), firstCited(b))
+    );
+  return new Map(
+    ordered.map((group, k) => [
+      group,
+      nitrogenLocant(group.loc, ordered.slice(0, k).filter(other => other.loc === group.loc).length)
+    ])
+  );
 }

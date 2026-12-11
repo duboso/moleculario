@@ -16,6 +16,7 @@ Referência: *Nomenclature of Organic Chemistry: IUPAC Recommendations and Prefe
 
 - **Grupo principal (P-41):** ordem de senioridade das classes suportadas; grupos de outros componentes viram prefixos.
 - **Hidreto parental (P-44):** mais grupos principais (P-44.1.1); anel antes de cadeia (P-44.1.2.2); entre anéis (P-44.2.1): heterociclo, com N, heteroátomo mais sênior (F > Cl > Br > I > O > S > Se > Te > N > P…), mais anéis (um conjunto conta seus anéis), mais átomos, mais heteroátomos; entre cadeias, P-44.3; depois mais ligações múltiplas e duplas (P-44.4.1) e mais prefixos (P-45.2.1). Todo o resto é substituinte, em qualquer profundidade.
+- **Candidatos empatados (P-45):** pais que empatam na P-44 e na P-45.2.1 são todos numerados; vence a menor chave de locantes (P-45.2.2), depois os locantes na ordem de citação (P-45.2.3), depois o nome anterior em ordem alfanumérica, letra por letra no nome inteiro, com multiplicadores (P-45.5: `bromo` antes de `dibromo`). Prefixos no N dos sufixos contam como prefixos (P-45.2.1). Anéis que empatam até o fim são unidades idênticas: o nome é recusado (fica para a multiplicativa).
 - **Numeração (P-31.1.4, P-14.4):** critérios comparados em ordem, como listas de locantes (`compareNumberingKeys`). Em anéis: heteroátomos, hidrogênio indicado, grupo principal e valências livres, hidrogênio adicionado, prefixos hidro, demais prefixos. Locantes com linha (P-14.3.5).
 - **Omissão de locantes (P-14.3.4):** regra única para sufixos; parente mononuclear sem locante, exceto com sufixo de N substituível (`1-fenilmetanamina`). Cicloalqueno: locante 1 omitido só sem substituintes (`ciclohexeno`, mas `4-metilciclohex-1-eno`, P-31.1.3.1).
 - **Escolha do tipo de nome (P-51):** substitutivo; multiplicativo quando preferido (P-51.3); classe funcional para ésteres, anidridos e haletos de acila; substituição esquelética acíclica só com ≥ 4 heteroátomos isolados (P-51.4.1.1; a restrição a unidades isoladas é limite da implementação).
@@ -33,19 +34,25 @@ Referência: *Nomenclature of Organic Chemistry: IUPAC Recommendations and Prefe
 
 - Tabela única `IUPAC_SUFFIX_FORMS` (`suffixes.js`): classe P-41, forma de fim de cadeia ou ligada (`-oico`/`-carboxílico`, `-al`/`-carbaldeído`, `-amida`/`-carboxamida`, `-nitrila`/`-carbonitrila`, `-peroxoico`/`-carboperoxoico`, `-hidrazida`/`-carbohidrazida`), escolhida por regra (grupo ligado a anel ou mais grupos que pontas de cadeia).
 - Classes: ácidos carboxílicos e peroxicarboxílicos, ácidos sulfônicos/sulfínicos, ésteres, anidridos, haletos de acila, amidas, hidrazidas primárias (N/N′ substituídos), imidas (secundárias acíclicas simples e cíclicas como pseudocetonas), nitrilas, aldeídos, cetonas, álcoois/fenóis, tióis, peroxóis, aminas, sulfonamidas/sulfinamidas primárias, éteres, peróxidos acíclicos, sulfetos/sulfóxidos/sulfonas acíclicos.
-- Grupos subordinados: `oxo` + `amino`/`halo`/`alcoxi`/`hidroperoxi` no carbono da cadeia; `ciano`, `sulfamoil`, `carbonoperoxoil`, acila, aciloxi, acilamino.
+- Grupos subordinados: `oxo` + `amino`/`halo`/`alcoxi`/`hidroperoxi` no carbono da cadeia; num carbono fora da cadeia, `carboxi`, `alcoxicarbonil` (P-65.6.3.2.3), `carbamoil` e `(metilcarbamoil)` (P-66.1.1.4.3), `carbonocloridoil` (P-65.5.3); `ciano`, `sulfamoil`, `carbonoperoxoil`, acila, aciloxi, acilamino e acilamino N-substituído (`N-metilacetamido`, P-66.1.1.4.4).
+- **Aminas e amidas com vários N (P-62.2.4, P-66.1.1.3):** todo N de amina é grupo principal; prefixos no N com locante sobrescrito (`N¹,N¹-dimetiletano-1,2-diamina`, `N³-etil-N′³-metilhexano-3,3-diamina`, `N¹,N⁵-dimetilpentanodiamida`); os locantes N contam como letras, menores que os numerais (P-14.3.5), na ordem de citação.
+- **Ésteres (P-65.6.3):** o éster é o ácido como grupo principal (mesma escolha de pai e numeração), com as organilas citadas como palavras: `butanodioato de etila e metila`; locantes só quando trocar as organilas muda a estrutura (`2-metilbutanodioato de 4-etila e 1-metila`, `butano-1,1,3-tricarboxilato de 1,1-dietila e 3-metila`). Com vários ácidos, o mais sênior é o ânion; entre ácidos iguais, a organila citada é o componente álcool mais sênior (anel, N, maior, mais substituído; P-65.6.3.3.4.2); os demais ésteres são prefixos (`aciloxi`, `alcoxicarbonil`). Poliol com ácidos iguais: `diacetato de etano-1,2-di-ila` (P-65.6.3.3.3.1).
 - **Nomes retidos:** ácidos fórmico, acético, oxálico e derivados (P-65.1.1.1, com as restrições de substituição de P-65.1.8); `anilina`, `fenol`, ácido benzoico, benzaldeído, benzamida, benzonitrila, benzohidrazida; `acetil`, `formil`, `oxalil`, `acetamido`.
 - **Lactonas, lactamas, imidas cíclicas:** cetonas do heterociclo (`oxan-2-ona`, `pirrolidina-2,5-diona`).
 
 ### Prefixos (árvore de nomes, `name-tree.js`)
 
-- Alquila (P-29.2: `propil` para valência terminal, `propan-2-il` nos demais), insaturados (P-32.1: `prop-2-en-1-il`, sempre com locante), alquilideno, alcóxi (contraído só até butóxi, P-63.2.2.2), anel carbocíclico, heterocíclico (P-29.3), conjunto de anéis, amino substituído, calcogenila, acila, aciloxi, acilamino.
+- Alquila (P-29.2: `propil` para valência terminal, `propan-2-il` nos demais), insaturados (P-32.1: `prop-2-en-1-il`, sempre com locante), alquilideno, alcóxi (contraído só até butóxi, P-63.2.2.2), arilóxi (`fenoxi`, `4-clorofenoxi`, `(piridin-2-il)oxi`), anel carbocíclico, heterocíclico (P-29.3), conjunto de anéis, amino substituído, calcogenila, acila, aciloxi, acilamino.
 - Citação (P-16): `di`/`bis`, marcas de agrupamento `{[( )]}`, parênteses após o primeiro prefixo em parente sem locantes (P-16.5.1.3); ordem alfanumérica (P-14.5).
 
 ### Nomenclatura multiplicativa (P-15.3, P-51.3)
 
 - Preferida quando: ligações do grupo central idênticas; unidades com o mesmo nome, locantes e ponto de ligação; unidades não alcanos (P-15.3.4.2); todos os grupos principais nas unidades; as unidades são o parente que a P-44 escolheria para a molécula. Vence o nome com mais unidades, depois o menor grupo central.
 - Grupos centrais: tabela (`oxi`, `sulfanodi-il`, `sulfonil`, `carbonil`, `metileno`, `nitrilo`, `peroxi`…), cadeias e monociclos de carbono (`propano-1,3-di-il`, `1,4-fenileno`).
+- Grupos centrais substituídos (`2,2-dimetilpropano-1,3-di-il`, `clorometileno`, P-29.6.2.3; `2-cloro-1,4-fenileno`) e compostos (P-15.3.1.2): `[oxibis(metileno)]`, `[etano-1,2-di-ilbis(oxi)]`, `[oxidi(etano-2,1-di-il)]`, `[1,4-fenilenobis(oxi)]`. Braços citados a partir do núcleo, com o locante do lado da unidade por último (`oxidi(tetradecane-14,1-diyl)`); `bis` para braços substituídos ou mononucleares formadores de cadeia (`methylenebis(oxy)`).
+- Estereodescritores (P-93.5): os das unidades, com locantes com linha, antes do nome (`(2S,2′S)-4,4′-oxidi(butan-2-ol)`), as unidades ordenadas por R antes de S e Z antes de E (P-31.1.4.3.4); os do grupo central dentro dele (`1,1′-[(1E)-eteno-1,2-di-il]dibenzeno`). Estereocentros em prefixos das unidades: recusado.
+- Unidades com prefixos em N (`3,3′-sulfanodi-ilbis(N,N-dimetilpropanamida)`) e valências livres no N do sufixo, com locantes N (P-15.3.2.2): `N¹,N¹′-metilenodi(benzeno-1,4-diamina)`, `N,N′-[oxidi(4,1-fenileno)]diacetamida`.
+- Polióis com grupo polivalente substituído (P-65.6.3.3.3.1): `diacetato de 2-hidroxipropano-1,3-di-ila`. Grupo polivalente composto (`oxidi(etano-2,1-di-il)` num diacetato): recusado, porque a forma do Blue Book não foi confirmada.
 
 ### Estereoquímica
 
@@ -67,12 +74,12 @@ Estado em 10/12/2026: no retrato completo, 2 804 de 25 633 estruturas ficam sem 
 
 ### A. Lacunas acíclicas
 
-- Diaminas e poliaminas N-substituídas (`CNCCNC` → `null`); hoje recusadas porque a amina não pode virar prefixo quando é o grupo principal.
-- Diésteres e ésteres de diácidos (P-65.6.3.2.2): `COC(=O)CCC(=O)OC` → `null`.
-- Amidas N-substituídas de diácidos (`N,N′-dimetiloxamida`); acilamino N-alquilado como prefixo (`N-metilacetamido`).
+- Poliéster de um poliol com ânions diferentes (P-65.6.3.3.3.2, `methylene acetate formate`): recusado; falta a grafia portuguesa do método (1).
+- Ésteres multiplicativos (P-65.6.3.3.4.1, `dimethyl ethane-1,2-diyl dibutanedioate`): hoje sai o nome com prefixo aciloxi.
+- Poliol com grupo polivalente composto (`diacetato de oxidi(etano-2,1-di-ila)`?): recusado até confirmar a forma no Blue Book; o caso perdeu o nome substitutivo `acetato de 2-[2-(acetiloxi)etoxi]etila`, que não é o PIN.
 - Sulfonamidas N-substituídas, sulfinamida como prefixo, análogos Se/Te.
 - Hidrazidas múltiplas, insaturadas (`C=CC(=O)NN` → `null`), como prefixo; acetohidrazida e formohidrazida ainda com tratamento próprio (carbono da carbonila fora do parente).
-- Grupo principal num componente que não é o parente, como prefixo `carboxi` (`OC(=O)CCc1ccc(cc1)C(=O)O` → `null`).
+- Grupo principal num componente que não é o parente, como prefixo `carboxi` (`OC(=O)CCc1ccc(cc1)C(=O)O` → `null`): o prefixo existe, falta aceitar ácidos fora do pai.
 - Ácido fosfônico como parente funcional (P-67): `ácido etilfosfônico`, hoje `ácido etanofosfônico`.
 - `ácido oxâmico` e prefixos `oxalo`/`oxamoil` (hoje `ácido amino(oxo)acético`); ácido fórmico com prefixos permitidos (`ácido nitrofórmico`); perácidos e tioácidos retidos.
 - Aminoácidos (`glicina`, P-103), hoje `ácido aminoacético`.
@@ -85,9 +92,8 @@ Estado em 10/12/2026: no retrato completo, 2 804 de 25 633 estruturas ficam sem 
 
 ### B. Multiplicativa e estereoquímica
 
-- Grupos centrais compostos/substituídos: `[etano-1,2-di-ilbis(oxi)]`, `oxibis(4,1-fenileno)`, `[metilenobis(furano-5,2-di-il)]`.
-- Multiplicativo com estereodescritores (hoje não é tentado).
-- Unidades com locantes N (primos, P-15.3.2.2), unidades nomeadas por classe funcional (ésteres), unidades em conjuntos de anéis.
+- Grupos centrais compostos em mais de um nível e com heterociclos (`[metilenobis(furano-5,2-di-il)]`); terfenila e conjuntos de anéis como unidade ou grupo central (fase D).
+- Unidades nomeadas por classe funcional (ésteres), unidades com estereocentros em prefixos.
 - Estereodescritores em prefixos de anel (`[(1R,2S)-2-metilciclohexil]`), em prefixos de N, em conjuntos de anéis; critério CIP de numeração para substituintes (P-31.1.4.3.4).
 
 ### C. Sistemas fundidos (P-25)

@@ -1,7 +1,7 @@
 import { implicitH } from '../chemistry.js';
 import { nameStructureIUPACInternal } from './naming.js';
-import { collectConnectedAtoms, collectSubstituentAtoms } from './perception.js';
-import { IUPAC_MULTIPLIERS } from './lexicon.js';
+import { collectSubstituentAtoms } from './perception.js';
+import { IUPAC_MULTIPLIERS, nitrogenLocant } from './lexicon.js';
 import { acylGroupFromAcidName } from './prefixes.js';
 import { citeNamePrefixes } from './render.js';
 import { describeAlkyl } from './substituents.js';
@@ -69,11 +69,18 @@ export function nameSimpleAcidAnhydride(input) {
    renumbered, with the linking atom (O or N) kept as the terminal heteroatom. Stereo references
    and bond directions follow the renumbering. */
 export function extractAcidFragment(input, index, side, carbonyl, linkOxygen, linkElement = 'O') {
+  return extractSubstructure(input, index, side, { carbonyl, linkOxygen, linkElement });
+}
+/* The atoms `side` of a structure as a structure of their own, renumbered, with stereo references
+   and bond directions following the renumbering (null when a stereo reference leaves `side`); a
+   `link` atom {carbonyl, linkOxygen, linkElement} is added on the carbonyl, standing for the atom
+   linkOxygen of the structure. */
+export function extractSubstructure(input, index, side, link = null) {
   const map = new Map(),
     fragment = { atoms: [], bonds: [] };
   for (const old of side) (map.set(old, fragment.atoms.length), fragment.atoms.push(null));
   const hydroxyl = fragment.atoms.length;
-  map.set(linkOxygen, hydroxyl);
+  if (link) map.set(link.linkOxygen, hydroxyl);
   const newId = ref => {
     if (ref === null) return null;
     const old = index.get(ref);
@@ -89,7 +96,7 @@ export function extractAcidFragment(input, index, side, carbonyl, linkOxygen, li
     }
     fragment.atoms[map.get(old)] = { ...atom, id: map.get(old), stereo };
   }
-  fragment.atoms.push({ el: linkElement, q: 0, id: hydroxyl, x: 0, y: 0, stereo: null });
+  if (link) fragment.atoms.push({ el: link.linkElement, q: 0, id: hydroxyl, x: 0, y: 0, stereo: null });
   for (const bond of input.bonds) {
     const a = index.get(bond.a),
       b = index.get(bond.b);
@@ -102,7 +109,7 @@ export function extractAcidFragment(input, index, side, carbonyl, linkOxygen, li
       dirFrom: bond.dirFrom === bond.a ? map.get(a) : bond.dirFrom === bond.b ? map.get(b) : undefined
     });
   }
-  fragment.bonds.push({ a: map.get(carbonyl), b: hydroxyl, o: 1 });
+  if (link) fragment.bonds.push({ a: map.get(link.carbonyl), b: hydroxyl, o: 1 });
   return fragment;
 }
 /* P-41: classes senior to esters that this module perceives: acids whose characteristic group
@@ -129,46 +136,6 @@ export function hasClassSeniorToEster(atoms, adj) {
     }
   }
   return false;
-}
-/* P-65.6.3.2.1: an ester is named by functional class nomenclature, the anion name of the acid
-   (ácido X-ico → X-ato) followed by "de" and the organyl group name. */
-export function nameSimpleEster(view) {
-  const { input } = view;
-  const { atoms, idx: index, adj, edges } = view;
-  if (hasClassSeniorToEster(atoms, adj)) return null;
-  const links = [];
-  for (let carbonyl = 0; carbonyl < atoms.length; carbonyl++) {
-    if (atoms[carbonyl].el !== 'C' || !adj[carbonyl].some(edge => atoms[edge.i].el === 'O' && edge.o >= 1.75))
-      continue;
-    for (const edge of adj[carbonyl]) {
-      if (atoms[edge.i].el !== 'O' || edge.o !== 1 || (atoms[edge.i].q || 0) !== 0) continue;
-      const organyl = adj[edge.i].find(item => item.i !== carbonyl && atoms[item.i].el !== 'H');
-      if (organyl && atoms[organyl.i].el === 'C' && organyl.o === 1)
-        links.push({ carbonyl, oxygen: edge.i, organylRoot: organyl.i });
-    }
-  }
-  if (links.length !== 1) return null;
-  const { carbonyl, oxygen, organylRoot } = links[0];
-  const acidSide = new Set(collectConnectedAtoms(carbonyl, new Set([oxygen]), adj, atoms)),
-    organylSide = new Set(collectConnectedAtoms(organylRoot, new Set([oxygen]), adj, atoms));
-  if ([...acidSide].some(i => organylSide.has(i))) return null;
-  const organylName = describeAlkyl(organylRoot, new Set([oxygen]), adj, atoms);
-  if (!organylName) return null;
-  const coverage = createIUPACCoverageLedger(atoms, edges, adj);
-  if (
-    !coverage.markGroup(acidSide) ||
-    !coverage.markGroup(organylSide) ||
-    !coverage.markAtom(oxygen) ||
-    !coverage.markBond(carbonyl, oxygen) ||
-    !coverage.markBond(oxygen, organylRoot) ||
-    !coverage.complete()
-  )
-    return null;
-  const fragment = extractAcidFragment(input, index, acidSide, carbonyl, oxygen);
-  if (!fragment) return null;
-  const acidName = nameStructureIUPACInternal(fragment);
-  if (!acidName || !acidName.startsWith('ácido ') || !acidName.endsWith('ico')) return null;
-  return acidName.slice('ácido '.length, -'ico'.length) + 'ato de ' + organylName.text + 'a';
 }
 /* Conservative P-66.1.2 subset: neutral secondary imides with two linear, saturated alkanoyl groups. */
 export function nameSimpleAcyclicImide(input) {
@@ -351,13 +318,12 @@ export function nameSimpleRetainedHydrazide(input) {
       hydrogenCount(terminalNitrogen) !== 2 - terminalNSubRoots.length
     )
       continue;
-    const nSubstituents = [],
-      nPrimeSubstituents = [],
+    const nitrogenPrefixes = [],
       represented = new Set([carbonyl, oxo[0].i, nitrogen, terminalNitrogen]);
     let valid = true;
-    for (const [root, blocked, names] of [
-      ...proximalNSubRoots.map(root => [root, new Set([nitrogen]), nSubstituents]),
-      ...terminalNSubRoots.map(root => [root, new Set([terminalNitrogen]), nPrimeSubstituents])
+    for (const [root, blocked, loc] of [
+      ...proximalNSubRoots.map(root => [root, new Set([nitrogen]), nitrogenLocant()]),
+      ...terminalNSubRoots.map(root => [root, new Set([terminalNitrogen]), nitrogenLocant(null, 1)])
     ]) {
       const name = describeAlkyl(root, blocked, adj, atoms),
         group = collectSubstituentAtoms(root, blocked, adj, atoms);
@@ -365,11 +331,11 @@ export function nameSimpleRetainedHydrazide(input) {
         valid = false;
         break;
       }
-      names.push(name);
+      nitrogenPrefixes.push({ loc, prefix: name });
       for (const atom of group) represented.add(atom);
     }
     if (!valid || represented.size !== heavy.length) continue;
-    const prefix = citeNamePrefixes(new Map(), nSubstituents, nPrimeSubstituents, false);
+    const prefix = citeNamePrefixes(new Map(), nitrogenPrefixes, false);
     if (prefix === null) continue;
     return prefix + 'formohidrazida';
   }

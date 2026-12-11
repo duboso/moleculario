@@ -17,9 +17,11 @@ import {
   alkylPrefix,
   alkylidenePrefix,
   aminoPrefix,
+  carbamoylPrefix,
   chalcogenylPrefix,
   comparePrefixNames,
   heteroRingPrefix,
+  oxycarbonylPrefix,
   ringAssemblyPrefix,
   ringPrefix,
   simplePrefix,
@@ -254,11 +256,14 @@ export function parseAcylaminoPrefixName(name) {
     adj[b.a].push({ i: b.b, o: b.o });
     adj[b.b].push({ i: b.a, o: b.o });
   }
+  // The amide nitrogen keeps one hydrogen for the free valence: it has at most one N-substituent
+  // (N-metilacetamido).
   const nitrogens = graph.atoms.flatMap((atom, i) =>
     atom.el === 'N' &&
-    adj[i].length === 1 &&
-    graph.atoms[adj[i][0].i].el === 'C' &&
-    adj[adj[i][0].i].some(e => graph.atoms[e.i].el === 'O' && e.o >= 1.75)
+    (atom.q || 0) === 0 &&
+    adj[i].length <= 2 &&
+    adj[i].every(e => e.o === 1 && graph.atoms[e.i].el === 'C') &&
+    adj[i].filter(e => adj[e.i].some(x => graph.atoms[x.i].el === 'O' && x.o >= 1.75)).length === 1
       ? [i]
       : []
   );
@@ -478,6 +483,33 @@ export const IUPAC_SIMPLE_PREFIX_STRUCTURES = Object.freeze({
     ['O', 0, 1],
     ['O', 0, 1]
   ],
+  // P-65.1.2.3, P-66.1.1.4.3, P-65.5.3: -COOH, -CO-NH2 and -CO-X on a parent they cannot
+  // be the suffix of.
+  carboxi: [
+    ['C', -1, 1],
+    ['O', 0, 2],
+    ['O', 0, 1]
+  ],
+  carbamoil: [
+    ['C', -1, 1],
+    ['O', 0, 2],
+    ['N', 0, 1]
+  ],
+  ...Object.fromEntries(
+    [
+      ['fluor', 'F'],
+      ['clor', 'Cl'],
+      ['brom', 'Br'],
+      ['iod', 'I']
+    ].map(([stem, element]) => [
+      'carbono' + stem + 'idoil',
+      [
+        ['C', -1, 1],
+        ['O', 0, 2],
+        [element, 0, 1]
+      ]
+    ])
+  ),
   carbonoperoxoil: [
     ['C', -1, 1],
     ['O', 0, 2],
@@ -537,6 +569,16 @@ export function readPrefixTree(name) {
   if (assembly) return ringAssemblyPrefix(6, true, assembly.attachment, assembly.prefixes);
   const heteroRing = parseHeteroRingPrefixName(text);
   if (heteroRing) return heteroRingPrefix(heteroRing.hetero, heteroRing.attachment, heteroRing.prefixes);
+  // P-65.6.3.2.3: "<oxy>carbonil" (metoxicarbonil, fenoxicarbonil).
+  if (text.endsWith('oxicarbonil')) {
+    const oxy = readPrefixTree(unenclose(text.slice(0, -'carbonil'.length)));
+    if (oxy?.kind === 'chalcogenyl') return oxycarbonylPrefix(oxy);
+  }
+  // P-66.1.1.4.3: N-substituted carbamoyl, "dimetilcarbamoil", "etil(metil)carbamoil".
+  if (text.endsWith('carbamoil') && text !== 'carbamoil') {
+    const substituents = parseAminoPrefixName(text.slice(0, -'carbamoil'.length) + 'amino');
+    if (substituents) return carbamoylPrefix(substituents.map(readPrefixTree));
+  }
   if (parseAcylaminoPrefixName(text)) return acylaminoPrefix(text, !/^[a-z]+amido$/.test(text));
   if (parseAcyloxyPrefixName(text))
     return acyloxyPrefix(acylPrefixNamed(unenclose(text.slice(0, -'oxi'.length))));
@@ -552,8 +594,20 @@ export function readPrefixTree(name) {
   for (const ending of Object.keys(IUPAC_CHALCOGENYL_LINKS)) {
     const group = parseAlkylSuffixedPrefixName(text, ending);
     if (group) return chalcogenylPrefix(readPrefixTree(group), ending);
+    const ring = readRingSuffixedPrefix(text, ending);
+    if (ring) return chalcogenylPrefix(ring, ending);
   }
   return null;
+}
+const RING_GROUP_KINDS = new Set(['ring', 'heteroRing', 'ringAssembly']);
+/* A ring group before a chalcogenyl ending: "(4-clorofenil)sulfanil", "ciclohexiloxi", and the
+   contracted phenoxy (P-63.2.2.2: "4-clorofenoxi"). */
+function readRingSuffixedPrefix(text, ending) {
+  if (text.length <= ending.length || !text.endsWith(ending)) return null;
+  const body = unenclose(text.slice(0, -ending.length)),
+    group = ending === 'oxi' && body.endsWith('fen') ? body + 'il' : body,
+    tree = readPrefixTree(group);
+  return tree && RING_GROUP_KINDS.has(tree.kind) ? tree : null;
 }
 export function requirePrefixTree(name) {
   const prefix = readPrefixTree(name);

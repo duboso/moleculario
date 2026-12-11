@@ -32,27 +32,6 @@ export function collectConnectedAtoms(start, blocked, adj, atoms) {
   }
   return group;
 }
-export function carbonSkeletonComponents(carbonAtoms, adj, atoms) {
-  const components = [],
-    componentOf = new Map(),
-    unseen = new Set(carbonAtoms);
-  while (unseen.size) {
-    const root = unseen.values().next().value,
-      component = new Set([root]),
-      todo = [root];
-    unseen.delete(root);
-    for (let p = 0; p < todo.length; p++)
-      for (const edge of adj[todo[p]])
-        if (unseen.has(edge.i)) {
-          unseen.delete(edge.i);
-          component.add(edge.i);
-          todo.push(edge.i);
-        }
-    components.push(component);
-    for (const i of component) componentOf.set(i, component);
-  }
-  return { components, componentOf };
-}
 /* Atoms of the substituent reached from start (blocked excluded) that lie on a ring: an atom is
    cyclic when one of its bonds is not a bridge of the substituent graph. */
 export function substituentRingAtoms(start, blocked, adj, atoms) {
@@ -494,19 +473,7 @@ export function perceiveCharacteristicGroups(view) {
       adj[i].filter(e => atoms[e.i].el !== 'H').length === 1
     )
       hydroxyCarbons.push(adj[i].find(e => atoms[e.i].el === 'C').i);
-  const cyclicAtoms = new Set(heavy),
-    skeletalDegree = new Map(heavy.map(i => [i, adj[i].filter(edge => atoms[edge.i].el !== 'H').length])),
-    acyclicLeaves = heavy.filter(i => skeletalDegree.get(i) <= 1);
-  for (let p = 0; p < acyclicLeaves.length; p++) {
-    const atom = acyclicLeaves[p];
-    if (!cyclicAtoms.delete(atom)) continue;
-    for (const edge of adj[atom])
-      if (cyclicAtoms.has(edge.i)) {
-        const next = skeletalDegree.get(edge.i) - 1;
-        skeletalDegree.set(edge.i, next);
-        if (next === 1) acyclicLeaves.push(edge.i);
-      }
-  }
+  const cyclicAtoms = perceiveRings(new Set(heavy), adj).ringAtoms;
   // A ring nitrogen double-bonded to a ring carbon belongs to a heterocycle (P-22.2), not to an
   // imine group.
   for (let k = imines.length - 1; k >= 0; k--) if (cyclicAtoms.has(imines[k].n)) imines.splice(k, 1);
