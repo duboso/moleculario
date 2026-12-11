@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.10.7
+
+### Nomenclatura (pendências das fases A a D)
+
+- Termos numéricos gerados pela regra de P-14.2.1 (antes uma tabela até 20): `henicosano`, `docosano`, `triacontano`, `ciclodocosano`, multiplicadores e `kis` até 40.
+- Locantes de heteroátomos omitidos também nos heterociclos saturados com um só arranjo (`tetrazolidina`).
+- Estereodescritores nos prefixos de anel (nicotina: `3-[(2S)-1-metilpirrolidin-2-il]piridina`; `ácido [(1S,2R)-2-metilciclo-hexil]acético`), nas unidades multiplicativas (`1,1′-oxibis{4-[(2S)-butan-2-il]benzeno}`) e no parente fundido (`(4aS,8aS)-8a-metilocta-hidronaftalen-2(1H)-ona`); prefixos com locante de letra (`4a-metil…`).
+- Locantes compostos de ligações duplas em von Baeyer (P-31.1.4.2.4): `biciclo[4.2.0]oct-1(6)-eno`, antes recusado.
+- Ésteres de polióis com grupo polivalente composto (P-65.6.3.3): `diacetato de oxidi(etano-2,1-di-ila)`, `diacetato de 1,2-fenilenodi(propano-3,1-di-ila)`.
+- Grupos centrais multiplicativos com braços de vários grupos e com heteromonociclos: `2,2′-[oxibis(4,1-fenilenooxi)]di(etan-1-ol)`, `ácido 4,4′-[furano-2,5-di-ilbis(metileno)]dibenzoico`, `ácido 4,4′-(piperazina-1,4-di-il)dibenzoico`.
+- Hidrocarbonetos fundidos com nome sistemático (P-25.1.2), construídos pela definição: poliacenos, polifenos (`tetrafeno`, `pentafeno`), polialenos (`octaleno`), polifenilenos e polinaftilenos.
+- Nomes de fusão só de carbono, antes von Baeyer: `5H-benzo[7]anuleno`, `6,7,8,9-tetra-hidro-5H-benzo[7]anuleno`, `1H-ciclopenta[8]anuleno`, `dibenzo[a,e][8]anuleno`, `cicloocta[b]naftaleno`, `benzo[a]tetraceno`, `benzo[c]fenantreno`.
+- Componentes anexados de ordem superior (P-25.3.4), com locantes com linha: `benzo[5,6]cicloocta[1,2-b]naftaleno`, `pirido[1″,2″:1′,2′]imidazo[4′,5′:5,6]pirazino[2,3-b]fenazina`, `10H-furo[3′,2′:4,5]indeno[2,1-b]piridina`; os exemplos do Blue Book são lidos e gerados de volta iguais.
+- Componente base de um sistema fundido: só o mais sênior por P-25.3.2.4 é tentado, com os critérios (g) e (j); antes, um sistema que precisava de componentes de ordem superior recebia um nome com base menos sênior. Um benzeno que pertence a um componente de nome próprio não forma nome benzo (P-25.3.5.4), qualquer que seja a ordem de enumeração.
+- Sistemas peri-fundidos com átomos internos (P-25.3.3.3: locante do átomo periférico mais próximo com sobrescrito, `3a¹`): `pireno`, `1H-fenaleno`, `1H-fenalen-1-ona`, `perileno`, `coroneno`; também `piceno` (antes `benzo[a]criseno`).
+- Leitura: o sufixo inglês `one` só é traduzido no fim de uma parte do nome; antes, `coroneno` era lido como `coronano`.
+- Desempenho: a conferência de nomes não constrói mais os dígrafos CIP de ligações duplas sem E/Z possível (C=O) ou sem marcação de direção; um diácido simétrico levava 14 s.
+
 ## 0.10.6
 
 ### Nomenclatura (fase C: sistemas fundidos; fase D: von Baeyer e espiro)

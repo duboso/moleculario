@@ -15,7 +15,7 @@ import {
   cipTetraDescriptor,
   hasEquivalentTetrahedralLigands
 } from './cip.js';
-import { createMoleculeView } from './perception.js';
+import { createMoleculeView, fragmentStereodescriptors } from './perception.js';
 import { renderSubstitutiveName } from './render.js';
 import {
   analyzeCharacteristicGroups,
@@ -172,7 +172,10 @@ function fragmentOf(atomIndices, view) {
    prefixes (no suffix). */
 function describeWithValences(atomIndices, valences, view, { asSubstituent = false } = {}) {
   const { fragment, map } = fragmentOf(atomIndices, view),
-    fragmentView = createMoleculeView(fragment);
+    // The groups of the fragment keep the stereodescriptors they have in the whole molecule.
+    fragmentView = createMoleculeView(fragment, {
+      stereo: fragmentStereodescriptors(view.atoms, index => atomIndices[index])
+    });
   if (!fragmentView) return null;
   const analysis = analyzeCharacteristicGroups(fragmentView);
   if (!analysis) return null;
@@ -244,24 +247,26 @@ function matchMultiplyingGroup(central, units, view) {
   }
   return null;
 }
-/* P-29.6, P-32.1: a carbon chain or monocycle with free valences at `valences` (atoms), its own
-   substituents cited before it: the hydride name, the locants of the free valences and di-il,
-   tri-il…; benzene-diyl is phenylene (etano-1,2-di-il, 2,2-dimetilpropano-1,3-di-il,
-   2-cloro-1,4-fenileno). Where the numbering leaves a choice, the first valence takes the lower
-   locant. The locants are cited in ascending order, or in the order `citation` gives (indices into
-   `valences`). {name, substituted}, or null. */
-function nameHydrocarbonGroup(group, valences, view, citation = null) {
+/* P-29.6, P-32.1, P-29.3: a parent hydride (carbon chain or ring, heteromonocycle)
+   with free valences at `valences` (atoms of its skeleton), its own substituents cited before it:
+   the hydride name, the locants of the free valences and di-il, tri-il…; benzene-diyl is
+   phenylene (etano-1,2-di-il, 2,2-dimetilpropano-1,3-di-il, 2-cloro-1,4-fenileno,
+   furano-2,5-di-il, piperazina-1,4-di-il). Where the numbering leaves a choice, the first valence
+   takes the lower locant. The locants are cited in ascending order, or in the order `citation`
+   gives (indices into `valences`). A partially hydrogenated ring is not provided here. {name,
+   substituted}, or null. */
+function nameHydrideGroup(group, valences, view, citation = null) {
   const { atoms } = view;
-  if (valences.some(i => atoms[i].el !== 'C' || (atoms[i].q || 0) !== 0)) return null;
+  if (valences.some(i => (atoms[i].q || 0) !== 0)) return null;
   const description = describeWithValences(group, valences, view, { asSubstituent: true });
-  if (
-    !description ||
-    description.suffix.kind ||
-    description.parent.hetero ||
-    description.parent.fused ||
-    description.parent.assembly
-  )
+  // A fused system or ring assembly as a polyvalent group is not provided (the reader takes the
+  // atoms of a parent in locant order, which a fused system's letter locants do not follow).
+  if (!description || description.suffix.kind || description.parent.assembly || description.parent.fused)
     return null;
+  const hydrogenation = description.parent.hetero;
+  if (hydrogenation?.partial || hydrogenation?.hydro?.length || hydrogenation?.added?.length) return null;
+  // The free valences are on skeletal atoms of the parent.
+  if (valences.some(i => !description.parentLocants.has(i))) return null;
   const located = description.attachmentLocants,
     locants = citation ? citation.map(k => located[k]) : located.slice().sort((a, b) => a - b),
     hydride = renderSubstitutiveName(description),
@@ -319,9 +324,10 @@ function nameCompositeCentral(central, units, view) {
       view
     );
     if (!coreName) continue;
+    // An arm of several groups is a compound group, multiplied by bis, tris… (P-16.9.2).
     return enclose(
       coreName.replace(/^\((.*)\)$/, '$1') +
-        multipliedGroupName(armNames[0].name, froms.length, armNames[0].substituted)
+        multipliedGroupName(armNames[0].name, froms.length, armNames[0].substituted || armNames[0].composite)
     );
   }
   return null;
@@ -346,12 +352,48 @@ function partBeyond(root, from, within, view) {
 function armKey(arm, from, inner, view) {
   return sideKey(arm, from, 'unit', view) + '|' + sideKey(arm, inner, 'central', view);
 }
-/* An arm of a composite central group: a group of MULTIPLYING_GROUPS or a carbon chain or ring,
-   numbered from the unit side (from), its locants cited from the central part (inner). */
+/* An arm of a composite central group, joined to the central part at `inner` and to the unit at
+   `from`: a simple group, or a sequence of simple groups cited from the central part to the unit
+   (P-15.3.1.2: oxybis(4,1-phenyleneoxy); P-65.6.3.3.4.2: oxyethane-2,1-diyl), the group next to
+   the central part as large as possible. {name, substituted, composite}, or null. */
 function nameArm(arm, from, inner, view) {
+  const simple = nameSimpleArm(arm, from, inner, view);
+  if (simple) return { ...simple, composite: false };
+  const armSet = new Set(arm),
+    splits = [];
+  for (const near of arm)
+    for (const edge of view.adj[near]) {
+      if (!armSet.has(edge.i)) continue;
+      const nearPart = partBeyond(near, edge.i, armSet, view);
+      if (!nearPart?.has(inner) || nearPart.has(from)) continue;
+      splits.push({ near, far: edge.i, nearPart });
+    }
+  splits.sort((a, b) => b.nearPart.size - a.nearPart.size);
+  for (const { near, far, nearPart } of splits) {
+    const first = nameSimpleArm([...nearPart], near, inner, view),
+      rest =
+        first &&
+        nameArm(
+          arm.filter(atom => !nearPart.has(atom)),
+          from,
+          far,
+          view
+        );
+    if (rest)
+      return {
+        name: first.name + rest.name,
+        substituted: first.substituted || rest.substituted,
+        composite: true
+      };
+  }
+  return null;
+}
+/* An arm made of one group of MULTIPLYING_GROUPS or one parent hydride, numbered from the unit
+   side (from), its locants cited from the central part (inner). */
+function nameSimpleArm(arm, from, inner, view) {
   const name = matchMultiplyingGroup(arm, [{ from }, { from: inner }], view);
   if (name) return { name, substituted: false };
-  return nameHydrocarbonGroup(arm, [from, inner], view, [1, 0]);
+  return nameHydrideGroup(arm, [from, inner], view, [1, 0]);
 }
 /* P-16.3.4, P-16.3.6: di, tri… before a simple group, enclosed when it has locants (di(4,1-fenileno));
    bis, tris… before a substituted group or a mononuclear one that also forms chains (bis(oxi),
@@ -370,7 +412,7 @@ function multipliedGroupName(name, count, substituted) {
 }
 function nameSimpleCentral(central, units, view) {
   if (matchMultiplyingGroup(central, units, view)) return matchMultiplyingGroup(central, units, view);
-  const group = nameHydrocarbonGroup(
+  const group = nameHydrideGroup(
     central,
     units.map(unit => unit.from),
     view
@@ -399,8 +441,10 @@ export function namePolyvalentGroup(group, valences, view) {
 /* P-93.5, P-15.3: the CIP stereodescriptors of a multiplicative name, computed in the whole
    molecule: those of the units' parent hydrides, with the units' primed locants, cited before
    the name ((2S,2′S)-4,4′-oxydi(butan-2-ol)), and those of a hydrocarbon central group, cited
-   before its name (1,1′-[(1E)-ethene-1,2-diyl]dibenzene). {units, central}: [{loc, primes, kind}];
-   null when a stereogenic unit lies elsewhere (in a prefix), which is not provided here. */
+   before its name (1,1′-[(1E)-ethene-1,2-diyl]dibenzene). A stereogenic unit in a prefix of a
+   unit is cited in the unit's name (1,1′-oxybis{4-[(2S)-butan-2-yl]benzene}), which is the same
+   for every unit. {units, central}: [{loc, primes, kind}]; null when a stereogenic unit lies
+   elsewhere (in a prefix of the central group), which is not provided here. */
 function multiplicativeStereodescriptors(view, named, central, units) {
   const { atoms, cipGraph } = view,
     stereo = { units: [], central: [] };
@@ -410,6 +454,12 @@ function multiplicativeStereodescriptors(view, named, central, units) {
   if (!cipGraph) return null;
   const context = cipGraphContext(cipGraph);
   let centralLocants = null;
+  const inUnitPrefix = members =>
+    units.some(
+      (unit, k) =>
+        members.every(atom => unit.side.has(atom)) &&
+        !members.every(atom => named[k].description.parentLocants.has(atom))
+    );
   const owner = members => {
     for (const [k, unit] of named.entries()) {
       const { parentLocants } = unit.description;
@@ -429,6 +479,7 @@ function multiplicativeStereodescriptors(view, named, central, units) {
       : null;
   };
   for (const atom of tetra) {
+    if (inUnitPrefix([atom])) continue;
     const kind = cipTetraDescriptor(context, atom);
     if (!kind) {
       if (hasEquivalentTetrahedralLigands(cipGraph, atom)) continue;
@@ -439,6 +490,7 @@ function multiplicativeStereodescriptors(view, named, central, units) {
     place.list.push({ loc: place.locants.get(atom), primes: place.primes, kind });
   }
   for (const bond of doubles) {
+    if (inUnitPrefix([bond.a, bond.b])) continue;
     const kind = cipDoubleDescriptor(context, bond);
     if (!kind) continue;
     const place = owner([bond.a, bond.b]);
@@ -632,7 +684,7 @@ function readCompositeCentral(text, parseName) {
           : null;
       if (!armText) continue;
       const core = buildCentralGroup(text.slice(0, at), parseName),
-        arm = core && core.valences.length === count && buildCentralGroup(armText, parseName);
+        arm = core && core.valences.length === count && buildArm(armText, parseName);
       if (!arm || arm.valences.length !== 2) continue;
       const graph = { atoms: [...core.graph.atoms], bonds: [...core.graph.bonds] },
         valences = [];
@@ -646,11 +698,37 @@ function readCompositeCentral(text, parseName) {
   }
   return undefined;
 }
+/* An arm of a composite central group: one group, or a sequence of groups cited from the central
+   part to the unit (4,1-fenilenooxi), each joined to the next through its second free valence.
+   {graph, valences: [central side, unit side]}, or null. */
+function buildArm(text, parseName) {
+  const whole = buildCentralGroup(text, parseName);
+  if (whole?.valences.length === 2) return whole;
+  for (let cut = 1; cut < text.length; cut++) {
+    const first = buildCentralGroup(text.slice(0, cut), parseName);
+    if (first?.valences.length !== 2) continue;
+    const rest = buildArm(text.slice(cut), parseName);
+    if (!rest) continue;
+    const graph = { atoms: [...first.graph.atoms], bonds: [...first.graph.bonds] },
+      offset = appendGraph(graph, rest.graph);
+    graph.bonds.push({ a: first.valences[1], b: offset + rest.valences[0], o: 1 });
+    return { graph, valences: [first.valences[0], offset + rest.valences[1]] };
+  }
+  return null;
+}
 /* Appends copies of the atoms and bonds of `part` to `graph` (parsed graphs may be shared, and
    identical units must not share atom objects); returns the offset of its atoms. */
 function appendGraph(graph, part) {
   const offset = graph.atoms.length;
-  graph.atoms.push(...part.atoms.map(atom => ({ ...atom })));
+  // A stereocenter read in the part (in a prefix of a unit) refers to its neighbors by index.
+  graph.atoms.push(
+    ...part.atoms.map(atom => ({
+      ...atom,
+      stereo: atom.stereo
+        ? { ...atom.stereo, refs: atom.stereo.refs.map(ref => (ref === null ? null : ref + offset)) }
+        : null
+    }))
+  );
   graph.bonds.push(...part.bonds.map(bond => ({ ...bond, a: bond.a + offset, b: bond.b + offset })));
   return offset;
 }
@@ -749,7 +827,7 @@ export function readMultiplicativeName({ s, stereo }, parseName) {
   }
   for (const descriptor of centralStereo) items.push(located(0, descriptor));
   const numbered = {
-    atoms: graph.atoms.map((atom, id) => ({ ...atom, id, stereo: null })),
+    atoms: graph.atoms.map((atom, id) => ({ ...atom, id })),
     bonds: graph.bonds.map(bond => ({ ...bond }))
   };
   return applyIUPACStereo(numbered, [], 0, false, items);

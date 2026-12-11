@@ -14,6 +14,7 @@ import { renderSubstitutiveName } from '../src/modules/nomenclature/render.js';
 import { buildSubstitutiveStructure } from '../src/modules/nomenclature/graph-builder.js';
 import { namedGraphsEquivalent } from '../src/modules/nomenclature/verification.js';
 import { fusedTemplateNamed } from '../src/modules/nomenclature/fused-rings.js';
+import { citeLocant } from '../src/modules/nomenclature/lexicon.js';
 import { numberOrthoFusedSystem } from '../src/modules/nomenclature/fusion-numbering.js';
 
 const nomenclature = createNomenclature();
@@ -1648,4 +1649,127 @@ test('spiro systems of monocycles (P-24.2, P-31.1.5.1)', () => {
       'releitura de ' + name
     );
   }
+});
+
+/* Names that must be generated from the SMILES and read back to the same structure. */
+function assertNamesRoundTrip(cases) {
+  for (const [smiles, name] of cases) {
+    assert.equal(nomenclature.nameMoleculeIUPAC(namingGraphFromSmiles(smiles)), name, smiles);
+    assert.ok(
+      namedGraphsEquivalent(nomenclature.parseIUPACName(name), namingGraphFromSmiles(smiles)),
+      'releitura de ' + name
+    );
+  }
+}
+
+test('numerical terms above twenty (P-14.2.1, P-21.2.1)', () => {
+  assertNamesRoundTrip([
+    ['C'.repeat(21), 'henicosano'],
+    ['C'.repeat(22), 'docosano'],
+    ['C'.repeat(30), 'triacontano'],
+    ['O' + 'C'.repeat(24), 'tetracosan-1-ol']
+  ]);
+});
+
+test('heteroatom locants are omitted when only one arrangement exists, saturated rings too (P-22.2.2.1.4)', () => {
+  assertNamesRoundTrip([['C1NNNN1', 'tetrazolidina']]);
+  assert.ok(nomenclature.parseIUPACName('pentazolidina'));
+});
+
+test('stereodescriptors of ring prefixes and of the units of a multiplicative name (P-93.5)', () => {
+  assertNamesRoundTrip([
+    ['CN1CCC[C@H]1c1cccnc1', '3-[(2S)-1-metilpirrolidin-2-il]piridina'],
+    ['C[C@@H]1CCCC[C@H]1CC(=O)O', 'ácido [(1S,2R)-2-metilciclohexil]acético'],
+    ['OC(=O)c1ccc(cc1)[C@@H]1CCCO1', 'ácido 4-[(2S)-oxolan-2-il]benzoico'],
+    ['CC[C@H](C)c1ccc(Oc2ccc(cc2)[C@@H](C)CC)cc1', '1,1′-oxibis{4-[(2S)-butan-2-il]benzeno}']
+  ]);
+});
+
+test('fused parents with stereodescriptors and letter locants on prefixes (P-25.3.1.3, P-93.5)', () => {
+  assertNamesRoundTrip([
+    ['CC12CCCCC1CCCC2', '4a-metildeca-hidronaftaleno'],
+    ['C[C@@]12CCCC[C@H]1CCC(=O)C2', '(4aS,8aS)-8a-metilocta-hidronaftalen-2(1H)-ona']
+  ]);
+});
+
+test('compound locants of multiple bonds in ring systems (P-31.1.4.2.4)', () => {
+  assertNamesRoundTrip([
+    ['C1CCC2=C(C1)CC2', 'biciclo[4.2.0]oct-1(6)-eno'],
+    ['C1=C2CCC1CC2', 'biciclo[2.2.1]hept-1(7)-eno']
+  ]);
+  assert.equal(nomenclature.parseIUPACName('biciclo[4.2.0]oct-1(5)-eno'), null);
+  assert.equal(nomenclature.parseIUPACName('hex-1(3)-eno'), null);
+});
+
+test('esters of a polyol with a composite polyvalent group (P-65.6.3.3.3.1, P-65.6.3.3.4.2)', () => {
+  assertNamesRoundTrip([
+    ['CC(=O)OCCOCCOC(=O)C', 'diacetato de oxidi(etano-2,1-di-ila)'],
+    ['CC(=O)OCCCc1ccccc1CCCOC(=O)C', 'diacetato de 1,2-fenilenodi(propano-3,1-di-ila)'],
+    ['CC(=O)OCCOC(=O)CC(=O)OCCOC(=O)C', 'propanodioato de bis[2-(acetiloxi)etila]']
+  ]);
+});
+
+test('composite central groups with arms of several groups, and heterocyclic central groups (P-15.3.1.2)', () => {
+  assertNamesRoundTrip([
+    ['OCCOc1ccc(Oc2ccc(OCCO)cc2)cc1', '2,2′-[oxibis(4,1-fenilenooxi)]di(etan-1-ol)'],
+    ['OC(=O)c1ccc(cc1)Cc1ccc(o1)Cc1ccc(cc1)C(=O)O', 'ácido 4,4′-[furano-2,5-di-ilbis(metileno)]dibenzoico'],
+    ['OC(=O)c1ccc(cc1)c1ccc(o1)c1ccc(cc1)C(=O)O', 'ácido 4,4′-(furano-2,5-di-il)dibenzoico']
+  ]);
+});
+
+test('hydrocarbons with systematic names and all-carbon fusion names (P-25.1.2, P-25.3.2.4, P-25.3.8.1)', () => {
+  assertNamesRoundTrip([
+    ['c1ccc2cc3c(ccc4ccccc43)cc2c1', 'tetrafeno'],
+    ['c1ccc2cc3c(ccc4cc5ccccc5cc43)cc2c1', 'pentafeno'],
+    ['c1ccc2cc3cc4cc5cc6ccccc6cc5cc4cc3cc2c1', 'hexaceno'],
+    ['C1=CC=CC=CC2=CC=CC=CC=C12', 'octaleno'],
+    // An [n]annulene base; two monocyclic hydrocarbons without descriptor.
+    ['C1=CC=C2C(=C1)C=CC=CC2', '5H-benzo[7]anuleno'],
+    ['c1ccc2c(c1)CCCCC2', '6,7,8,9-tetra-hidro-5H-benzo[7]anuleno'],
+    ['C1=CC2=CC=CC=CC=C2C1', '1H-ciclopenta[8]anuleno'],
+    ['c1ccc2c(c1)C=Cc1ccccc1C=C2', 'dibenzo[a,e][8]anuleno'],
+    // (b) more rings, (g) more rings in a horizontal row.
+    ['C1=CC=C2C=C3C=CC=CC3=CC2=CC=C1', 'cicloocta[b]naftaleno'],
+    ['c1ccc2c(c1)ccc1cc3cc4ccccc4cc3cc12', 'benzo[a]tetraceno']
+  ]);
+});
+
+test('higher-order attached components (P-25.3.4.1.1, P-25.3.4.2, P-25.3.5.4, P-25.3.8)', () => {
+  assertNamesRoundTrip([
+    ['c1ccc2c(c1)C=Cc1cc3ccccc3cc1C=C2', 'benzo[5,6]cicloocta[1,2-b]naftaleno'],
+    // Naphthalene, not a benzo name, as the component of the benzene ring (P-25.3.5.4).
+    ['c1ccc2c(c1)ccc1occc12', 'nafto[2,1-b]furano']
+  ]);
+  // Blue Book names, read and named again.
+  for (const name of [
+    'ciclopenta[4,5]pirrolo[2,3-c]piridina',
+    'dibenzo[4,5:6,7]cicloocta[1,2-c]furano',
+    'furo[3′,4′:5,6]pirazino[2,3-c]piridazina',
+    'pirido[1″,2″:1′,2′]imidazo[4′,5′:5,6]pirazino[2,3-b]fenazina',
+    'furo[2′,3′:4,5]pirrolo[2,3-b]imidazo[4,5-e]pirazina',
+    'nafto[2′,1′:3,4]fenantro[1,2-b]tiofeno',
+    '10H-furo[3′,2′:4,5]indeno[2,1-b]piridina',
+    'pirrolo[3′,2′:4,5]ciclohepta[1,2-b]quinolina',
+    'pirazolo[4′,3′:6,7]oxepino[4,5-b]indol',
+    '10H-furo[3′,2′:5,6]pirido[3,4-a]carbazol',
+    '5H-benzo[6,7]ciclohepta[4′,5′]indeno[1′,2′:3,4]fluoreno[2,1-b]furano'
+  ])
+    assert.equal(nomenclature.nameMoleculeIUPAC(nomenclature.parseIUPACName(name)), name);
+});
+
+test('peri-fused hydrocarbons with interior atoms (P-25.1.1, P-25.3.3.3)', () => {
+  assertNamesRoundTrip([
+    ['c1cc2ccc3cccc4ccc(c1)c2c34', 'pireno'],
+    ['Brc1ccc2ccc3cccc4ccc1c2c34', '1-bromopireno'],
+    ['C1CC2CCc3cccc4ccc(C1)c2c34', '1,2,3,3a,4,5-hexa-hidropireno'],
+    ['C1CC2CCC3CCCC4CCC(C1)C2C34', 'hexadeca-hidropireno'],
+    ['C1C=Cc2cccc3cccc1c23', '1H-fenaleno'],
+    ['O=C1C=Cc2cccc3cccc1c23', '1H-fenalen-1-ona'],
+    ['c1cc2cccc3c4cccc5cccc(c(c1)c23)c54', 'perileno'],
+    ['c1cc2ccc3ccc4ccc5ccc6ccc1c1c2c3c4c5c61', 'coroneno'],
+    ['c1ccc2c(c1)ccc1c2ccc2c3ccccc3ccc12', 'piceno']
+  ]);
+  // The interior atoms take the locant of the nearest peripheral atom with a superscript.
+  assert.deepEqual(fusedTemplateNamed('pireno').locants.map(citeLocant).slice(-2).sort(), ['3a¹', '5a¹']);
+  assert.equal(citeLocant(fusedTemplateNamed('fenaleno').locants.at(-1)), '3a¹');
 });

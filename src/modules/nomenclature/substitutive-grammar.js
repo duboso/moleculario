@@ -38,7 +38,13 @@
 
    The result is the parent part of a name description (see describeSubstitutiveName):
    {kind, doubles, triples, locants}. */
-import { IUPAC_MULTIPLIERS, IUPAC_ROOTS, PRIMED_LOCANT_OFFSET, readLocant } from './lexicon.js';
+import {
+  IUPAC_MULTIPLIERS,
+  IUPAC_ROOTS,
+  PRIMED_LOCANT_OFFSET,
+  readBondLocant,
+  readLocant
+} from './lexicon.js';
 import { parentIsVertexTransitive } from './numbering.js';
 import {
   HYDRO_PREFIXES,
@@ -109,8 +115,10 @@ const MULTIPLIER =
     .sort((a, b) => b.length - a.length)
     .join('|') +
   ')';
+// A bond locant may be compound in a ring system (P-31.1.4.2.4: oct-1(8)-eno).
+const BOND_LOCANTS = '\\d+(?:\\(\\d+\\))?(?:,\\d+(?:\\(\\d+\\))?)*';
 const LOCATED_UNSATURATION = new RegExp(
-  `^a?-(${LOCANTS})-(${MULTIPLIER})?(en|in)(?:-(${LOCANTS})-(${MULTIPLIER})?in)?`
+  `^a?-(${BOND_LOCANTS})-(${MULTIPLIER})?(en|in)(?:-(${BOND_LOCANTS})-(${MULTIPLIER})?in)?`
 );
 const UNLOCATED_UNSATURATION = new RegExp(`^a?(${MULTIPLIER})?(en|in)`);
 /* Every suffix spelling with its kind and number of groups. */
@@ -126,14 +134,18 @@ function readLocants(text, count) {
   const locants = text.split(',').map(readLocant);
   return locants.length === count && locants.every(loc => loc >= 1) ? locants : null;
 }
+function readBondLocants(text, count) {
+  const locants = text.split(',').map(readBondLocant);
+  return locants.length === count && locants.every(loc => loc >= 1) ? locants : null;
+}
 /* The unsaturation part: {doubles, triples, rest, implied} or null. */
 function readUnsaturation(text, hydride) {
   if (hydride.namedSaturation) return { doubles: [], triples: [], rest: text, implied: false };
   if (text.startsWith('an')) return { doubles: [], triples: [], rest: text.slice(2), implied: false };
   const located = LOCATED_UNSATURATION.exec(text);
   if (located) {
-    const first = readLocants(located[1], MULTIPLIER_COUNTS[located[2]] || 1),
-      second = located[4] ? readLocants(located[4], MULTIPLIER_COUNTS[located[5]] || 1) : [];
+    const first = readBondLocants(located[1], MULTIPLIER_COUNTS[located[2]] || 1),
+      second = located[4] ? readBondLocants(located[4], MULTIPLIER_COUNTS[located[5]] || 1) : [];
     if (!first || !second) return null;
     const firstIsDouble = located[3] === 'en';
     if (!firstIsDouble && located[4]) return null; // "-in-…-in" is one group

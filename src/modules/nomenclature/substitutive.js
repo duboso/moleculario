@@ -10,6 +10,7 @@ import { comparePrefixNames, isPrefix } from './name-tree.js';
 import { chooseParentNumbering, createOrientationScorer, ringHydrogenation } from './numbering.js';
 import { compareNumberingKeys } from './locants.js';
 import {
+  hydrideBondLocant,
   hydrideBonds,
   hydrideLocant,
   parentHydride,
@@ -289,9 +290,7 @@ function describeSubstitutiveName(view, groups, principal, parent, labeler) {
     for (const [k, j] of bondPairs) {
       const e = cadj.get(parentPath[k]).find(x => x.i === parentPath[j]);
       if (!e || e.o < 1.75) continue;
-      // A compound locant (P-31.1.4.2.4: bicyclo[4.2.0]oct-1(8)-ene) is not provided.
-      if (hydride.type === 'system' && j !== k + 1) return null;
-      (e.o >= 2.75 ? tripleLoc : doubleLoc).push(locant(k));
+      (e.o >= 2.75 ? tripleLoc : doubleLoc).push(hydrideBondLocant(hydride, k, j));
     }
   if (
     carbonyls.some(
@@ -529,8 +528,6 @@ function describeSubstitutiveName(view, groups, principal, parent, labeler) {
   // (the elision of a cycloalkane name before a suffix, bi(cyclohexan)-ol, is not settled here).
   const assembly = hydride.type === 'assembly';
   if (assembly && (stereo.length || (kind && !aromatic))) return null;
-  // Stereodescriptors on a fused parent (4aR,8aS) are not provided yet.
-  if (parent.fused && stereo.length) return null;
   return {
     parent: {
       length: assembly ? hydride.ringSize : parentPath.length,

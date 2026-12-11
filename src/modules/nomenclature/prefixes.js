@@ -7,7 +7,8 @@ import {
   IUPAC_MULTIPLIERS,
   IUPAC_STEMS,
   readLocant,
-  readStereodescriptorList
+  readStereodescriptorList,
+  ringSystemBondLocant
 } from './lexicon.js';
 import {
   IUPAC_CONTRACTED_ALKOXY_MAX_LENGTH,
@@ -182,8 +183,9 @@ function parseRingSystemPrefixName(text) {
   for (const { at, end, system } of readNamedRingSystems(text)) {
     const ending = readRingSystemFreeValenceEnding(text.slice(end), { length: system.size, cyclic: true });
     if (!ending) continue;
-    const bonds = new Set(system.bonds.map(pair => pair.join(',')));
-    if ([...ending.doubles, ...ending.triples].some(loc => !bonds.has(loc - 1 + ',' + loc))) continue;
+    // The bond locants must name bonds of the skeleton, compound ones included (P-31.1.4.2.4).
+    const bonds = new Set(system.bonds.map(([a, b]) => ringSystemBondLocant(a + 1, b + 1)));
+    if ([...ending.doubles, ...ending.triples].some(loc => !bonds.has(loc))) continue;
     const raw = text.slice(0, at).replace(/-$/, ''),
       prefixes = raw ? parsePrefixNames(raw, false) : [];
     if (!prefixes || prefixes.some(prefix => !Number.isInteger(prefix.loc) || prefix.loc > system.size))

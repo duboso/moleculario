@@ -18,6 +18,7 @@ import {
   nitrogenLocant,
   normalizeEnglishIUPACName,
   protectStereodescriptors,
+  organylGroupName,
   readLocant,
   readNitrogenLocant,
   restoreStereodescriptors
@@ -56,6 +57,11 @@ function readPrefixWord(word) {
    [{loc, prefix}], prefix trees (name-tree.js); null if the text is not such a run. */
 /* Reads a sequence of substituent prefixes with their locants; primed locants (4′) only when
    `allowPrimed` (a ring assembly parent, P-28.2.1). */
+/* The locants of a prefix: numerals, with the letter of a fusion atom (4a-metil, P-25.3.1.3), and
+   primed when allowed. Which locants the parent has is checked when the name is assembled. */
+const PREFIX_LOCANT = '\\d+(?:[a-i](?=[,′-]))?';
+const PREFIX_LOCANTS = new RegExp(`^${PREFIX_LOCANT}(?:,${PREFIX_LOCANT})*`),
+  PRIMED_PREFIX_LOCANTS = new RegExp(`^${PREFIX_LOCANT}′?(?:,${PREFIX_LOCANT}′?)*`);
 export function parsePrefixNames(raw, allowUnlocated = false, allowPrimed = false) {
   let source = normalizeEnclosingMarks(raw);
   const complexNames = new Map();
@@ -117,7 +123,7 @@ export function parsePrefixNames(raw, allowUnlocated = false, allowPrimed = fals
       at++;
       continue;
     }
-    const locantText = (allowPrimed ? /^\d+′?(?:,\d+′?)*/ : /^\d+(?:,\d+)*/).exec(s.slice(at))?.[0] || '';
+    const locantText = (allowPrimed ? PRIMED_PREFIX_LOCANTS : PREFIX_LOCANTS).exec(s.slice(at))?.[0] || '';
     if (!locantText && !allowUnlocated) return null;
     at += locantText.length;
     if (locantText && s[at] === '-') at++;
@@ -604,16 +610,10 @@ function readSubstitutiveName(name) {
     if (
       fusedLocants
         ? [...parent.locants, ...prefixes.map(p => p.loc)].some(loc => !fusedLocants.includes(loc))
-        : !validNamedParent(parent, n, cyclic, assembly) ||
+        : !validNamedParent(parent, n, cyclic, assembly, hydride.system?.bonds) ||
           prefixes.some(p => Math.floor(p.loc) > n || (!assembly && !Number.isInteger(p.loc)))
     )
       continue;
-    // P-31.1.4.2.4: in a von Baeyer system, the locant of a multiple bond is that of its first atom,
-    // which the next position follows (a compound locant, 1(7), is not provided).
-    if (hydride.system) {
-      const bonds = new Set(hydride.system.bonds.map(pair => pair.join(',')));
-      if ([...parent.doubles, ...parent.triples].some(loc => !bonds.has(loc - 1 + ',' + loc))) continue;
-    }
     if (!ketoneLocantsBondedToSkeleton(parent, prefixes, n, cyclic)) continue;
     // The numbering of a heteromonocycle is fixed by its heteroatoms first (P-14.4), that of a fused
     // or von Baeyer system by its rules; the check of the other criteria on them is not provided,
@@ -676,7 +676,7 @@ function readPolyolEster(source) {
   const match = /^(\S+)\s+de\s+(\S+)$/i.exec(source.trim());
   if (!match) return undefined;
   const organyl = normalizeEnclosingMarks(norm(match[2])),
-    central = buildCentralGroup(organyl.endsWith('ila') ? organyl.slice(0, -1) : organyl, parseIUPACName);
+    central = buildCentralGroup(organylGroupName(organyl), parseIUPACName);
   if (!central) return undefined;
   const count = central.valences.length,
     anions = normalizeEnclosingMarks(norm(match[1]));
@@ -756,16 +756,17 @@ export function parseIUPACName(name) {
   let source = restoreStereodescriptors(name.trim()).replace(/^[áa]cido\s*/i, '');
   const stereo = [];
   const descriptor = source.match(
-    /^\(\s*((?:\d+[′']*[RSEZrsez]|[RSEZrsez])(?:\s*,\s*(?:\d+[′']*[RSEZrsez]|[RSEZrsez]))*)\s*\)\s*-/
+    /^\(\s*((?:\d+[a-i]?[′']*[RSEZrsez]|[RSEZrsez])(?:\s*,\s*(?:\d+[a-i]?[′']*[RSEZrsez]|[RSEZrsez]))*)\s*\)\s*-/
   );
   if (descriptor) {
     for (const part of descriptor[1].split(',')) {
-      const m = /^(\d+)?([′']*)([RSEZrsez])$/.exec(part.trim());
+      // A fusion atom has a letter locant (4aR, P-25.3.1.3).
+      const m = /^(\d+[a-i]?)?([′']*)([RSEZrsez])$/.exec(part.trim());
       if (!m) return null;
       // E/Z have no lowercase meaning, so their case is normalized; r/s keep theirs.
       const kind = m[3] === 'e' || m[3] === 'z' ? m[3].toUpperCase() : m[3];
       // Primed locants belong to the units of a multiplicative name (P-15.3).
-      stereo.push({ loc: m[1] ? +m[1] : null, kind, ...(m[2] ? { primes: m[2].length } : {}) });
+      stereo.push({ loc: m[1] ? readLocant(m[1]) : null, kind, ...(m[2] ? { primes: m[2].length } : {}) });
     }
     source = source.slice(descriptor[0].length);
   }

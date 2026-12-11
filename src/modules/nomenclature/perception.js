@@ -1,5 +1,11 @@
 import { implicitH } from '../chemistry.js';
-import { normalizeNonStereogenicTetrahedralMarks } from './cip.js';
+import {
+  cipDoubleDescriptor,
+  cipGraphContext,
+  cipTetraDescriptor,
+  hasEquivalentTetrahedralLigands,
+  normalizeNonStereogenicTetrahedralMarks
+} from './cip.js';
 import { isMancudeRing, perceiveRings } from './ring-perception.js';
 export function collectAlkylAtoms(start, blocked, adj, atoms) {
   const group = [],
@@ -117,7 +123,9 @@ export function collectSubstituentAtoms(start, blocked, adj, atoms) {
    references kept), adjacency lists, the bond list, the heavy atoms and a CIP graph whose
    non-stereogenic tetrahedral marks are cleared. Returns null for an empty, disconnected or
    valence-flagged structure, which is not named. */
-export function createMoleculeView(input) {
+/* `stereo`: the stereodescriptors of a fragment, inherited from the molecule it was cut from
+   (fragmentStereodescriptors); by default they are computed in the view's own structure. */
+export function createMoleculeView(input, { stereo = null } = {}) {
   if (!input.atoms.length) return null;
   const atoms = input.atoms.map(atom => ({
     ...atom,
@@ -145,7 +153,7 @@ export function createMoleculeView(input) {
     bonds: edges.map(edge => ({ a: edge.a, b: edge.c, o: edge.o, dir: edge.dir, dirFrom: edge.dirFrom }))
   };
   normalizeNonStereogenicTetrahedralMarks(cipGraph);
-  CIP_GRAPHS.set(atoms, cipGraph);
+  STEREODESCRIPTORS.set(atoms, stereo ?? ownStereodescriptors(cipGraph));
   const heavy = atoms.map((a, i) => (a.el === 'H' ? -1 : i)).filter(i => i >= 0);
   if (!heavy.length) return null;
   if (heavy.some(i => atoms[i]._valenceWarning)) return null;
@@ -516,9 +524,48 @@ export function perceiveCharacteristicGroups(view) {
     amineGroups
   };
 }
-/* The CIP graph of the molecule whose view owns `atoms`: substituent groups are described from
-   (adj, atoms), and their stereodescriptors are computed in the whole molecule (P-93). */
-const CIP_GRAPHS = new WeakMap();
-export function cipGraphOf(atoms) {
-  return CIP_GRAPHS.get(atoms) ?? null;
+/* ================= Stereodescriptors of a view (P-93) =================
+   Substituent groups are described from (adj, atoms), but their CIP descriptors depend on the
+   whole molecule. Each view has a descriptor source, by atom index:
+     tetra(atom)    the R/S (r/s) descriptor of a marked atom; null when the atom is unmarked or not
+                    stereogenic (equivalent ligands); undefined when it cannot be described
+     double(a, b)   the E/Z descriptor of the double bond a=b, or null
+   A fragment cut from a molecule (a unit of a multiplicative name) inherits the source of the
+   molecule, so its groups keep the descriptors they have there. */
+const STEREODESCRIPTORS = new WeakMap();
+function ownStereodescriptors(cipGraph) {
+  const context = () => cipGraphContext(cipGraph);
+  return Object.freeze({
+    tetra(atom) {
+      if (!cipGraph.atoms[atom].stereo) return null;
+      const kind = cipTetraDescriptor(context(), atom);
+      return kind || (hasEquivalentTetrahedralLigands(cipGraph, atom) ? null : undefined);
+    },
+    double(a, b) {
+      const bond = cipGraph.bonds.find(
+        edge => edge.o === 2 && ((edge.a === a && edge.b === b) || (edge.a === b && edge.b === a))
+      );
+      return (bond && cipDoubleDescriptor(context(), bond)) || null;
+    }
+  });
+}
+/* The descriptor source of the view that owns `atoms`. Atoms that belong to no view (a structure
+   built here) have no source: their marked atoms cannot be described. */
+export function stereodescriptorsOf(atoms) {
+  return (
+    STEREODESCRIPTORS.get(atoms) ??
+    Object.freeze({
+      tetra: atom => (atoms[atom].stereo ? undefined : null),
+      double: () => null
+    })
+  );
+}
+/* The descriptor source of a fragment of the view owning `atoms`; `original(index)` is the
+   molecule index of a fragment atom. */
+export function fragmentStereodescriptors(atoms, original) {
+  const source = stereodescriptorsOf(atoms);
+  return Object.freeze({
+    tetra: atom => source.tetra(original(atom)),
+    double: (a, b) => source.double(original(a), original(b))
+  });
 }

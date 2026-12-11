@@ -289,6 +289,11 @@ export function cipDoubleDescriptor(context, bond) {
     context.unresolvedComparisons++;
     return null;
   }
+  // The configuration is given by a directional single bond (/ or \\) at each end; without one
+  // there is no descriptor, and the digraphs need not be built.
+  const marked = center =>
+    context.adj[center].some(edge => edge.bond !== bond && edge.bond.dir && edge.o === 1);
+  if (!marked(bond.a) || !marked(bond.b)) return null;
   const unresolvedAtStart = context.unresolvedComparisons;
   context.resolvingDoubleBonds.add(bond);
   let descriptor = null;
@@ -485,6 +490,18 @@ function namedTetraPriorities(g, center) {
 function namedDoublePriorities(g, bond, includeStereo = true) {
   if (bond.o !== 2) return null;
   const context = cipGraphContext(g);
+  // Each end needs two ligands besides the other end (C=O has no E/Z): checked before the
+  // digraphs are built.
+  const ligandCount = center => {
+    let bondSum = 0,
+      others = 0;
+    for (const edge of context.adj[center]) {
+      bondSum += edge.o;
+      if (edge.bond !== bond) others++;
+    }
+    return others + cipHydrogenCount(g.atoms[center], bondSum);
+  };
+  if (ligandCount(bond.a) !== 2 || ligandCount(bond.b) !== 2) return null;
   const ranked = [];
   for (const center of [bond.a, bond.b]) {
     const other = center === bond.a ? bond.b : bond.a,

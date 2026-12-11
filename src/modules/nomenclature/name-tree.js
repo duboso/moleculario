@@ -160,7 +160,7 @@ function citeStereodescriptors(stereo) {
   return stereo.length ? '(' + stereo.map(({ loc, kind }) => citeLocant(loc) + kind).join(',') + ')-' : '';
 }
 /* Stereodescriptors do not take part in the alphanumerical order (P-14.5). */
-const STEREODESCRIPTOR_LIST = /\(\d+[RSEZrsez](?:,\d+[RSEZrsez])*\)-/g;
+const STEREODESCRIPTOR_LIST = /\(\d+[a-i]?′*[RSEZrsez](?:,\d+[a-i]?′*[RSEZrsez])*\)-/g;
 export function prefixAlphaKey(name) {
   return String(name)
     .replace(STEREODESCRIPTOR_LIST, '')
@@ -264,7 +264,7 @@ const SPELL = {
   ring: node => {
     const base = ringPrefixBase(node.size, node.aromatic),
       own = base && citeOwnPrefixes(node.prefixes, node.size);
-    return base && own !== null ? own + base : null;
+    return base && own !== null ? citeStereodescriptors(node.stereo) + own + base : null;
   },
   // P-29.3, P-32.2.1: the name of the heteromonocycle without its final vowel, the locant of the
   // free valence, "il": piridin-2-il, furan-2-il, 1H-pirrol-1-il, (5-metilfuran-2-il).
@@ -277,7 +277,13 @@ const SPELL = {
       own = name && citeOwnPrefixes(node.prefixes, node.hetero.elements.length);
     if (!name || own === null) return null;
     return (
-      own + (own && /^\d/.test(name.base) ? '-' : '') + name.base + '-' + citeLocant(node.attachment) + '-il'
+      citeStereodescriptors(node.stereo) +
+      own +
+      (own && /^\d/.test(name.base) ? '-' : '') +
+      name.base +
+      '-' +
+      citeLocant(node.attachment) +
+      '-il'
     );
   },
   // P-29.3, P-25: the name of the fused system (hydro prefixes, indicated hydrogen) without its
@@ -291,6 +297,7 @@ const SPELL = {
       ? '(' + node.fused.added.map(loc => citeLocant(loc) + 'H').join(',') + ')'
       : '';
     return (
+      citeStereodescriptors(node.stereo) +
       own +
       (own && /^\d/.test(name.base) ? '-' : '') +
       name.base +
@@ -308,7 +315,15 @@ const SPELL = {
       own = base && citeOwnPrefixes(node.prefixes, size);
     if (!base || own === null) return null;
     const name = replacement + base;
-    return own + (own && /^\d/.test(name) ? '-' : '') + name + '-' + citeLocant(node.attachment) + '-il';
+    return (
+      citeStereodescriptors(node.stereo) +
+      own +
+      (own && /^\d/.test(name) ? '-' : '') +
+      name +
+      '-' +
+      citeLocant(node.attachment) +
+      '-il'
+    );
   },
   // P-28.2.1, P-29.3: the assembly name in brackets, then the locant of the free valence; the
   // locants of the second ring are primed. Only biphenyl is provided as a substituent.
@@ -354,10 +369,10 @@ const COMPOUND = {
   simple: () => false,
   alkyl: node => node.prefixes.length > 0 || node.stereo.length > 0,
   alkylidene: () => false,
-  ring: node => node.prefixes.length > 0,
-  heteroRing: node => node.prefixes.length > 0,
-  fusedRing: node => node.prefixes.length > 0,
-  ringSystem: node => node.prefixes.length > 0,
+  ring: node => node.prefixes.length > 0 || node.stereo.length > 0,
+  heteroRing: node => node.prefixes.length > 0 || node.stereo.length > 0,
+  fusedRing: node => node.prefixes.length > 0 || node.stereo.length > 0,
+  ringSystem: node => node.prefixes.length > 0 || node.stereo.length > 0,
   ringAssembly: () => true,
   chalcogenyl: node =>
     isPhenoxy(node)
@@ -394,6 +409,14 @@ function intern(node) {
   return prefix;
 }
 const located = prefixes => Object.freeze(prefixes.map(({ loc, prefix }) => Object.freeze({ loc, prefix })));
+/* P-93.5: the stereodescriptors of a prefix, [{loc, kind}] in locant order. */
+const stereodescriptors = stereo =>
+  Object.freeze(
+    stereo
+      .map(({ loc, kind }) => Object.freeze({ loc, kind }))
+      .sort((a, b) => a.loc - b.loc || a.kind.localeCompare(b.kind))
+  );
+const NO_STEREO = stereodescriptors([]);
 
 export function simplePrefix(name) {
   return intern({ kind: 'simple', name });
@@ -406,32 +429,32 @@ export function alkylPrefix(length, attachment, prefixes = [], doubles = [], tri
     prefixes: located(prefixes),
     doubles: Object.freeze(doubles.slice().sort((a, b) => a - b)),
     triples: Object.freeze(triples.slice().sort((a, b) => a - b)),
-    stereo: Object.freeze(
-      stereo
-        .map(({ loc, kind }) => Object.freeze({ loc, kind }))
-        .sort((a, b) => a.loc - b.loc || a.kind.localeCompare(b.kind))
-    )
+    stereo: stereodescriptors(stereo)
   });
 }
-/* The same prefix with stereodescriptors (P-93.5). They belong to an alkyl chain; one cited
-   before a contracted alkoxy prefix ((1S)-1-chloroethoxy) belongs to its alkyl group. */
+/* The same prefix with stereodescriptors (P-93.5). They belong to an alkyl chain or a ring group
+   ([(2S)-1-methylpyrrolidin-2-yl]); one cited before a contracted alkoxy prefix
+   ((1S)-1-chloroethoxy) belongs to its alkyl group. */
 export function withStereodescriptors(prefix, stereo) {
   if (!stereo.length) return prefix;
   if (prefix?.kind === 'chalcogenyl' && isContractedAlkoxy(prefix))
     return chalcogenylPrefix(withStereodescriptors(prefix.group, stereo), prefix.ending);
-  if (prefix?.kind !== 'alkyl' || prefix.stereo.length) return null;
-  const { length, attachment, prefixes, doubles, triples } = prefix;
-  return alkylPrefix(length, attachment, prefixes, doubles, triples, stereo);
+  if (!prefix?.stereo || prefix.stereo.length) return null;
+  // The node without the fields that intern() derives from it.
+  const node = { ...prefix, stereo: stereodescriptors(stereo) };
+  delete node.text;
+  delete node.compound;
+  return intern(node);
 }
 export function alkylidenePrefix(length, attachment) {
   return intern({ kind: 'alkylidene', length, attachment });
 }
 export function ringPrefix(size, aromatic, prefixes = []) {
-  return intern({ kind: 'ring', size, aromatic, prefixes: located(prefixes) });
+  return intern({ kind: 'ring', size, aromatic, prefixes: located(prefixes), stereo: NO_STEREO });
 }
 /* hetero: {elements (by locant), indicated (locants), mancude}. */
 export function heteroRingPrefix(hetero, attachment, prefixes = []) {
-  return intern({ kind: 'heteroRing', hetero, attachment, prefixes: located(prefixes) });
+  return intern({ kind: 'heteroRing', hetero, attachment, prefixes: located(prefixes), stereo: NO_STEREO });
 }
 /* The kinds of prefix that name a ring group: its free valence is on a ring atom. */
 export const RING_PREFIX_KINDS = Object.freeze(
@@ -440,7 +463,7 @@ export const RING_PREFIX_KINDS = Object.freeze(
 /* fused: {name, indicated, hydro, added (locants), saturated}. */
 export function fusedRingPrefix({ name, indicated, hydro, added, saturated }, attachment, prefixes = []) {
   const fused = { name, indicated, hydro, added, saturated: Boolean(saturated) };
-  return intern({ kind: 'fusedRing', fused, attachment, prefixes: located(prefixes) });
+  return intern({ kind: 'fusedRing', fused, attachment, prefixes: located(prefixes), stereo: NO_STEREO });
 }
 /* system: {size, stem, replacement} (ring-system-hydrides.js); doubles, triples: bond locants. */
 export function ringSystemPrefix({ size, stem, replacement }, attachment, doubles, triples, prefixes = []) {
@@ -450,7 +473,8 @@ export function ringSystemPrefix({ size, stem, replacement }, attachment, double
     attachment,
     doubles: doubles.slice().sort((a, b) => a - b),
     triples: triples.slice().sort((a, b) => a - b),
-    prefixes: located(prefixes)
+    prefixes: located(prefixes),
+    stereo: NO_STEREO
   });
 }
 export function ringAssemblyPrefix(size, aromatic, attachment, prefixes = []) {

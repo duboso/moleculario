@@ -1,4 +1,4 @@
-import { fusionLocant } from './lexicon.js';
+import { fusionLocant, interiorLocant } from './lexicon.js';
 import { compareNumberingKeys } from './locants.js';
 import { HANTZSCH_ELEMENTS } from './heteromonocycles.js';
 /* Numbering of ortho-fused ring systems (P-25.3.3) from their orientation in the plane
@@ -8,9 +8,10 @@ import { HANTZSCH_ELEMENTS } from './heteromonocycles.js';
    right quadrant, the fewest in the lower left one and the most above the row are kept
    (P-25.3.2.3.3); each numbers the periphery clockwise from the most counterclockwise non-fusion
    atom of the uppermost ring farthest to the right, fusion carbon atoms taking the locant before
-   them with a letter (P-25.3.3.1.1). The criteria of P-25.3.3.1.2 choose among them. Only
-   ortho-fused systems are provided: every atom on the periphery, no atom in three rings.
-   Depends on no naming operation. */
+   them with a letter (P-25.3.3.1.1). The criteria of P-25.3.3.1.2 choose among them. Ortho-fused
+   systems, and ortho- and peri-fused ones whose interior atoms are carbon atoms: an interior atom
+   takes the locant of the nearest peripheral atom with the number of bonds between them as a
+   superscript (P-25.3.3.3: 3a¹). Depends on no naming operation. */
 
 const LETTERS = 'abcdefghijklmnopqrstuvwxyz';
 // Neighbour cells of a pointy-top hexagon in axial coordinates (doubled x, row), directions 0–5 at
@@ -25,9 +26,10 @@ const DIRECTIONS = [
 ];
 const bondKey = (a, b) => (a < b ? a + ',' + b : b + ',' + a);
 
-/* The rings of an ortho-fused system, each the cycle of its atoms in ring order, or null: the
-   smallest cycle through each bond, as many as the cycle rank, no atom in three rings. */
-export function orthoFusedRings(atoms, neighbors) {
+/* The rings of a fused system, each the cycle of its atoms in ring order, or null: the smallest
+   cycle through each bond, as many as the cycle rank, no atom in more than two rings (three in an
+   ortho- and peri-fused system). */
+function fusedSystemRings(atoms, neighbors, peri) {
   const bonds = [];
   for (const atom of atoms) for (const other of neighbors(atom)) if (atom < other) bonds.push([atom, other]);
   const rank = bonds.length - atoms.length + 1,
@@ -40,7 +42,7 @@ export function orthoFusedRings(atoms, neighbors) {
   if (found.length !== rank) return null;
   const count = new Map();
   for (const ring of found) for (const atom of ring) count.set(atom, (count.get(atom) || 0) + 1);
-  if ([...count.values()].some(c => c > 2) || count.size !== atoms.length) return null;
+  if ([...count.values()].some(c => c > (peri ? 3 : 2)) || count.size !== atoms.length) return null;
   return found;
 }
 function shortestCycleThrough(a, b, neighbors) {
@@ -104,6 +106,7 @@ function placements(rings, mirror) {
   // senses in them.
   const orders = rings.map(() => null);
   orders[0] = mirror ? [...rings[0]].reverse() : [...rings[0]];
+  // The bond each ring shares with each ring fused to it, by its index in the ring order.
   const tree = [0],
     parent = new Map([[0, null]]);
   for (let i = 0; i < tree.length; i++) {
@@ -123,6 +126,14 @@ function placements(rings, mirror) {
     });
   }
   if (tree.length !== n) return [];
+  const sharedBond = orders.map((order, r) => {
+    const shared = new Map();
+    order.forEach((atom, k) => {
+      for (const o of fusedBonds.get(bondKey(atom, order[(k + 1) % order.length])))
+        if (o !== r) shared.set(o, k);
+    });
+    return shared;
+  });
   const fusedFlags = orders.map(order =>
       order.map((atom, k) => fusedBonds.get(bondKey(atom, order[(k + 1) % order.length])).length > 1)
     ),
@@ -159,6 +170,20 @@ function placements(rings, mirror) {
         cells[r] = [cells[p][0] + dx, cells[p][1] + dy];
         rotations[r] = sharedDirection + 3 - pattern[k];
         if (tree.slice(0, i).some(o => cells[o][0] === cells[r][0] && cells[o][1] === cells[r][1])) continue;
+        // A ring fused also to a ring placed before (peri-fusion) lies next to it, the bond they
+        // share drawn in opposite directions.
+        const mod6 = d => ((d % 6) + 6) % 6,
+          misplaced = tree.slice(0, i).some(o => {
+            if (o === p || !sharedBond[r].has(o)) return false;
+            const d = rotations[r] + directions[r][sharedBond[r].get(o)],
+              [ox, oy] = DIRECTIONS[mod6(d)];
+            return (
+              cells[o][0] !== cells[r][0] + ox ||
+              cells[o][1] !== cells[r][1] + oy ||
+              mod6(rotations[o] + directions[o][sharedBond[o].get(r)]) !== mod6(d + 3)
+            );
+          });
+        if (misplaced) continue;
       }
       place(i + 1);
     }
@@ -282,9 +307,11 @@ export function fusedNumberingKey(positions, fusion, elementOf) {
 }
 
 /* The numbering of an ortho-fused system: {rings (ccw atom orders), positions: [{atom, locant}],
-   fusionBonds: [[a, b]]}, or null when it cannot be drawn on the lattice. */
-export function numberOrthoFusedSystem(atoms, neighbors, elementOf) {
-  const rings = orthoFusedRings(atoms, neighbors);
+   the peripheral atoms in order (peripheralCount of them), then the interior ones, fusionBonds: [[a, b]], rowLength (the
+   rings in its horizontal row, P-25.3.2.4 (g))}, or null when it cannot be drawn on the lattice.
+   With `peri`, ortho- and peri-fused systems too. */
+export function numberFusedSystem(atoms, neighbors, elementOf, { peri = false } = {}) {
+  const rings = fusedSystemRings(atoms, neighbors, peri);
   if (!rings) return null;
   const fusion = new Set(),
     shared = new Map();
@@ -323,13 +350,43 @@ export function numberOrthoFusedSystem(atoms, neighbors, elementOf) {
   let best = null,
     bestKey = null;
   for (const oriented of candidates) {
-    const positions = orientationNumbering(oriented, fusion, neighbors, elementOf);
-    if (!positions || positions.length !== atoms.length) continue;
-    const key = fusedNumberingKey(positions, fusion, elementOf);
+    const periphery = orientationNumbering(oriented, fusion, neighbors, elementOf),
+      interior = periphery && interiorPositions(atoms, periphery, neighbors, elementOf);
+    if (!interior) continue;
+    const positions = [...periphery, ...interior],
+      key = [
+        ...fusedNumberingKey(periphery, fusion, elementOf),
+        interior.map(item => item.locant).sort((a, b) => a - b)
+      ];
     if (!best || compareNumberingKeys(key, bestKey) < 0) {
-      best = positions;
+      best = { positions, peripheralCount: periphery.length };
       bestKey = key;
     }
   }
-  return best && { rings, positions: best, fusionBonds };
+  return best && { rings, ...best, fusionBonds, rowLength: -bestOrientation[0][0] };
+}
+export const numberOrthoFusedSystem = (atoms, neighbors, elementOf) =>
+  numberFusedSystem(atoms, neighbors, elementOf);
+/* P-25.3.3.3: the interior atoms, each with the locant of the nearest peripheral atom (the lowest
+   of those equally near, P-25.3.3.3.2) and the number of bonds to it as a superscript; null when
+   one is a heteroatom (numbered after the periphery, P-25.3.3.2: not provided). */
+function interiorPositions(atoms, periphery, neighbors, elementOf) {
+  const locants = new Map(periphery.map(item => [item.atom, item.locant])),
+    interior = atoms.filter(atom => !locants.has(atom));
+  if (interior.some(atom => elementOf(atom) !== 'C')) return null;
+  return interior.map(atom => {
+    let distance = 0,
+      layer = [atom];
+    const seen = new Set(layer);
+    for (;;) {
+      distance++;
+      layer = layer.flatMap(at => neighbors(at)).filter(next => !seen.has(next) && seen.add(next));
+      const reached = layer.filter(next => locants.has(next));
+      if (reached.length)
+        return {
+          atom,
+          locant: interiorLocant(Math.min(...reached.map(next => locants.get(next))), distance)
+        };
+    }
+  });
 }

@@ -1,4 +1,4 @@
-import { PRIMED_LOCANT_OFFSET } from './lexicon.js';
+import { PRIMED_LOCANT_OFFSET, ringSystemBondLocant } from './lexicon.js';
 import { compareNumberingKeys } from './locants.js';
 import { collectSubstituentAtoms, joinsIdenticalRing, skeletalRingHeteroatoms } from './perception.js';
 import { isBenzeneRing, perceiveRings } from './ring-perception.js';
@@ -707,6 +707,12 @@ export function hydrideLocant(hydride, k) {
   if (hydride.type === 'fused') return hydride.fused.template.locants[k];
   if (hydride.type !== 'assembly' || k < hydride.ringSize) return k + 1;
   return k - hydride.ringSize + 1 + PRIMED_LOCANT_OFFSET;
+}
+/* The locant of the skeletal bond between positions k and j (0-based): that of its first
+   position (a ring's closing bond n–1 has locant n), or a compound locant in a ring system
+   (P-31.1.4.2.4: 1(8)). */
+export function hydrideBondLocant(hydride, k, j) {
+  return hydride.type === 'system' ? ringSystemBondLocant(k + 1, j + 1) : hydrideLocant(hydride, k);
 }
 /* The skeletal bonds as pairs of positions; the locant of a bond is that of its first position
    (a ring's closing bond n–1 has locant n). */

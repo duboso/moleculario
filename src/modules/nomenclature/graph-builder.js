@@ -15,7 +15,7 @@ import {
   parseAcyloxyPrefixName,
   requirePrefixTree
 } from './prefixes.js';
-import { PRIMED_LOCANT_OFFSET, readNitrogenLocant } from './lexicon.js';
+import { PRIMED_LOCANT_OFFSET, readNitrogenLocant, ringSystemBondLocant } from './lexicon.js';
 import { IUPAC_SUFFIX_STRUCTURES } from './suffixes.js';
 export function addNameAtom(g, el) {
   if (g.atoms.length >= MAX_LAYOUT_ATOMS)
@@ -90,15 +90,16 @@ const BUILD_PREFIX = Object.freeze({
   simple: (g, at, prefix) => addSuffixGroup(g, at, IUPAC_SIMPLE_PREFIX_STRUCTURES[prefix.name]),
   alkyl: (g, at, prefix) => addChain(g, at, prefix, 1),
   alkylidene: (g, at, prefix) => addChain(g, at, prefix, 2),
-  ring: (g, at, { size, aromatic, prefixes }) => {
+  ring: (g, at, { size, aromatic, prefixes, stereo }) => {
     const ring = Array.from({ length: size }, () => addNameAtom(g, 'C'));
     addNameBond(g, at, ring[0]);
     for (let i = 0; i < size; i++)
       addNameBond(g, ring[i], ring[(i + 1) % size], aromatic && i % 2 === 0 ? 2 : 1);
+    addRingStereodescriptors(g, stereo, loc => ring[loc - 1]);
     addOwnPrefixes(g, ring, prefixes);
   },
   // P-29.3: a heteromonocycle with its heteroatoms and the double bonds of its mancude form.
-  heteroRing: (g, at, { hetero, attachment, prefixes }) => {
+  heteroRing: (g, at, { hetero, attachment, prefixes, stereo }) => {
     const size = hetero.elements.length,
       doubles = hetero.mancude ? mancudeDoubleLocants(hetero.elements, hetero.indicated) : [];
     if (!doubles) throw new NomenclatureError('O hidrogênio indicado não corresponde ao anel.');
@@ -106,11 +107,12 @@ const BUILD_PREFIX = Object.freeze({
     for (let k = 0; k < size; k++)
       addNameBond(g, ring[k], ring[(k + 1) % size], doubles.includes(k + 1) ? 2 : 1);
     addNameBond(g, at, ring[attachment - 1]);
+    addRingStereodescriptors(g, stereo, loc => ring[loc - 1]);
     addOwnPrefixes(g, ring, prefixes);
   },
   // P-25: a fused system with the double bonds of one Kekulé form of its hydrogenation; a free
   // valence on a fusion atom leaves it without one.
-  fusedRing: (g, at, { fused, attachment, prefixes }) => {
+  fusedRing: (g, at, { fused, attachment, prefixes, stereo }) => {
     const template = fusedTemplateNamed(fused.name),
       position = loc => template.locants.indexOf(loc),
       fusion = template.neighbors[position(attachment)].length > 2 ? [attachment] : [],
@@ -121,17 +123,19 @@ const BUILD_PREFIX = Object.freeze({
     for (const [a, b] of template.bonds)
       addNameBond(g, atoms[a], atoms[b], double.has(Math.min(a, b) + ',' + Math.max(a, b)) ? 2 : 1);
     addNameBond(g, at, atoms[position(attachment)]);
+    addRingStereodescriptors(g, stereo, loc => atoms[position(loc)]);
     for (const { loc, prefix } of prefixes) addPrefix(g, atoms[position(loc)], prefix);
   },
   // P-23, P-24: a von Baeyer or spiro system with the multiple bonds of its ending.
-  ringSystem: (g, at, { system, attachment, doubles, triples, prefixes }) => {
+  ringSystem: (g, at, { system, attachment, doubles, triples, prefixes, stereo }) => {
     const skeleton = ringSystemNamed(system.replacement, system.stem);
     if (!skeleton) throw new NomenclatureError('O sistema de anéis não é reconhecido.');
     const order = new Map([...doubles.map(loc => [loc, 2]), ...triples.map(loc => [loc, 3])]),
       atoms = skeleton.elements.map(el => addNameAtom(g, el));
     for (const [a, b] of skeleton.bonds)
-      addNameBond(g, atoms[a], atoms[b], b === a + 1 ? (order.get(a + 1) ?? 1) : 1);
+      addNameBond(g, atoms[a], atoms[b], order.get(ringSystemBondLocant(a + 1, b + 1)) ?? 1);
     addNameBond(g, at, atoms[attachment - 1]);
+    addRingStereodescriptors(g, stereo, loc => atoms[loc - 1]);
     for (const { loc, prefix } of prefixes) addPrefix(g, atoms[loc - 1], prefix);
   },
   // P-28.2.1: two rings joined at 1 and 1′; the free valence and the prefixes may be on either
@@ -405,6 +409,18 @@ function addPrefixStereodescriptors(g, items) {
   if (!PREFIX_STEREODESCRIPTORS.has(g)) PREFIX_STEREODESCRIPTORS.set(g, []);
   PREFIX_STEREODESCRIPTORS.get(g).push(...items);
 }
+/* The R/S descriptors of a ring prefix, at the atoms `atomAt(locant)` (P-93.5). Ring double bonds
+   take no E/Z in the ring prefixes provided (P-93.5.1.4.1). */
+function addRingStereodescriptors(g, stereo, atomAt) {
+  if (stereo.some(({ kind }) => !'RSrs'.includes(kind)))
+    throw new NomenclatureError('Descritores E/Z num sistema de anéis ainda não são suportados.');
+  if (stereo.some(({ loc }) => !(atomAt(loc) >= 0)))
+    throw new NomenclatureError('Locante estereoquímico fora do sistema de anéis.');
+  addPrefixStereodescriptors(
+    g,
+    stereo.map(({ loc, kind }) => ({ kind, center: atomAt(loc) }))
+  );
+}
 function takePrefixStereodescriptors(g) {
   const items = PREFIX_STEREODESCRIPTORS.get(g) || [];
   PREFIX_STEREODESCRIPTORS.delete(g);
@@ -443,8 +459,6 @@ export function buildSubstitutiveStructure({ parent, suffix, prefixes, stereo })
    bonds of the Kekulé form read with its hydrogenation (substitutive-grammar.js). */
 function buildFusedStructure({ parent, suffix, prefixes, stereo }) {
   const template = fusedTemplateNamed(parent.fused.name);
-  if (stereo.length)
-    throw new NomenclatureError('Estereodescritores num sistema fundido ainda não são suportados.');
   const g = { atoms: [], bonds: [] },
     doubles = new Set(parent.fused.doubles.map(([a, b]) => Math.min(a, b) + ',' + Math.max(a, b)));
   for (const element of template.elements) addNameAtom(g, element);
@@ -453,16 +467,19 @@ function buildFusedStructure({ parent, suffix, prefixes, stereo }) {
   attachNamedGroups(g, { kind: suffix.kind, locants: suffix.locants }, prefixes, loc =>
     template.locants.indexOf(loc)
   );
+  // P-93.5: the descriptors of the parent, at the atoms of their locants ((4aR,8aS)).
+  addRingStereodescriptors(g, stereo, loc => template.locants.indexOf(loc));
   return completeNamedStructure(g, suffix, [], template.size, true);
 }
-/* P-23: a von Baeyer system, its atoms in the order of its positions (von-baeyer.js), with the
-   multiple bonds of its ending: the locant of each is that of its first atom (P-31.1.4.2.4). */
+/* P-23, P-24: a von Baeyer or spiro system, its atoms in the order of its positions, with the
+   multiple bonds of its ending: the locant of each is that of its first atom, or a compound
+   locant, 1(8), when the second does not follow it (P-31.1.4.2.4). */
 function buildRingSystemStructure({ parent, suffix, prefixes, stereo }) {
   const { system } = parent,
     order = new Map([...parent.doubles.map(loc => [loc, 2]), ...parent.triples.map(loc => [loc, 3])]),
     g = { atoms: [], bonds: [] };
   for (const element of system.elements) addNameAtom(g, element);
-  for (const [a, b] of system.bonds) addNameBond(g, a, b, b === a + 1 ? (order.get(a + 1) ?? 1) : 1);
+  for (const [a, b] of system.bonds) addNameBond(g, a, b, order.get(ringSystemBondLocant(a + 1, b + 1)) ?? 1);
   attachNamedGroups(g, { kind: suffix.kind, locants: suffix.locants }, prefixes, loc => loc - 1);
   return completeNamedStructure(g, suffix, stereo, system.size, true);
 }

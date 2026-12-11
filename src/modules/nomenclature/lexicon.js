@@ -2,90 +2,71 @@ import { norm } from '../constants.js';
 /* ================= Nomenclatura IUPAC local =================
    Parser e gerador compartilham dados de cadeias, locantes, substituintes e sufixos.
    Grafos ou padrões ainda não cobertos retornam null, sem forçar um palpite. */
-export const IUPAC_ROOTS = [
-  ['icos', 20],
-  ['eicos', 20],
-  ['nonadec', 19],
-  ['octadec', 18],
-  ['heptadec', 17],
-  ['hexadec', 16],
-  ['pentadec', 15],
-  ['tetradec', 14],
-  ['tridec', 13],
-  ['dodec', 12],
-  ['undec', 11],
-  ['dec', 10],
-  ['non', 9],
-  ['oct', 8],
-  ['hept', 7],
-  ['hex', 6],
-  ['pent', 5],
-  ['but', 4],
-  ['prop', 3],
-  ['et', 2],
-  ['met', 1]
-];
-export const IUPAC_STEMS = {
-  1: 'met',
-  2: 'et',
-  3: 'prop',
-  4: 'but',
-  5: 'pent',
-  6: 'hex',
-  7: 'hept',
-  8: 'oct',
-  9: 'non',
-  10: 'dec',
-  11: 'undec',
-  12: 'dodec',
-  13: 'tridec',
-  14: 'tetradec',
-  15: 'pentadec',
-  16: 'hexadec',
-  17: 'heptadec',
-  18: 'octadec',
-  19: 'nonadec',
-  20: 'icos'
-};
-/* Stems are tabulated up to icosane (20). Longer parents need the numerical terms of P-14.2.1,
-   not provided yet, so larger parents are not named. */
-export const IUPAC_MAX_STEM_LENGTH = Math.max(...Object.keys(IUPAC_STEMS).map(Number));
+/* P-14.2.1: basic numerical terms. A composite term cites its digits from the units up, with no
+   hyphen (486 = hexaoctacontatetracta); 1 is "hen" and 2 is "do" in composite terms, except in
+   undeca, dicta and dilia; the "i" of icosa is elided after a vowel (docosa, tricosa). */
+const UNIT_TERMS = Object.freeze(['', 'hen', 'do', 'tri', 'tetra', 'penta', 'hexa', 'hepta', 'octa', 'nona']);
+const SIMPLE_TERMS = Object.freeze(['', 'mono', 'di', ...UNIT_TERMS.slice(3), 'deca']);
+const TENS_TERMS = Object.freeze([
+  '',
+  'deca',
+  'icosa',
+  'triaconta',
+  'tetraconta',
+  'pentaconta',
+  'hexaconta',
+  'heptaconta',
+  'octaconta',
+  'nonaconta'
+]);
+const HUNDREDS_TERMS = Object.freeze([
+  '',
+  'hecta',
+  'dicta',
+  ...UNIT_TERMS.slice(3).map(term => term + 'cta')
+]);
+export function numericalTerm(count) {
+  if (!Number.isInteger(count) || count < 1 || count > 999) return null;
+  if (count <= 10) return SIMPLE_TERMS[count];
+  const units = count % 10,
+    tens = Math.floor(count / 10) % 10,
+    hundreds = Math.floor(count / 100);
+  let term = tens === 1 && units === 1 ? 'un' : UNIT_TERMS[units];
+  const tensTerm = TENS_TERMS[tens];
+  term += /[aeiou]$/.test(term) && tensTerm.startsWith('i') ? tensTerm.slice(1) : tensTerm;
+  return term + HUNDREDS_TERMS[hundreds];
+}
+/* The terms are tabulated up to the size of the largest structure named (IUPAC_MAX_NAMED_ATOMS):
+   readers and generated prefix tables enumerate them. */
+const IUPAC_TABULATED_COUNT = 40;
+const tabulate = term =>
+  Object.freeze(
+    Object.fromEntries(
+      Array.from({ length: IUPAC_TABULATED_COUNT }, (_, index) => [index + 1, term(index + 1)]).filter(
+        ([, text]) => text
+      )
+    )
+  );
+/* P-21.2.1: the stem of a saturated unbranched acyclic hydride, from the numerical term without its
+   final "a" (pentane, henicosane, triacontane); the first four are retained (methane…butane). */
+const RETAINED_STEMS = Object.freeze({ 1: 'met', 2: 'et', 3: 'prop', 4: 'but' });
+export const IUPAC_STEMS = tabulate(count => RETAINED_STEMS[count] ?? numericalTerm(count).replace(/a$/, ''));
+/* Stems as read, longest first; "eicos" is the former spelling of icos. */
+export const IUPAC_ROOTS = Object.freeze(
+  [...Object.entries(IUPAC_STEMS).map(([length, stem]) => [stem, +length]), ['eicos', 20]].sort(
+    (a, b) => b[0].length - a[0].length
+  )
+);
+export const IUPAC_MAX_STEM_LENGTH = IUPAC_TABULATED_COUNT;
 /* Bound on the size of the structures named: the parent and numbering searches are exhaustive. */
-export const IUPAC_MAX_NAMED_ATOMS = 40;
+export const IUPAC_MAX_NAMED_ATOMS = IUPAC_TABULATED_COUNT;
 
-export const IUPAC_MULTIPLIERS = Object.freeze({
-  2: 'di',
-  3: 'tri',
-  4: 'tetra',
-  5: 'penta',
-  6: 'hexa',
-  7: 'hepta',
-  8: 'octa',
-  9: 'nona',
-  10: 'deca',
-  11: 'undeca',
-  12: 'dodeca',
-  13: 'trideca',
-  14: 'tetradeca',
-  15: 'pentadeca',
-  16: 'hexadeca',
-  17: 'heptadeca',
-  18: 'octadeca',
-  19: 'nonadeca',
-  20: 'icosa'
-});
-/* P-16.9.2: bis, tris… multiply compound or complex prefixes, and simple ones whose basic multiplied form would be ambiguous. */
-export const IUPAC_COMPLEX_MULTIPLIERS = Object.freeze({
-  2: 'bis',
-  3: 'tris',
-  4: 'tetrakis',
-  5: 'pentakis',
-  6: 'hexakis',
-  7: 'heptakis',
-  8: 'octakis',
-  9: 'nonakis',
-  10: 'decakis'
-});
+export const IUPAC_MULTIPLIERS = tabulate(count => (count >= 2 ? numericalTerm(count) : null));
+/* P-14.2.2, P-16.9.2: bis, tris, then the basic term with "kis" (tetrakis, undecakis) multiply
+   compound or complex prefixes, and simple ones whose basic multiplied form would be ambiguous. */
+export const IUPAC_COMPLEX_MULTIPLIERS = tabulate(count =>
+  count === 2 ? 'bis' : count === 3 ? 'tris' : count >= 4 ? numericalTerm(count) + 'kis' : null
+);
 /* Base spellings of substituent prefixes (Portuguese and English) and their internal names. Alkyl,
    alkoxy, alkylidene, acyl and alkyl-chalcogenyl prefixes are generated in prefixes.js; compound
    prefixes are parsed. */
@@ -162,28 +143,14 @@ export const IUPAC_BASE_SIMPLE_PREFIXES = Object.freeze([
   'acetamido',
   'fenil'
 ]);
+/* English stems: the same as the Portuguese ones, except meth and eth. */
 const IUPAC_ENGLISH_STEMS = Object.freeze([
   ['meth', 'met'],
   ['eth', 'et'],
-  ['prop', 'prop'],
-  ['but', 'but'],
-  ['pent', 'pent'],
-  ['hex', 'hex'],
-  ['hept', 'hept'],
-  ['oct', 'oct'],
-  ['non', 'non'],
-  ['dec', 'dec'],
-  ['undec', 'undec'],
-  ['dodec', 'dodec'],
-  ['tridec', 'tridec'],
-  ['tetradec', 'tetradec'],
-  ['pentadec', 'pentadec'],
-  ['hexadec', 'hexadec'],
-  ['heptadec', 'heptadec'],
-  ['octadec', 'octadec'],
-  ['nonadec', 'nonadec'],
-  ['eicos', 'icos'],
-  ['icos', 'icos']
+  ...IUPAC_ROOTS.filter(([root]) => root !== 'met' && root !== 'et').map(([root, length]) => [
+    root,
+    IUPAC_STEMS[length]
+  ])
 ]);
 const IUPAC_ENGLISH_TRANSLATIONS = Object.freeze(
   [
@@ -250,7 +217,9 @@ const IUPAC_ENGLISH_TRANSLATIONS = Object.freeze(
     ['amide', 'amida'],
     ['nitrile', 'nitrila'],
     ['thiol', 'tiol'],
-    ['one', 'ona'],
+    // The ketone suffix ends a word part (propan-2-one, -1,3(2H)-dione); inside a word, "one" is
+    // part of a stem (coroneno).
+    ['one', 'ona', { wordEnd: true }],
     ['ylidene', 'ilideno'],
     ['oxy', 'oxi'],
     ['yl', 'il'],
@@ -278,7 +247,10 @@ export function normalizeEnglishIUPACName(name) {
   const source = norm(name).replace(/\s+/g, '').replace(/[’']/g, '′');
   let normalized = '';
   for (let cursor = 0; cursor < source.length;) {
-    const translation = IUPAC_ENGLISH_TRANSLATIONS.find(([token]) => source.startsWith(token, cursor));
+    const translation = IUPAC_ENGLISH_TRANSLATIONS.find(
+      ([token, , { wordEnd = false } = {}]) =>
+        source.startsWith(token, cursor) && !(wordEnd && /[a-z]/.test(source[cursor + token.length] ?? ''))
+    );
     if (translation) {
       normalized += translation[1];
       cursor += translation[0].length;
@@ -317,14 +289,47 @@ export function parentBase(n, cyclic, aromatic, doubles, triples, omitSimpleUnsa
     omitLocant: omitSimpleUnsaturationLocant && lone.length === 1 && (!cyclic || lone[0] === 1)
   });
 }
+/* P-31.1.4.2.4: in a von Baeyer or spiro system, a multiple bond between positions that do not
+   follow each other has a compound locant, the lower position with the higher in parentheses:
+   biciclo[4.2.0]oct-1(8)-eno. As a number it is kept right after the simple locant of its first
+   position, first + second/1000, so that lists of bond locants compare as numbers
+   (1 < 1(8) < 2). It is written and read only as a bond locant (citeBondLocant, readBondLocant). */
+const COMPOUND_BOND_SCALE = 1000;
+/* The locant of the skeletal bond between positions a and b (1-based) of a ring system. */
+export function ringSystemBondLocant(a, b) {
+  const [first, second] = a < b ? [a, b] : [b, a];
+  return second === first + 1 ? first : first + second / COMPOUND_BOND_SCALE;
+}
+/* The two positions of a bond locant: [first, second]. */
+export function bondLocantPositions(locant) {
+  const first = Math.floor(locant),
+    second = Math.round((locant - first) * COMPOUND_BOND_SCALE);
+  return [first, second || first + 1];
+}
+export function citeBondLocant(locant) {
+  const [first, second] = bondLocantPositions(locant);
+  return second === first + 1 ? String(first) : `${first}(${second})`;
+}
+export function readBondLocant(text) {
+  const match = /^(\d+)(?:\((\d+)\))?$/.exec(text);
+  if (!match) return NaN;
+  const first = Number(match[1]),
+    second = match[2] ? Number(match[2]) : first + 1;
+  // A compound locant names a bond to a position that does not follow (P-31.1.4.2.4).
+  return second > first + 1 ? ringSystemBondLocant(first, second) : match[2] ? NaN : first;
+}
 /* P-31.1.4.2.4: a hydride stem with the endings of its double and triple bonds, without the final
-   vowel: "hept" → "hept-2-en", "hepta-2,5-dien", "hex-1-en-3-in", "heptan". The bond locants are
-   whole numbers up to `highestLocant`; `omitLocant` leaves out the locant of a lone multiple bond
-   (ethene, cyclohexene). Also the stem of a ring system named by its own rules (P-23, P-24:
-   biciclo[2.2.1]hept-2-en). */
+   vowel: "hept" → "hept-2-en", "hepta-2,5-dien", "hex-1-en-3-in", "heptan". The bond locants go
+   up to `highestLocant` and may be compound in a ring system; `omitLocant` leaves out the locant
+   of a lone multiple bond (ethene, cyclohexene). Also the stem of a ring system named by its own
+   rules (P-23, P-24: biciclo[2.2.1]hept-2-en, biciclo[4.2.0]oct-1(8)-en). */
 export function unsaturatedHydrideBase(stem, doubles, triples, { highestLocant, omitLocant = false }) {
   const total = doubles.length + triples.length;
-  if ([...doubles, ...triples].some(loc => !Number.isInteger(loc) || loc < 1 || loc > highestLocant))
+  if (
+    [...doubles, ...triples].some(
+      loc => !(loc >= 1) || (Number.isInteger(loc) ? loc : bondLocantPositions(loc)[1]) > highestLocant
+    )
+  )
     return null;
   if (new Set([...doubles, ...triples]).size !== total) return null;
   const ending = (kind, count) => {
@@ -342,11 +347,11 @@ export function unsaturatedHydrideBase(stem, doubles, triples, { highestLocant, 
       stem +
       (doubles.length > 1 ? 'a' : '') +
       '-' +
-      doubles.join(',') +
+      doubles.map(citeBondLocant).join(',') +
       '-' +
       doubleEnding +
       '-' +
-      triples.join(',') +
+      triples.map(citeBondLocant).join(',') +
       '-' +
       tripleEnding
     );
@@ -359,9 +364,24 @@ export function unsaturatedHydrideBase(stem, doubles, triples, { highestLocant, 
       const multipleEnding = ending(kind, locants.length);
       if (!multipleEnding) return null;
       if (omitLocant) return stem + multipleEnding;
-      return stem + (locants.length === 1 ? '-' : 'a-') + locants.join(',') + '-' + multipleEnding;
+      return (
+        stem +
+        (locants.length === 1 ? '-' : 'a-') +
+        locants.map(citeBondLocant).join(',') +
+        '-' +
+        multipleEnding
+      );
     }
   return stem + 'an';
+}
+/* A polyvalent organyl group as the word of an ester name (P-65.6.3.3.3.1): "a" after its final
+   "il", inside the enclosing marks of a composite group (diacetato de etano-1,2-di-ila, diacetato
+   de oxidi(etano-2,1-di-ila)); organylGroupName is the inverse. */
+export function organylWord(name) {
+  return name.replace(/il([)\]}]*)$/, 'ila$1');
+}
+export function organylGroupName(word) {
+  return word.replace(/ila([)\]}]*)$/, 'il$1');
 }
 /* Stereodescriptors inside a name (P-93.5: "[(1S)-1-cloroetil]", "[(1E)-prop-1-en-1-il]") are
    case-sensitive: R/S differ from the pseudoasymmetric r/s. Before the name is case-folded, each
@@ -411,13 +431,25 @@ const FUSION_LETTERS = 'abcdefghi';
 export function fusionLocant(position, letter = '') {
   return position + (letter ? (FUSION_LETTERS.indexOf(letter) + 1) * FUSION_LOCANT_STEP : 0);
 }
+/* P-25.3.3.3.1: an interior atom takes the locant of the nearest peripheral atom with a
+   superscript, the number of bonds between them (3a¹), kept as a number just after it:
+   3a¹ = 4.051. */
+export const INTERIOR_LOCANT_STEP = 0.001;
+export const interiorLocant = (peripheral, bonds) => peripheral + bonds * INTERIOR_LOCANT_STEP;
 export function citeLocant(locant) {
   if (typeof locant === 'number') {
     if (Number.isInteger(locant)) return String(locant);
     const position = Math.floor(locant),
       primed = locant - position >= PRIMED_LOCANT_OFFSET - 1e-9,
-      letter = Math.round((locant - position - (primed ? PRIMED_LOCANT_OFFSET : 0)) / FUSION_LOCANT_STEP);
-    return position + (letter ? FUSION_LETTERS[letter - 1] : '') + (primed ? '′' : '');
+      rest = locant - position - (primed ? PRIMED_LOCANT_OFFSET : 0),
+      letter = Math.floor((rest + 1e-9) / FUSION_LOCANT_STEP),
+      interior = Math.round((rest - letter * FUSION_LOCANT_STEP) / INTERIOR_LOCANT_STEP);
+    return (
+      position +
+      (letter ? FUSION_LETTERS[letter - 1] : '') +
+      (interior ? superscriptDigits(interior) : '') +
+      (primed ? '′' : '')
+    );
   }
   const nitrogen = readNitrogenLocant(locant);
   return nitrogen?.at ? 'N' + '′'.repeat(nitrogen.primes) + superscriptDigits(nitrogen.at) : String(locant);
@@ -445,18 +477,30 @@ const SUPERSCRIPT_DIGITS = '⁰¹²³⁴⁵⁶⁷⁸⁹';
 function superscriptDigits(number) {
   return [...String(number)].map(digit => SUPERSCRIPT_DIGITS[+digit]).join('');
 }
-/* The numeric value of a written locant ("4" → 4, "4′" → 4.5, "4a" → 4.05), or NaN. */
+/* The numeric value of a written locant ("4" → 4, "4′" → 4.5, "4a" → 4.05, "3a¹" or "3a1" →
+   3.051), or NaN. */
 export function readLocant(text) {
-  const match = /^(\d+)([a-i]?)(′?)$/i.exec(text);
-  return match
-    ? fusionLocant(Number(match[1]), match[2].toLowerCase()) + (match[3] ? PRIMED_LOCANT_OFFSET : 0)
-    : NaN;
+  const match = /^(\d+)(?:([a-i])([0-9⁰¹²³⁴⁵⁶⁷⁸⁹]*))?(′?)$/i.exec(text);
+  if (!match) return NaN;
+  const interior = match[3]
+    ? Number([...match[3]].map(ch => (/\d/.test(ch) ? ch : SUPERSCRIPT_DIGITS.indexOf(ch))).join(''))
+    : 0;
+  return (
+    fusionLocant(Number(match[1]), (match[2] || '').toLowerCase()) +
+    interior * INTERIOR_LOCANT_STEP +
+    (match[4] ? PRIMED_LOCANT_OFFSET : 0)
+  );
 }
 /* Brackets that hold only a numerical descriptor (von Baeyer, spiro: [2.2.1], [3.3.1.1^{3,7}]),
-   a fusion descriptor or the locants of a fusion component ([2,3-b], [b], [1,3]oxazolo) are part
-   of the parent name (P-23.2.2, P-24.2.1, P-25.3.1.3), not enclosing marks. */
-export const IUPAC_NUMERICAL_DESCRIPTOR =
-  /\[(?:[\d.,^{}]+|\d+[a-z]?[′″‴]*(?:,\d+[a-z]?[′″‴]*)*-[a-z]{1,3}[′″‴]*(?::\d+[a-z]?[′″‴]*(?:,\d+[a-z]?[′″‴]*)*-[a-z]{1,3}[′″‴]*)*|[a-z](?:,[a-z])*)\]/g;
+   a fusion descriptor or the locants of a fusion component ([2,3-b], [b], [1,3]oxazolo; of a
+   higher-order component, [4′,5′:5,6], [4′,5′], P-25.3.4.1.1) are part of the parent name (P-23.2.2,
+   P-24.2.1, P-25.3.1.3), not enclosing marks. */
+const FUSION_LOCANTS = '\\d+[a-z]?[′″‴]*(?:,\\d+[a-z]?[′″‴]*)*';
+export const IUPAC_NUMERICAL_DESCRIPTOR = new RegExp(
+  `\\[(?:[\\d.,^{}]+|${FUSION_LOCANTS}-[a-z]{1,3}[′″‴]*(?::${FUSION_LOCANTS}-[a-z]{1,3}[′″‴]*)*|` +
+    `${FUSION_LOCANTS}(?::${FUSION_LOCANTS})*|[a-z](?:,[a-z])*)\\]`,
+  'g'
+);
 export function normalizeEnclosingMarks(text) {
   const descriptors = [];
   const masked = String(text).replace(

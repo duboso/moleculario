@@ -61,11 +61,10 @@ export function hantzschHydrideName(size, locantsByElement) {
       .slice()
       .sort((a, b) => a - b)
   );
-  const body = hantzschBody(
-    elements.map(element => [element, locantsByElement.get(element).length]),
-    ending
-  );
-  return body && locants.join(',') + '-' + body;
+  const counts = elements.map(element => [element, locantsByElement.get(element).length]),
+    body = hantzschBody(counts, ending);
+  // P-22.2.2.1.4: no locants when only one arrangement of the heteroatoms is possible (pentazolidina).
+  return body && (impliedHeteroArrangement(size, counts) ? '' : locants.join(',') + '-') + body;
 }
 /* The Hantzsch–Widman name without locants: the heteroatom prefixes in citation order, each
    with its multiplier, then the stem. The final "a" of a prefix, and of a multiplying prefix, is
@@ -350,8 +349,10 @@ const HYDRO_COUNTS = Object.freeze(
       .map(([count, multiplier]) => [multiplier, +count])
   )
 );
+/* Hydro prefixes before the parent's name (P-31.1.4.2.4): with locants after a hyphen, or without
+   them (every position saturated) also right after another prefix (4a-metildeca-hidronaftaleno). */
 export const HYDRO_PREFIXES = new RegExp(
-  `(?:^|-)(?:(\\d+[a-i]?(?:,\\d+[a-i]?)*)-)?(${Object.keys(HYDRO_COUNTS)
+  `(?:(?:^|-)(\\d+[a-i]?(?:,\\d+[a-i]?)*)-|^|-|(?<=[a-z′)\\]}]))(${Object.keys(HYDRO_COUNTS)
     .sort((a, b) => b.length - a.length)
     .join('|')})-?hidro-?$`
 );
@@ -529,11 +530,7 @@ export function readHeteromonocycleHydrides(text) {
           heteroAt = new Map(locants.map((loc, k) => [loc, elements[k]]));
         } else {
           const arrangement =
-            total === 1
-              ? [elements[0]]
-              : entry.mancude
-                ? impliedHeteroArrangement(entry.size, entry.counts)
-                : null;
+            total === 1 ? [elements[0]] : impliedHeteroArrangement(entry.size, entry.counts);
           if (!arrangement) continue;
           heteroAt = new Map(arrangement.map((el, k) => [k + 1, el]).filter(([, el]) => el !== 'C'));
         }

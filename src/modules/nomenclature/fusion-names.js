@@ -1,4 +1,4 @@
-import { citeLocant, fusionLocant } from './lexicon.js';
+import { citeLocant, fusionLocant, IUPAC_STEMS } from './lexicon.js';
 import { compareNumberingKeys } from './locants.js';
 import {
   componentNumberings,
@@ -7,21 +7,27 @@ import {
   readHeteromonocycleComponent
 } from './heteromonocycles.js';
 /* Systematic fusion names (P-25.3) of ortho-fused bicyclic systems that have no retained name:
-   benzo names (P-25.2.2.4: 1-benzofurano, 2H-1-benzopirano, 1,3-benzoxazol) and names of two
+   benzo names (P-25.2.2.4: 1-benzofurano, 2H-1-benzopirano, 1,3-benzoxazol), names of two
    monocyclic components, a prefix and a base component joined by a fusion descriptor
-   (P-25.3.1.3: tieno[2,3-b]piridina, imidazo[1,2-a]piridina, pirido[2,3-d]pirimidina), with the
-   numbering of the fused system (P-25.3.3). Gives the name and the numbering as a template
+   (P-25.3.1.3: tieno[2,3-b]piridina, imidazo[1,2-a]piridina, pirido[2,3-d]pirimidina), and names
+   of two monocyclic hydrocarbons, the larger an [n]annulene, without descriptor (P-25.3.8.1:
+   5H-benzo[7]anuleno, 1H-ciclopenta[8]anuleno), with the numbering of the fused system (P-25.3.3). Gives the name and the numbering as a template
    (periphery and fusion bond, as in fused-rings.js), and reads such names back. Depends on no
    naming operation. */
 
-/* P-25.3.2.2.1: prefixes of monocyclic hydrocarbon components. Benzene is a base component only
-   in a benzo name. */
-export const CARBOCYCLE_PREFIXES = Object.freeze({
-  5: 'ciclopenta',
-  6: 'benzo',
-  7: 'ciclohepta',
-  8: 'cicloocta'
-});
+/* P-25.3.2.2.1: prefixes of monocyclic hydrocarbon components, from the name of the cycloalkane
+   (ciclopenta, ciclohepta, cicloocta); benzo for benzene. */
+export const carbocyclePrefix = size => (size === 6 ? 'benzo' : 'ciclo' + IUPAC_STEMS[size] + 'a');
+export function carbocyclePrefixSize(prefix) {
+  if (prefix === 'benzo') return 6;
+  const stem = /^ciclo([a-z]+)a$/.exec(prefix)?.[1],
+    size = Object.keys(IUPAC_STEMS).find(count => IUPAC_STEMS[count] === stem);
+  return size && +size !== 6 && +size >= 3 ? +size : null;
+}
+/* P-22.1.2, P-25.3.2.1.1: a mancude monocyclic hydrocarbon of seven or more members as a base
+   component (benzene below it): [7]anuleno, [8]anuleno. */
+export const MIN_ANNULENE = 7;
+export const annuleneName = size => '[' + size + ']anuleno';
 /* P-25.3.2.2.3: prefixes of the retained components (Table 2.2); other heteromonocycles take the
    name with its final "a" changed to "o", or "o" added after "ol" (P-25.3.2.2.2: [1,3]oxazolo,
    [1,4]oxazino, tiepino). */
@@ -177,22 +183,15 @@ export function bicyclicFusionName(atoms, neighbors, elementOf) {
   const system = bicyclicRings(atoms, neighbors);
   if (!system) return null;
   const parts = system.rings.map(ring => component(ring, elementOf));
-  if (parts.some(part => !part) || parts.every(part => !part.hetero)) return null;
+  if (parts.some(part => !part)) return null;
+  if (parts.every(part => !part.hetero)) return carbocyclicBicycleName(system, parts, elementOf);
   const heteroPart = parts.find(part => part.hetero),
     benzo = parts.some(part => !part.hetero && part.size === 6);
   // P-25.2.2.4: benzene and a heteromonocycle are one component, the 1 of the numbering in the
   // heterocycle.
   let candidates = bicycleNumberings(system, elementOf);
   if (benzo) candidates = candidates.filter(candidate => candidate.startRing === heteroPart.atoms);
-  let best = null,
-    bestKey = null;
-  for (const candidate of candidates) {
-    const key = numberingKey(candidate.positions, system.fusion, elementOf);
-    if (!best || compareNumberingKeys(key, bestKey) < 0) {
-      best = candidate;
-      bestKey = key;
-    }
-  }
+  const best = lowestBicycleNumbering(system, candidates, elementOf);
   const locantOf = atom => best.positions.find(item => item.atom === atom).locant;
   let name,
     benzoName = null;
@@ -227,8 +226,7 @@ export function bicyclicFusionName(atoms, neighbors, elementOf) {
     const { base, prefix, descriptor } = chosen,
       prefixName = prefix.hetero
         ? bracket(prefix.name.locants) + prefixStem(prefix.name.stem)
-        : CARBOCYCLE_PREFIXES[prefix.size];
-    if (!prefixName) return null;
+        : carbocyclePrefix(prefix.size);
     name =
       prefixName +
       '[' +
@@ -238,14 +236,42 @@ export function bicyclicFusionName(atoms, neighbors, elementOf) {
       bracket(base.name.locants) +
       base.name.stem;
   }
+  return { ...describedNumbering(best.positions, system.fusion, elementOf), name, benzo: benzoName };
+}
+/* The numbering that is lowest by P-25.3.3.1.2 among the candidates of the bicycle. */
+function lowestBicycleNumbering(system, candidates, elementOf) {
+  let best = null,
+    bestKey = null;
+  for (const candidate of candidates) {
+    const key = numberingKey(candidate.positions, system.fusion, elementOf);
+    if (!best || compareNumberingKeys(key, bestKey) < 0) {
+      best = candidate;
+      bestKey = key;
+    }
+  }
+  return best;
+}
+/* The periphery and fusion bond of a numbering, written as in fused-rings.js. */
+function describedNumbering(positions, fusion, elementOf) {
+  const locantOf = atom => positions.find(item => item.atom === atom).locant;
   return {
-    name,
-    // A benzo name as a fusion component (P-25.3.5): [1]benzofuro, [2,1]benzotiazol.
-    benzo: benzoName,
-    periphery: best.positions
+    periphery: positions
       .map(({ atom, locant }) => (elementOf(atom) === 'C' ? '' : elementOf(atom)) + citeLocant(locant))
       .join(' '),
-    fusion: system.fusion.map(atom => citeLocant(locantOf(atom))).join('-')
+    fusion: fusion.map(atom => citeLocant(locantOf(atom))).join('-')
+  };
+}
+/* Two monocyclic hydrocarbons of different sizes without a name of their own (pentaleno, indeno,
+   azuleno: fused-rings.js): the larger an [n]annulene as the base component (P-25.3.2.4 (c)), the
+   smaller cited as a prefix, without fusion descriptor (P-25.3.8.1). */
+function carbocyclicBicycleName(system, parts, elementOf) {
+  const [prefix, base] = [...parts].sort((a, b) => a.size - b.size);
+  if (prefix.size === base.size || base.size < MIN_ANNULENE) return null;
+  const best = lowestBicycleNumbering(system, bicycleNumberings(system, elementOf), elementOf);
+  return {
+    ...describedNumbering(best.positions, system.fusion, elementOf),
+    name: carbocyclePrefix(prefix.size) + annuleneName(base.size),
+    benzo: null
   };
 }
 
@@ -295,6 +321,13 @@ export function readBicyclicFusionName(text) {
   return found;
 }
 function* fusionNameGraphs(text) {
+  const annulene = /^([a-z]+)\[(\d+)\]anuleno$/.exec(text),
+    prefixSize = annulene && carbocyclePrefixSize(annulene[1]);
+  if (annulene) {
+    if (prefixSize)
+      yield fuseRings(Array(+annulene[2]).fill('C'), Array(prefixSize).fill('C'), [0, 1], [0, 1]);
+    return;
+  }
   const benzo = /^(\d+(?:,\d+)*)-benz([a-z]+)$/.exec(text);
   if (benzo) {
     const locants = readList(benzo[1]);
@@ -324,10 +357,10 @@ function* fusionNameGraphs(text) {
   const side = LETTERS.indexOf(letter),
     at = [side, (side + 1) % base.length];
   if (side >= base.length) return;
-  const carbocycle = Object.keys(CARBOCYCLE_PREFIXES).find(size => CARBOCYCLE_PREFIXES[size] === prefixText);
+  const carbocycle = carbocyclePrefixSize(prefixText);
   if (carbocycle) {
     if (p1 || prefixLocants) return;
-    yield fuseRings(base, Array(+carbocycle).fill('C'), at, [0, 1]);
+    yield fuseRings(base, Array(carbocycle).fill('C'), at, [0, 1]);
     return;
   }
   if (!p1) return;

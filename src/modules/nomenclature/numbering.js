@@ -3,9 +3,15 @@ import { cipDoubleDescriptor, cipGraphContext, cipTetraDescriptor } from './cip.
 import { RING_PREFIX_KINDS, comparePrefixes } from './name-tree.js';
 import { hydroDescriptions, hydrogenationSplits } from './heteromonocycles.js';
 import { fusedDoubleBonds } from './fused-rings.js';
-import { readNitrogenLocant } from './lexicon.js';
+import { readNitrogenLocant, ringSystemBondLocant } from './lexicon.js';
 import { compareLocantLists, compareNumberingKeys } from './locants.js';
-import { hydrideBonds, hydrideLocant, parentHydride, parentNumberings } from './parent-hydride.js';
+import {
+  hydrideBondLocant,
+  hydrideBonds,
+  hydrideLocant,
+  parentHydride,
+  parentNumberings
+} from './parent-hydride.js';
 const CIP_NUMBERING_PREFERENCE = Object.freeze({ Z: 0, R: 0, M: 0, r: 0, E: 1, S: 1, P: 1, s: 1 });
 export function stereochemicalDescriptorScore(descriptors) {
   return descriptors
@@ -14,15 +20,14 @@ export function stereochemicalDescriptorScore(descriptors) {
         descriptor.priority === undefined ? CIP_NUMBERING_PREFERENCE[descriptor.kind] : descriptor.priority,
       loc: descriptor.loc
     }))
-    .filter(descriptor => Number.isInteger(descriptor.loc) && descriptor.priority !== undefined)
+    .filter(descriptor => Number.isFinite(descriptor.loc) && descriptor.priority !== undefined)
     .sort((a, b) => a.priority - b.priority || a.loc - b.loc)
     .flatMap(descriptor => [descriptor.priority, descriptor.loc]);
 }
 function stereochemicalNumberingScore(descriptors, atomMap, bondMap) {
   const mapped = [];
   for (const descriptor of descriptors) {
-    if (!Number.isInteger(descriptor.loc) || CIP_NUMBERING_PREFERENCE[descriptor.kind] === undefined)
-      continue;
+    if (!Number.isFinite(descriptor.loc) || CIP_NUMBERING_PREFERENCE[descriptor.kind] === undefined) continue;
     const loc = (descriptor.kind === 'E' || descriptor.kind === 'Z' ? bondMap : atomMap).get(descriptor.loc);
     if (Number.isInteger(loc)) mapped.push({ priority: CIP_NUMBERING_PREFERENCE[descriptor.kind], loc });
   }
@@ -128,11 +133,17 @@ export function hasPreferredNumbering(
     );
   });
 }
-export function validNamedParent(parent, n, cyclic, assembly = 0) {
+/* `skeletonBonds`: the bonds of a ring system as pairs of positions (0-based), whose multiple
+   bonds may have compound locants (P-31.1.4.2.4); otherwise a bond locant is a position followed
+   by the next. */
+export function validNamedParent(parent, n, cyclic, assembly = 0, skeletonBonds = null) {
   const maxBond = n - 1 + (cyclic ? 1 : 0),
-    allBonds = [...(parent.doubles || []), ...(parent.triples || [])];
+    allBonds = [...(parent.doubles || []), ...(parent.triples || [])],
+    systemBonds =
+      skeletonBonds && new Set(skeletonBonds.map(pair => ringSystemBondLocant(pair[0] + 1, pair[1] + 1))),
+    validBond = systemBonds ? x => systemBonds.has(x) : x => Number.isInteger(x) && x >= 1 && x <= maxBond;
   if (
-    allBonds.some(x => !Number.isInteger(x) || x < 1 || x > maxBond) ||
+    allBonds.some(x => !validBond(x)) ||
     new Set(parent.doubles || []).size !== (parent.doubles || []).length ||
     new Set(parent.triples || []).size !== (parent.triples || []).length
   )
@@ -276,8 +287,8 @@ export function createOrientationScorer(view, principal, parent, labeler, attach
       for (const [k, j] of hydrideBonds(hydride)) {
         const e = parent.skeleton.cadj.get(path[k]).find(x => x.i === path[j]);
         if (e && e.o > 1) {
-          uns.push(locant(k));
-          if (e.o < 2.75) doubleUns.push(locant(k));
+          uns.push(hydrideBondLocant(hydride, k, j));
+          if (e.o < 2.75) doubleUns.push(hydrideBondLocant(hydride, k, j));
           if (hydride.type === 'system' && j !== k + 1) compound++;
         }
       }

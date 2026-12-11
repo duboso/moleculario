@@ -7,24 +7,30 @@ import {
   readHeteromonocycleComponent
 } from './heteromonocycles.js';
 import {
+  annuleneName,
   bicyclicFusionName,
   bracket,
-  CARBOCYCLE_PREFIXES,
+  carbocyclePrefix,
+  carbocyclePrefixSize,
   LETTERS,
+  MIN_ANNULENE,
   prefixStem,
   stemOfPrefix
 } from './fusion-names.js';
 import { numberOrthoFusedSystem } from './fusion-numbering.js';
-/* Fusion names of ortho-fused systems of three or more rings with a heteroatom (P-25.3.1 to
-   P-25.3.5): a base component, the senior by P-25.3.1.3 among the monocycles, the systems with
-   retained names and the benzo names (P-25.3.5) the system contains, and first-order attached
-   components, each fused to the base by one bond, cited in alphabetical order as prefixes with
-   their descriptors (dibenzo[b,d]furano, [1]benzofuro[2,3-b]piridina, 9H-pirido[3,4-b]indol,
-   benzo[g]quinolina, furo[3,2-g][1]benzopirano). The numbering of the whole system comes from its
+/* Fusion names of ortho-fused systems of three or more rings (P-25.3.1 to P-25.3.5): a base
+   component, the senior by P-25.3.2.4 among the monocycles ([n]annulenes as hydrocarbons), the
+   systems with names of their own (retained, P-25.1.2) and the benzo names (P-25.3.5) the system
+   contains, and first-order attached components, each fused to the base by one bond, cited in
+   alphabetical order as prefixes with their descriptors (dibenzo[b,d]furano,
+   [1]benzofuro[2,3-b]piridina, 9H-pirido[3,4-b]indol, benzo[g]quinolina, furo[3,2-g][1]benzopirano,
+   benzo[a]tetraceno, dibenzo[a,e][8]anuleno); hydrocarbon prefixes are cited with letters only
+   (P-25.3.8.1). The numbering of the whole system comes from its
    orientation (fusion-numbering.js). Systems that need higher-order attached components
-   (P-25.3.4.1.2), or bridges, are not named here. The retained templates come from fused-rings.js
-   through `retained`: {templates, isomorphisms(template, atoms, neighbors, elementOf),
-   templateNamed(name), templateOf({name, periphery, fusion})}. */
+   (P-25.3.4.1.2), or bridges, are not named here. The named templates come from fused-rings.js
+   through `retained`: {templatesOf(size, bondCount), rowLength(template),
+   isomorphisms(template, atoms, neighbors, elementOf), templateNamed(name),
+   templateOf({name, periphery, fusion})}. */
 
 const MIN_RING = 5,
   MAX_RING = 8;
@@ -59,7 +65,7 @@ const PRIMES = ['', '′', '″', '‴'];
 /* ---------------------------------------------------------------- structure → name */
 
 /* The components a system may be split into: {rings (indices), atoms (Set), kind, numberings
-   ([{atom, locant}] in peripheral order), baseName, prefixName, elements, sizes}. */
+   ([{atom, locant}] in peripheral order), baseName, prefixName, rowLength}. */
 function systemComponents(rings, adjacent, neighbors, elementOf, retained) {
   const components = [],
     ringSet = list => new Set(list.flatMap(r => rings[r]));
@@ -68,16 +74,15 @@ function systemComponents(rings, adjacent, neighbors, elementOf, retained) {
     const elements = ring.map(elementOf),
       hetero = elements.some(el => el !== 'C');
     if (!hetero) {
-      const prefixName = CARBOCYCLE_PREFIXES[ring.length];
-      if (prefixName)
-        components.push({
-          rings: [r],
-          atoms: new Set(ring),
-          kind: 'carbocycle',
-          numberings: [ring.map(atom => ({ atom, locant: null }))],
-          baseName: null,
-          prefixName
-        });
+      components.push({
+        rings: [r],
+        atoms: new Set(ring),
+        kind: 'carbocycle',
+        numberings: ringOrders(ring).map(order => order.map((atom, k) => ({ atom, locant: k + 1 }))),
+        baseName: ring.length >= MIN_ANNULENE ? annuleneName(ring.length) : null,
+        prefixName: carbocyclePrefix(ring.length),
+        rowLength: 1
+      });
       return;
     }
     const numberings = componentNumberings(elements).map(order =>
@@ -91,11 +96,14 @@ function systemComponents(rings, adjacent, neighbors, elementOf, retained) {
       kind: 'monocycle',
       numberings,
       baseName: bracket(name.locants) + name.stem,
-      prefixName: bracket(name.locants) + prefixStem(name.stem)
+      prefixName: bracket(name.locants) + prefixStem(name.stem),
+      rowLength: 1
     });
   });
-  // Connected sets of rings with a retained name, and benzo names (P-25.3.5).
-  const n = rings.length;
+  // Connected sets of rings with a name of their own; then, pairs of rings without one, as benzo
+  // names (P-25.3.5), once every named set is known.
+  const n = rings.length,
+    unnamedPairs = [];
   for (let mask = 1; mask < 1 << n; mask++) {
     const members = rings.map((_, r) => r).filter(r => mask & (1 << r));
     if (members.length < 2 || members.length === n || !connected(members, adjacent)) continue;
@@ -107,8 +115,7 @@ function systemComponents(rings, adjacent, neighbors, elementOf, retained) {
       subNeighbors = atom =>
         neighbors(atom).filter(other => inside.has(other) && bondsIn.has(key(atom, other)));
     let found = false;
-    for (const template of retained.templates) {
-      if (template.size !== atoms.length) continue;
+    for (const template of retained.templatesOf(atoms.length, bondsIn.size)) {
       const images = retained.isomorphisms(template, atoms, subNeighbors, elementOf);
       if (!images.length) continue;
       found = true;
@@ -118,12 +125,16 @@ function systemComponents(rings, adjacent, neighbors, elementOf, retained) {
         kind: 'retained',
         numberings: images.map(image => image.map((atom, k) => ({ atom, locant: template.locants[k] }))),
         baseName: retainedBase(template.name),
-        prefixName: retainedPrefix(template.name)
+        prefixName: retainedPrefix(template.name),
+        rowLength: retained.rowLength(template)
       });
     }
-    if (found || members.length !== 2) continue;
+    if (!found && members.length === 2) unnamedPairs.push({ members, atoms, inside, subNeighbors });
+  }
+  for (const { members, atoms, inside, subNeighbors } of unnamedPairs) {
     // P-25.3.5: benzene and a heteromonocycle as a benzo name, unless the benzene ring belongs to
-    // a system with a retained name or the heterocycle has two benzo rings (dibenzo, P-25.3.5).
+    // a component with a name of its own (P-25.3.5.4) or the heterocycle has two benzo rings
+    // (dibenzo, P-25.3.5).
     const named = bicyclicFusionName(atoms, subNeighbors, elementOf);
     if (!named?.benzo) continue;
     const [benzene, heterocycle] = [...members].sort(
@@ -134,16 +145,8 @@ function systemComponents(rings, adjacent, neighbors, elementOf, retained) {
     const isBenzene = r => rings[r].length === 6 && rings[r].every(atom => elementOf(atom) === 'C');
     if (adjacent(heterocycle).filter(isBenzene).length > 1) continue;
     if (
-      adjacent(benzene).some(
-        other =>
-          other !== heterocycle &&
-          components.some(
-            c =>
-              c.kind === 'retained' &&
-              c.rings.length === 2 &&
-              c.rings.includes(benzene) &&
-              c.rings.includes(other)
-          )
+      components.some(
+        c => c.kind === 'retained' && c.rings.includes(benzene) && !c.rings.includes(heterocycle)
       )
     )
       continue;
@@ -156,7 +159,8 @@ function systemComponents(rings, adjacent, neighbors, elementOf, retained) {
         .isomorphisms(template, atoms, subNeighbors, elementOf)
         .map(image => image.map((atom, k) => ({ atom, locant: template.locants[k] }))),
       baseName: benzoBase(named.benzo),
-      prefixName: benzoPrefix(named.benzo)
+      prefixName: benzoPrefix(named.benzo),
+      rowLength: 2
     });
   }
   return components;
@@ -173,11 +177,15 @@ function connected(members, adjacent) {
       }
   return seen.size === members.length;
 }
-/* P-25.3.1.3 (a)–(i): a key, lower for the senior base component. */
+/* P-25.3.2.4 (a)–(j): a key, lower for the senior base component; its first six entries are
+   criteria (a)–(f), those of the component's rings and atoms. */
+const RING_AND_ATOM_CRITERIA = 6;
 function baseKey(component, rings, elementOf) {
   const hetero = [...component.atoms].map(elementOf).filter(el => el !== 'C'),
     sizes = component.rings.map(r => rings[r].length).sort((a, b) => b - a),
-    numbering = component.numberings[0];
+    numbering = component.numberings[0],
+    // Fusion atoms of the component itself: in two of its rings.
+    inRings = atom => component.rings.filter(r => rings[r].includes(atom)).length;
   return [
     [hetero.length ? Math.min(...hetero.map(el => BASE_SENIORITY.indexOf(el))) : BASE_SENIORITY.length],
     [-component.rings.length],
@@ -185,71 +193,225 @@ function baseKey(component, rings, elementOf) {
     [-hetero.length],
     [-new Set(hetero).size],
     BASE_SENIORITY.map(el => -hetero.filter(e => e === el).length),
+    [-component.rowLength],
     numbering.filter(item => elementOf(item.atom) !== 'C').map(item => item.locant),
     HANTZSCH_ELEMENTS.flatMap(el =>
       numbering.filter(item => elementOf(item.atom) === el).map(item => item.locant)
-    )
+    ),
+    numbering
+      .filter(item => elementOf(item.atom) === 'C' && inRings(item.atom) > 1)
+      .map(item => item.locant)
+      .sort((a, b) => a - b)
   ];
 }
 
-/* The fusion name of a base and its attached components: the descriptors with the lowest letters,
-   then the lowest prefix locants, cited in the direction of the lettering (P-25.3.1.3). */
-function nameWithBase(base, attached, fusionBondOf) {
-  let best = null;
-  for (const numbering of base.numberings) {
-    const atomsInOrder = numbering.map(item => item.atom),
-      size = atomsInOrder.length,
-      parts = [];
-    for (const component of attached) {
-      const [a, b] = fusionBondOf(component),
-        i = atomsInOrder.indexOf(a),
-        j = atomsInOrder.indexOf(b),
+/* P-25.3.4.2.2: the ways to attach the rings `set`, fused to the component `parent`: a component
+   fused to `parent` by one bond, as senior as possible (P-25.3.2.4), then the rest of the rings
+   attached to it in turn as higher-order components. A list of equally senior trees
+   {component, bond (the atoms it shares with `parent`), children}, empty when the rings cannot be
+   attached so (a component fused by more than one bond, or rings fused to two components: peri-
+   fusion, not provided). */
+function attachments(set, parent, system) {
+  const { components, fusionBonds, adjacent, rings, elementOf } = system,
+    sharedBonds = component =>
+      fusionBonds.filter(pair => pair.every(atom => component.atoms.has(atom) && parent.atoms.has(atom))),
+    ranked = components
+      .filter(c => c.rings.every(r => set.includes(r)) && sharedBonds(c).length === 1)
+      .map(c => ({ component: c, key: baseKey(c, rings, elementOf) }))
+      .sort((x, y) => compareNumberingKeys(x.key, y.key)),
+    found = [];
+  let foundKey = null;
+  for (const { component, key } of ranked) {
+    if (foundKey && compareNumberingKeys(key, foundKey) > 0) break;
+    const rest = set.filter(r => !component.rings.includes(r));
+    if (rest.some(r => adjacent(r).some(o => parent.rings.includes(o)))) continue;
+    const options = connectedSets(rest, adjacent).map(subset => attachments(subset, component, system));
+    if (options.some(list => !list.length)) continue;
+    for (const children of combinations(options))
+      found.push({ component, bond: sharedBonds(component)[0], children });
+    foundKey = key;
+  }
+  return found;
+}
+/* The connected sets of the rings `members`. */
+function connectedSets(members, adjacent) {
+  const sets = [];
+  for (const r of members) {
+    if (sets.some(set => set.includes(r))) continue;
+    const set = [r];
+    for (let i = 0; i < set.length; i++)
+      for (const o of adjacent(set[i])) if (members.includes(o) && !set.includes(o)) set.push(o);
+    sets.push(set);
+  }
+  return sets;
+}
+/* Every choice of one item from each list. */
+function combinations(lists) {
+  return lists.reduce((chosen, list) => chosen.flatMap(items => list.map(item => [...items, item])), [[]]);
+}
+
+/* A component cites its own locants unless it is a monocyclic hydrocarbon with nothing attached
+   to it (P-25.3.8.1, P-25.3.8.2: benzo[a], ciclopenta[4,5]); one with attached components cites
+   them (P-25.3.8.3: dibenzo[4,5:6,7]cicloocta[1,2-c]furano). */
+const citesOwnLocants = node => node.component.kind !== 'carbocycle' || node.children.length > 0;
+/* P-25.3.4.2.3: the prefixes of the components fused to one component, as groups of identical
+   ones (multiplied: dibenzo, difuro), in alphabetical order of the prefixes they and the
+   components attached to them make (furo[2′,3′:4,5]pirrolo before imidazo). */
+function citationGroups(nodes) {
+  const spelled = node => node.children.map(spelled).join('') + node.component.prefixName,
+    groups = new Map();
+  for (const node of nodes) groups.set(spelled(node), [...(groups.get(spelled(node)) || []), node]);
+  return [...groups.entries()]
+    .sort(([x], [y]) => alphabetic(x).localeCompare(alphabetic(y)))
+    .map(([, members]) => members);
+}
+
+/* P-25.3.4: the fusion name of a base and the trees of its attached components. The numberings of
+   the base and of each component are those that give, by P-25.3.4.2.4, the lowest letters of the
+   base (as a set, then in order of citation), then the lowest locants of the first-order
+   components, then of the second-order ones, and so on (each as a set, then in order of
+   citation), the locants of a component cited in the direction of the lettering, or of the
+   locants, of the one it is fused to. Second-order locants are primed, third-order ones double
+   primed (P-25.3.4.1.1: pirido[1″,2″:1′,2′]imidazo[4′,5′:5,6]pirazino[2,3-b]fenazina). {name, key}
+   or null. */
+function nameWithBase(base, attached) {
+  const levels = [];
+  (function walk(nodes, order) {
+    for (const node of nodes) {
+      (levels[order] ??= []).push(node);
+      walk(node.children, order + 1);
+    }
+  })(attached, 0);
+  // The citation order of the components, outermost first within each group.
+  const cited = [];
+  (function cite(nodes) {
+    for (const group of citationGroups(nodes))
+      for (const node of group) {
+        cite(node.children);
+        cited.push(node);
+      }
+  })(attached);
+  const parentOf = new Map();
+  (function link(nodes, parent) {
+    for (const node of nodes) {
+      parentOf.set(node, parent);
+      link(node.children, node);
+    }
+  })(attached, null);
+
+  /* The descriptor parts of a node given the numberings chosen: {side} for a first-order
+     component, {parentLocants} for a higher-order one, and {own} (its locants, or null). */
+  const locantIn = (numbering, atom) => numbering.find(item => item.atom === atom)?.locant;
+  function describe(node, chosen) {
+    const parent = parentOf.get(node),
+      [a, b] = node.bond,
+      own = citesOwnLocants(node) ? chosen.get(node) : null;
+    if (!parent) {
+      const order = chosen.get(base).map(item => item.atom),
+        size = order.length,
+        i = order.indexOf(a),
+        j = order.indexOf(b),
         side = (j - i + size) % size === 1 ? i : (i - j + size) % size === 1 ? j : -1;
       if (side < 0) return null;
-      const first = atomsInOrder[side],
-        second = atomsInOrder[(side + 1) % size];
-      let chosen = null;
-      for (const own of component.numberings) {
-        const locants =
-            component.kind === 'carbocycle'
-              ? null
-              : [first, second].map(atom => own.find(item => item.atom === atom).locant),
-          partKey = locants ? [[...locants].sort((x, y) => x - y), locants] : [[], []];
-        if (!chosen || compareNumberingKeys(partKey, chosen.key) < 0) chosen = { locants, key: partKey };
-      }
-      parts.push({ prefix: component.prefixName, side, locants: chosen.locants });
+      const pair = [order[side], order[(side + 1) % size]];
+      return { side, own: own && pair.map(atom => locantIn(own, atom)) };
     }
-    // P-25.3.4.2.2: prefixes in alphabetical order; identical ones multiplied (dibenzo, difuro).
-    const groups = new Map();
-    for (const part of parts) groups.set(part.prefix, [...(groups.get(part.prefix) || []), part]);
-    const order = [...groups.keys()].sort((x, y) => alphabetic(x).localeCompare(alphabetic(y)));
-    const cited = order.flatMap(prefix => groups.get(prefix).sort((x, y) => x.side - y.side));
-    const nameKey = [
-      parts.map(part => part.side).sort((x, y) => x - y),
-      cited.flatMap(part => (part.locants ? [...part.locants].sort((x, y) => x - y) : [])),
-      cited.flatMap(part => part.locants || [])
-    ];
-    if (best && compareNumberingKeys(nameKey, best.key) >= 0) continue;
-    const text = order
-      .map(prefix => {
-        const list = groups.get(prefix).sort((x, y) => x.side - y.side),
-          multiplier = list.length > 1 ? MULTIPLIERS[list.length] : '';
-        if (multiplier === undefined) return null;
-        const descriptor = list[0].locants
-          ? list
-              .map(
-                (part, k) =>
-                  part.locants.map(loc => citeLocant(loc) + PRIMES[k]).join(',') + '-' + LETTERS[part.side]
-              )
-              .join(':')
-          : list.map(part => LETTERS[part.side]).join(',');
-        return multiplier + prefix + '[' + descriptor + ']';
-      })
-      .join('');
-    if (text.includes('null')) return null;
-    best = { key: nameKey, name: text + base.baseName };
+    const pair = [a, b].sort((x, y) => locantIn(chosen.get(parent), x) - locantIn(chosen.get(parent), y));
+    return {
+      parentLocants: pair.map(atom => locantIn(chosen.get(parent), atom)),
+      own: own && pair.map(atom => locantIn(own, atom))
+    };
   }
-  return best;
+  const levelKey = (nodes, parts) => {
+    const inOrder = cited.filter(node => nodes.includes(node)).map(node => parts.get(node)),
+      locants = part => [...(part.parentLocants || []), ...(part.own || [])];
+    return [inOrder.flatMap(part => [...locants(part)].sort((x, y) => x - y)), inOrder.flatMap(locants)];
+  };
+
+  // Level by level, the numberings that give the lowest key so far.
+  let states = base.numberings.map(numbering => ({
+    chosen: new Map([[base, numbering]]),
+    parts: new Map(),
+    key: []
+  }));
+  for (const nodes of levels) {
+    const next = [];
+    let bestKey = null;
+    for (const state of states)
+      for (const numberings of combinations(
+        nodes.map(node => (citesOwnLocants(node) ? node.component.numberings : [null]))
+      )) {
+        const chosen = new Map(state.chosen),
+          parts = new Map(state.parts);
+        nodes.forEach((node, k) => chosen.set(node, numberings[k]));
+        let valid = true;
+        for (const node of nodes) {
+          const part = describe(node, chosen);
+          if (!part) valid = false;
+          parts.set(node, part);
+        }
+        if (!valid) continue;
+        const sides = cited
+            .filter(node => nodes.includes(node) && !parentOf.get(node))
+            .map(node => parts.get(node).side),
+          key = [
+            ...state.key,
+            ...(state.key.length ? [] : [[...sides].sort((x, y) => x - y), sides]),
+            ...levelKey(nodes, parts)
+          ],
+          d = bestKey ? compareNumberingKeys(key, bestKey) : -1;
+        if (d > 0) continue;
+        if (d < 0) {
+          next.length = 0;
+          bestKey = key;
+        }
+        next.push({ chosen, parts, key });
+      }
+    states = next;
+    if (!states.length) return null;
+  }
+  const [{ parts, key }] = states;
+  const name = spellAttached(attached, parts, 0);
+  return name && { key, name: name + base.baseName };
+}
+/* The prefixes of the components fused to one component (at `order`, 0 for the base), each after
+   the prefixes of those fused to it. */
+function spellAttached(nodes, parts, order) {
+  let text = '';
+  for (const group of citationGroups(nodes)) {
+    const multiplier = group.length > 1 ? MULTIPLIERS[group.length] : '';
+    if (multiplier === undefined) return null;
+    // Identical components with components attached to them would be multiplied as bis(…).
+    if (group.length > 1 && group[0].children.length) return null;
+    const list = group.map(node => parts.get(node));
+    let descriptor;
+    if (order === 0) {
+      list.sort((x, y) => x.side - y.side);
+      descriptor = list[0].own
+        ? list
+            .map(
+              (part, k) =>
+                part.own.map(loc => citeLocant(loc) + PRIMES[k]).join(',') + '-' + LETTERS[part.side]
+            )
+            .join(':')
+        : list.map(part => LETTERS[part.side]).join(',');
+    } else {
+      // Identical higher-order components citing their own locants are not provided.
+      if (group.length > 1 && list[0].own) return null;
+      list.sort((x, y) => compareNumberingKeys([x.parentLocants], [y.parentLocants]));
+      descriptor = list
+        .map(
+          part =>
+            (part.own ? part.own.map(loc => citeLocant(loc) + PRIMES[order]).join(',') + ':' : '') +
+            part.parentLocants.map(loc => citeLocant(loc) + PRIMES[order - 1]).join(',')
+        )
+        .join(':');
+    }
+    const children = group.length === 1 ? spellAttached(group[0].children, parts, order + 1) : '';
+    if (children === null) return null;
+    text += children + multiplier + group[0].component.prefixName + '[' + descriptor + ']';
+  }
+  return text;
 }
 const alphabetic = prefix => prefix.replace(/\[[^\]]*\]/g, '');
 
@@ -266,7 +428,13 @@ function multiparentName(rings, components, fusionBonds, elementOf) {
   if (!bases.length) return null;
   const top = bases[0],
     parents = bases
-      .filter(item => compareNumberingKeys(item.key.slice(0, 6), top.key.slice(0, 6)) === 0)
+      .filter(
+        item =>
+          compareNumberingKeys(
+            item.key.slice(0, RING_AND_ATOM_CRITERIA),
+            top.key.slice(0, RING_AND_ATOM_CRITERIA)
+          ) === 0
+      )
       .map(item => item.component)
       .filter(c => c.baseName === top.component.baseName);
   if (
@@ -285,13 +453,10 @@ function multiparentName(rings, components, fusionBonds, elementOf) {
   };
   const bonds = parents.map(bondOf);
   if (bonds.includes(null)) return null;
-  // The interparent numbered like any component; a benzene ring in any of its ring orders.
-  const interNumberings =
-    inter.kind === 'carbocycle'
-      ? ringOrders(rings[inter.rings[0]]).map(order => order.map((atom, k) => ({ atom, locant: k + 1 })))
-      : inter.numberings;
+  // The interparent numbered like any component; a hydrocarbon ring in any of its ring orders.
+  const parentIsAnnulene = top.component.kind === 'carbocycle';
   let best = null;
-  for (const own of interNumberings) {
+  for (const own of inter.numberings) {
     const parts = [];
     for (const [p, parent] of parents.entries()) {
       let chosen = null;
@@ -321,7 +486,11 @@ function multiparentName(rings, components, fusionBonds, elementOf) {
     ];
     if (best && compareNumberingKeys(key, best.key) >= 0) continue;
     const descriptor = parts
-      .map((part, k) => part.locants.map(citeLocant).join(',') + '-' + LETTERS[part.side] + PRIMES[k])
+      .map(
+        (part, k) =>
+          part.locants.map(citeLocant).join(',') +
+          (parentIsAnnulene ? '' : '-' + LETTERS[part.side] + PRIMES[k])
+      )
       .join(':');
     best = {
       key,
@@ -339,11 +508,10 @@ function ringOrders(ring) {
   return orders;
 }
 
-/* The fusion name of a system of three or more ortho-fused rings with a heteroatom: {name,
-   periphery, fusion} as in fused-rings.js, or null. */
+/* The fusion name of a system of three or more ortho-fused rings: {name, periphery, fusion} as in
+   fused-rings.js, or null. */
 export function polycyclicFusionName(atoms, neighbors, elementOf, retained) {
   if (atoms.some(atom => !['C', 'N', 'O', 'S'].includes(elementOf(atom)))) return null;
-  if (atoms.every(atom => elementOf(atom) === 'C')) return null;
   const numbered = numberOrthoFusedSystem(atoms, neighbors, elementOf);
   if (!numbered || numbered.rings.length < 3) return null;
   const { rings, positions, fusionBonds } = numbered;
@@ -356,36 +524,18 @@ export function polycyclicFusionName(atoms, neighbors, elementOf, retained) {
       .filter(c => c.baseName)
       .map(c => ({ component: c, key: baseKey(c, rings, elementOf) }))
       .sort((x, y) => compareNumberingKeys(x.key, y.key));
+  // P-25.3.4.2.1: the senior base component (several when identical ones lie at different places),
+  // the other rings attached to it; a multiparent name first (P-25.3.4.1.1).
   let named = multiparentName(rings, components, fusionBonds, elementOf);
+  const system = { components, fusionBonds, adjacent, rings, elementOf };
   for (const { component: base, key: baseRank } of named ? [] : bases) {
-    if (named && compareNumberingKeys(baseRank, named.rank) > 0) break;
-    // The other rings, as connected sets, each one component fused to the base by one bond.
+    if (compareNumberingKeys(baseRank, bases[0].key) > 0) break;
     const rest = rings.map((_, r) => r).filter(r => !base.rings.includes(r)),
-      sets = [];
-    for (const r of rest) {
-      if (sets.some(set => set.includes(r))) continue;
-      const set = [r];
-      for (let i = 0; i < set.length; i++)
-        for (const o of adjacent(set[i])) if (rest.includes(o) && !set.includes(o)) set.push(o);
-      sets.push(set);
+      options = connectedSets(rest, adjacent).map(set => attachments(set, base, system));
+    for (const attached of combinations(options)) {
+      const result = nameWithBase(base, attached);
+      if (result && (!named || compareNumberingKeys(result.key, named.key) < 0)) named = result;
     }
-    const attached = [];
-    for (const set of sets) {
-      const component =
-        components.find(
-          c => c.rings.length === set.length && set.every(r => c.rings.includes(r)) && c.kind !== 'benzo'
-        ) ?? components.find(c => c.rings.length === set.length && set.every(r => c.rings.includes(r)));
-      if (!component) break;
-      const bonds = fusionBonds.filter(
-        ([a, b]) => base.atoms.has(a) && base.atoms.has(b) && component.atoms.has(a) && component.atoms.has(b)
-      );
-      if (bonds.length !== 1) break;
-      attached.push({ ...component, bond: bonds[0] });
-    }
-    if (attached.length !== sets.length) continue;
-    const result = nameWithBase(base, attached, component => component.bond);
-    if (result && (!named || compareNumberingKeys(result.key, named.key) < 0))
-      named = { ...result, rank: baseRank };
   }
   if (!named) return null;
   const locantOf = atom => positions.find(item => item.atom === atom).locant;
@@ -407,11 +557,10 @@ export function polycyclicFusionName(atoms, neighbors, elementOf, retained) {
 /* The component a prefix or base name stands for: {elements, bonds (pairs), locants (per atom,
    in peripheral order), carbocycle} or null. */
 function componentGraph(text, locants, asPrefix, retained) {
-  const carbocycle = Object.keys(CARBOCYCLE_PREFIXES).find(size => CARBOCYCLE_PREFIXES[size] === text);
-  if (asPrefix && carbocycle) {
-    if (locants) return null;
-    const size = +carbocycle;
-    return ring(Array(size).fill('C'), true);
+  const carbocycle = asPrefix ? carbocyclePrefixSize(text) : /^\[(\d+)\]anuleno$/.exec(text)?.[1];
+  if (carbocycle) {
+    if (locants || (!asPrefix && +carbocycle < MIN_ANNULENE)) return null;
+    return ring(Array(+carbocycle).fill('C'), true);
   }
   const stems = asPrefix ? stemOfPrefix(text) : [text];
   for (const stem of stems) {
@@ -487,70 +636,75 @@ function* polycyclicGraphs(text, retained) {
     prefixes.push(match);
     at = item.lastIndex;
   }
-  const baseMatch = /^(?:\[(\d+(?:,\d+)*)\])?([a-z]+)$/.exec(text.slice(at));
+  // The base: [locants]stem, or [n]anuleno; a multiparent base multiplied (difurano, di[7]anuleno).
+  const baseMatch = /^((?:di|tri|tetra)(?=\[))?(?:\[(\d+(?:,\d+)*)\])?([a-z]+)$/.exec(text.slice(at));
   if (!prefixes.length || !baseMatch) return;
-  const multiparent = /^(di|tri|tetra)(.+)$/.exec(baseMatch[2]);
+  const [, annuleneMultiplier, baseLocantText, baseStem] = baseMatch,
+    annulene = baseStem === 'anuleno' && baseLocantText && !baseLocantText.includes(','),
+    baseText = annulene ? '[' + baseLocantText + ']anuleno' : baseStem,
+    baseLocants = annulene || !baseLocantText ? null : baseLocantText.split(',').map(Number);
+  if (annuleneMultiplier && !annulene) return;
+  const multiparent = annuleneMultiplier
+    ? [annuleneMultiplier, baseText]
+    : /^(di|tri|tetra)(.+)$/.exec(baseText)?.slice(1);
   if (multiparent && prefixes.length === 1 && !prefixes[0][1]) {
-    const graph = multiparentGraph(prefixes[0], multiparent, baseMatch[1], retained);
+    const graph = multiparentGraph(prefixes[0], multiparent, baseLocants, retained);
     if (graph) yield graph;
   }
-  const base = componentGraph(
-    baseMatch[2],
-    baseMatch[1] ? baseMatch[1].split(',').map(Number) : null,
-    false,
-    retained
-  );
-  if (!base || base.carbocycle) return;
-  // Build: the base atoms first, then each attached component.
+  if (annuleneMultiplier) return;
+  const base = componentGraph(baseText, baseLocants, false, retained);
+  if (!base) return;
+  // Build: the base atoms first, then the attached components from the base outward, each fused to
+  // the component cited after it of one order lower (P-25.3.4.2.3).
   const elements = [...base.elements],
     bonds = base.bonds.map(pair => [...pair]),
-    sides = base.locants.length;
-  for (const match of prefixes) {
-    const [, multiplier, locantText, stem, descriptorText] = match,
-      count = multiplier ? { di: 2, tri: 3, tetra: 4 }[multiplier] : 1,
-      groups = descriptorText.includes('-')
-        ? descriptorText.split(':').map(group => {
-            const [locs, letter] = group.split('-');
-            return { letter, locants: locs.split(',').map(loc => readLocant(loc.replace(/[′″‴]/g, ''))) };
-          })
-        : descriptorText.split(',').map(letter => ({ letter, locants: null }));
-    if (groups.length !== count) return;
-    const component = componentGraph(
-      stem,
-      locantText ? locantText.split(',').map(Number) : null,
-      true,
-      retained
-    );
-    if (!component) return;
-    for (const group of groups) {
-      const side = LETTERS.indexOf(group.letter);
-      if (side < 0 || side >= sides || !group.letter || group.letter.length !== 1) return;
-      const baseAtoms = [side, (side + 1) % sides];
-      let own;
-      if (component.carbocycle) {
-        if (group.locants) return;
-        own = [0, 1];
-      } else {
-        if (!group.locants || group.locants.length !== 2) return;
-        own = group.locants.map(loc => component.locants.indexOf(loc));
-        if (own.includes(-1)) return;
-      }
+    sides = base.locants.length,
+    parsed = prefixes.map(readPrefix);
+  if (parsed.includes(null)) return;
+  // `component` fused by its positions `own` to the atoms `target`, a bond: its atom ids or null.
+  const bonded = ([a, b]) => bonds.some(([x, y]) => (x === a && y === b) || (x === b && y === a)),
+    fuse = (component, own, target) => {
+      if (own.includes(-1) || target.some(atom => !(atom >= 0)) || !bonded(target)) return null;
+      if (!component.bonds.some(([a, b]) => (a === own[0] && b === own[1]) || (a === own[1] && b === own[0])))
+        return null;
       const ids = component.elements.map((el, k) => {
         const shared = own.indexOf(k);
-        if (shared >= 0) return el === elements[baseAtoms[shared]] ? baseAtoms[shared] : -1;
+        if (shared >= 0) return el === elements[target[shared]] ? target[shared] : -1;
         elements.push(el);
         return elements.length - 1;
       });
-      if (ids.includes(-1)) return;
-      if (!component.bonds.some(([a, b]) => (a === own[0] && b === own[1]) || (a === own[1] && b === own[0])))
-        return;
+      if (ids.includes(-1)) return null;
       for (const [a, b] of component.bonds)
-        if (!(
-          (ids[a] === baseAtoms[0] && ids[b] === baseAtoms[1]) ||
-          (ids[a] === baseAtoms[1] && ids[b] === baseAtoms[0])
-        ))
-          bonds.push([ids[a], ids[b]]);
+        if (!(own.includes(a) && own.includes(b))) bonds.push([ids[a], ids[b]]);
+      return ids;
+    };
+  // The atoms of each component placed, by its locants (a multiplied one has none attached).
+  const placed = [];
+  for (let p = parsed.length - 1; p >= 0; p--) {
+    const { order, groups, stem, locantText } = parsed[p],
+      component = componentGraph(stem, locantText ? locantText.split(',').map(Number) : null, true, retained);
+    if (!component) return;
+    const parentAt = placed.findIndex((entry, q) => q > p && entry?.order === order - 1),
+      parent = order > 1 ? placed[parentAt] : null;
+    if (order > 1 && !parent) return;
+    let ids = null;
+    for (const group of groups) {
+      // Only a monocyclic hydrocarbon leaves its own locants out (P-25.3.8.1).
+      if (!group.own && !component.carbocycle) return;
+      const own = group.own ? group.own.map(loc => component.locants.indexOf(loc)) : [0, 1];
+      let target;
+      if (order === 1) {
+        const side = LETTERS.indexOf(group.letter);
+        if (side < 0 || side >= sides) return;
+        target = [side, (side + 1) % sides];
+      } else target = group.parentLocants.map(parent.atomOf);
+      ids = fuse(component, own, target);
+      if (!ids) return;
     }
+    placed[p] = groups.length === 1 && {
+      order,
+      atomOf: loc => ids[component.locants.indexOf(loc)]
+    };
   }
   const neighborSets = elements.map(() => new Set());
   for (const [a, b] of bonds) {
@@ -564,9 +718,59 @@ function* polycyclicGraphs(text, retained) {
   };
 }
 
+/* A prefix of a fusion name, `[, multiplier, locants, stem, descriptor]`, as {order, stem,
+   locantText, groups}: one group per component it stands for, each {letter, own} for a first-order
+   component ([2,3-b], [b]) and {own, parentLocants} for a higher-order one ([4′,5′:5,6], [4,5]),
+   `own` its own locants or null (P-25.3.8.1). The order follows from the primes: own locants
+   carry one less than the order, those of the component fused to one less than that. */
+function readPrefix([, multiplier, locantText, stem, descriptor]) {
+  const count = multiplier ? { di: 2, tri: 3, tetra: 4 }[multiplier] : 1,
+    locantList = text => {
+      const items = text.split(',').map(item => /^(\d+[a-z]?)([′″‴]*)$/.exec(item));
+      if (items.includes(null)) return null;
+      return {
+        locants: items.map(item => readLocant(item[1])),
+        // ″ and ‴ stand for two and three primes.
+        primes: new Set(items.map(item => [...item[2]].reduce((sum, mark) => sum + PRIMES.indexOf(mark), 0)))
+      };
+    };
+  let order, groups;
+  if (/^[a-z](?:,[a-z])*$/.test(descriptor)) {
+    order = 1;
+    groups = descriptor.split(',').map(letter => ({ letter, own: null }));
+  } else if (descriptor.includes('-')) {
+    order = 1;
+    groups = descriptor.split(':').map(group => {
+      const [locs, letter] = group.split('-'),
+        list = locantList(locs);
+      return list && /^[a-z]$/.test(letter) && { letter, own: list.locants };
+    });
+  } else {
+    const parts = descriptor.split(':').map(locantList);
+    if (parts.includes(null) || parts.some(part => part.primes.size !== 1)) return null;
+    const primes = parts.map(part => [...part.primes][0]);
+    if (parts.length === 2 && primes[0] === primes[1] + 1) {
+      order = primes[1] + 2;
+      groups = [{ own: parts[0].locants, parentLocants: parts[1].locants }];
+    } else {
+      if (primes.some(p => p !== primes[0])) return null;
+      order = primes[0] + 2;
+      groups = parts.map(part => ({ own: null, parentLocants: part.locants }));
+    }
+  }
+  if (
+    groups.length !== count ||
+    groups.includes(null) ||
+    groups.some(group => (group.own || [0, 0]).length !== 2)
+  )
+    return null;
+  return { order, stem, locantText, groups };
+}
+
 /* A multiparent name: the interparent component (the prefix) with each parent fused at its
-   locants, `[, , locants, stem, descriptor]` the prefix match. */
-function multiparentGraph(prefix, [, multiplier, stem], baseLocants, retained) {
+   locants, `[, , locants, stem, descriptor]` the prefix match; an [n]annulene parent has no
+   letters (P-25.3.8.1: benzo[1,2:4,5]di[7]anuleno). */
+function multiparentGraph(prefix, [multiplier, stem], baseLocants, retained) {
   const count = { di: 2, tri: 3, tetra: 4 }[multiplier],
     [, , interLocants, interStem, descriptorText] = prefix,
     inter = componentGraph(
@@ -575,17 +779,17 @@ function multiparentGraph(prefix, [, multiplier, stem], baseLocants, retained) {
       true,
       retained
     ),
-    parent = componentGraph(stem, baseLocants ? baseLocants.split(',').map(Number) : null, false, retained);
-  if (!inter || !parent || parent.carbocycle) return null;
+    parent = componentGraph(stem, baseLocants, false, retained);
+  if (!inter || !parent) return null;
   const groups = descriptorText
     .split(':')
-    .map(group => /^(\d+[a-z]?),(\d+[a-z]?)-([a-z])[′″‴]?$/.exec(group));
-  if (groups.length !== count || groups.includes(null)) return null;
+    .map(group => /^(\d+[a-z]?),(\d+[a-z]?)(?:-([a-z])[′″‴]?)?$/.exec(group));
+  if (groups.length !== count || groups.some(group => !group || !group[3] !== parent.carbocycle)) return null;
   const interLocantsOf = inter.carbocycle ? inter.elements.map((_, k) => k + 1) : inter.locants;
   const elements = [...inter.elements],
     bonds = inter.bonds.map(pair => [...pair]),
     sides = parent.locants.length;
-  for (const [, l1, l2, letter] of groups) {
+  for (const [, l1, l2, letter = 'a'] of groups) {
     const shared = [l1, l2].map(loc => interLocantsOf.indexOf(readLocant(loc))),
       side = LETTERS.indexOf(letter);
     if (shared.includes(-1) || side >= sides) return null;

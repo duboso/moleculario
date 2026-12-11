@@ -1,6 +1,6 @@
 import { NomenclatureError } from './errors.js';
 import { extractAcidFragment } from './functional-class.js';
-import { IUPAC_COMPLEX_MULTIPLIERS, IUPAC_MULTIPLIERS } from './lexicon.js';
+import { IUPAC_COMPLEX_MULTIPLIERS, IUPAC_MULTIPLIERS, organylWord } from './lexicon.js';
 import { namePolyvalentGroup } from './multiplicative.js';
 import { enclose } from './name-tree.js';
 import { nameStructureIUPACInternal } from './naming.js';
@@ -10,11 +10,12 @@ import { analyzeCharacteristicGroups, describeSubstitutiveStructure } from './su
    citing the polyvalent organyl group after the multiplied anion name: diacetato de
    etano-1,2-di-ila, bis(cloroacetato) de propano-1,3-di-ila, triacetato de propano-1,2,3-tri-ila.
    Applies when each acid carries one ester group and the organyl group has a name as a
-   polyvalent group; otherwise (P-65.6.3.3.4.2) the ester is named with acyloxy prefixes
-   (acetato de 2-[2-(acetiloxi)etil]fenila), by substitutive nomenclature. Polyols with a composite
-   polyvalent group (oxidi(etano-2,1-di-il)) and different anions on
-   one polyol (P-65.6.3.3.3.2, "methylene acetate formate") are not provided: the name is refused,
-   since the substitutive alternative is not the preferred one. Returns the name or null. */
+   polyvalent group, simple or composite with identical arms (P-65.6.3.3.3.1:
+   1,2-phenylenedi(propane-3,1-diyl) diacetate; diacetato de oxidi(etano-2,1-di-ila)); otherwise
+   (P-65.6.3.3.4.2) the ester is named with acyloxy prefixes (acetato de
+   2-[2-(acetiloxi)etil]fenila), by substitutive nomenclature. Different anions on one polyol
+   (P-65.6.3.3.3.2, "methylene acetate formate") are not provided: the name is refused, since the
+   substitutive alternative is not the preferred one. Returns the name or null. */
 export function namePolyolEster(view) {
   const { atoms, adj, input, idx: index, heavy } = view;
   if (atoms.some(atom => atom.stereo) || view.edges.some(edge => edge.dir)) return null;
@@ -46,15 +47,8 @@ export function namePolyolEster(view) {
     view
   );
   if (!organyl) return null;
-  // The spelling of composite polyvalent organyl groups (1,2-phenylenedi(propan-3,1-yl)) is not
-  // provided; the substitutive alternative is not the preferred name.
-  if (organyl.composite)
-    throw new NomenclatureError(
-      'Ésteres de polióis com grupo polivalente composto ainda não são suportados.'
-    );
-  const anion = multipliedAnion(anions[0], esters.length),
-    name = organyl.name;
-  return anion && anion + ' de ' + (name.endsWith('il') ? name + 'a' : name);
+  const anion = multipliedAnion(anions[0], esters.length);
+  return anion && anion + ' de ' + organylWord(organyl.name);
 }
 /* The anion of an acid with one acid group: {name, substituted}, or null. */
 function anionOf(fragment) {

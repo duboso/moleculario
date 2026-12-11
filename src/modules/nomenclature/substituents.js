@@ -1,11 +1,5 @@
-import {
-  cipDoubleDescriptor,
-  cipGraphContext,
-  cipTetraDescriptor,
-  hasEquivalentTetrahedralLigands
-} from './cip.js';
 import { extractAcidFragment, extractSubstructure } from './functional-class.js';
-import { IUPAC_MAX_STEM_LENGTH, IUPAC_STEMS, PRIMED_LOCANT_OFFSET } from './lexicon.js';
+import { IUPAC_MAX_STEM_LENGTH, IUPAC_STEMS, PRIMED_LOCANT_OFFSET, ringSystemBondLocant } from './lexicon.js';
 import {
   alkylPrefix,
   alkylidenePrefix,
@@ -22,7 +16,8 @@ import {
   carbamoylPrefix,
   ringAssemblyPrefix,
   ringPrefix,
-  simplePrefix
+  simplePrefix,
+  withStereodescriptors
 } from './name-tree.js';
 import {
   classifyHeteromonocycle,
@@ -34,6 +29,7 @@ import { perceiveNamedRingSystem } from './ring-system-hydrides.js';
 import { nameFragmentIUPAC } from './naming.js';
 import { carboxylicHydroxyls, parseIUPACName } from './parser.js';
 import { compareLocantLists, compareNumberingKeys } from './locants.js';
+import { stereochemicalDescriptorScore } from './numbering.js';
 import {
   collectAlkylAtoms,
   collectConnectedAtoms,
@@ -44,7 +40,7 @@ import {
   joinsIdenticalRing,
   substituentRingAtoms,
   substituentRingBonds,
-  cipGraphOf
+  stereodescriptorsOf
 } from './perception.js';
 import {
   acylPrefixFromAcidName,
@@ -121,10 +117,7 @@ export function describeRingSubstituent(root, blocked, adj, atoms, label = null)
         ringSet.add(edge.i);
         ring.push(edge.i);
       }
-  if (
-    ring.some(i => !['C', 'O', 'S', 'N'].includes(atoms[i].el) || (atoms[i].q || 0) !== 0 || atoms[i].stereo)
-  )
-    return null;
+  if (ring.some(i => !['C', 'O', 'S', 'N'].includes(atoms[i].el) || (atoms[i].q || 0) !== 0)) return null;
   // A polycyclic system: a fused one (P-25) when it has a fusion name, a von Baeyer one (P-23)
   // otherwise (P-52.2.4.3).
   if (ring.some(i => adj[i].filter(edge => ringSet.has(edge.i)).length !== 2)) {
@@ -161,6 +154,8 @@ export function describeRingSubstituent(root, blocked, adj, atoms, label = null)
           ? describeAlkyl(edge.i, exclude, adj, atoms)
           : null
         : heteroSubstituentPrefix(ringAtom, edge, exclude, adj, atoms));
+  const centers = ringStereocenters(ring, atoms);
+  if (!centers) return null;
   const choices = [];
   for (const first of adj[root].filter(edge => ringSet.has(edge.i))) {
     const order = [root];
@@ -194,11 +189,12 @@ export function describeRingSubstituent(root, blocked, adj, atoms, label = null)
       .slice()
       .sort((a, b) => comparePrefixes(a.prefix, b.prefix) || a.loc - b.loc)
       .map(entry => entry.loc);
-    choices.push({ entries, score: [locants, citationOrder] });
+    const stereo = locatedStereodescriptors(centers, atom => order.indexOf(atom) + 1);
+    choices.push({ entries, stereo, score: [locants, citationOrder, stereochemicalDescriptorScore(stereo)] });
   }
   if (!choices.length) return null;
   choices.sort((a, b) => compareNumberingKeys(a.score, b.score));
-  return ringPrefix(size, phenyl, choices[0].entries);
+  return withStereodescriptors(ringPrefix(size, phenyl, choices[0].entries), choices[0].stereo);
 }
 /* P-29.3, P-32.2.1, P-25: a fused ring system as a substituent (naftalen-2-il, 1H-indol-3-il,
    1,2,3,4-tetra-hidronaftalen-1-il), numbered by its template (fused-rings.js); among the
@@ -215,8 +211,9 @@ function describeFusedRingSubstituent(root, ringSet, blocked, adj, atoms, label)
   );
   if (!fused) return undefined;
   const { template, saturated } = fused,
-    exocyclic = exocyclicRingPrefixes(ringSet, blocked, adj, atoms, label);
-  if (!exocyclic) return null;
+    exocyclic = exocyclicRingPrefixes(ringSet, blocked, adj, atoms, label),
+    centers = ringStereocenters(ringSet, atoms);
+  if (!exocyclic || !centers) return null;
   let best = null;
   for (const path of fused.numberings) {
     const locant = atom => template.locants[path.indexOf(atom)],
@@ -233,6 +230,7 @@ function describeFusedRingSubstituent(root, ringSet, blocked, adj, atoms, label)
       hydrogenation = splits.find(split => split.indicated.includes(attachment)) ?? splits[0];
     if (!hydrogenation) continue;
     const entries = exocyclic.map(item => ({ prefix: item.prefix, loc: locant(item.atom) })),
+      stereo = locatedStereodescriptors(centers, locant),
       key = [
         hydrogenation.indicated,
         [attachment],
@@ -242,19 +240,24 @@ function describeFusedRingSubstituent(root, ringSet, blocked, adj, atoms, label)
         entries
           .slice()
           .sort((a, b) => comparePrefixes(a.prefix, b.prefix) || a.loc - b.loc)
-          .map(entry => entry.loc)
+          .map(entry => entry.loc),
+        stereochemicalDescriptorScore(stereo)
       ];
-    if (!best || compareNumberingKeys(key, best.key) < 0) best = { key, attachment, hydrogenation, entries };
+    if (!best || compareNumberingKeys(key, best.key) < 0)
+      best = { key, attachment, hydrogenation, entries, stereo };
   }
   if (!best) return null;
-  return fusedRingPrefix(
-    {
-      name: template.name,
-      ...best.hydrogenation,
-      saturated: saturated.size === template.able.length
-    },
-    best.attachment,
-    best.entries
+  return withStereodescriptors(
+    fusedRingPrefix(
+      {
+        name: template.name,
+        ...best.hydrogenation,
+        saturated: saturated.size === template.able.length
+      },
+      best.attachment,
+      best.entries
+    ),
+    best.stereo
   );
 }
 /* The groups on the atoms of a ring system named as a substituent, [{atom, prefix}], or null
@@ -284,8 +287,9 @@ function exocyclicRingPrefixes(ringSet, blocked, adj, atoms, label) {
 /* P-23, P-24, P-29.3, P-32.1.3: a von Baeyer or spiro system as a substituent
    (biciclo[2.2.1]heptan-2-il, biciclo[2.2.2]oct-5-en-2-il, espiro[4.5]decan-8-il), numbered by its
    descriptor and heteroatoms (ring-system-hydrides.js); among
-   the numberings these admit, the lowest locants go to the free valence, then to the multiple
-   bonds (with as few compound locants as possible, which are not provided), the prefixes
+   the numberings these admit, as few compound locants as possible go to the multiple bonds
+   (P-31.1.4.2.4: biciclo[4.2.0]oct-1(8)-en-3-il), then the lowest locants to the free valence, the
+   multiple bonds, the prefixes
    together and the prefix cited first (P-31.1.4). */
 function describeRingSystemSubstituent(root, ringSet, blocked, adj, atoms, label) {
   const system = perceiveNamedRingSystem(
@@ -294,8 +298,9 @@ function describeRingSystemSubstituent(root, ringSet, blocked, adj, atoms, label
     atom => atoms[atom].el
   );
   if (!system) return null;
-  const exocyclic = exocyclicRingPrefixes(ringSet, blocked, adj, atoms, label);
-  if (!exocyclic) return null;
+  const exocyclic = exocyclicRingPrefixes(ringSet, blocked, adj, atoms, label),
+    centers = ringStereocenters(ringSet, atoms);
+  if (!exocyclic || !centers) return null;
   let best = null;
   for (const path of system.numberings) {
     const locant = atom => path.indexOf(atom) + 1,
@@ -307,9 +312,10 @@ function describeRingSystemSubstituent(root, ringSet, blocked, adj, atoms, label
       if (order === 1) continue;
       if (order !== 2 && order !== 3) return null;
       if (b !== a + 1) compound++;
-      (order === 2 ? doubles : triples).push(a + 1);
+      (order === 2 ? doubles : triples).push(ringSystemBondLocant(a + 1, b + 1));
     }
     const entries = exocyclic.map(item => ({ prefix: item.prefix, loc: locant(item.atom) })),
+      stereo = locatedStereodescriptors(centers, locant),
       key = [
         [compound],
         [locant(root)],
@@ -319,13 +325,17 @@ function describeRingSystemSubstituent(root, ringSet, blocked, adj, atoms, label
         entries
           .slice()
           .sort((x, y) => comparePrefixes(x.prefix, y.prefix) || x.loc - y.loc)
-          .map(entry => entry.loc)
+          .map(entry => entry.loc),
+        stereochemicalDescriptorScore(stereo)
       ];
     if (!best || compareNumberingKeys(key, best.key) < 0)
-      best = { key, compound, attachment: locant(root), doubles, triples, entries };
+      best = { key, compound, attachment: locant(root), doubles, triples, entries, stereo };
   }
-  if (!best || best.compound) return null;
-  return ringSystemPrefix(system, best.attachment, best.doubles, best.triples, best.entries);
+  if (!best) return null;
+  return withStereodescriptors(
+    ringSystemPrefix(system, best.attachment, best.doubles, best.triples, best.entries),
+    best.stereo
+  );
 }
 /* P-29.3, P-32.2.1: a heteromonocycle substituent (piridin-2-il, 1H-pirrol-1-il, oxolan-2-il),
    numbered by its heteroatoms (Hantzsch–Widman numbering), then with the lowest locants for
@@ -366,12 +376,15 @@ function describeHeteroRingSubstituent(root, ringSet, blocked, adj, atoms, label
         if (!prefix) return null;
         exocyclic.push({ atom, prefix });
       }
+  const centers = ringStereocenters(ring, atoms);
+  if (!centers) return null;
   let best = null;
   for (let start = 0; start < size; start++)
     for (const direction of [1, -1]) {
       const path = Array.from({ length: size }, (_, j) => ring[(start + direction * j + 2 * size) % size]),
         locant = atom => path.indexOf(atom) + 1,
         entries = exocyclic.map(item => ({ prefix: item.prefix, loc: locant(item.atom) })),
+        stereo = locatedStereodescriptors(centers, locant),
         key = [
           ...heteromonocycleNumberingKey(
             path.map(i => atoms[i].el),
@@ -382,18 +395,22 @@ function describeHeteroRingSubstituent(root, ringSet, blocked, adj, atoms, label
           entries
             .slice()
             .sort((a, b) => comparePrefixes(a.prefix, b.prefix) || a.loc - b.loc)
-            .map(entry => entry.loc)
+            .map(entry => entry.loc),
+          stereochemicalDescriptorScore(stereo)
         ];
-      if (!best || compareNumberingKeys(key, best.key) < 0) best = { key, path, entries };
+      if (!best || compareNumberingKeys(key, best.key) < 0) best = { key, path, entries, stereo };
     }
-  return heteroRingPrefix(
-    {
-      elements: best.path.map(i => atoms[i].el),
-      indicated: best.path.flatMap((i, k) => (indicated.has(i) ? [k + 1] : [])),
-      mancude: kind.mancude
-    },
-    best.path.indexOf(root) + 1,
-    best.entries
+  return withStereodescriptors(
+    heteroRingPrefix(
+      {
+        elements: best.path.map(i => atoms[i].el),
+        indicated: best.path.flatMap((i, k) => (indicated.has(i) ? [k + 1] : [])),
+        mancude: kind.mancude
+      },
+      best.path.indexOf(root) + 1,
+      best.entries
+    ),
+    best.stereo
   );
 }
 /* P-65.1.7: a substituent attached through a carbonyl carbon (bearing no other heteroatom) is an acyl
@@ -678,24 +695,37 @@ function describeCarbonSubstituent(start, blocked, adj, atoms) {
    stereogenic centers and E/Z of its double bonds, computed in the whole molecule. Null when a
    marked center cannot be described. */
 function chainStereodescriptors(order, atoms) {
-  const cipGraph = cipGraphOf(atoms),
+  const source = stereodescriptorsOf(atoms),
     stereo = [];
-  if (!cipGraph) return order.some(atom => atoms[atom].stereo) ? null : stereo;
-  const context = cipGraphContext(cipGraph);
   for (const [index, atom] of order.entries()) {
-    if (!atoms[atom].stereo) continue;
-    const kind = cipTetraDescriptor(context, atom);
+    const kind = source.tetra(atom);
+    if (kind === undefined) return null;
     if (kind) stereo.push({ loc: index + 1, kind });
-    else if (!hasEquivalentTetrahedralLigands(cipGraph, atom)) return null;
   }
   for (let loc = 1; loc < order.length; loc++) {
-    const [a, b] = [order[loc - 1], order[loc]],
-      bond = cipGraph.bonds.find(e => e.o === 2 && ((e.a === a && e.b === b) || (e.a === b && e.b === a))),
-      kind = bond && cipDoubleDescriptor(context, bond);
+    const kind = source.double(order[loc - 1], order[loc]);
     if (kind) stereo.push({ loc, kind });
   }
   return stereo;
 }
+/* P-93.5: the R/S descriptors of the marked stereogenic atoms of a ring substituent, computed in
+   the whole molecule: [{atom, kind}], or null when a marked center cannot be described. A marked
+   center whose ligands are equivalent is not stereogenic and takes no descriptor. Ring double
+   bonds take none in the rings provided (fewer than eight atoms, P-93.5.1.4.1); a larger ring with
+   a described double bond fails the read-back check. */
+function ringStereocenters(ringAtoms, atoms) {
+  const source = stereodescriptorsOf(atoms),
+    centers = [];
+  for (const atom of ringAtoms) {
+    const kind = source.tetra(atom);
+    if (kind === undefined) return null;
+    if (kind) centers.push({ atom, kind });
+  }
+  return centers;
+}
+/* The descriptors of `centers` at their locants in one numbering. */
+const locatedStereodescriptors = (centers, locant) =>
+  centers.map(({ atom, kind }) => ({ loc: locant(atom), kind }));
 /* P-29.3.2: an exocyclic double bond is represented by a carbon-only alkylidene prefix. */
 export function describeAlkylidene(start, parent, blocked, adj, atoms) {
   if (atoms[start]?.el !== 'C') return null;

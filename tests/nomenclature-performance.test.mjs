@@ -19,6 +19,12 @@ const CASES = [
     'éster ramificado longo',
     'CC(C)(C)C(C(C)(C)C)C(C(C)(C)C)C(C(C)(C)C)CCCCC(=O)OCC(O)CO',
     '9,9-dimetil-6,7,8-tris(2-metilpropan-2-il)decanoato de 2,3-dihidroxipropila'
+  ],
+  // The read-back check built the CIP digraphs of every C=O bond (14 s).
+  [
+    'diácido simétrico com C=O',
+    'OC(=O)c1ccc(cc1)N1CCN(CC1)c1ccc(cc1)C(=O)O',
+    'ácido 4,4′-(piperazina-1,4-di-il)dibenzoico'
   ]
 ];
 
