@@ -24,10 +24,18 @@ Referência: *Nomenclature of Organic Chemistry: IUPAC Recommendations and Prefe
 ### Hidretos parentais
 
 - Cadeias acíclicas saturadas e insaturadas (1 a 20 átomos).
-- Monociclos de carbono, benzeno; von Baeyer (leitura e geração, sem grupos funcionais).
+- Monociclos de carbono, benzeno.
+- **Von Baeyer (P-23), quando não há nome de fusão (P-52.2.4.3):** anel principal, ponte principal e pontes secundárias independentes e dependentes, escolhidos pelos critérios de P-23.2.4 e P-23.2.6.2.1–5; numeração das pontes secundárias por P-23.2.5.2, P-23.2.6.3 e P-23.2.6.4; heteroátomos por prefixos "a" com menores locantes (P-23.3.2). Os exemplos impressos do Blue Book são reencontrados a partir do esqueleto (`triciclo[5.5.1.0^3,11]tridecano`, `pentaciclo[4.2.0.0^2,5.0^3,8.0^4,7]octano`, `3,6,8-trioxabiciclo[3.2.2]nonano`). É um hidreto parental como os outros: sufixos, insaturação (P-31.1.4.2.4: `biciclo[2.2.1]hepta-2,5-dieno`), prefixos e estereodescritores pelas regras gerais (`1,7,7-trimetilbiciclo[2.2.1]heptan-2-ona`, `8-metil-8-azabiciclo[3.2.1]octan-3-ol`), e substituinte (`biciclo[2.2.1]hept-5-en-2-il`, `triciclo[3.3.1.1^3,7]decan-1-il`).
+- **Espiro de monociclos (P-24.2, P-31.1.5.1):** monoespiro e poliespiro, lineares e ramificados (`espiro[4.5]decano`, `dispiro[4.1.4^7.2^5]tridecano`, `trispiro[2.2.2^6.2.2^11.2^3]pentadecano`): a numeração percorre os anéis a partir de um anel terminal, com os menores locantes para os átomos espiro (P-24.2.2.1, P-24.2.3.1) e depois para os números do descritor (P-24.2.2.2); heteroátomos por prefixos "a" (P-24.2.4: `1,4-dioxaespiro[4.5]decan-8-ona`); insaturação, sufixos e prefixos pelas regras gerais (`espiro[4.5]dec-6-eno`); também como substituinte (`1,4-dioxaespiro[4.5]decan-8-il`).
 - **Mononucleares (P-21.1):** borano, silano, azano, fosfano, oxidano, sulfano, selano. "Água", "amônia" e haletos de hidrogênio por nomes binários ficam fora (PIN adiado pelo Blue Book).
 - **Heteromonociclos (P-22.2), 3 a 10 átomos de C, O, S, N:** saturados e mancude; nomes retidos PIN da Tabela 2.2 (furano, tiofeno, pirrol, pirazol, imidazol, piridina, piridazina, pirimidina, pirazina, pirano, tiopirano); Hantzsch–Widman (Tabela 2.5) para os demais (`1,3-oxazol`, `1,3-tiazol`); hidrogênio indicado; locantes de heteroátomos omitidos quando só há um arranjo; elisão do "a" do multiplicador (`tetrazol`). Anel > 10 átomos: nomes com "a" (`azaciclo…`).
 - **Parcialmente hidrogenados (P-31.2, P-14.7):** prefixos hidro (destacáveis, fora da ordem alfabética, logo antes do parente) e hidrogênio adicionado: `3,4-di-hidro-2H-pirano`, `piridin-2(1H)-ona`, `pirimidina-2,4(1H,3H)-diona`. Anéis saturados mantêm os nomes próprios (P-31.2.3); derivados hidrogenados do benzeno são cicloalquenos.
+- **Sistemas fundidos com nomes retidos (P-25.1.1, P-25.2.1):** pentaleno, indeno, naftaleno, azuleno, heptaleno, bifenileno, fluoreno, antraceno, fenantreno, criseno, tetraceno, trifenileno, pentaceno; indol, isoindol, indazol, indolizina, pirrolizina, purina, quinolina, isoquinolina, quinolizina, cinolina, quinazolina, quinoxalina, ftalazina, pteridina, carbazol, acridina, fenazina, fenantridina, xanteno, tioxanteno. Cada um é um molde de numeração fixa (P-25.3.3, com as numerações tradicionais do antraceno, fenantreno, purina, carbazol, acridina e xanteno); as numerações admitidas são as simetrias do molde. Como parente (com sufixo, `naftalen-2-ol`, `ácido naftaleno-2-carboxílico`) e como substituinte (`naftalen-2-il`, `1H-indol-3-il`). Preferidos a von Baeyer (`deca-hidronaftaleno`, não `biciclo[4.4.0]decano`).
+- **Nomes de fusão sistemáticos de sistemas bicíclicos (P-25.2.2.4, P-25.3.1.3, P-25.3.3):** dois monociclos de cinco a dez membros, orto-fundidos, com heteroátomo (C, N, O, S) e sem nome retido. Benzeno com um heteromonociclo é um componente benzo, com os locantes dos heteroátomos do sistema fundido e o 1 no heterociclo (`1-benzofurano`, `1,3-benzoxazol`, `1H-1,3-benzimidazol`, `2H-1-benzopirano`, `2,1,3-benzotiadiazol`). Os demais têm componente base escolhido por P-25.3.1.3 (a)–(i) e descritor com a menor letra e os menores locantes do prefixo, citados no sentido das letras (`tieno[2,3-b]piridina`, `imidazo[1,2-a]piridina`, `pirido[2,3-d]pirimidina`, `[1,2,4]triazolo[4,3-a]piridina`, `5H-ciclopenta[b]piridina`); prefixos furo, tieno, pirido, imidazo… e Hantzsch–Widman com locantes entre colchetes. Numeração: candidatos da orientação de dois anéis em fila e os critérios de P-25.3.3.1.2 (heteroátomos, na ordem O, S, N, carbonos de fusão, heteroátomos de fusão). Naftiridinas com nome retido. Os colchetes de descritores não contam como marcas de agrupamento.
+- **Nomes de fusão de três ou mais anéis (P-25.3.1 a P-25.3.5):** sistemas orto-fundidos (sem átomos em três anéis) com heteroátomo. Numeração pela orientação (P-25.3.2.3.3: mais anéis na fila horizontal, mais no quadrante superior direito, menos no inferior esquerdo, mais acima da fila; anéis de 5, 7 e 8 membros como hexágonos distorcidos) e pelos critérios de P-25.3.3.1.2; ela reproduz a numeração de todos os nomes retidos que não têm numeração tradicional. Componente base por P-25.3.1.3 entre monociclos, nomes retidos e nomes benzo (P-25.3.5: `[1]benzofuro[2,3-b]piridina`, `7H-furo[3,2-g][1]benzopiran-7-ona`); componentes anexados de primeira ordem, em ordem alfabética, multiplicados (`dibenzo[b,d]furano`, `5H-dibenzo[b,f]azepina`, `10H-dibenzo[b,e][1,4]oxazina`, `9H-pirido[3,4-b]indol`, `benzo[g]quinolina`, `nafto[2,1-b]furano`); multiparente (P-25.3.4.1.1: `benzo[1,2-b:4,5-b′]difurano`). Nomes retidos acrescentados: fenantrolinas (numeração do sistema fundido, `1,10-fenantrolina`), fenotiazina, fenoxazina.
+- **Heterociclos saturados com nome retido (P-22.2.1, Tabela 2.3):** pirrolidina, piperidina, pirazolidina, imidazolidina, piperazina, morfolina, tiomorfolina, numerados como os de Hantzsch–Widman (morfolina: O1, N4). O nome de Hantzsch–Widman de um anel com nome retido não é lido (`1,4-oxazinano`), como nos mancude.
+- **Anéis ligados por heteroátomo de anel e grupos em nitrogênio de anel:** os anéis fora de um parente cíclico também são grupos de anel, inclusive pela valência livre num heteroátomo (`ácido 4-(piperidin-1-il)benzoico`, `2-(piperidin-1-il)piridina`). Um heteroátomo de anel ligado a uma carbonila é vizinho do esqueleto, como um carbono: leva sufixos (P-65.1.2.2: `ácido pirrolidina-1-carboxílico`; P-66.1.1.1.1.3: `piperidina-1-carboxamida`; `piperidina-1-carbonitrila`, `piperidina-1-carbaldeído`, `morfolina-4-carboxilato de etila`) e faz da N-acila uma pseudocetona (P-66.1.3: `1-(piperidin-1-il)etan-1-ona`, `di(1H-imidazol-1-il)metanona`).
+- **Hidrogenação de anéis (P-31.2, P-14.7, P-58.2), regra única para fundidos e heteromonociclos:** hidrogênio indicado com os menores locantes (`1H-ciclopenta[a]naftaleno-1,2(3H)-diona`, não 3H); o composto "parente + sufixos + hidrogênio adicionado" precisa existir (`pirimidina-4,6(1H,5H)-diona`); depois o menor número de hidrogênios adicionados (`2,3-di-hidronaftaleno-1,4-diona`), o menor número de prefixos hidro, e os menores locantes do hidrogênio adicionado e dos prefixos hidro (`5,6,7,8-tetra-hidronaftalen-2(4aH)-ona`). Um sufixo num átomo de fusão leva hidrogênio adicionado (`ácido 1,3,4,5-tetra-hidronaftaleno-4a(2H)-carboxílico`). Sem ligação dupla restante, os prefixos hidro vão sem locantes (`deca-hidronaftaleno`, `hexa-hidro-1H-isoindol-1,3(2H)-diona`). Num prefixo, o hidrogênio indicado fica na valência livre quando possível (`1,3-dioxo-1,3-di-hidro-2H-isoindol-2-il`, P-66.2.2).
 - **Conjuntos de dois anéis idênticos (P-28.2.1):** `1,1′-bifenila`, `1,1′-bi(ciclohexano)`, `2,2′-bipiridina`, `1H,1′H-2,2′-bipirrol`, como parente (com sufixo só nos carbocíclicos: `[1,1′-bifenil]-4-ol`) e como substituinte.
 
 ### Grupos característicos (sufixos e prefixos)
@@ -67,6 +75,7 @@ Referência: *Nomenclature of Organic Chemistry: IUPAC Recommendations and Prefe
 - Cadeia principal ≤ 20 carbonos; geração recusa estruturas com mais de 40 carbonos; nome lido ≤ 2 000 caracteres.
 - Verificação de equivalência: grafo ≤ 360 nós, busca ≤ 100 000 estados.
 - Heteroátomos em anéis e na substituição esquelética: só O, S, N.
+- Locantes com letra (átomos de fusão, 4a) são guardados como números (4a = 4,05; o primo soma 0,5).
 
 ## Pendências
 
@@ -98,14 +107,26 @@ Estado em 10/12/2026: no retrato completo, 2 804 de 25 633 estruturas ficam sem 
 
 ### C. Sistemas fundidos (P-25)
 
-- Naftaleno e demais fundidos (`c1ccc2ccccc2c1` → `null`), com nomes retidos, numeração fixa e hidro (`1,2,3,4-tetra-hidronaftaleno`).
-- Imidas fundidas (ftalimida).
-- Entram como novos tipos do modelo de hidreto parental (`parent-hydride.js`), de numeração fixa.
+C1 (nomes retidos) e C2 para sistemas bicíclicos feitos na 0.10.6. Falta:
+
+- Componentes anexados de ordem superior (P-25.3.4.1.2: `pirido[1′,2′:1,2]imidazo[4,5-b]quinoxalina`, com locantes primos), pontes (P-25.4) e fusão orto e peri.
+- Sistemas fundidos só de carbono sem nome retido (`benzo[7]anuleno`, `ciclopenta[a]naftaleno`, e os poliacenos, polialenos e polifenos de P-25.1.2, como o tetrafeno): ficam com von Baeyer ou sem nome.
+- Fenoxatiina, fenarsazinina e demais nomes retidos da Tabela 2.8 com outros heteroátomos.
+- Componentes com heteroátomos além de N, O, S; anéis maiores que dez.
+- Sistemas com átomos internos (pireno, fenaleno, perimidina, coroneno, perileno): locantes sobrescritos (3a¹, P-25.3.3.3.1).
+- Nomes retidos com locantes de heteroátomos (`1,5-naftiridina`, `1,10-fenantrolina`), `s-indaceno`/`as-indaceno`, picen, pleiadeno, rubiceno, ovaleno; substituição N→P/As (Tabela 2.9).
+- Estereodescritores no parente fundido (`(4aR,8aS)-deca-hidronaftaleno`): recusado.
+- Prefixos `-ilideno` e radicais de fundidos; locantes com letra nos prefixos do nome (`4a-metil…`): o leitor ainda não aceita.
+- Conjuntos de anéis com fundidos (`1,1′-binaftaleno`) e fundidos como unidade ou grupo central multiplicativo: recusado.
+- Leitura dos nomes em inglês (`naphthalene`, `1H-indole`): fica com a fase F.
+- Limite: hidro até `icosa-hidro` (multiplicadores até 20).
 
 ### D. Espiro e pontes
 
-- Espiro (P-24): `C1CCC2(C1)CCCC2` → `null`.
-- Von Baeyer com grupos funcionais (cânfora → `null`); nome retido `adamantano` (hoje `triciclo[3.3.1.1^3,7]decano`).
+- Locantes compostos de ligações múltiplas (P-31.1.4.2.4: `biciclo[4.2.0]oct-1(8)-eno`): a numeração os evita quando pode; quando não pode, o nome é recusado.
+- Espiro com componente policíclico (P-24.3 – P-24.7: `espiro[ciclo-hexano-1,1′-indeno]`, `2,2′-espirobi[indeno]`) e átomo espiro comum a três anéis (P-24.8).
+- Sistemas com mais de 20 átomos: o léxico só tem radicais até `icos` (P-21.2.1: `henicos`, `docos`, `triacont`…), o que vale também para cadeias.
+- Heteroátomos além de O, S e N nos prefixos "a" (Si, P, Se: fase E).
 
 ### E. Cargas, radicais, outros elementos
 
@@ -129,12 +150,17 @@ Estado em 10/12/2026: no retrato completo, 2 804 de 25 633 estruturas ficam sem 
 
 ### Organização do código
 
-- O leitor de heterociclos saturados (`readHeterocycleSuffix`, `ring-systems.js`) ainda é separado do leitor geral.
 - Leituras de classe funcional (ésteres, anidridos, haletos de acila, N-acilamidas) e substituição esquelética ainda usam expressões regulares próprias, fora de `substitutive-grammar.js`.
 - Acila e acilamino ainda descritos pelo nome do ácido/amida de origem, não como árvore.
 - Partes do código ainda leem `isCycle`/`parentPath` do parente; migrar para o modelo de hidreto parental à medida que novos tipos entrarem.
 
 ## Dúvidas em aberto
+
+- Nomes benzo como componente base (P-25.3.5): implementado que um heterociclo com dois anéis de benzeno fundidos não forma nome benzo (`dibenzo[b,d]piran`, não `benzo[c][1]benzopiran`, exemplo do Blue Book) e que um benzeno que, com outro anel, forma um sistema de nome retido também não (`nafto[2,1-b]furano`). A regra geral do texto não foi lida por inteiro.
+
+- Hidrogênio indicado num sufixo: o Blue Book dá `1H-pirrol-2,5-diona` e `2-fenil-1H-isoindol-1,3(2H)-diona` (menores locantes), mas um resumo (não confirmado no texto) dá `1,2-di-hidro-3H-indol-3-ona (not 1H-indol-3(2H)-one)`, que só segue de pôr o hidrogênio indicado no átomo do sufixo. Implementado: menores locantes para o parente; na valência livre de um prefixo (P-66.2.2, confirmado). Com isso a guanina sai `2-amino-1H-purin-6(9H)-ona` e a cafeína `1,3,7-trimetil-3,7-di-hidro-1H-purina-2,6-diona`.
+
+- Grafia portuguesa de "spiro" depois de um prefixo "a": o app escreve `1,4-dioxaespiro[4.5]decano` (o nome do hidreto, `espiro[4.5]decano`, fica inteiro, como em `7-oxabiciclo[2.2.1]heptano`); lê também `dioxaspiro` e o inglês `spiro`. Confirmar com as recomendações em português.
 
 - `benzil` como prefixo (P-29.6): o app usa `fenilmetil` (`(fenilmetil)…`); confirmar qual é o PIN.
 - Grafia `ciclo-hexano` (Acordo Ortográfico) em vez de `ciclohexano`.

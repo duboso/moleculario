@@ -2,6 +2,8 @@ import { ChargeModel, implicitH } from '../chemistry.js';
 import { MAX_BONDS, MAX_LAYOUT_ATOMS } from '../constants.js';
 import { validateGraph } from '../graph.js';
 import { mancudeDoubleLocants } from './heteromonocycles.js';
+import { fusedDoubleBonds, fusedTemplateNamed } from './fused-rings.js';
+import { ringSystemNamed } from './ring-system-hydrides.js';
 import { NomenclatureError } from './errors.js';
 import { applyIUPACStereo } from './cip.js';
 import {
@@ -106,6 +108,32 @@ const BUILD_PREFIX = Object.freeze({
     addNameBond(g, at, ring[attachment - 1]);
     addOwnPrefixes(g, ring, prefixes);
   },
+  // P-25: a fused system with the double bonds of one Kekulé form of its hydrogenation; a free
+  // valence on a fusion atom leaves it without one.
+  fusedRing: (g, at, { fused, attachment, prefixes }) => {
+    const template = fusedTemplateNamed(fused.name),
+      position = loc => template.locants.indexOf(loc),
+      fusion = template.neighbors[position(attachment)].length > 2 ? [attachment] : [],
+      doubles = fusedDoubleBonds(template, [...fused.indicated, ...fused.hydro, ...fused.added, ...fusion]);
+    if (!doubles) throw new NomenclatureError('A hidrogenação do sistema fundido não é possível.');
+    const atoms = template.elements.map(el => addNameAtom(g, el)),
+      double = new Set(doubles.map(([a, b]) => Math.min(a, b) + ',' + Math.max(a, b)));
+    for (const [a, b] of template.bonds)
+      addNameBond(g, atoms[a], atoms[b], double.has(Math.min(a, b) + ',' + Math.max(a, b)) ? 2 : 1);
+    addNameBond(g, at, atoms[position(attachment)]);
+    for (const { loc, prefix } of prefixes) addPrefix(g, atoms[position(loc)], prefix);
+  },
+  // P-23, P-24: a von Baeyer or spiro system with the multiple bonds of its ending.
+  ringSystem: (g, at, { system, attachment, doubles, triples, prefixes }) => {
+    const skeleton = ringSystemNamed(system.replacement, system.stem);
+    if (!skeleton) throw new NomenclatureError('O sistema de anéis não é reconhecido.');
+    const order = new Map([...doubles.map(loc => [loc, 2]), ...triples.map(loc => [loc, 3])]),
+      atoms = skeleton.elements.map(el => addNameAtom(g, el));
+    for (const [a, b] of skeleton.bonds)
+      addNameBond(g, atoms[a], atoms[b], b === a + 1 ? (order.get(a + 1) ?? 1) : 1);
+    addNameBond(g, at, atoms[attachment - 1]);
+    for (const { loc, prefix } of prefixes) addPrefix(g, atoms[loc - 1], prefix);
+  },
   // P-28.2.1: two rings joined at 1 and 1′; the free valence and the prefixes may be on either
   // ring (primed locants on the second).
   ringAssembly: (g, at, { size, aromatic, attachment, prefixes }) => {
@@ -202,20 +230,28 @@ export function makeNamedChain(n, cyclic, parent, prefixes, elements = null) {
     if (!bond) throw new NomenclatureError('Locante de insaturação inválido.');
     bond.o = 3;
   }
-  const valid = loc => Number.isInteger(loc) && loc >= 1 && loc <= n;
+  attachNamedGroups(g, parent, prefixes, loc =>
+    Number.isInteger(loc) && loc >= 1 && loc <= n ? loc - 1 : -1
+  );
+  return g;
+}
+/* Bonds the prefixes and the suffix groups of a name to the parent atoms at their locants
+   (`positionOf(locant)`: the atom, or −1 for a locant the parent does not have). */
+function attachNamedGroups(g, parent, prefixes, positionOf) {
   for (const p of prefixes) {
-    if (!valid(p.loc)) throw new NomenclatureError('Locante de substituinte fora da cadeia: ' + p.loc + '.');
-    addPrefix(g, p.loc - 1, p.prefix);
+    const at = positionOf(p.loc);
+    if (at < 0) throw new NomenclatureError('Locante de substituinte fora da cadeia: ' + p.loc + '.');
+    addPrefix(g, at, p.prefix);
   }
   const positions = parent.locants && parent.locants.length ? parent.locants : [1],
     structure = IUPAC_SUFFIX_STRUCTURES[parent.kind] || [];
   const groups = [];
   for (const loc of positions) {
-    if (!valid(loc)) throw new NomenclatureError('Locante de grupo funcional fora da cadeia: ' + loc + '.');
-    groups.push({ loc, atoms: addSuffixGroup(g, loc - 1, structure) });
+    const at = positionOf(loc);
+    if (at < 0) throw new NomenclatureError('Locante de grupo funcional fora da cadeia: ' + loc + '.');
+    groups.push({ loc, atoms: addSuffixGroup(g, at, structure) });
   }
   SUFFIX_GROUPS.set(g, groups);
-  return g;
 }
 export function validateNamedGraph(g) {
   try {
@@ -303,12 +339,19 @@ function unlocatedNitrogenTargets(g, suffix) {
   }
   const amineParentLocants = suffix.kind === 'amine' ? (suffix.locants.length ? suffix.locants : [1]) : [];
   const imineParentLocants = suffix.kind === 'imine' ? (suffix.locants.length ? suffix.locants : [1]) : [];
+  // The nitrogen atoms of the suffix groups, where the structure records them (a fused parent's
+  // atoms are not in locant order).
+  const groupNitrogens = (SUFFIX_GROUPS.get(g) ?? []).flatMap(group =>
+    group.atoms.filter(atom => g.atoms[atom].el === 'N')
+  );
   const amineNs = amineParentLocants.length
-    ? g.atoms
-        .map((a, i) =>
-          a.el === 'N' && adj[i].some(e => e.o === 1 && amineParentLocants.includes(e.i + 1)) ? i : -1
-        )
-        .filter(i => i >= 0)
+    ? groupNitrogens.length
+      ? groupNitrogens
+      : g.atoms
+          .map((a, i) =>
+            a.el === 'N' && adj[i].some(e => e.o === 1 && amineParentLocants.includes(e.i + 1)) ? i : -1
+          )
+          .filter(i => i >= 0)
     : [];
   const imineNs = imineParentLocants.length
     ? g.atoms
@@ -377,6 +420,8 @@ export function completePrefixStereodescriptors(g) {
    the inverse of renderSubstitutiveName. An aromatic parent is built in a Kekulé form. */
 export function buildSubstitutiveStructure({ parent, suffix, prefixes, stereo }) {
   if (parent.assembly) return buildRingAssemblyStructure({ parent, suffix, prefixes, stereo });
+  if (parent.fused) return buildFusedStructure({ parent, suffix, prefixes, stereo });
+  if (parent.system) return buildRingSystemStructure({ parent, suffix, prefixes, stereo });
   // A heteromonocycle carries its heteroatoms and the double bonds of its mancude form
   // (heteromonocycles.js, readHeteromonocycleHydrides).
   const { hetero } = parent;
@@ -393,6 +438,33 @@ export function buildSubstitutiveStructure({ parent, suffix, prefixes, stereo })
     parent.length,
     parent.cyclic
   );
+}
+/* P-25: a fused system, its atoms in the order of its template's positions, with the double
+   bonds of the Kekulé form read with its hydrogenation (substitutive-grammar.js). */
+function buildFusedStructure({ parent, suffix, prefixes, stereo }) {
+  const template = fusedTemplateNamed(parent.fused.name);
+  if (stereo.length)
+    throw new NomenclatureError('Estereodescritores num sistema fundido ainda não são suportados.');
+  const g = { atoms: [], bonds: [] },
+    doubles = new Set(parent.fused.doubles.map(([a, b]) => Math.min(a, b) + ',' + Math.max(a, b)));
+  for (const element of template.elements) addNameAtom(g, element);
+  for (const [a, b] of template.bonds)
+    addNameBond(g, a, b, doubles.has(Math.min(a, b) + ',' + Math.max(a, b)) ? 2 : 1);
+  attachNamedGroups(g, { kind: suffix.kind, locants: suffix.locants }, prefixes, loc =>
+    template.locants.indexOf(loc)
+  );
+  return completeNamedStructure(g, suffix, [], template.size, true);
+}
+/* P-23: a von Baeyer system, its atoms in the order of its positions (von-baeyer.js), with the
+   multiple bonds of its ending: the locant of each is that of its first atom (P-31.1.4.2.4). */
+function buildRingSystemStructure({ parent, suffix, prefixes, stereo }) {
+  const { system } = parent,
+    order = new Map([...parent.doubles.map(loc => [loc, 2]), ...parent.triples.map(loc => [loc, 3])]),
+    g = { atoms: [], bonds: [] };
+  for (const element of system.elements) addNameAtom(g, element);
+  for (const [a, b] of system.bonds) addNameBond(g, a, b, b === a + 1 ? (order.get(a + 1) ?? 1) : 1);
+  attachNamedGroups(g, { kind: suffix.kind, locants: suffix.locants }, prefixes, loc => loc - 1);
+  return completeNamedStructure(g, suffix, stereo, system.size, true);
 }
 /* P-28.2.1: two identical heteromonocycles, positions 1…n and 1′…n′ (graph atoms 0…2n−1),
    each with its heteroatoms and the double bonds of its mancude form, joined at the junction

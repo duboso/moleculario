@@ -311,13 +311,20 @@ export function localizePortugueseSpelling(name) {
    (P-31.1.4.2.4): butan, but-2-en, buta-1,3-dien, ciclohex-2-en, benzen. */
 export function parentBase(n, cyclic, aromatic, doubles, triples, omitSimpleUnsaturationLocant = false) {
   if (aromatic) return 'benzen';
-  const stem = IUPAC_STEMS[n] || 'pent',
-    pre = cyclic ? 'ciclo' : '',
-    total = doubles.length + triples.length;
-  if (
-    doubles.some(loc => !Number.isInteger(loc) || loc < 1 || loc > (cyclic ? n : n - 1)) ||
-    triples.some(loc => !Number.isInteger(loc) || loc < 1 || loc > (cyclic ? n : n - 1))
-  )
+  const lone = [...doubles, ...triples];
+  return unsaturatedHydrideBase((cyclic ? 'ciclo' : '') + (IUPAC_STEMS[n] || 'pent'), doubles, triples, {
+    highestLocant: cyclic ? n : n - 1,
+    omitLocant: omitSimpleUnsaturationLocant && lone.length === 1 && (!cyclic || lone[0] === 1)
+  });
+}
+/* P-31.1.4.2.4: a hydride stem with the endings of its double and triple bonds, without the final
+   vowel: "hept" → "hept-2-en", "hepta-2,5-dien", "hex-1-en-3-in", "heptan". The bond locants are
+   whole numbers up to `highestLocant`; `omitLocant` leaves out the locant of a lone multiple bond
+   (ethene, cyclohexene). Also the stem of a ring system named by its own rules (P-23, P-24:
+   biciclo[2.2.1]hept-2-en). */
+export function unsaturatedHydrideBase(stem, doubles, triples, { highestLocant, omitLocant = false }) {
+  const total = doubles.length + triples.length;
+  if ([...doubles, ...triples].some(loc => !Number.isInteger(loc) || loc < 1 || loc > highestLocant))
     return null;
   if (new Set([...doubles, ...triples]).size !== total) return null;
   const ending = (kind, count) => {
@@ -332,7 +339,6 @@ export function parentBase(n, cyclic, aromatic, doubles, triples, omitSimpleUnsa
     if (!doubleEnding || !tripleEnding) return null;
     // P-31.1.4.2.4: the euphonic "a" is added only before a consonant (buta-1,3-dien-, but but-1-en-3-yne).
     return (
-      pre +
       stem +
       (doubles.length > 1 ? 'a' : '') +
       '-' +
@@ -345,21 +351,17 @@ export function parentBase(n, cyclic, aromatic, doubles, triples, omitSimpleUnsa
       tripleEnding
     );
   }
-  if (doubles.length) {
-    const doubleEnding = ending('double', doubles.length);
-    if (!doubleEnding) return null;
-    if (doubles.length === 1 && omitSimpleUnsaturationLocant && (!cyclic || doubles[0] === 1))
-      return pre + stem + doubleEnding;
-    return pre + stem + (doubles.length === 1 ? '-' : 'a-') + doubles.join(',') + '-' + doubleEnding;
-  }
-  if (triples.length) {
-    const tripleEnding = ending('triple', triples.length);
-    if (!tripleEnding) return null;
-    if (triples.length === 1 && omitSimpleUnsaturationLocant && (!cyclic || triples[0] === 1))
-      return pre + stem + tripleEnding;
-    return pre + stem + (triples.length === 1 ? '-' : 'a-') + triples.join(',') + '-' + tripleEnding;
-  }
-  return pre + stem + 'an';
+  for (const [locants, kind] of [
+    [doubles, 'double'],
+    [triples, 'triple']
+  ])
+    if (locants.length) {
+      const multipleEnding = ending(kind, locants.length);
+      if (!multipleEnding) return null;
+      if (omitLocant) return stem + multipleEnding;
+      return stem + (locants.length === 1 ? '-' : 'a-') + locants.join(',') + '-' + multipleEnding;
+    }
+  return stem + 'an';
 }
 /* Stereodescriptors inside a name (P-93.5: "[(1S)-1-cloroetil]", "[(1E)-prop-1-en-1-il]") are
    case-sensitive: R/S differ from the pseudoasymmetric r/s. Before the name is case-folded, each
@@ -401,8 +403,22 @@ export function restoreStereodescriptors(text) {
    kept as a number between the two, so that locant sets compare numerically, and written with
    the prime. */
 export const PRIMED_LOCANT_OFFSET = 0.5;
+/* P-25.3.1.3: a fusion atom takes the locant of the position before it with a letter (4a, 8a),
+   which follows that position and precedes the next (4 < 4a < 4b < 5). It is kept as a number
+   between the two, below the primed value: 4a = 4.05, 4b = 4.10. */
+export const FUSION_LOCANT_STEP = 0.05;
+const FUSION_LETTERS = 'abcdefghi';
+export function fusionLocant(position, letter = '') {
+  return position + (letter ? (FUSION_LETTERS.indexOf(letter) + 1) * FUSION_LOCANT_STEP : 0);
+}
 export function citeLocant(locant) {
-  if (typeof locant === 'number') return Number.isInteger(locant) ? String(locant) : Math.floor(locant) + '′';
+  if (typeof locant === 'number') {
+    if (Number.isInteger(locant)) return String(locant);
+    const position = Math.floor(locant),
+      primed = locant - position >= PRIMED_LOCANT_OFFSET - 1e-9,
+      letter = Math.round((locant - position - (primed ? PRIMED_LOCANT_OFFSET : 0)) / FUSION_LOCANT_STEP);
+    return position + (letter ? FUSION_LETTERS[letter - 1] : '') + (primed ? '′' : '');
+  }
   const nitrogen = readNitrogenLocant(locant);
   return nitrogen?.at ? 'N' + '′'.repeat(nitrogen.primes) + superscriptDigits(nitrogen.at) : String(locant);
 }
@@ -429,14 +445,18 @@ const SUPERSCRIPT_DIGITS = '⁰¹²³⁴⁵⁶⁷⁸⁹';
 function superscriptDigits(number) {
   return [...String(number)].map(digit => SUPERSCRIPT_DIGITS[+digit]).join('');
 }
-/* The numeric value of a written locant ("4" → 4, "4′" → 4.5), or NaN. */
+/* The numeric value of a written locant ("4" → 4, "4′" → 4.5, "4a" → 4.05), or NaN. */
 export function readLocant(text) {
-  const match = /^(\d+)(′?)$/.exec(text);
-  return match ? Number(match[1]) + (match[2] ? PRIMED_LOCANT_OFFSET : 0) : NaN;
+  const match = /^(\d+)([a-i]?)(′?)$/i.exec(text);
+  return match
+    ? fusionLocant(Number(match[1]), match[2].toLowerCase()) + (match[3] ? PRIMED_LOCANT_OFFSET : 0)
+    : NaN;
 }
-/* Brackets that hold only a numerical descriptor (von Baeyer, spiro: [2.2.1], [3.3.1.1^{3,7}])
-   are part of the parent name (P-23.2.2, P-24.2.1), not enclosing marks. */
-const IUPAC_NUMERICAL_DESCRIPTOR = /\[[\d.,^{}]+\]/g;
+/* Brackets that hold only a numerical descriptor (von Baeyer, spiro: [2.2.1], [3.3.1.1^{3,7}]),
+   a fusion descriptor or the locants of a fusion component ([2,3-b], [b], [1,3]oxazolo) are part
+   of the parent name (P-23.2.2, P-24.2.1, P-25.3.1.3), not enclosing marks. */
+export const IUPAC_NUMERICAL_DESCRIPTOR =
+  /\[(?:[\d.,^{}]+|\d+[a-z]?[′″‴]*(?:,\d+[a-z]?[′″‴]*)*-[a-z]{1,3}[′″‴]*(?::\d+[a-z]?[′″‴]*(?:,\d+[a-z]?[′″‴]*)*-[a-z]{1,3}[′″‴]*)*|[a-z](?:,[a-z])*)\]/g;
 export function normalizeEnclosingMarks(text) {
   const descriptors = [];
   const masked = String(text).replace(

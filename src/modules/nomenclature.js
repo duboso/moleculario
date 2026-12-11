@@ -9,7 +9,8 @@
      principal-group   choice and expression of the principal characteristic group (P-41)
      parent-hydride    choice of the parent hydride (P-44)
      substitutive   substitutive names: the stages above, then the name's description
-     functional-class, replacement, ring-systems   other nomenclature operations
+     ring parents   heteromonocycles (P-22), von Baeyer (P-23) and fused systems (P-25)
+     functional-class, replacement   other nomenclature operations
      render         assembly of the name from parent, suffixes and prefixes
      parser, graph-builder   reading a name back into a structure
      cip            CIP stereodescriptors (P-92, P-93)

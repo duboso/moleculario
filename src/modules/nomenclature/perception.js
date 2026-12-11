@@ -238,13 +238,18 @@ export function perceiveCharacteristicGroups(view) {
       )
         peroxols.push({ center: carbon, oxygens: [first, terminal] });
     }
-  // P-65.6.5.1, P-66.1.4.1: a ring heteroatom next to a ring carbonyl (lactone, lactam, cyclic
-  // imide) is part of the heterocycle; the carbonyl is a ketone of it (oxan-2-ona,
-  // pirrolidina-2,5-diona), so the heteroatom counts as a skeletal neighbour, like a carbon.
+  // A ring heteroatom bonded to a carbonyl carbon is an atom of a parent hydride or of a ring
+  // substituent, so it counts as a skeletal neighbour of that carbon, like a carbon: next to a
+  // ring carbonyl it makes a lactone, lactam or cyclic imide a ketone of the heterocycle
+  // (P-65.6.5.1, P-66.1.4.1: oxan-2-ona, pirrolidina-2,5-diona); outside the ring it carries the
+  // group as any parent atom does (P-65.1.2.2: pyrrolidine-1-carboxylic acid; P-66.1.1.1.1.3:
+  // piperidine-1-carboxamide; P-66.1.3: an N-acyl group is a pseudoketone,
+  // 1-(piperidin-1-yl)ethan-1-one).
   const skeletalHetero = new Set(skeletalRingHeteroatoms(view)),
     { isRingBond } = perceiveRings(new Set(heavy), adj);
   for (const c of carbons) {
-    const skeletal = e => atoms[e.i].el === 'C' || (skeletalHetero.has(e.i) && isRingBond(c, e.i)),
+    const skeletal = e =>
+        atoms[e.i].el === 'C' || (skeletalHetero.has(e.i) && (isRingBond(c, e.i) || e.o === 1)),
       ns = adj[c].filter(e => atoms[e.i].el === 'C' || !skeletal(e)),
       heavyNs = adj[c].filter(e => atoms[e.i].el !== 'H');
     const dbO = ns.filter(e => atoms[e.i].el === 'O' && e.o >= 1.75),

@@ -11,6 +11,7 @@ import {
 } from './lexicon.js';
 import {
   IUPAC_CONTRACTED_ALKOXY_MAX_LENGTH,
+  RING_PREFIX_KINDS,
   acylPrefix,
   acylaminoPrefix,
   acyloxyPrefix,
@@ -21,16 +22,20 @@ import {
   chalcogenylPrefix,
   comparePrefixNames,
   heteroRingPrefix,
+  fusedRingPrefix,
+  ringSystemPrefix,
   oxycarbonylPrefix,
   ringAssemblyPrefix,
   ringPrefix,
   simplePrefix,
   withStereodescriptors
 } from './name-tree.js';
-import { readHeteromonocycleHydrides } from './heteromonocycles.js';
+import { HYDRO_PREFIXES, readHeteromonocycleHydrides } from './heteromonocycles.js';
+import { fusedTemplateNamed, readFusedHydrides, readFusedHydrogenation } from './fused-rings.js';
 import { parseIUPACName, parsePrefixNames } from './parser.js';
 import { retainedAcylName, retainedChainParent } from './suffixes.js';
-import { readChainSubstituents } from './substitutive-grammar.js';
+import { readChainSubstituents, readRingSystemFreeValenceEnding } from './substitutive-grammar.js';
+import { readNamedRingSystems } from './ring-system-hydrides.js';
 /* Spellings of substituent prefixes accepted on input, mapped to their internal names, and the
    simple prefixes (P-16.9.1). They start from the lexicon's base tables and are completed with the
    generated prefixes by registerGeneratedPrefixes, at the end of this module. */
@@ -143,6 +148,49 @@ export function parseRingPrefixName(name) {
   return prefixes && prefixes.every(prefix => prefix.loc >= 2 && prefix.loc <= size)
     ? { size, aromatic, prefixes }
     : null;
+}
+/* P-29.3, P-25: a fused ring substituent, "<prefixes><hydro prefixes><fused name>-<locant>
+   [(<added hydrogen>)]-il": {fused: {name, indicated, hydro, added, saturated}, attachment,
+   prefixes}, or null. */
+function parseFusedRingPrefixName(text) {
+  for (const { at, end, hydride } of readFusedHydrides(text)) {
+    const tail = /^-(\d+[a-i]?)(?:\((\d+[a-i]?h(?:,\d+[a-i]?h)*)\))?-il$/.exec(text.slice(end));
+    if (!tail) continue;
+    const template = fusedTemplateNamed(hydride.fused.name),
+      attachment = readLocant(tail[1]),
+      added = tail[2] ? tail[2].split(',').map(item => readLocant(item.slice(0, -1))) : [],
+      before = text.slice(0, at),
+      hydro = HYDRO_PREFIXES.exec(before);
+    if (!template.locants.includes(attachment)) continue;
+    const read = readFusedHydrogenation(hydride, [attachment], false, hydro, added);
+    if (!read) continue;
+    const raw = (hydro ? before.slice(0, before.length - hydro[0].length) : before).replace(/-$/, ''),
+      prefixes = raw ? parsePrefixNames(raw, false) : [];
+    if (
+      !prefixes ||
+      prefixes.some(prefix => !template.locants.includes(prefix.loc) || prefix.loc === attachment)
+    )
+      continue;
+    return { fused: read.fused, attachment, prefixes };
+  }
+  return null;
+}
+/* P-23, P-24, P-29.3: a von Baeyer or spiro substituent, "<prefixes><replacement prefixes><descriptor><stem>
+   <unsaturation>-<locant>-il": {system, attachment, doubles, triples, prefixes}, or null. A
+   multiple bond's locant is that of its first atom, which the next position follows. */
+function parseRingSystemPrefixName(text) {
+  for (const { at, end, system } of readNamedRingSystems(text)) {
+    const ending = readRingSystemFreeValenceEnding(text.slice(end), { length: system.size, cyclic: true });
+    if (!ending) continue;
+    const bonds = new Set(system.bonds.map(pair => pair.join(',')));
+    if ([...ending.doubles, ...ending.triples].some(loc => !bonds.has(loc - 1 + ',' + loc))) continue;
+    const raw = text.slice(0, at).replace(/-$/, ''),
+      prefixes = raw ? parsePrefixNames(raw, false) : [];
+    if (!prefixes || prefixes.some(prefix => !Number.isInteger(prefix.loc) || prefix.loc > system.size))
+      continue;
+    return { system, ...ending, prefixes };
+  }
+  return null;
 }
 /* P-29.3: a heteromonocycle substituent, "<prefixes><heteromonocycle>-<locant>-il":
    {hetero, attachment, prefixes}, or null. */
@@ -569,6 +617,17 @@ export function readPrefixTree(name) {
   if (assembly) return ringAssemblyPrefix(6, true, assembly.attachment, assembly.prefixes);
   const heteroRing = parseHeteroRingPrefixName(text);
   if (heteroRing) return heteroRingPrefix(heteroRing.hetero, heteroRing.attachment, heteroRing.prefixes);
+  const fusedRing = parseFusedRingPrefixName(text);
+  if (fusedRing) return fusedRingPrefix(fusedRing.fused, fusedRing.attachment, fusedRing.prefixes);
+  const ringSystem = parseRingSystemPrefixName(text);
+  if (ringSystem)
+    return ringSystemPrefix(
+      ringSystem.system,
+      ringSystem.attachment,
+      ringSystem.doubles,
+      ringSystem.triples,
+      ringSystem.prefixes
+    );
   // P-65.6.3.2.3: "<oxy>carbonil" (metoxicarbonil, fenoxicarbonil).
   if (text.endsWith('oxicarbonil')) {
     const oxy = readPrefixTree(unenclose(text.slice(0, -'carbonil'.length)));
@@ -599,7 +658,6 @@ export function readPrefixTree(name) {
   }
   return null;
 }
-const RING_GROUP_KINDS = new Set(['ring', 'heteroRing', 'ringAssembly']);
 /* A ring group before a chalcogenyl ending: "(4-clorofenil)sulfanil", "ciclohexiloxi", and the
    contracted phenoxy (P-63.2.2.2: "4-clorofenoxi"). */
 function readRingSuffixedPrefix(text, ending) {
@@ -607,7 +665,7 @@ function readRingSuffixedPrefix(text, ending) {
   const body = unenclose(text.slice(0, -ending.length)),
     group = ending === 'oxi' && body.endsWith('fen') ? body + 'il' : body,
     tree = readPrefixTree(group);
-  return tree && RING_GROUP_KINDS.has(tree.kind) ? tree : null;
+  return tree && RING_PREFIX_KINDS.has(tree.kind) ? tree : null;
 }
 export function requirePrefixTree(name) {
   const prefix = readPrefixTree(name);

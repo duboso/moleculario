@@ -1,5 +1,6 @@
-import { citeLocant, parentBase } from './lexicon.js';
+import { citeLocant, parentBase, unsaturatedHydrideBase } from './lexicon.js';
 import { heteromonocycleHydrideName, hydroPrefix } from './heteromonocycles.js';
+import { fusedHydrideSpelling } from './fused-rings.js';
 import {
   citeOrganylGroup,
   citePrefix,
@@ -77,7 +78,7 @@ export function renderName(
   const citeSuffixLocant = (loc, k, all) =>
     citeLocant(loc) +
     (addedHydrogen.length && k === all.length - 1
-      ? '(' + addedHydrogen.map(added => added + 'H').join(',') + ')'
+      ? '(' + addedHydrogen.map(added => citeLocant(added) + 'H').join(',') + ')'
       : '');
   const groups = new Map();
   for (const { loc, prefix } of subs) {
@@ -190,7 +191,7 @@ function renderSubstitutiveBody({ parent, suffix, prefixes, stereo, attachmentLo
     prefixes.length === 0 &&
     doubles.length + triples.length === 1 &&
     (cyclic ? !freeValences : length <= (freeValences ? 2 : 3));
-  // A heteromonocycle is named by its own rules (P-22.2, ring-systems.js).
+  // A heteromonocycle is named by its own rules (P-22.2, heteromonocycles.js).
   const heteroName =
     parent.hetero &&
     heteromonocycleHydrideName(
@@ -199,11 +200,22 @@ function renderSubstitutiveBody({ parent, suffix, prefixes, stereo, attachmentLo
       parent.hetero.mancude
     );
   if (parent.hetero && !heteroName) return null;
+  // A fused system (P-25), with its indicated hydrogen and hydro prefixes.
+  const fusedName = parent.fused && fusedHydrideSpelling(parent.fused);
+  if (parent.fused && !fusedName) return null;
+  // A von Baeyer system (P-23): skeletal replacement prefixes, stem and unsaturation endings
+  // (P-31.1.4.2.4: 7-oxabiciclo[2.2.1]hept-2-eno).
+  const systemBase =
+    parent.system && unsaturatedHydrideBase(parent.system.stem, doubles, triples, { highestLocant: length });
+  if (parent.system && !systemBase) return null;
+  const systemName = parent.system && { base: parent.system.replacement + systemBase, vowel: 'o' },
+    named = heteroName || fusedName || systemName;
   // P-31.2.1: hydro prefixes just before the parent name, after the alphabetized prefixes.
-  const hydro = hydroPrefix(parent.hetero?.hydro ?? []);
+  const hydrogenation = parent.hetero ?? parent.fused,
+    hydro = fusedName ? '' : hydroPrefix(parent.hetero?.hydro ?? []);
   if (hydro === null) return null;
-  const base = heteroName
-    ? hydro + (hydro && /^\d/.test(heteroName.base) ? '-' : '') + heteroName.base
+  const base = named
+    ? hydro + (hydro && /^\d/.test(named.base) ? '-' : '') + named.base
     : parentBase(length, cyclic, aromatic, doubles, triples, omitSimpleUnsaturationLocant);
   if (!base) return null;
   const name = renderName(
@@ -218,9 +230,9 @@ function renderSubstitutiveBody({ parent, suffix, prefixes, stereo, attachmentLo
     length,
     suffix.nitrogenPrefixes,
     {
-      vowel: heteroName ? heteroName.vowel : 'o',
-      positionsEquivalent: !heteroName && !freeValences,
-      addedHydrogen: parent.hetero?.added ?? []
+      vowel: named ? named.vowel : 'o',
+      positionsEquivalent: !named && !freeValences,
+      addedHydrogen: hydrogenation?.added ?? []
     }
   );
   if (!name) return null;

@@ -2,6 +2,7 @@ import { addNameAtom, addNameBond } from './graph-builder.js';
 import {
   IUPAC_COMPLEX_MULTIPLIERS,
   IUPAC_MULTIPLIERS,
+  IUPAC_NUMERICAL_DESCRIPTOR,
   citeLocant,
   readNitrogenLocant,
   readStereodescriptorList
@@ -253,7 +254,13 @@ function nameHydrocarbonGroup(group, valences, view, citation = null) {
   const { atoms } = view;
   if (valences.some(i => atoms[i].el !== 'C' || (atoms[i].q || 0) !== 0)) return null;
   const description = describeWithValences(group, valences, view, { asSubstituent: true });
-  if (!description || description.suffix.kind || description.parent.hetero || description.parent.assembly)
+  if (
+    !description ||
+    description.suffix.kind ||
+    description.parent.hetero ||
+    description.parent.fused ||
+    description.parent.assembly
+  )
     return null;
   const located = description.attachmentLocants,
     locants = citation ? citation.map(k => located[k]) : located.slice().sort((a, b) => a - b),
@@ -560,8 +567,10 @@ const MULTIPLIER_WORDS = Object.freeze(
   ])
 );
 /* The text inside the enclosing marks that open `text`, and what follows them. */
+const DESCRIPTOR_AT_START = new RegExp('^(?:' + IUPAC_NUMERICAL_DESCRIPTOR.source + ')');
 function readEnclosed(text) {
-  if (!/^[([{]/.test(text)) return null;
+  // Brackets of a descriptor ([1,2,4]triazolo…) belong to a parent name, not to an enclosure.
+  if (!/^[([{]/.test(text) || DESCRIPTOR_AT_START.test(text)) return null;
   let depth = 0;
   for (let i = 0; i < text.length; i++) {
     if ('([{'.includes(text[i])) depth++;

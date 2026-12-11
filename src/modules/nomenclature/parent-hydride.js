@@ -8,6 +8,8 @@ import {
   heteromonocycleNumberingKey
 } from './heteromonocycles.js';
 import { suffixForm } from './suffixes.js';
+import { perceiveFusedSystem } from './fused-rings.js';
+import { perceiveNamedRingSystem } from './ring-system-hydrides.js';
 /* P-44: selection of the parent hydride for substitutive names. */
 /* P-44.2.1 (a)–(c), (f), (g): the heteroatom criteria for the seniority of rings, as a key to
    maximize: a heterocycle; one with nitrogen; one with the earliest heteroatom of
@@ -211,9 +213,14 @@ export function selectParentSkeleton(view, groups, principal, { tieIndex = 0 } =
     )
       return null;
     centers = heldBy(principalRings.flat());
-  } else centers = centers.filter(center => pick.tree.has(center));
+  } else if (pick.fused || pick.system) centers = heldBy(pick.atoms);
+  else centers = centers.filter(center => pick.tree.has(center));
   const principalCycle = principalRings?.[0] ?? null;
-  const ringCore = principalRings ? principalRings.flat() : [];
+  const ringCore = principalRings
+    ? principalRings.flat()
+    : pick.fused || pick.system
+      ? pick.atoms.slice()
+      : [];
   let aromatic = Boolean(principalCycle) && isBenzeneRing(principalCycle, adj, atoms);
   let parentPath = null,
     isCycle = false,
@@ -282,6 +289,16 @@ export function selectParentSkeleton(view, groups, principal, { tieIndex = 0 } =
       }
       parentPath = comparison <= 0 ? forward : reverse;
     }
+  } else if (pick.fused) {
+    // P-25: a fused system, numbered by its template (fused-rings.js); the numbering is chosen
+    // among the template's isomorphisms (parentNumberings).
+    isCycle = true;
+    parentPath = pick.fused.numberings[0].slice();
+  } else if (pick.system) {
+    // P-23, P-24: a von Baeyer or spiro system, numbered by its descriptor and heteroatoms; the
+    // numbering is chosen among those its rules admit (parentNumberings).
+    isCycle = true;
+    parentPath = pick.system.numberings[0].slice();
   } else {
     if (ringAtoms.size) {
       sideRingCore = [...ringAtoms];
@@ -295,6 +312,13 @@ export function selectParentSkeleton(view, groups, principal, { tieIndex = 0 } =
     const pathSet = new Set(pathCs),
       pathEdges = cedges.filter(e => pathSet.has(e.a) && pathSet.has(e.c));
     if (pathEdges.length !== pathCs.length - 1) return null;
+  }
+  // The rings outside a ring parent are substituents too: their atoms, a ring heteroatom with the
+  // free valence included (piperidin-1-il on benzene), are named as ring groups.
+  if (isCycle) {
+    const own = new Set(parentPath),
+      side = [...ringAtoms].filter(atom => !own.has(atom));
+    sideRingCore = side.length ? side : null;
   }
   // P-22.2: a ring parent with heteroatoms is a heteromonocycle, saturated or mancude; for a
   // mancude ring, the atoms that carry indicated hydrogen.
@@ -318,6 +342,8 @@ export function selectParentSkeleton(view, groups, principal, { tieIndex = 0 } =
     isCycle,
     aromatic,
     assembly,
+    fused: pick.fused ?? null,
+    system: pick.system ?? null,
     sideRingCore,
     parentPath,
     pathCs
@@ -352,6 +378,37 @@ function identicalNeighborRings(cycle, monocycles, cadj, adj, atoms) {
           )
       )
   );
+}
+/* P-25: a ring system named as a fused parent hydride (fused-rings.js), with the number of its
+   ring double bonds, or null. */
+function fusedSystem(system, cadj, atoms) {
+  const fused = perceiveFusedSystem(
+    system.atoms,
+    atom => cadj.get(atom).filter(edge => system.atoms.has(edge.i)),
+    atom => atoms[atom].el
+  );
+  return fused && { ...fused, multiple: fused.doubles, doubles: fused.doubles };
+}
+/* P-23, P-24: a polycyclic system without a fusion name, named by von Baeyer or spiro
+   nomenclature (ring-system-hydrides.js), or null. Its multiple bonds are named by endings
+   (P-31.1.4.2.4, P-31.1.5.1). */
+function namedRingSystem(system, cadj, atoms) {
+  const inside = atom => cadj.get(atom).filter(edge => system.atoms.has(edge.i)),
+    named = perceiveNamedRingSystem(
+      system.atoms,
+      atom => inside(atom).map(edge => edge.i),
+      atom => atoms[atom].el
+    );
+  if (!named) return null;
+  let multiple = 0,
+    doubles = 0;
+  for (const atom of system.atoms)
+    for (const edge of inside(atom))
+      if (atom < edge.i && edge.o > 1) {
+        multiple++;
+        if (edge.o < 2.75) doubles++;
+      }
+  return { ...named, multiple, doubles };
 }
 /* The atoms of the skeleton connected to `start` (a list of atoms). */
 function connectedPart(start, cadj) {
@@ -422,8 +479,24 @@ function parentCandidates(view, skeleton, centers, attachable, nitrogenPrefixesA
     .map(system => system.cycle);
   for (const system of systems)
     if (system.rank !== 1 || system.atoms.size < 3) {
-      const members = [...system.atoms];
-      candidates.push({ atoms: members, unsupported: true, key: ringKey(members, system.rank, 0, 0) });
+      // P-52.2.4.3: a fusion name when the system has one, a von Baeyer or spiro name otherwise.
+      const members = [...system.atoms],
+        polycyclic = system.rank > 1,
+        fused = polycyclic && !system.spiroAtoms.length ? fusedSystem(system, cadj, atoms) : null,
+        named = polycyclic && !fused ? namedRingSystem(system, cadj, atoms) : null;
+      if (fused)
+        candidates.push({
+          atoms: members,
+          fused,
+          key: ringKey(members, system.rank, fused.multiple, fused.doubles)
+        });
+      else if (named)
+        candidates.push({
+          atoms: members,
+          system: named,
+          key: ringKey(members, system.rank, named.multiple, named.doubles)
+        });
+      else candidates.push({ atoms: members, unsupported: true, key: ringKey(members, system.rank, 0, 0) });
     }
   for (const cycle of monocycles) {
     const [multiple, doubles] = ringUnsaturation(cycle, cadj, adj, atoms);
@@ -600,33 +673,38 @@ export function selectParentChain(parent, principal, orientationScore) {
   return true;
 }
 
-/* The parent hydride (P-2) as a model: its kind, its atoms in the order of one numbering, and
-   the numberings it admits. A chain is numbered from either end (P-31.1.1); every atom of a
-   monocycle, benzene included, may take locant 1, in either direction (P-31.1.4). Fixed-numbered
-   parents (fused, bridged, spiro systems; P-25.3, P-23.2.5, P-24.2) will add their own rule. */
 /* The parent hydride (P-2) as a numbered object: its atoms in the order of one numbering, the
-   locant of each position, its skeletal bonds and the numberings it admits. Chains, monocycles,
-   benzene and ring assemblies of two identical monocycles (P-28) are its types. */
+   locant of each position, its skeletal bonds and the numberings it admits. A chain is numbered
+   from either end (P-31.1.1); every atom of a monocycle, benzene included, may take locant 1, in
+   either direction (P-31.1.4); ring assemblies (P-28.2.1), fused systems (P-25.3.3) and von Baeyer
+   systems (P-23.2.5) admit the numberings of their own rules. */
 export function parentHydride(parent) {
   return {
-    type: parent.assembly
-      ? 'assembly'
-      : !parent.isCycle
-        ? 'chain'
-        : parent.hetero
-          ? 'heteromonocycle'
-          : parent.aromatic
-            ? 'benzene'
-            : 'monocycle',
+    type: parent.fused
+      ? 'fused'
+      : parent.system
+        ? 'system'
+        : parent.assembly
+          ? 'assembly'
+          : !parent.isCycle
+            ? 'chain'
+            : parent.hetero
+              ? 'heteromonocycle'
+              : parent.aromatic
+                ? 'benzene'
+                : 'monocycle',
     atoms: parent.parentPath,
     cyclic: parent.isCycle,
     aromatic: parent.aromatic,
     hetero: parent.hetero,
     ringSize: parent.assembly?.ringSize ?? null,
-    junction: parent.assembly?.junction ?? null
+    junction: parent.assembly?.junction ?? null,
+    fused: parent.fused ?? null,
+    system: parent.system ?? null
   };
 }
 export function hydrideLocant(hydride, k) {
+  if (hydride.type === 'fused') return hydride.fused.template.locants[k];
   if (hydride.type !== 'assembly' || k < hydride.ringSize) return k + 1;
   return k - hydride.ringSize + 1 + PRIMED_LOCANT_OFFSET;
 }
@@ -639,6 +717,8 @@ export function hydrideBonds(hydride) {
         0,
         length > 2 ? length : 1
       );
+  if (hydride.type === 'fused') return hydride.fused.template.bonds;
+  if (hydride.type === 'system') return hydride.system.bonds;
   if (hydride.type === 'chain') return Array.from({ length: Math.max(0, size - 1) }, (_, k) => [k, k + 1]);
   if (hydride.type === 'assembly') {
     const n = hydride.ringSize,
@@ -664,6 +744,12 @@ const PARENT_NUMBERINGS = Object.freeze({
     return keyed.filter(item => !compareNumberingKeys(item.key, best)).map(item => item.path);
   },
   benzene: atoms => ringNumberings(atoms),
+  // P-25.3.3: a fused system keeps the numbering of its template; the numberings it admits are
+  // the isomorphisms of the system onto the template (its symmetry).
+  fused: (atoms, hydride) => hydride.fused.numberings,
+  // P-23.2.5, P-23.3.2, P-24.2, P-24.2.4: a von Baeyer or spiro system keeps the numbering its
+  // descriptor and heteroatoms fix; the numberings left are those of its symmetry.
+  system: (atoms, hydride) => hydride.system.numberings,
   // P-28.2.1: each ring keeps the numbering of its kind (a heteromonocycle: heteroatoms, then
   // indicated hydrogen); then the junction atoms get the lowest locants (1,1′ for carbocycles,
   // 2,2′-bipyridine). Either ring may be the unprimed one.

@@ -1,6 +1,7 @@
 import { implicitH } from '../chemistry.js';
 import { findRings } from '../graph.js';
 import { rethrowUnlessRefusal } from './errors.js';
+import { pairInPerfectMatchings } from './ring-matching.js';
 import {
   cipDoubleDescriptor,
   cipGraphContext,
@@ -62,6 +63,31 @@ export function iupacCoverageEdgesFromAdj(adj) {
   for (let a = 0; a < adj.length; a++)
     for (const edge of adj[a]) if (a < edge.i) edges.push({ a, c: edge.i, o: edge.o });
   return edges;
+}
+/* The ring bonds of a partly hydrogenated ring system that are double in some of its Kekulé
+   structures and single in others (the benzene ring of 1H-indene, of tetralin): its ring atoms
+   with one ring double bond, paired by the perfect matchings of their ring bonds. The structure
+   is the same whichever of those structures was drawn. */
+function alternatingBonds(componentBonds) {
+  const key = (a, b) => (a < b ? a + ',' + b : b + ',' + a),
+    doubles = new Map();
+  for (const bond of componentBonds)
+    if (bond.o === 2) for (const atom of [bond.a, bond.b]) doubles.set(atom, (doubles.get(atom) || 0) + 1);
+  const matched = new Set([...doubles].filter(([, count]) => count === 1).map(([atom]) => atom)),
+    neighbors = new Map([...matched].map(atom => [atom, []])),
+    candidates = [];
+  for (const bond of componentBonds)
+    if (matched.has(bond.a) && matched.has(bond.b) && (bond.o === 1 || bond.o === 2)) {
+      neighbors.get(bond.a).push(bond.b);
+      neighbors.get(bond.b).push(bond.a);
+      candidates.push(bond);
+    }
+  const alternating = [];
+  for (const bond of candidates) {
+    const found = pairInPerfectMatchings(matched, atom => neighbors.get(atom), bond.a, bond.b);
+    if (found.with && found.without) alternating.push(key(bond.a, bond.b));
+  }
+  return alternating;
 }
 export function namedGraphsEquivalent(source, candidate) {
   const pairKey = (a, b) => (a < b ? a + ',' + b : b + ',' + a);
@@ -183,6 +209,7 @@ export function namedGraphsEquivalent(source, candidate) {
           });
         if (allAromatic || kekulePattern)
           for (const bond of componentBonds) aromaticBonds.add(pairKey(bond.a, bond.b));
+        else for (const key of alternatingBonds(componentBonds)) aromaticBonds.add(key);
       }
     const tetra = atoms.map((atom, i) => {
       if (!atom.stereo) return null;

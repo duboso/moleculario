@@ -14,6 +14,8 @@ import {
   comparePrefixNames,
   comparePrefixes,
   isPrefix,
+  fusedRingPrefix,
+  ringSystemPrefix,
   heteroRingPrefix,
   oxyPrefix,
   oxycarbonylPrefix,
@@ -22,7 +24,13 @@ import {
   ringPrefix,
   simplePrefix
 } from './name-tree.js';
-import { classifyHeteromonocycle, heteromonocycleNumberingKey } from './heteromonocycles.js';
+import {
+  classifyHeteromonocycle,
+  heteromonocycleNumberingKey,
+  hydrogenationSplits
+} from './heteromonocycles.js';
+import { fusedDoubleBonds, perceiveFusedSystem } from './fused-rings.js';
+import { perceiveNamedRingSystem } from './ring-system-hydrides.js';
 import { nameFragmentIUPAC } from './naming.js';
 import { carboxylicHydroxyls, parseIUPACName } from './parser.js';
 import { compareLocantLists, compareNumberingKeys } from './locants.js';
@@ -114,15 +122,17 @@ export function describeRingSubstituent(root, blocked, adj, atoms, label = null)
         ring.push(edge.i);
       }
   if (
-    ring.some(
-      i =>
-        !['C', 'O', 'S', 'N'].includes(atoms[i].el) ||
-        (atoms[i].q || 0) !== 0 ||
-        atoms[i].stereo ||
-        adj[i].filter(edge => ringSet.has(edge.i)).length !== 2
-    )
+    ring.some(i => !['C', 'O', 'S', 'N'].includes(atoms[i].el) || (atoms[i].q || 0) !== 0 || atoms[i].stereo)
   )
     return null;
+  // A polycyclic system: a fused one (P-25) when it has a fusion name, a von Baeyer one (P-23)
+  // otherwise (P-52.2.4.3).
+  if (ring.some(i => adj[i].filter(edge => ringSet.has(edge.i)).length !== 2)) {
+    const fused = describeFusedRingSubstituent(root, ringSet, blocked, adj, atoms, label);
+    return fused === undefined
+      ? describeRingSystemSubstituent(root, ringSet, blocked, adj, atoms, label)
+      : fused;
+  }
   if (ring.some(i => atoms[i].el !== 'C'))
     return describeHeteroRingSubstituent(root, ringSet, blocked, adj, atoms, label);
   const size = ring.length,
@@ -189,6 +199,133 @@ export function describeRingSubstituent(root, blocked, adj, atoms, label = null)
   if (!choices.length) return null;
   choices.sort((a, b) => compareNumberingKeys(a.score, b.score));
   return ringPrefix(size, phenyl, choices[0].entries);
+}
+/* P-29.3, P-32.2.1, P-25: a fused ring system as a substituent (naftalen-2-il, 1H-indol-3-il,
+   1,2,3,4-tetra-hidronaftalen-1-il), numbered by its template (fused-rings.js); among the
+   numberings the template admits, indicated hydrogen goes to the free valence when it can, and the
+   lowest locants go to indicated hydrogen, then to the free valence, added hydrogen, hydro prefixes, the prefixes together and the prefix cited first
+   (P-31.1.4). A free valence on a fusion atom takes added hydrogen (naphthalen-4a(2H)-yl,
+   P-58.2.2). Undefined when the system has no fusion name, null when it has one but the
+   substituent cannot be named. */
+function describeFusedRingSubstituent(root, ringSet, blocked, adj, atoms, label) {
+  const fused = perceiveFusedSystem(
+    ringSet,
+    atom => adj[atom].filter(edge => ringSet.has(edge.i)),
+    atom => atoms[atom].el
+  );
+  if (!fused) return undefined;
+  const { template, saturated } = fused,
+    exocyclic = exocyclicRingPrefixes(ringSet, blocked, adj, atoms, label);
+  if (!exocyclic) return null;
+  let best = null;
+  for (const path of fused.numberings) {
+    const locant = atom => template.locants[path.indexOf(atom)],
+      attachment = locant(root),
+      exo = template.neighbors[path.indexOf(root)].length > 2 ? [attachment] : [],
+      splits = hydrogenationSplits(
+        path.filter(atom => saturated.has(atom)).map(locant),
+        exo,
+        template.indicatedCount,
+        locants => Boolean(fusedDoubleBonds(template, locants))
+      ),
+      // Indicated hydrogen at the free valence when it can be (P-66.2.2:
+      // 1,3-dioxo-1,3-dihydro-2H-isoindol-2-yl).
+      hydrogenation = splits.find(split => split.indicated.includes(attachment)) ?? splits[0];
+    if (!hydrogenation) continue;
+    const entries = exocyclic.map(item => ({ prefix: item.prefix, loc: locant(item.atom) })),
+      key = [
+        hydrogenation.indicated,
+        [attachment],
+        hydrogenation.added,
+        hydrogenation.hydro,
+        entries.map(entry => entry.loc).sort((a, b) => a - b),
+        entries
+          .slice()
+          .sort((a, b) => comparePrefixes(a.prefix, b.prefix) || a.loc - b.loc)
+          .map(entry => entry.loc)
+      ];
+    if (!best || compareNumberingKeys(key, best.key) < 0) best = { key, attachment, hydrogenation, entries };
+  }
+  if (!best) return null;
+  return fusedRingPrefix(
+    {
+      name: template.name,
+      ...best.hydrogenation,
+      saturated: saturated.size === template.able.length
+    },
+    best.attachment,
+    best.entries
+  );
+}
+/* The groups on the atoms of a ring system named as a substituent, [{atom, prefix}], or null
+   when one has no prefix. `label` (ringAtom, edge, ringSet) names them when given. */
+function exocyclicRingPrefixes(ringSet, blocked, adj, atoms, label) {
+  const exclude = new Set([...blocked, ...ringSet]),
+    nameExocyclic =
+      label ||
+      ((ringAtom, edge) =>
+        atoms[edge.i].el === 'C'
+          ? edge.o === 1
+            ? describeAlkyl(edge.i, exclude, adj, atoms)
+            : null
+          : heteroSubstituentPrefix(ringAtom, edge, exclude, adj, atoms));
+  const exocyclic = [];
+  for (const atom of ringSet)
+    for (const edge of adj[atom])
+      if (!exclude.has(edge.i) && atoms[edge.i].el !== 'H') {
+        const prefix = joinsIdenticalRing(atom, edge.i, adj, atoms)
+          ? null
+          : nameExocyclic(atom, edge, ringSet);
+        if (!prefix) return null;
+        exocyclic.push({ atom, prefix });
+      }
+  return exocyclic;
+}
+/* P-23, P-24, P-29.3, P-32.1.3: a von Baeyer or spiro system as a substituent
+   (biciclo[2.2.1]heptan-2-il, biciclo[2.2.2]oct-5-en-2-il, espiro[4.5]decan-8-il), numbered by its
+   descriptor and heteroatoms (ring-system-hydrides.js); among
+   the numberings these admit, the lowest locants go to the free valence, then to the multiple
+   bonds (with as few compound locants as possible, which are not provided), the prefixes
+   together and the prefix cited first (P-31.1.4). */
+function describeRingSystemSubstituent(root, ringSet, blocked, adj, atoms, label) {
+  const system = perceiveNamedRingSystem(
+    ringSet,
+    atom => adj[atom].filter(edge => ringSet.has(edge.i)).map(edge => edge.i),
+    atom => atoms[atom].el
+  );
+  if (!system) return null;
+  const exocyclic = exocyclicRingPrefixes(ringSet, blocked, adj, atoms, label);
+  if (!exocyclic) return null;
+  let best = null;
+  for (const path of system.numberings) {
+    const locant = atom => path.indexOf(atom) + 1,
+      doubles = [],
+      triples = [];
+    let compound = 0;
+    for (const [a, b] of system.bonds) {
+      const order = adj[path[a]].find(edge => edge.i === path[b]).o;
+      if (order === 1) continue;
+      if (order !== 2 && order !== 3) return null;
+      if (b !== a + 1) compound++;
+      (order === 2 ? doubles : triples).push(a + 1);
+    }
+    const entries = exocyclic.map(item => ({ prefix: item.prefix, loc: locant(item.atom) })),
+      key = [
+        [compound],
+        [locant(root)],
+        [...doubles, ...triples].sort((x, y) => x - y),
+        doubles,
+        entries.map(entry => entry.loc).sort((x, y) => x - y),
+        entries
+          .slice()
+          .sort((x, y) => comparePrefixes(x.prefix, y.prefix) || x.loc - y.loc)
+          .map(entry => entry.loc)
+      ];
+    if (!best || compareNumberingKeys(key, best.key) < 0)
+      best = { key, compound, attachment: locant(root), doubles, triples, entries };
+  }
+  if (!best || best.compound) return null;
+  return ringSystemPrefix(system, best.attachment, best.doubles, best.triples, best.entries);
 }
 /* P-29.3, P-32.2.1: a heteromonocycle substituent (piridin-2-il, 1H-pirrol-1-il, oxolan-2-il),
    numbered by its heteroatoms (Hantzsch–Widman numbering), then with the lowest locants for

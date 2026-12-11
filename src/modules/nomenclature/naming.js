@@ -12,7 +12,6 @@ import { nameMultiplicative } from './multiplicative.js';
 import { createMoleculeView } from './perception.js';
 import { nameSimpleAcyclicReplacement, nameSimpleCyclicReplacement } from './replacement.js';
 import { nameMononuclearHydride } from './mononuclear.js';
-import { nameMancudeHeteromonocycle } from './heteromonocycles.js';
 import { nameSubstitutive } from './substitutive.js';
 import { namedGraphsEquivalent } from './verification.js';
 /* Secondary guard for wrong locants or grammar-to-graph mappings after rule-level atom/bond coverage
@@ -101,8 +100,6 @@ export function nameStructureIUPACCandidate(input) {
   if (acyclicImideName) return acyclicImideName;
   const skeletalReplacementName = nameSimpleAcyclicReplacement(input, atoms, adj, heavy);
   if (skeletalReplacementName) return skeletalReplacementName;
-  const mancudeName = nameMancudeHeteromonocycle(view);
-  if (mancudeName) return mancudeName;
   const cyclicReplacementName = nameSimpleCyclicReplacement(input, atoms, adj, heavy);
   if (cyclicReplacementName) return cyclicReplacementName;
   const retainedHydrazideName = nameSimpleRetainedHydrazide(input);

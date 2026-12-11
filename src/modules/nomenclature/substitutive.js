@@ -23,7 +23,6 @@ import {
 } from './perception.js';
 import { expressPrincipalGroupOnParent, selectPrincipalCharacteristicGroup } from './principal-group.js';
 import { renderSubstitutiveName } from './render.js';
-import { nameSimpleVonBaeyerSystem } from './ring-systems.js';
 import { createPrefixLabeler, describeAlkyl } from './substituents.js';
 import { suffixForm } from './suffixes.js';
 import { createIUPACCoverageLedger, namedGraphsEquivalent } from './verification.js';
@@ -39,11 +38,6 @@ import { parseIUPACName } from './parser.js';
 export function nameSubstitutive(view) {
   const analysis = analyzeCharacteristicGroups(view);
   if (!analysis) return null;
-  // P-23: without a principal group, a von Baeyer ring system can itself be the parent.
-  if (!analysis.principal.kind) {
-    const vonBaeyer = nameSimpleVonBaeyerSystem(view.atoms, view.adj, view.edges, view.heavy);
-    if (vonBaeyer) return vonBaeyer;
-  }
   const description = describeSubstitutiveStructure(view, analysis);
   if (!description) return null;
   if (description.suffix.esterLocants && organylPlacementIsFree(view, description))
@@ -200,7 +194,8 @@ function selectNumberedParents(view, groups, principal, attachments = []) {
     const orientationScore = createOrientationScorer(view, attempt, parent, labeler, attachments);
     if (!parent.isCycle && !selectParentChain(parent, attempt, orientationScore)) continue;
     if (!expressPrincipalGroupOnParent(view, groups, attempt, parent)) continue;
-    if (parent.parentPath.length > IUPAC_MAX_STEM_LENGTH) continue;
+    // The limit on the length of a stem does not apply to a fused system, named by its template.
+    if (!parent.fused && parent.parentPath.length > IUPAC_MAX_STEM_LENGTH) continue;
     chooseParentNumbering(parent, orientationScore);
     const key = orientationScore(parent.parentPath),
       comparison = best.length ? compareNumberingKeys(key, best[0].key) : -1;
@@ -261,10 +256,11 @@ function describeSubstitutiveName(view, groups, principal, parent, labeler) {
     bondPairs = hydrideBonds(hydride),
     locant = k => hydrideLocant(hydride, k);
   const pos = new Map(parentPath.map((i, k) => [i, locant(k)]));
-  const hydrogenation = parent.hetero?.partial
-    ? ringHydrogenation(view, principal, parent, parentPath)
-    : null;
-  if (parent.hetero?.partial && !hydrogenation) return null;
+  // A partially hydrogenated heteromonocycle and a fused system name their hydrogenation by
+  // indicated hydrogen, added hydrogen and hydro prefixes (P-31.2, P-14.7).
+  const namedHydrogenation = Boolean(parent.hetero?.partial || parent.fused),
+    hydrogenation = namedHydrogenation ? ringHydrogenation(view, principal, parent, parentPath) : null;
+  if (namedHydrogenation && !hydrogenation) return null;
   for (const atomIndex of parentPath) if (!coverage.markAtom(atomIndex)) return null;
   for (const [k, j] of bondPairs) if (!coverage.markBond(parentPath[k], parentPath[j])) return null;
   const tetraDescriptors = [];
@@ -287,12 +283,15 @@ function describeSubstitutiveName(view, groups, principal, parent, labeler) {
     }
   const doubleLoc = [],
     tripleLoc = [];
-  // The double bonds of a mancude heteromonocycle are part of its name, like those of benzene.
-  if (!parent.hetero?.mancude)
+  // The double bonds of a mancude heteromonocycle or a fused system are part of its name, like
+  // those of benzene.
+  if (!parent.hetero?.mancude && !parent.fused)
     for (const [k, j] of bondPairs) {
       const e = cadj.get(parentPath[k]).find(x => x.i === parentPath[j]);
-      if (e && e.o >= 2.75) tripleLoc.push(locant(k));
-      else if (e && e.o >= 1.75) doubleLoc.push(locant(k));
+      if (!e || e.o < 1.75) continue;
+      // A compound locant (P-31.1.4.2.4: bicyclo[4.2.0]oct-1(8)-ene) is not provided.
+      if (hydride.type === 'system' && j !== k + 1) return null;
+      (e.o >= 2.75 ? tripleLoc : doubleLoc).push(locant(k));
     }
   if (
     carbonyls.some(
@@ -530,6 +529,8 @@ function describeSubstitutiveName(view, groups, principal, parent, labeler) {
   // (the elision of a cycloalkane name before a suffix, bi(cyclohexan)-ol, is not settled here).
   const assembly = hydride.type === 'assembly';
   if (assembly && (stereo.length || (kind && !aromatic))) return null;
+  // Stereodescriptors on a fused parent (4aR,8aS) are not provided yet.
+  if (parent.fused && stereo.length) return null;
   return {
     parent: {
       length: assembly ? hydride.ringSize : parentPath.length,
@@ -552,6 +553,17 @@ function describeSubstitutiveName(view, groups, principal, parent, labeler) {
         hydro: hydrogenation?.hydro ?? [],
         added: hydrogenation?.added ?? []
       },
+      // P-25: a fused system, by the name of its template, with its hydrogenation (P-31.2, P-14.7).
+      fused: parent.fused && {
+        name: parent.fused.template.name,
+        indicated: hydrogenation.indicated,
+        hydro: hydrogenation.hydro,
+        added: hydrogenation.added,
+        // No ring double bond left: the hydro locants are omitted (P-31.1.4.2.4).
+        saturated: parent.fused.saturated.size === parent.fused.template.able.length
+      },
+      // P-23: a von Baeyer system, by its stem and skeletal replacement prefixes.
+      system: parent.system && { stem: parent.system.stem, replacement: parent.system.replacement },
       // P-28.2.1: the locants of the junction atoms of an assembly (1,1′; 2,2′-bipyridine).
       junction: assembly
         ? hydride.junction.map(atom => locant(parentPath.indexOf(atom))).sort((a, b) => a - b)

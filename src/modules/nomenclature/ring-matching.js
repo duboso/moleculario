@@ -1,0 +1,76 @@
+/* Double bonds of ring systems as matchings of their atoms (P-31.1.4.2.4, P-14.7). A mancude ring
+   system has the maximum number of noncumulative double bonds: a maximum matching of its atoms
+   able to take a double bond. Every such atom left unmatched carries indicated hydrogen. A leaf
+   module: the graphs are given as `neighbors(node)` over a set of nodes (atoms or locants). */
+
+/* Whether a ring atom can take a ring double bond in a neutral mancude system: a carbon atom, or
+   a nitrogen atom with at most two ring bonds (a nitrogen atom common to two rings, as in
+   indolizine, has none to spare). */
+export function takesRingDoubleBond(element, ringBondCount) {
+  return element === 'C' || (element === 'N' && ringBondCount <= 2);
+}
+/* The size of a maximum matching of `nodes` (exhaustive search with a bound; ring systems are
+   small and a perfect or near-perfect matching is found at once). */
+export function maximumMatchingSize(nodes, neighbors) {
+  const list = [...nodes],
+    inside = new Set(list),
+    matched = new Set();
+  let best = 0;
+  (function search(from, size) {
+    if (size > best) best = size;
+    let k = from;
+    while (k < list.length && matched.has(list[k])) k++;
+    const free = list.slice(k).filter(node => !matched.has(node)).length;
+    if (k >= list.length || size + Math.floor(free / 2) <= best) return;
+    const node = list[k];
+    matched.add(node);
+    for (const other of neighbors(node))
+      if (inside.has(other) && !matched.has(other)) {
+        matched.add(other);
+        search(k + 1, size + 1);
+        matched.delete(other);
+      }
+    // The node left unmatched.
+    search(k + 1, size);
+    matched.delete(node);
+  })(0, 0);
+  return best;
+}
+/* One perfect matching of `nodes`, as pairs, or null when there is none. */
+export function perfectMatching(nodes, neighbors) {
+  const list = [...nodes],
+    inside = new Set(list),
+    partner = new Map();
+  function search(k) {
+    while (k < list.length && partner.has(list[k])) k++;
+    if (k >= list.length) return true;
+    const node = list[k];
+    for (const other of neighbors(node))
+      if (inside.has(other) && other !== node && !partner.has(other)) {
+        partner.set(node, other);
+        partner.set(other, node);
+        if (search(k + 1)) return true;
+        partner.delete(node);
+        partner.delete(other);
+      }
+    return false;
+  }
+  if (!search(0)) return null;
+  return list
+    .filter(node => list.indexOf(partner.get(node)) > list.indexOf(node))
+    .map(node => [node, partner.get(node)]);
+}
+/* Whether some perfect matching of `nodes` contains the pair (a, b), and whether some does not:
+   {with, without}. A ring bond in some Kekulé structures but not in all is alternating. */
+export function pairInPerfectMatchings(nodes, neighbors, a, b) {
+  const rest = new Set(nodes);
+  rest.delete(a);
+  rest.delete(b);
+  const withPair = Boolean(perfectMatching(rest, neighbors)),
+    withoutPair = Boolean(
+      perfectMatching(nodes, node =>
+        neighbors(node).filter(other => !((node === a && other === b) || (node === b && other === a)))
+      )
+    );
+  return { with: withPair, without: withoutPair };
+}

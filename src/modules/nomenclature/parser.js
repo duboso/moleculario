@@ -12,10 +12,8 @@ import {
 } from './graph-builder.js';
 import {
   IUPAC_COMPLEX_MULTIPLIERS,
-  IUPAC_MAX_STEM_LENGTH,
   IUPAC_MULTIPLIERS,
   IUPAC_ROOTS,
-  IUPAC_STEMS,
   normalizeEnclosingMarks,
   nitrogenLocant,
   normalizeEnglishIUPACName,
@@ -27,7 +25,7 @@ import {
 import {
   hasLongestNamedParent,
   hasPreferredNumbering,
-  ketoneLocantsBondedToCarbon,
+  ketoneLocantsBondedToSkeleton,
   parentIsVertexTransitive,
   validNamedParent
 } from './numbering.js';
@@ -39,16 +37,9 @@ import {
   requirePrefixTree
 } from './prefixes.js';
 import { nameSimpleAcyclicReplacement, nameSimpleCyclicReplacement } from './replacement.js';
-import { allHeterocycleParents, readMancudeHeteromonocycleName } from './heteromonocycles.js';
 import { buildCentralGroup, readMultiplicativeName } from './multiplicative.js';
-import {
-  buildNamedSaturatedHeterocycle,
-  buildNamedVonBaeyer,
-  parseSystematicHantzschName,
-  parseVonBaeyerDescriptor,
-  readHeterocycleSuffix
-} from './ring-systems.js';
 import { readMononuclearHydrideName } from './mononuclear.js';
+import { fusedTemplateNamed } from './fused-rings.js';
 import { readHydrideEnding, readSubstitutiveParents } from './substitutive-grammar.js';
 import { namedGraphsEquivalent } from './verification.js';
 /* Whether a word of letters is a prefix the prefix grammar reads (readPrefixTree), memoized:
@@ -575,102 +566,7 @@ export function carboxylicHydroxyls(graph) {
   );
 }
 /* von Baeyer polycycles with replacement and substituent prefixes (P-23.2, P-31.1.4.2.4). */
-function readVonBaeyerName(name) {
-  const { s, finish } = name;
-  const vonBaeyer = s.match(
-    /^(.*?)(biciclo|bicyclo|triciclo|tricyclo|tetraciclo|tetracyclo|pentaciclo|pentacyclo|hexaciclo|hexacyclo)\[([^\]]+)\]([a-z]+?)(?:ano|ane)$/
-  );
-  if (vonBaeyer) {
-    const ranks = {
-        biciclo: 2,
-        bicyclo: 2,
-        triciclo: 3,
-        tricyclo: 3,
-        tetraciclo: 4,
-        tetracyclo: 4,
-        pentaciclo: 5,
-        pentacyclo: 5,
-        hexaciclo: 6,
-        hexacyclo: 6
-      },
-      parsed = parseVonBaeyerDescriptor(vonBaeyer[3]),
-      stem = IUPAC_STEMS[parsed?.total];
-    if (
-      parsed &&
-      parsed.cycleRank === ranks[vonBaeyer[2]] &&
-      parsed.total <= IUPAC_MAX_STEM_LENGTH &&
-      stem === vonBaeyer[4]
-    ) {
-      const prefixParts = vonBaeyer[1].split('-'),
-        replacementParts = [],
-        substituentParts = [];
-      const replacementToken =
-        /^(?:(?:di|tri|tetra|penta|hexa|hepta|octa|nona|deca|undeca|dodeca|trideca|tetradeca|pentadeca|hexadeca|heptadeca|octadeca))?(?:oxa|tia|thia|aza)$/;
-      let prefixValid = prefixParts.length === 1 && prefixParts[0] === '';
-      if (!prefixValid && prefixParts.length % 2 === 0) {
-        prefixValid = true;
-        for (let partIndex = 0; partIndex < prefixParts.length; partIndex += 2) {
-          if (!/^\d+(?:,\d+)*$/.test(prefixParts[partIndex])) {
-            prefixValid = false;
-            break;
-          }
-          const pair = prefixParts.slice(partIndex, partIndex + 2);
-          (replacementToken.test(pair[1]) ? replacementParts : substituentParts).push(...pair);
-        }
-      }
-      const replacementRaw = replacementParts.join('-'),
-        replacementDescriptors = replacementRaw
-          ? parseReplacementDescriptors(replacementRaw, parsed.total, true)
-          : null;
-      const substituentText = substituentParts.join('-'),
-        prefixes = parsePrefixNames(substituentText, true);
-      if (
-        prefixValid &&
-        (!replacementRaw || replacementDescriptors) &&
-        prefixes &&
-        prefixes.every(
-          prefix => Number.isInteger(prefix.loc) && prefix.loc >= 1 && prefix.loc <= parsed.total
-        )
-      ) {
-        const graph = buildNamedVonBaeyer(parsed);
-        if (graph) {
-          for (const [loc, element] of replacementDescriptors || []) graph.atoms[loc - 1].el = element;
-          for (const { loc, prefix } of prefixes) addPrefix(graph, loc - 1, prefix);
-          try {
-            return finish(graph, parsed.total, true, { doubles: [], triples: [], locants: [] });
-          } catch (error) {
-            rethrowUnlessRefusal(error);
-            /* invalid valence or unsupported substituent */
-          }
-        }
-      }
-    }
-  }
-  return undefined;
-}
 /* Saturated heteromonocycles: retained and Hantzsch–Widman names (P-22.2.1, P-22.2.2). */
-function readHeterocycleName(name) {
-  const { s, finish } = name;
-  for (const heterocycle of allHeterocycleParents()) {
-    const read = readHeterocycleSuffix(
-      s,
-      heterocycle.name,
-      heterocycle.hydride.slice(heterocycle.name.length),
-      heterocycle.size
-    );
-    if (!read) continue;
-    const heteroAt = new Map([[1, heterocycle.hetero]]),
-      graph = buildNamedSaturatedHeterocycle(heterocycle.size, heteroAt, read.parent, read.prefixes);
-    if (graph) return finish(graph, heterocycle.size, true, read.parent);
-  }
-  const systematicHantzsch = parseSystematicHantzschName(s);
-  if (systematicHantzsch) {
-    const { size, heteroAt, read } = systematicHantzsch,
-      graph = buildNamedSaturatedHeterocycle(size, heteroAt, read.parent, read.prefixes);
-    return graph ? finish(graph, size, true, read.parent) : null;
-  }
-  return undefined;
-}
 /* Substitutive names: prefixes + parent hydride + unsaturation + suffix (substitutive-grammar.js,
    P-31.1.4). A name whose parent or numbering is not the preferred one is still read, with a
    warning, when no preferred reading exists. */
@@ -703,21 +599,30 @@ function readSubstitutiveName(name) {
       )
     )
       continue;
+    // The locants of a fused parent are those of its template (P-25.3.3).
+    const fusedLocants = hydride.fused ? fusedTemplateNamed(hydride.fused.name).locants : null;
     if (
-      !validNamedParent(parent, n, cyclic, assembly) ||
-      !ketoneLocantsBondedToCarbon(parent, prefixes, n, cyclic) ||
-      prefixes.some(p => Math.floor(p.loc) > n || (!assembly && !Number.isInteger(p.loc)))
+      fusedLocants
+        ? [...parent.locants, ...prefixes.map(p => p.loc)].some(loc => !fusedLocants.includes(loc))
+        : !validNamedParent(parent, n, cyclic, assembly) ||
+          prefixes.some(p => Math.floor(p.loc) > n || (!assembly && !Number.isInteger(p.loc)))
     )
       continue;
-    // The numbering of a heteromonocycle is fixed by its heteroatoms first (P-14.4); the check of
-    // the other criteria on it is not provided, so its names are read as given.
+    // P-31.1.4.2.4: in a von Baeyer system, the locant of a multiple bond is that of its first atom,
+    // which the next position follows (a compound locant, 1(7), is not provided).
+    if (hydride.system) {
+      const bonds = new Set(hydride.system.bonds.map(pair => pair.join(',')));
+      if ([...parent.doubles, ...parent.triples].some(loc => !bonds.has(loc - 1 + ',' + loc))) continue;
+    }
+    if (!ketoneLocantsBondedToSkeleton(parent, prefixes, n, cyclic)) continue;
+    // The numbering of a heteromonocycle is fixed by its heteroatoms first (P-14.4), that of a fused
+    // or von Baeyer system by its rules; the check of the other criteria on them is not provided,
+    // so their names are read as given.
     const longestParent = hasLongestNamedParent(parent, prefixes, n, cyclic),
       preferredNumbering =
-        Boolean(hydride.hetero) ||
+        Boolean(hydride.hetero || hydride.fused || hydride.system) ||
         hasPreferredNumbering(parent, prefixes, n, cyclic, aromatic, stereo, assembly);
-    const graph = buildSubstitutiveStructure(
-      describe(n, cyclic, aromatic, parent, prefixes, assembly, hydride.hetero, hydride.junction)
-    );
+    const graph = buildSubstitutiveStructure(describe(hydride, parent, prefixes));
     if (!longestParent || !preferredNumbering) {
       if (!nonPreferredCandidate) {
         const reasons = [];
@@ -744,9 +649,6 @@ const NAME_READERS = Object.freeze([
   readAcylAmideName,
   readAnhydrideName,
   readAcylHalideName,
-  readVonBaeyerName,
-  readMancudeHeteromonocycleName,
-  readHeterocycleName,
   readSubstitutiveName
 ]);
 /* P-65.6.3.2.1, P-65.6.3.3.2: "<anion> de <organyl groups>": {acid, organyls: [{loc, prefix}]},
@@ -895,17 +797,20 @@ export function parseIUPACName(name) {
       n,
       cyclic
     );
-  // The structure a substitutive name describes, as renderSubstitutiveName writes it.
-  const describe = (n, cyclic, aromatic, parent, prefixes, assembly = 0, hetero = null, junction = null) => ({
+  // The structure a substitutive name describes, as renderSubstitutiveName writes it: the parent
+  // hydride read (substitutive-grammar.js) with its ending, and the prefixes.
+  const describe = (hydride, parent, prefixes) => ({
     parent: {
-      hetero,
-      junction,
-      length: n,
-      cyclic,
-      aromatic,
-      doubles: aromatic ? [] : parent.doubles || [],
-      triples: aromatic ? [] : parent.triples || [],
-      assembly: Boolean(assembly)
+      hetero: hydride.hetero ?? null,
+      junction: hydride.junction ?? null,
+      fused: hydride.fused ?? null,
+      system: hydride.system ?? null,
+      length: hydride.length,
+      cyclic: hydride.cyclic,
+      aromatic: hydride.aromatic,
+      doubles: hydride.aromatic ? [] : parent.doubles || [],
+      triples: hydride.aromatic ? [] : parent.triples || [],
+      assembly: Boolean(hydride.assembly)
     },
     suffix: { kind: parent.kind ?? null, locants: parent.locants || [], nitrogenPrefixes, esterOrganyls },
     prefixes,

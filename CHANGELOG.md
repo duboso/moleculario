@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.10.6
+
+### Nomenclatura (fase C: sistemas fundidos; fase D: von Baeyer e espiro)
+
+- Hidretos fundidos (P-25.1.1, P-25.2.1) com numeração fixa: `naftaleno`, `antraceno`, `fenantreno`, `azuleno`, `1H-indeno`, `9H-fluoreno`, `criseno`, `pentaceno`; `1H-indol`, `quinolina`, `isoquinolina`, `9H-purina`, `9H-carbazol`, `acridina`, `9H-xanteno` e outros. Como parente (`naftalen-2-ol`, `quinolin-8-ol`, `ácido naftaleno-2-carboxílico`, `N-metilnaftalen-2-amina`) e como substituinte (`2-(naftalen-2-il)etan-1-ol`, `ácido (1H-indol-3-il)acético`, `ácido 2-(6-metoxinaftalen-2-il)propanoico`). Locantes de átomos de fusão (`4a`, `8a`).
+- Hidrogenação (P-31.2, P-58.2): prefixos hidro e hidrogênio adicionado (`1,2,3,4-tetra-hidronaftaleno`, `deca-hidronaftaleno`, `2,3-di-hidro-1H-inden-1-ona`, `3,4-di-hidronaftalen-1(2H)-ona`, `antraceno-9,10-diona`, `ácido 1,3,4,5-tetra-hidronaftaleno-4a(2H)-carboxílico`). A escolha entre hidrogênio indicado, adicionado e prefixos hidro segue uma regra única, também para os heteromonociclos, conferida com os exemplos do Blue Book.
+- Imidas fundidas como pseudocetonas (P-66.2.1): `2-fenil-1H-isoindol-1,3(2H)-diona`, `hexa-hidro-1H-isoindol-1,3(2H)-diona`; prefixo `1,3-dioxo-1,3-di-hidro-2H-isoindol-2-il`.
+- Um sistema fundido saturado tem nome de fusão, não de von Baeyer (`deca-hidronaftaleno`, antes `biciclo[4.4.0]decano`).
+- Fase C2, nomes de fusão sistemáticos de sistemas bicíclicos (P-25.2.2.4, P-25.3): nomes benzo (`1-benzofurano`, `1,3-benzotiazol`, `1H-1,3-benzimidazol`, `2H-1-benzopiran-2-ona`, `2,3-di-hidro-1,4-benzodioxina`) e de dois componentes (`tieno[2,3-b]piridina`, `1H-pirrolo[2,3-b]piridina`, `imidazo[1,2-a]piridina`, `pirido[2,3-d]pirimidina`, `[1,2,4]triazolo[4,3-a]piridina`), gerados e lidos, com a numeração do sistema fundido (P-25.3.3). Naftiridinas com nome retido (`1,5-naftiridina`).
+- Nomes de fusão de três ou mais anéis (P-25.3.1 a P-25.3.5), com a numeração pela orientação do sistema no plano: `dibenzo[b,d]furano`, `9H-pirido[3,4-b]indol`, `benzo[g]quinolina`, `nafto[2,1-b]furano`, `[1]benzofuro[2,3-b]piridina`, `7H-furo[3,2-g][1]benzopiran-7-ona`, `10,11-di-hidro-5H-dibenzo[b,f]azepina`; nomes de multiparente (`benzo[1,2-b:4,5-b′]difurano`). Nomes retidos: fenantrolinas (`1,10-fenantrolina`), `10H-fenotiazina`, `10H-fenoxazina`.
+- Heterociclos saturados com nome retido (P-22.2.1): `piperazina`, `morfolina`, `tiomorfolina`, `imidazolidina`, `pirazolidina` (antes `1,4-diazinano`, `1,4-oxazinano`…).
+- Anéis ligados por um heteroátomo a um anel parente (`ácido 4-(piperidin-1-il)benzoico`, clozapina `8-cloro-11-(4-metilpiperazin-1-il)-5H-dibenzo[b,e][1,4]diazepina`).
+- Sufixos em nitrogênio de anel (`ácido pirrolidina-1-carboxílico`, `piperidina-1-carboxamida`, carbamazepina `5H-dibenzo[b,f]azepina-5-carboxamida`) e N-acilas como pseudocetonas (`1-(piperidin-1-il)etan-1-ona`, `di(1H-imidazol-1-il)metanona`).
+- Von Baeyer (P-23) como hidreto parental completo: pontes secundárias dependentes, heteroátomos, insaturação, sufixos, prefixos e estereodescritores (`1,7,7-trimetilbiciclo[2.2.1]heptan-2-ona`, `biciclo[2.2.1]hepta-2,5-dieno`, `triciclo[3.3.1.1^3,7]decan-1-amina`), e como substituinte (`biciclo[2.2.1]hept-5-en-2-il`).
+- Espiro de monociclos (P-24.2): `espiro[4.5]decano`, `dispiro[4.1.4^7.2^5]tridecano`, `1,4-dioxaespiro[4.5]decan-8-ona`, `espiro[4.5]dec-6-eno`, também como substituinte.
+- Biblioteca: sete nomes IUPAC guardados à mão estavam defasados e foram alinhados aos PINs que o algoritmo gera (cafeína `1,3,7-trimetil-3,7-di-hidro-1H-purina-2,6-diona`, cujo nome antigo nem era lido; `formonitrila`, `N-fenilacetamida`, `N-(4-hidroxifenil)acetamida`, `ácido oxálico`, `1,1′-bifenila`, `triciclo[3.3.1.1^3,7]decano`).
+- Código: `ring-systems.js` substituído por `von-baeyer.js`, `spiro.js` e `ring-system-hydrides.js`; o nomeador avulso de von Baeyer (só alquilas e halogênios, sem sufixo) e seu leitor saíram, e esses sistemas passaram pelo mecanismo substitutivo geral.
+- Código: removidos três leitores e um gerador antigos de heterociclos, redundantes com a gramática substitutiva (`readHeterocycleName`, `parseSystematicHantzschName`, `readMancudeHeteromonocycleName`, `nameMancudeHeteromonocycle`).
+- A conferência dos nomes compara a estrutura sem depender da forma de Kekulé desenhada também em anéis parcialmente hidrogenados.
+
 ## 0.10.5
 
 ### Nomenclatura (fase A: acíclicos)

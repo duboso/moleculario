@@ -1,7 +1,8 @@
 import { rethrowUnlessRefusal } from './errors.js';
 import { cipDoubleDescriptor, cipGraphContext, cipTetraDescriptor } from './cip.js';
-import { comparePrefixes } from './name-tree.js';
-import { hydroDescriptions } from './heteromonocycles.js';
+import { RING_PREFIX_KINDS, comparePrefixes } from './name-tree.js';
+import { hydroDescriptions, hydrogenationSplits } from './heteromonocycles.js';
+import { fusedDoubleBonds } from './fused-rings.js';
 import { readNitrogenLocant } from './lexicon.js';
 import { compareLocantLists, compareNumberingKeys } from './locants.js';
 import { hydrideBonds, hydrideLocant, parentHydride, parentNumberings } from './parent-hydride.js';
@@ -144,23 +145,18 @@ export function validNamedParent(parent, n, cyclic, assembly = 0) {
 }
 /* P-64.1: a ketone carbon is bonded to two carbon atoms; at a chain end the second one must come
    from a carbon-attached prefix (1-phenylethan-1-one), otherwise the group is an aldehyde. */
-const CARBON_PREFIX_KINDS = new Set(['ring', 'heteroRing', 'ringAssembly', 'alkyl']);
-export function ketoneLocantsBondedToCarbon(parent, prefixes, n, cyclic) {
+// Prefixes attached through a skeletal atom: a carbon, or any ring atom of a ring group, a ring
+// heteroatom included (P-66.1.3: 1-(piperidin-1-yl)ethan-1-one, di(1H-imidazol-1-yl)methanone).
+// (Read when called: name-tree.js and this module import each other.)
+const isSkeletalPrefix = prefix => prefix.kind === 'alkyl' || RING_PREFIX_KINDS.has(prefix.kind);
+export function ketoneLocantsBondedToSkeleton(parent, prefixes, n, cyclic) {
   if (parent.kind !== 'ketone' || cyclic) return true;
-  // Carbon-attached prefixes at a locant (a ring prefix is attached through a ring carbon unless
-  // its free valence is on a heteroatom).
-  const carbonPrefixesAt = loc =>
-    prefixes.filter(
-      entry =>
-        entry.loc === loc &&
-        CARBON_PREFIX_KINDS.has(entry.prefix.kind) &&
-        (entry.prefix.kind !== 'heteroRing' ||
-          entry.prefix.hetero.elements[entry.prefix.attachment - 1] === 'C')
-    ).length;
+  const skeletalPrefixesAt = loc =>
+    prefixes.filter(entry => entry.loc === loc && isSkeletalPrefix(entry.prefix)).length;
   // An inner carbon has two chain neighbours; a chain end needs one carbon prefix, and the one
   // carbon of methanone two (diphenylmethanone, P-64.2.2.1).
   return (parent.locants || []).every(
-    loc => (loc > 1 && loc < n) || carbonPrefixesAt(loc) >= (n === 1 ? 2 : 1)
+    loc => (loc > 1 && loc < n) || skeletalPrefixesAt(loc) >= (n === 1 ? 2 : 1)
   );
 }
 export function hasLongestNamedParent(parent, prefixes, n, cyclic) {
@@ -271,13 +267,18 @@ export function createOrientationScorer(view, principal, parent, labeler, attach
         .sort(byValue),
       uns = [],
       doubleUns = [];
-    // The unsaturation of benzene and of a mancude heteromonocycle is part of the hydride's name.
-    if (!parent.aromatic && !parent.hetero?.mancude)
+    // P-31.1.4.2.4 (1): in a von Baeyer system, a multiple bond between positions that do not
+    // follow each other has a compound locant (1(7)); as few of them as possible.
+    let compound = 0;
+    // The unsaturation of benzene, of a mancude heteromonocycle and of a fused system is part of
+    // the hydride's name.
+    if (!parent.aromatic && !parent.hetero?.mancude && !parent.fused)
       for (const [k, j] of hydrideBonds(hydride)) {
         const e = parent.skeleton.cadj.get(path[k]).find(x => x.i === path[j]);
         if (e && e.o > 1) {
           uns.push(locant(k));
           if (e.o < 2.75) doubleUns.push(locant(k));
+          if (hydride.type === 'system' && j !== k + 1) compound++;
         }
       }
     uns.sort(byValue);
@@ -329,9 +330,10 @@ export function createOrientationScorer(view, principal, parent, labeler, attach
       // the lower locant (the arms of a composite central group are numbered from the unit side,
       // oxybis(ethane-2,1-diyl), P-15.3).
       valenceOrder = onPath.map(i => locant(path.indexOf(i)));
-    if (!parent.hetero?.partial)
+    if (!parent.hetero?.partial && !parent.fused)
       return [
         ...principalAndValences,
+        [compound],
         uns,
         doubleUns,
         allLocants,
@@ -340,8 +342,8 @@ export function createOrientationScorer(view, principal, parent, labeler, attach
         stereoScore,
         valenceOrder
       ];
-    // P-14.4 (b)–(e) for a partially hydrogenated ring: indicated hydrogen, then the principal
-    // groups, then added hydrogen, then hydro prefixes.
+    // P-14.4 (b)–(e) for a partially hydrogenated ring or a fused system: indicated hydrogen, then
+    // the principal groups, then added hydrogen, then hydro prefixes.
     const hydrogenation = ringHydrogenation(view, principal, parent, path);
     if (!hydrogenation) return [[Infinity]];
     return [
@@ -358,17 +360,35 @@ export function createOrientationScorer(view, principal, parent, labeler, attach
   }
   return orientationScore;
 }
-/* P-31.2, P-14.7: how a partially hydrogenated heteromonocycle parent numbered by `path` is named
-   from its mancude parent: {indicated, added, hydro} (locants; heteromonocycles.js), or null. */
+/* P-31.2, P-14.7: how a partially hydrogenated heteromonocycle or a fused system numbered by
+   `path` is named from its mancude parent: {indicated, added, hydro} (locants;
+   heteromonocycles.js), or null. */
 export function ringHydrogenation(view, principal, parent, path) {
   const { atoms, adj } = view,
-    elements = path.map(atom => atoms[atom].el),
-    saturated = path.flatMap((atom, k) => (parent.hetero.partial.has(atom) ? [k + 1] : [])),
+    locant = k => hydrideLocant({ ...parentHydride(parent), atoms: path }, k),
+    // P-58.2.2: suffix atoms the mancude parent cannot hold without added hydrogen: those with an
+    // exocyclic double bond (-one), and a fusion atom of a fused system, which has no hydrogen
+    // (naphthalene-4a(2H)-carboxylic acid).
     exo = path.flatMap((atom, k) =>
-      principal.centers.includes(atom) && adj[atom].some(edge => edge.o === 2 && !path.includes(edge.i))
-        ? [k + 1]
+      principal.centers.includes(atom) &&
+      (adj[atom].some(edge => edge.o === 2 && !path.includes(edge.i)) ||
+        (parent.fused && parent.fused.template.neighbors[k].length > 2))
+        ? [locant(k)]
         : []
     );
+  if (parent.fused) {
+    const { template, saturated } = parent.fused;
+    return (
+      hydrogenationSplits(
+        path.flatMap((atom, k) => (saturated.has(atom) ? [locant(k)] : [])),
+        exo,
+        template.indicatedCount,
+        locants => Boolean(fusedDoubleBonds(template, locants))
+      )[0] ?? null
+    );
+  }
+  const elements = path.map(atom => atoms[atom].el),
+    saturated = path.flatMap((atom, k) => (parent.hetero.partial.has(atom) ? [k + 1] : []));
   return hydroDescriptions(elements, saturated, exo)[0] ?? null;
 }
 /* Numbers the parent: of the numberings the parent hydride admits, the one P-31.1.4 prefers. */

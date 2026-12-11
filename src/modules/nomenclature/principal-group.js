@@ -1,5 +1,5 @@
 import { hasClassSeniorToEster } from './functional-class.js';
-import { collectSubstituentAtoms } from './perception.js';
+import { collectSubstituentAtoms, skeletalRingHeteroatoms } from './perception.js';
 import { describeAlkyl } from './substituents.js';
 import { IUPAC_FUNCTIONAL_GROUP_SENIORITY, IUPAC_MAX_MULTIPLIER_COUNT, suffixForm } from './suffixes.js';
 /* P-41: the principal characteristic group is the senior class present, cited as the suffix.
@@ -147,12 +147,16 @@ function largestAcidComponent(view, esters) {
   return Math.max(...counts.values());
 }
 /* The carbon atoms of principal groups (centers) with the parent atoms they are bonded to:
-   [{carbon, attachment}], or null when one has no single-bonded carbon neighbor that `onParent`
-   accepts. */
+   [{carbon, attachment}], or null when one has no single-bonded skeletal neighbor that `onParent`
+   accepts. A skeletal neighbor is a carbon or a ring heteroatom (perception.js): a group may sit on
+   a ring heteroatom (P-65.1.2.2: pyrrolidine-1-carboxylic acid; P-66.1.1.1.1.3:
+   piperidine-1-carboxamide). */
 function attachGroupsToParent(view, centers, onParent) {
-  const { adj, atoms } = view;
+  const { adj, atoms } = view,
+    ringHeteroatoms = new Set(skeletalRingHeteroatoms(view)),
+    skeletal = atom => atoms[atom].el === 'C' || ringHeteroatoms.has(atom);
   const groups = centers.map(carbon => {
-    const edge = adj[carbon].find(item => item.o === 1 && atoms[item.i].el === 'C' && onParent(item.i));
+    const edge = adj[carbon].find(item => item.o === 1 && skeletal(item.i) && onParent(item.i));
     return edge ? { carbon, attachment: edge.i } : null;
   });
   return groups.every(Boolean) ? groups : null;

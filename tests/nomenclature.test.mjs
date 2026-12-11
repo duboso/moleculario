@@ -13,6 +13,8 @@ import {
 import { renderSubstitutiveName } from '../src/modules/nomenclature/render.js';
 import { buildSubstitutiveStructure } from '../src/modules/nomenclature/graph-builder.js';
 import { namedGraphsEquivalent } from '../src/modules/nomenclature/verification.js';
+import { fusedTemplateNamed } from '../src/modules/nomenclature/fused-rings.js';
+import { numberOrthoFusedSystem } from '../src/modules/nomenclature/fusion-numbering.js';
 
 const nomenclature = createNomenclature();
 const MoleculeIO = {
@@ -830,7 +832,10 @@ test('esters of polyacids and polyols, and ester groups as prefixes (P-65.6.3.2,
     ['CC(=O)OCCOC(=O)CC(=O)OCCOC(C)=O', 'propanodioato de bis[2-(acetiloxi)etila]'],
     ['O=C(Oc1ccccc1)c1cccc(OC(=O)c2ccccc2)c1', '3-(benzoiloxi)benzoato de fenila'],
     ['COC(=O)c1cccc(OC(=O)CCC(=O)Oc2cccc(C(=O)OC)c2)c1', 'butanodioato de bis[3-(metoxicarbonil)fenila]'],
-    ['COC(=O)CCC(=O)Oc1ccc(OC(=O)CC(=O)OCC)cc1', 'butanodioato de 4-[(3-etoxi-3-oxopropanoil)oxi]fenila e metila'],
+    [
+      'COC(=O)CCC(=O)Oc1ccc(OC(=O)CC(=O)OCC)cc1',
+      'butanodioato de 4-[(3-etoxi-3-oxopropanoil)oxi]fenila e metila'
+    ],
     ['CC(=O)Oc1ccc(cc1)-c1ccc(OC(C)=O)cn1', 'acetato de 6-[4-(acetiloxi)fenil]piridin-3-ila'],
     ['CC(=O)OCCc1ccccc1OC(C)=O', 'acetato de 2-[2-(acetiloxi)etil]fenila'],
     ['CC(=O)OCCc1ccccc1COC(C)=O', 'acetato de 2-{2-[(acetiloxi)metil]fenil}etila'],
@@ -1299,4 +1304,348 @@ test('ring assemblies of two identical rings (P-28.2.1), as parents and as subst
     assert.ok(namedGraphsEquivalent(nomenclature.parseIUPACName(name), namingGraphFromSmiles(smiles)), name);
   // Three rings (terphenyl, P-28.3) are not provided yet.
   assert.equal(nomenclature.nameMoleculeIUPAC(namingGraphFromSmiles('c1ccc(cc1)-c1ccc(cc1)-c1ccccc1')), null);
+});
+
+test('fused ring systems with retained names (P-25.1.1, P-25.2.1), as parents and as substituents', () => {
+  const cases = [
+    ['c1ccc2ccccc2c1', 'naftaleno'],
+    ['c1ccc2cc3ccccc3cc2c1', 'antraceno'],
+    ['c1ccc2c(c1)ccc1ccccc12', 'fenantreno'],
+    ['c1cc2cccccc2c1', 'azuleno'],
+    ['C1=Cc2ccccc2C1', '1H-indeno'],
+    ['c1ccc2c(c1)Cc1ccccc1-2', '9H-fluoreno'],
+    ['c1ccc2[nH]ccc2c1', '1H-indol'],
+    ['c1ccc2ncccc2c1', 'quinolina'],
+    ['c1ccc2cnccc2c1', 'isoquinolina'],
+    ['c1nc2[nH]cnc2cn1', '9H-purina'],
+    ['c1ccc2c(c1)[nH]c1ccccc12', '9H-carbazol'],
+    ['c1ccc2nc3ccccc3cc2c1', 'acridina'],
+    ['O1c2ccccc2Cc2ccccc12', '9H-xanteno'],
+    // Substituents and suffixes, with the numbering of the template (P-25.3.3).
+    ['Oc1cccc2ccccc12', 'naftalen-1-ol'],
+    ['Oc1ccc2ccccc2c1', 'naftalen-2-ol'],
+    ['Oc1cccc2cccnc12', 'quinolin-8-ol'],
+    ['OC(=O)c1ccc2ccccc2c1', 'ácido naftaleno-2-carboxílico'],
+    ['CNc1ccc2ccccc2c1', 'N-metilnaftalen-2-amina'],
+    ['NC1=NC=NC2=C1N=CN2', '9H-purin-6-amina'],
+    ['c1ccc(cc1)C1c2ccccc2-c2ccccc12', '9-fenil-9H-fluoreno'],
+    // P-31.2, P-31.1.4.2.4: hydro prefixes, without locants on a saturated system.
+    ['c1ccc2c(c1)CCCC2', '1,2,3,4-tetra-hidronaftaleno'],
+    ['C1CCC2CCCCC2C1', 'deca-hidronaftaleno'],
+    ['OC1CCCc2ccccc21', '1,2,3,4-tetra-hidronaftalen-1-ol'],
+    // P-58.2: ketones, with added hydrogen when the suffix needs it.
+    ['O=C1C=CC(=O)c2ccccc21', 'naftaleno-1,4-diona'],
+    ['O=C1c2ccccc2C(=O)c2ccccc12', 'antraceno-9,10-diona'],
+    ['O=C1C=Cc2ccccc21', '1H-inden-1-ona'],
+    ['O=C1CCc2ccccc21', '2,3-di-hidro-1H-inden-1-ona'],
+    ['O=C1CCCc2ccccc21', '3,4-di-hidronaftalen-1(2H)-ona'],
+    ['O=C1CCC(=O)c2ccccc21', '2,3-di-hidronaftaleno-1,4-diona'],
+    ['O=C1C=CC2CCCCC2=C1', '5,6,7,8-tetra-hidronaftalen-2(4aH)-ona'],
+    ['OC(=O)C12CCCCC1=CC=CC2', 'ácido 1,3,4,5-tetra-hidronaftaleno-4a(2H)-carboxílico'],
+    ['O=c1ccc2ccccc2[nH]1', 'quinolin-2(1H)-ona'],
+    // P-66.2.1: cyclic imides as pseudoketones.
+    ['O=C1N(c3ccccc3)C(=O)c2ccccc21', '2-fenil-1H-isoindol-1,3(2H)-diona'],
+    ['O=C1NC(=O)C2CCCCC12', 'hexa-hidro-1H-isoindol-1,3(2H)-diona'],
+    ['CN1C=NC2=C1C(=O)N(C(=O)N2C)C', '1,3,7-trimetil-3,7-di-hidro-1H-purina-2,6-diona'],
+    // Fused substituent groups; indicated hydrogen at the free valence when it can be (P-66.2.2).
+    ['OCCc1ccc2ccccc2c1', '2-(naftalen-2-il)etan-1-ol'],
+    ['CC(=O)Nc1ccc2ccccc2c1', 'N-(naftalen-2-il)acetamida'],
+    ['OC(=O)Cc1c[nH]c2ccccc12', 'ácido (1H-indol-3-il)acético'],
+    ['COc1ccc2cc(ccc2c1)C(C)C(=O)O', 'ácido 2-(6-metoxinaftalen-2-il)propanoico'],
+    ['OC(=O)CC1CCCc2ccccc21', 'ácido (1,2,3,4-tetra-hidronaftalen-1-il)acético'],
+    ['O=C(O)CN1C(=O)c2ccccc2C1=O', 'ácido (1,3-dioxo-1,3-di-hidro-2H-isoindol-2-il)acético']
+  ];
+  for (const [smiles, name] of cases) {
+    assert.equal(nomenclature.nameMoleculeIUPAC(namingGraphFromSmiles(smiles)), name, smiles);
+    assert.ok(
+      namedGraphsEquivalent(nomenclature.parseIUPACName(name), namingGraphFromSmiles(smiles)),
+      'releitura de ' + name
+    );
+  }
+  // A name without indicated hydrogen takes the lowest locants possible (indeno is 1H-indene).
+  for (const [name, smiles] of [
+    ['indeno', 'C1=Cc2ccccc2C1'],
+    ['decahidronaftaleno', 'C1CCC2CCCCC2C1'],
+    ['4a,8a-di-hidronaftaleno', 'C1=CC2C=CC=CC2C=C1']
+  ])
+    assert.ok(namedGraphsEquivalent(nomenclature.parseIUPACName(name), namingGraphFromSmiles(smiles)), name);
+});
+
+test('graphs are compared whatever Kekulé structure was drawn, also in a partly hydrogenated system', () => {
+  // The benzene ring of 1H-indene in its two Kekulé structures.
+  assert.ok(
+    namedGraphsEquivalent(
+      namingGraphFromSmiles('C1C=CC2=CC=CC=C12'),
+      namingGraphFromSmiles('C1C=CC2=C1C=CC=C2')
+    )
+  );
+  // A different double bond in the five-membered ring is another structure (2H-indene).
+  assert.ok(
+    !namedGraphsEquivalent(
+      namingGraphFromSmiles('C1C=CC2=CC=CC=C12'),
+      namingGraphFromSmiles('C1=C2C=CC=CC2=CC1')
+    )
+  );
+});
+
+test('systematic fusion names of bicyclic systems (P-25.2.2.4, P-25.3.1.3, P-25.3.3)', () => {
+  const cases = [
+    // Benzo names: the heteroatom locants of the fused system before "benzo", 1 in the heterocycle.
+    ['c1ccc2occc2c1', '1-benzofurano'],
+    ['c1ccc2c(c1)cco2', '1-benzofurano'],
+    ['c1ccc2sccc2c1', '1-benzotiofeno'],
+    ['c1ccc2ocnc2c1', '1,3-benzoxazol'],
+    ['c1ccc2scnc2c1', '1,3-benzotiazol'],
+    ['c1ccc2[nH]cnc2c1', '1H-1,3-benzimidazol'],
+    ['c1ccc2c(c1)cno2', '1,2-benzoxazol'],
+    ['c1ccc2nsnc2c1', '2,1,3-benzotiadiazol'],
+    ['c1ccc2[nH]nnc2c1', '1H-1,2,3-benzotriazol'],
+    ['C1=Cc2ccccc2OC1', '2H-1-benzopirano'],
+    ['c1ccc2c(c1)C=COC2', '1H-2-benzopirano'],
+    ['C1Oc2ccccc2O1', '2H-1,3-benzodioxol'],
+    ['c1ccc2c(c1)C=CC=CN2', '1H-1-benzazepina'],
+    // Two components: the base by P-25.3.1.3, the descriptor with the lowest letter and locants.
+    ['c1cnc2sccc2c1', 'tieno[2,3-b]piridina'],
+    ['c1cnc2[nH]ccc2c1', '1H-pirrolo[2,3-b]piridina'],
+    ['c1ccn2ccnc2c1', 'imidazo[1,2-a]piridina'],
+    ['c1cnc2ncncc2c1', 'pirido[2,3-d]pirimidina'],
+    ['c1cc2cncnc2[nH]1', '7H-pirrolo[2,3-d]pirimidina'],
+    ['c1coc2ccoc12', 'furo[3,2-b]furano'],
+    ['c1cc2ccsc2s1', 'tieno[2,3-b]tiofeno'],
+    ['c1cnc2ocnc2c1', '[1,3]oxazolo[5,4-b]piridina'],
+    ['c1nnc2ccccn12', '[1,2,4]triazolo[4,3-a]piridina'],
+    ['CC1Cc2cccnc2C1', '6-metil-6,7-di-hidro-5H-ciclopenta[b]piridina'],
+    // Naphthyridines keep their retained names (Table 2.8).
+    ['c1cc2ncccc2nc1', '1,5-naftiridina'],
+    // Hydro prefixes, suffixes and substituent groups.
+    ['C1CCc2ccccc2O1', '3,4-di-hidro-2H-1-benzopirano'],
+    ['c1ccc2c(c1)OCCO2', '2,3-di-hidro-1,4-benzodioxina'],
+    ['C1CCC2OCCCC2C1', 'octa-hidro-2H-1-benzopirano'],
+    ['O=c1ccc2ccccc2o1', '2H-1-benzopiran-2-ona'],
+    ['O=c1cc(-c2ccccc2)oc2ccccc12', '2-fenil-4H-1-benzopiran-4-ona'],
+    ['O=C1Nc2ccccc2O1', '1,3-benzoxazol-2(3H)-ona'],
+    ['OC(=O)c1cc2ccccc2o1', 'ácido 1-benzofurano-2-carboxílico'],
+    ['CC(=O)Nc1nc2ccccc2s1', 'N-(1,3-benzotiazol-2-il)acetamida'],
+    ['Cc1nnc2ccccn12', '3-metil[1,2,4]triazolo[4,3-a]piridina'],
+    ['OCc1cnc2ocnc2c1', '([1,3]oxazolo[5,4-b]piridin-6-il)metanol'],
+    [
+      'CN(C)C(=O)Cc1c(nc2ccc(C)cn12)-c1ccc(C)cc1',
+      'N,N-dimetil-2-[6-metil-2-(4-metilfenil)imidazo[1,2-a]piridin-3-il]acetamida'
+    ]
+  ];
+  for (const [smiles, name] of cases) {
+    assert.equal(nomenclature.nameMoleculeIUPAC(namingGraphFromSmiles(smiles)), name, smiles);
+    assert.ok(
+      namedGraphsEquivalent(nomenclature.parseIUPACName(name), namingGraphFromSmiles(smiles)),
+      'releitura de ' + name
+    );
+  }
+  // A bicycle with a ring of fewer than five members keeps its von Baeyer name (P-52.2.4.3).
+  assert.equal(
+    nomenclature.nameMoleculeIUPAC(namingGraphFromSmiles('C1CC2OC2CC1')),
+    '7-oxabiciclo[4.1.0]heptano'
+  );
+});
+
+test('fusion names of three or more rings: base component, prefixes and orientation (P-25.3.1 to P-25.3.5)', () => {
+  const cases = [
+    ['c1ccc2c(c1)oc1ccccc12', 'dibenzo[b,d]furano'],
+    ['c1ccc2c(c1)sc1ccccc12', 'dibenzo[b,d]tiofeno'],
+    ['c1ccc2c(c1)[nH]c1cnccc12', '9H-pirido[3,4-b]indol'],
+    ['c1ccc2cc3ncccc3cc2c1', 'benzo[g]quinolina'],
+    ['c1ccc2c(c1)ccc1occc12', 'nafto[2,1-b]furano'],
+    ['c1ccc2c(c1)oc1ncccc12', '[1]benzofuro[2,3-b]piridina'],
+    ['O=c1ccc2cc3ccoc3cc2o1', '7H-furo[3,2-g][1]benzopiran-7-ona'],
+    ['c1ccc2c(c1)C=Cc1ccccc1N2', '5H-dibenzo[b,f]azepina'],
+    ['C1=Nc2ccccc2Nc2ccccc12', '5H-dibenzo[b,e][1,4]diazepina'],
+    // Multiparent names (P-25.3.4.1.1).
+    ['c1cc2cc3occc3cc2o1', 'benzo[1,2-b:4,5-b′]difurano'],
+    ['c1cc2ccc3ccsc3c2s1', 'benzo[2,1-b:3,4-b′]ditiofeno'],
+    // Retained names (Table 2.8), the numbering of phenanthrolines from the fused system.
+    ['c1cnc2c(c1)ccc1cccnc12', '1,10-fenantrolina'],
+    ['Cc1ccc2ccc3ccc(C)nc3c2n1', '2,9-dimetil-1,10-fenantrolina'],
+    ['c1ccc2c(c1)Nc1ccccc1S2', '10H-fenotiazina'],
+    ['CN(C)CCCN1c2ccccc2Sc2ccc(Cl)cc21', '3-(2-cloro-10H-fenotiazin-10-il)-N,N-dimetilpropan-1-amina'],
+    [
+      'CN(C)CCCN1c2ccccc2CCc2ccccc21',
+      '3-(10,11-di-hidro-5H-dibenzo[b,f]azepin-5-il)-N,N-dimetilpropan-1-amina'
+    ]
+  ];
+  for (const [smiles, name] of cases) {
+    assert.equal(nomenclature.nameMoleculeIUPAC(namingGraphFromSmiles(smiles)), name, smiles);
+    assert.ok(
+      namedGraphsEquivalent(nomenclature.parseIUPACName(name), namingGraphFromSmiles(smiles)),
+      'releitura de ' + name
+    );
+  }
+});
+
+test('the orientation of a fused system gives the numbering of the retained names (P-25.3.3)', () => {
+  // Every retained system without a traditional numbering; anthracene, phenanthrene, carbazole,
+  // acridine, xanthene and purine keep theirs (P-25.3.3) and are left out.
+  const names =
+    'pentaleno indeno naftaleno azuleno heptaleno bifenileno fluoreno criseno tetraceno trifenileno pentaceno indol isoindol indazol indolizina pirrolizina quinolina isoquinolina quinolizina cinolina quinazolina quinoxalina ftalazina pteridina fenazina fenantridina fenotiazina fenoxazina 1,8-naftiridina'.split(
+      ' '
+    );
+  const spell = (template, locantOf) =>
+    template.locants
+      .map((_, k) => k)
+      .map(k => [locantOf(k), template.elements[k] === 'C' ? '' : template.elements[k]])
+      .sort((a, b) => a[0] - b[0])
+      .map(([locant, el]) => el + locant)
+      .join(' ');
+  for (const name of names) {
+    const template = fusedTemplateNamed(name),
+      numbered = numberOrthoFusedSystem(
+        template.locants.map((_, k) => k),
+        k => template.neighbors[k],
+        k => template.elements[k]
+      );
+    assert.ok(numbered, name);
+    const locants = new Map(numbered.positions.map(item => [item.atom, item.locant]));
+    assert.equal(
+      spell(template, k => locants.get(k)),
+      spell(template, k => template.locants[k]),
+      name
+    );
+  }
+});
+
+test('retained names of saturated heteromonocycles (P-22.2.1, Table 2.3)', () => {
+  const cases = [
+    ['C1CNCCN1', 'piperazina'],
+    ['C1COCCN1', 'morfolina'],
+    ['C1CSCCN1', 'tiomorfolina'],
+    ['C1CNCN1', 'imidazolidina'],
+    ['C1CNNC1', 'pirazolidina'],
+    ['CN1CCOCC1', '4-metilmorfolina'],
+    ['CN1CCN(CC1)c1ccccc1', '1-fenil-4-metilpiperazina'],
+    ['OC(=O)CN1CCOCC1', 'ácido (morfolin-4-il)acético'],
+    // More heteroatoms make the senior ring (P-44.2.1.2): morpholine, not pyridine, is the parent.
+    ['n1ccccc1N1CCOCC1', '4-(piridin-2-il)morfolina']
+  ];
+  for (const [smiles, name] of cases) {
+    assert.equal(nomenclature.nameMoleculeIUPAC(namingGraphFromSmiles(smiles)), name, smiles);
+    assert.ok(
+      namedGraphsEquivalent(nomenclature.parseIUPACName(name), namingGraphFromSmiles(smiles)),
+      'releitura de ' + name
+    );
+  }
+  // The Hantzsch–Widman name of a ring with a retained name is not read.
+  assert.equal(nomenclature.parseIUPACName('1,4-oxazinano'), null);
+});
+
+test('rings joined through a ring heteroatom, and groups on a ring nitrogen (P-29.3, P-65.1.2.2, P-66.1.3)', () => {
+  const cases = [
+    // A ring heteroatom with the free valence on a ring parent.
+    ['OC(=O)c1ccc(cc1)N1CCCCC1', 'ácido 4-(piperidin-1-il)benzoico'],
+    ['C1CCN(CC1)c1ccccn1', '2-(piperidin-1-il)piridina'],
+    ['OC(=O)c1ccc(cc1)-n1cccc1', 'ácido 4-(1H-pirrol-1-il)benzoico'],
+    [
+      'CN1CCN(CC1)C1=Nc2cc(Cl)ccc2Nc2ccccc12',
+      '8-cloro-11-(4-metilpiperazin-1-il)-5H-dibenzo[b,e][1,4]diazepina'
+    ],
+    // Suffixes on a ring nitrogen, like on any parent atom.
+    ['OC(=O)N1CCCC1', 'ácido pirrolidina-1-carboxílico'],
+    ['NC(=O)N1CCCCC1', 'piperidina-1-carboxamida'],
+    ['N#CN1CCCCC1', 'piperidina-1-carbonitrila'],
+    ['O=CN1CCCCC1', 'piperidina-1-carbaldeído'],
+    ['CCOC(=O)N1CCOCC1', 'morfolina-4-carboxilato de etila'],
+    ['OC(=O)n1ccc2ccccc21', 'ácido 1H-indol-1-carboxílico'],
+    ['NC(=O)N1c2ccccc2C=Cc2ccccc21', '5H-dibenzo[b,f]azepina-5-carboxamida'],
+    // P-66.1.3: an N-acyl group on a ring nitrogen is a pseudoketone.
+    ['CC(=O)N1CCCCC1', '1-(piperidin-1-il)etan-1-ona'],
+    ['O=C(c1ccccc1)N1CCCC1', 'fenil(pirrolidin-1-il)metanona'],
+    ['O=C(n1ccnc1)n1ccnc1', 'di(1H-imidazol-1-il)metanona']
+  ];
+  for (const [smiles, name] of cases) {
+    assert.equal(nomenclature.nameMoleculeIUPAC(namingGraphFromSmiles(smiles)), name, smiles);
+    assert.ok(
+      namedGraphsEquivalent(nomenclature.parseIUPACName(name), namingGraphFromSmiles(smiles)),
+      'releitura de ' + name
+    );
+  }
+});
+
+test('von Baeyer systems: descriptor and numbering of P-23, as parents and substituents', () => {
+  const cases = [
+    ['C1CC2CCC1C2', 'biciclo[2.2.1]heptano'],
+    ['C1C2CC3CC1CC(C2)C3', 'triciclo[3.3.1.1^3,7]decano'],
+    ['C12C3C4C1C5C2C3C45', 'pentaciclo[4.2.0.0^2,5.0^3,8.0^4,7]octano'],
+    ['C1CC2CCN1CC2', '1-azabiciclo[2.2.2]octano'],
+    ['C1CC2CCC1O2', '7-oxabiciclo[2.2.1]heptano'],
+    // Unsaturation (P-31.1.4.2.4), suffixes and prefixes take the general rules.
+    ['C1=CC2C=CC1C2', 'biciclo[2.2.1]hepta-2,5-dieno'],
+    ['CC1=CCC2CC1C2(C)C', '2,6,6-trimetilbiciclo[3.1.1]hept-2-eno'],
+    ['CC1(C)C2CCC1(C)C(=O)C2', '1,7,7-trimetilbiciclo[2.2.1]heptan-2-ona'],
+    ['CN1C2CCC1CC(O)C2', '8-metil-8-azabiciclo[3.2.1]octan-3-ol'],
+    ['NC12CC3CC(CC(C3)C1)C2', 'triciclo[3.3.1.1^3,7]decan-1-amina'],
+    ['C[C@@]12CC[C@@H](C1(C)C)C[C@@H]2O', '(1R,2S,4R)-1,7,7-trimetilbiciclo[2.2.1]heptan-2-ol'],
+    // As substituents (P-32.1.3).
+    ['OC(=O)c1ccccc1C1CC2CC1C=C2', 'ácido 2-(biciclo[2.2.1]hept-5-en-2-il)benzoico'],
+    ['CC(=O)NC12CC3CC(CC(C3)C1)C2', 'N-(triciclo[3.3.1.1^3,7]decan-1-il)acetamida'],
+    // A fusion name is preferred when there is one (P-52.2.4.3).
+    ['C1CCC2CCCCC2C1', 'deca-hidronaftaleno']
+  ];
+  for (const [smiles, name] of cases) {
+    assert.equal(nomenclature.nameMoleculeIUPAC(namingGraphFromSmiles(smiles)), name, smiles);
+    assert.ok(
+      namedGraphsEquivalent(nomenclature.parseIUPACName(name), namingGraphFromSmiles(smiles)),
+      'releitura de ' + name
+    );
+  }
+});
+
+test('the descriptors of the Blue Book examples of P-23 and P-24 are found again from their skeletons', () => {
+  for (const name of [
+    'triciclo[4.3.1.1^2,5]undecano',
+    'tetraciclo[5.3.2.1^2,4.0^3,6]tridecano',
+    'triciclo[5.5.1.0^3,11]tridecano',
+    'triciclo[4.4.1.1^1,5]dodecano',
+    'tetraciclo[5.5.2.2^2,6.1^8,12]heptadecano',
+    'pentaciclo[3.3.0.0^2,4.0^3,7.0^6,8]octano',
+    'tetraciclo[4.4.2.2^2,5.2^7,10]hexadecano',
+    'tetraciclo[6.3.3.2^3,6.1^2,6]heptadecano',
+    'tetraciclo[7.4.3.2^3,7.1^3,7]nonadecano',
+    'tetraciclo[2.2.0.0^2,6.0^3,5]hexano',
+    '3,6,8-trioxabiciclo[3.2.2]nonano',
+    '2-oxa-4-tiabiciclo[3.2.1]octano',
+    'espiro[4.5]decano',
+    'dispiro[3.2.3^7.2^4]dodecano',
+    'dispiro[4.1.4^7.2^5]tridecano',
+    'dispiro[5.1.8^8.2^6]octadecano',
+    'trispiro[2.2.2.2^9.2^6.3^3]hexadecano',
+    'trispiro[2.2.2^6.2.2^11.2^3]pentadecano',
+    'trispiro[3.0.3^5.1.3^10.1^4]tetradecano',
+    'pentaspiro[2.0.2^4.1.1.2^10.0.2^13.1^8.2^3]octadecano',
+    '6-oxaespiro[4.5]decano',
+    '9-oxa-6-azaespiro[4.5]decano',
+    '7-tia-9-azaespiro[4.5]decano',
+    '6,7,13,14-tetraoxadispiro[4.2.4^8.2^5]tetradecano'
+  ]) {
+    const graph = nomenclature.parseIUPACName(name);
+    assert.ok(graph, 'leitura de ' + name);
+    graph.atoms.forEach((atom, id) => {
+      atom.id = id;
+    });
+    assert.equal(nomenclature.nameMoleculeIUPAC(graph), name);
+  }
+});
+
+test('spiro systems of monocycles (P-24.2, P-31.1.5.1)', () => {
+  const cases = [
+    ['C1CCC2(CC1)CCCC2', 'espiro[4.5]decano'],
+    ['C1CCC2(C1)C=CCCC2', 'espiro[4.5]dec-6-eno'],
+    ['O=C1CCC2(CC1)OCCO2', '1,4-dioxaespiro[4.5]decan-8-ona'],
+    ['C1CC2(C1)CCC1(CC1)CC2', 'dispiro[2.2.3^6.2^3]undecano'],
+    ['NC1CCC2(CC1)CC2', 'espiro[2.5]octan-6-amina'],
+    ['OC(=O)CC1CCC2(CC1)OCCO2', 'ácido (1,4-dioxaespiro[4.5]decan-8-il)acético']
+  ];
+  for (const [smiles, name] of cases) {
+    assert.equal(nomenclature.nameMoleculeIUPAC(namingGraphFromSmiles(smiles)), name, smiles);
+    assert.ok(
+      namedGraphsEquivalent(nomenclature.parseIUPACName(name), namingGraphFromSmiles(smiles)),
+      'releitura de ' + name
+    );
+  }
 });

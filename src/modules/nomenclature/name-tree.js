@@ -1,11 +1,14 @@
 import {
   IUPAC_COMPLEX_MULTIPLIERS,
+  IUPAC_NUMERICAL_DESCRIPTOR,
   IUPAC_MULTIPLIERS,
   IUPAC_STEMS,
   citeLocant,
-  parentBase
+  parentBase,
+  unsaturatedHydrideBase
 } from './lexicon.js';
 import { heteromonocycleHydrideName } from './heteromonocycles.js';
+import { fusedHydrideSpelling } from './fused-rings.js';
 import { comparePrefixLocants } from './numbering.js';
 /* Substituent prefixes as a tree (P-29, P-16).
 
@@ -26,8 +29,14 @@ import { comparePrefixLocants } from './numbering.js';
      alkylidene   {length, attachment}                 ethylidene, propan-2-ylidene (P-29.2)
      ring         {size, aromatic, prefixes}           phenyl, cyclohexyl, 4-chlorophenyl (P-29.2, P-32.1)
      heteroRing   {hetero, attachment, prefixes}       piridin-2-il, 1H-pirrol-1-il, (5-metilfuran-2-il)
+     fusedRing    {fused, attachment, prefixes}        naftalen-2-il, 1H-indol-3-il,
+                                                       1,2,3,4-tetra-hidronaftalen-1-il
                                                        (P-29.3, P-32.2.1); hetero: {elements, indicated,
                                                        mancude}, as in heteromonocycles.js
+     ringSystem   {system, attachment, doubles,         biciclo[2.2.1]heptan-2-il,
+                   triples, prefixes}                  biciclo[2.2.2]oct-5-en-2-il, espiro[4.5]decan-
+                                                       8-il (P-23, P-24, P-29.3, P-32.1.3); system:
+                                                       {size, stem, replacement}
      ringAssembly {size, aromatic, attachment,         [1,1′-biphenyl]-4-yl,
                    prefixes}                           4′-chloro[1,1′-biphenyl]-4-yl (P-28, P-29.3)
      chalcogenyl  {group, ending}                      ethoxy, (propan-2-yl)oxy, phenoxy, methylsulfanyl,
@@ -59,7 +68,7 @@ const RING_ASSEMBLY_NAME = /\[1,1′-bifenil\]/g;
 function enclosureDepth(text) {
   let depth = 0,
     deepest = 0;
-  for (const ch of String(text).replace(RING_ASSEMBLY_NAME, '')) {
+  for (const ch of String(text).replace(RING_ASSEMBLY_NAME, '').replace(IUPAC_NUMERICAL_DESCRIPTOR, '')) {
     if ('([{'.includes(ch)) deepest = Math.max(deepest, ++depth);
     else if (')]}'.includes(ch)) depth--;
   }
@@ -271,6 +280,36 @@ const SPELL = {
       own + (own && /^\d/.test(name.base) ? '-' : '') + name.base + '-' + citeLocant(node.attachment) + '-il'
     );
   },
+  // P-29.3, P-25: the name of the fused system (hydro prefixes, indicated hydrogen) without its
+  // final vowel, the locant of the free valence with its added hydrogen, "il": naftalen-2-il,
+  // 1H-indol-3-il, naftalen-4a(2H)-il (P-58.2.2).
+  fusedRing: node => {
+    const name = fusedHydrideSpelling(node.fused),
+      own = name && citeOwnPrefixes(node.prefixes, 0);
+    if (!name || own === null) return null;
+    const added = node.fused.added.length
+      ? '(' + node.fused.added.map(loc => citeLocant(loc) + 'H').join(',') + ')'
+      : '';
+    return (
+      own +
+      (own && /^\d/.test(name.base) ? '-' : '') +
+      name.base +
+      '-' +
+      citeLocant(node.attachment) +
+      added +
+      '-il'
+    );
+  },
+  // P-23, P-24, P-29.3, P-32.1.3: the von Baeyer or spiro name with its unsaturation endings, the
+  // locant of the free valence, "il": biciclo[2.2.1]heptan-2-il, 7-oxabiciclo[2.2.1]hept-5-en-2-il.
+  ringSystem: node => {
+    const { size, stem, replacement } = node.system,
+      base = unsaturatedHydrideBase(stem, node.doubles, node.triples, { highestLocant: size }),
+      own = base && citeOwnPrefixes(node.prefixes, size);
+    if (!base || own === null) return null;
+    const name = replacement + base;
+    return own + (own && /^\d/.test(name) ? '-' : '') + name + '-' + citeLocant(node.attachment) + '-il';
+  },
   // P-28.2.1, P-29.3: the assembly name in brackets, then the locant of the free valence; the
   // locants of the second ring are primed. Only biphenyl is provided as a substituent.
   ringAssembly: node => {
@@ -317,6 +356,8 @@ const COMPOUND = {
   alkylidene: () => false,
   ring: node => node.prefixes.length > 0,
   heteroRing: node => node.prefixes.length > 0,
+  fusedRing: node => node.prefixes.length > 0,
+  ringSystem: node => node.prefixes.length > 0,
   ringAssembly: () => true,
   chalcogenyl: node =>
     isPhenoxy(node)
@@ -392,6 +433,26 @@ export function ringPrefix(size, aromatic, prefixes = []) {
 export function heteroRingPrefix(hetero, attachment, prefixes = []) {
   return intern({ kind: 'heteroRing', hetero, attachment, prefixes: located(prefixes) });
 }
+/* The kinds of prefix that name a ring group: its free valence is on a ring atom. */
+export const RING_PREFIX_KINDS = Object.freeze(
+  new Set(['ring', 'heteroRing', 'fusedRing', 'ringSystem', 'ringAssembly'])
+);
+/* fused: {name, indicated, hydro, added (locants), saturated}. */
+export function fusedRingPrefix({ name, indicated, hydro, added, saturated }, attachment, prefixes = []) {
+  const fused = { name, indicated, hydro, added, saturated: Boolean(saturated) };
+  return intern({ kind: 'fusedRing', fused, attachment, prefixes: located(prefixes) });
+}
+/* system: {size, stem, replacement} (ring-system-hydrides.js); doubles, triples: bond locants. */
+export function ringSystemPrefix({ size, stem, replacement }, attachment, doubles, triples, prefixes = []) {
+  return intern({
+    kind: 'ringSystem',
+    system: { size, stem, replacement },
+    attachment,
+    doubles: doubles.slice().sort((a, b) => a - b),
+    triples: triples.slice().sort((a, b) => a - b),
+    prefixes: located(prefixes)
+  });
+}
 export function ringAssemblyPrefix(size, aromatic, attachment, prefixes = []) {
   return intern({ kind: 'ringAssembly', size, aromatic, attachment, prefixes: located(prefixes) });
 }
@@ -423,7 +484,7 @@ export function acylaminoPrefix(name, substituted) {
 }
 /* "<group>oxy": acyloxy for an acyl group; alkoxy, aryloxy or heterocyclyloxy for a carbon group
    (P-63.2.2, P-65.6.3.3). */
-const OXY_GROUP_KINDS = new Set(['alkyl', 'ring', 'heteroRing', 'ringAssembly']);
+const OXY_GROUP_KINDS = new Set(['alkyl', ...RING_PREFIX_KINDS]);
 export function oxyPrefix(group) {
   if (!group) return null;
   if (group.kind === 'acyl') return acyloxyPrefix(group);

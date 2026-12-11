@@ -1,11 +1,9 @@
-import { EL } from '../constants.js';
-import { IUPAC_MULTIPLIERS } from './lexicon.js';
+import { IUPAC_MULTIPLIERS, citeLocant, readLocant } from './lexicon.js';
 import { compareNumberingKeys } from './locants.js';
 /* Names of heteromonocyclic parent hydrides (P-22.2): retained names and Hantzsch–Widman names,
    saturated and mancude, with their numbering (P-22.2.2.1.3, P-14.4) and indicated hydrogen
-   (P-14.7); the rings as parents of substitutive names; unsubstituted mancude rings named and
-   read on their own. Depends on no naming operation, so the parser, the grammar and the
-   generator all use it. */
+   (P-14.7); the rings as parents of substitutive names and as fusion components. Depends on no
+   naming operation, so the parser, the grammar and the generator all use it. */
 /* Retained parent hydrides for common small saturated heterocycles. Larger
    rings use the systematic Hantzsch-Widman size stem and heteroatom prefix. */
 const HETEROCYCLE_PARENTS = Object.freeze({
@@ -33,7 +31,7 @@ export function heterocycleParent(element, size) {
   const name = prefix + stem + 'an';
   return { name, hydride: name + 'o', size, hetero: element };
 }
-export function allHeterocycleParents() {
+function allHeterocycleParents() {
   const parents = Object.values(HETEROCYCLE_PARENTS);
   for (const element of Object.keys(HETEROCYCLE_PREFIXES))
     for (const size of Object.keys(HETEROCYCLE_SIZE_STEMS)) parents.push(heterocycleParent(element, +size));
@@ -111,6 +109,17 @@ const MANCUDE_RETAINED = Object.freeze({
   '6:1N,4N': 'pirazina',
   '6:1O': 'pirano',
   '6:1S': 'tiopirano'
+});
+// P-22.2.1, Table 2.3: retained names of saturated heteromonocycles with more than one
+// heteroatom, all PINs, keyed like MANCUDE_RETAINED by the Hantzsch–Widman numbering (morpholine:
+// O1, N4). Pyrrolidine and piperidine are in HETEROCYCLE_PARENTS; 1,3-oxazolidine and
+// 1,3-thiazolidine keep their Hantzsch–Widman names.
+const SATURATED_RETAINED = Object.freeze({
+  '5:1N,2N': 'pirazolidina',
+  '5:1N,3N': 'imidazolidina',
+  '6:1N,4N': 'piperazina',
+  '6:1O,4N': 'morfolina',
+  '6:1S,4N': 'tiomorfolina'
 });
 const heteroKey = (size, heteroAt) =>
   size +
@@ -242,67 +251,6 @@ function mancudeHeteromonocycleName(size, heteroAt, indicatedLocants) {
   return hydrogen + (implied ? '' : locants.join(',') + '-') + body;
 }
 
-/* The name of an unsubstituted, uncharged mancude heteromonocycle of 3 to 10 atoms, or null. */
-export function nameMancudeHeteromonocycle(view) {
-  const { atoms, adj, heavy, hydrogenCount } = view,
-    n = heavy.length;
-  if (n < 3 || n > 10 || atoms.some(atom => (atom.q || 0) !== 0)) return null;
-  const heavyEdges = i => adj[i].filter(e => atoms[e.i].el !== 'H');
-  if (heavy.some(i => heavyEdges(i).length !== 2 || atoms[i].stereo)) return null;
-  // A connected structure whose atoms all have two neighbors is one ring.
-  const ring = [heavy[0]];
-  for (let prev = -1, cur = heavy[0]; ring.length < n;) {
-    const next = heavyEdges(cur).find(e => e.i !== prev).i;
-    prev = cur;
-    cur = next;
-    ring.push(cur);
-  }
-  const elements = ring.map(i => atoms[i].el);
-  if (elements.some(el => !['C', 'O', 'S', 'N'].includes(el)) || elements.every(el => el === 'C'))
-    return null;
-  let doubles = 0;
-  const hasDouble = ring.map(() => false);
-  for (let k = 0; k < n; k++) {
-    const i = ring[k],
-      edges = heavyEdges(i),
-      bondSum = edges.reduce((sum, e) => sum + e.o, 0);
-    if (edges.some(e => e.o !== 1 && e.o !== 2) || edges.filter(e => e.o === 2).length > 1) return null;
-    // Standard bonding number (P-14.1): C 4, N 3, O and S 2.
-    if (Number.isInteger(atoms[i].hx) && atoms[i].hx !== hydrogenCount(i)) return null;
-    if (bondSum + hydrogenCount(i) !== EL[elements[k]].val[0]) return null;
-    hasDouble[k] = edges.some(e => e.o === 2);
-    if (ring[(k + 1) % n] === edges.find(e => e.o === 2)?.i) doubles++;
-  }
-  const maxDoubles = maxRingDoubleBonds(elements);
-  if (!maxDoubles || doubles !== maxDoubles) return null;
-  const indicated = elements.map((el, k) => (el === 'C' || el === 'N') && !hasDouble[k]),
-    order = numberHeteromonocycle(elements, indicated),
-    heteroAt = new Map(),
-    indicatedLocants = [];
-  order.forEach((p, k) => {
-    if (elements[p] !== 'C') heteroAt.set(k + 1, elements[p]);
-    if (indicated[p]) indicatedLocants.push(k + 1);
-  });
-  return mancudeHeteromonocycleName(n, heteroAt, indicatedLocants);
-}
-
-/* The ring a mancude name describes, with its double bonds: every C or N atom without indicated
-   hydrogen takes one. Null when that is impossible or when the indicated hydrogen leaves the ring
-   short of its maximum number of double bonds. */
-function buildMancudeHeteromonocycle(size, heteroAt, indicatedLocants) {
-  const elements = Array.from({ length: size }, (_, k) => heteroAt.get(k + 1) || 'C'),
-    doubles = mancudeDoubleLocants(elements, indicatedLocants);
-  if (!doubles) return null;
-  return {
-    atoms: elements.map(el => ({ el, q: 0, x: 0, y: 0 })),
-    bonds: elements.map((_, k) => ({ a: k, b: (k + 1) % size, o: doubles.includes(k + 1) ? 2 : 1 }))
-  };
-}
-/* The double bonds of a mancude heteromonocycle whose atoms (in locant order) are `elements` and
-   whose indicated hydrogen is at `indicatedLocants`, as bond locants (the bond k–(k+1) has locant
-   k, the closing bond n–1 has locant n): every C or N atom without indicated hydrogen takes one.
-   Null when that is impossible or when the indicated hydrogen leaves the ring short of its
-   maximum number of double bonds. */
 export function mancudeDoubleLocants(elements, indicatedLocants) {
   const doubles = ringDoubleLocants(elements, indicatedLocants);
   return doubles && doubles.length === maxRingDoubleBonds(elements) && doubles.length ? doubles : null;
@@ -336,33 +284,50 @@ export function ringDoubleLocants(elements, saturatedLocants) {
   // A pair (k, k+1) is the bond of locant k+1; the closing pair (n-1, 0) has locant n.
   return pairs.map(([a, b]) => ((a + 1) % size === b ? a + 1 : b + 1)).sort((x, y) => x - y);
 }
-/* P-31.2, P-14.7: a partially hydrogenated heteromonocycle in one numbering, as its mancude
-   parent: `saturated` are the locants of the C and N atoms with no ring double bond, of which
-   `exo` carry the exocyclic double bond of a suffix (-one, -imine). They are split into:
-     indicated  the indicated hydrogen of the parent (P-14.7.1); a suffix atom may hold it
-                (2H-pyran-2-one);
-     added      added hydrogen (P-14.7.2), one atom for each suffix atom that is not paired with
-                another one (pyridin-2(1H)-one, pyrimidine-2,4(1H,3H)-dione; naphthalene-1,4-dione
-                has none);
-     hydro      hydro prefixes, in pairs (P-31.2.2).
-   Every split, the preferred first: fewest hydro prefixes, then fewest added hydrogen, then
-   lowest locants for indicated hydrogen, added hydrogen and hydro prefixes (P-14.4). */
+/* P-31.2, P-14.7, P-58.2: a partially hydrogenated heteromonocycle in one numbering, as its
+   mancude parent: `saturated` are the locants of the C and N atoms with no ring double bond, of
+   which `exo` carry a suffix that the parent cannot hold without added hydrogen (an exocyclic
+   double bond, -one, -imine). See hydrogenationSplits. */
 export function hydroDescriptions(elements, saturated, exo) {
-  const able = elements.filter(el => el === 'C' || el === 'N').length,
-    indicatedCount = able - 2 * maxRingDoubleBonds(elements),
-    found = [];
+  const able = elements.filter(el => el === 'C' || el === 'N').length;
+  return hydrogenationSplits(saturated, exo, able - 2 * maxRingDoubleBonds(elements), locants =>
+    Boolean(ringDoubleLocants(elements, locants))
+  );
+}
+/* The ways to name a ring system whose atoms at `saturated` (locants) have no ring double bond,
+   from its mancude parent (P-31.2, P-14.7, P-58.2): {indicated, added, hydro}, where
+     indicated  the indicated hydrogen of the parent (`indicatedCount` atoms, P-14.7.1); a suffix
+                atom may hold it (2H-pyran-2-one, 2,3-dihydro-1H-inden-1-one);
+     added      added hydrogen (P-58.2.2): the parent with its suffixes (`exo`) and added hydrogen
+                must exist, so a suffix atom takes added hydrogen unless the parent holds it or a
+                pair of suffixes simply removes a double bond (naphthalene-1,4-dione,
+                pyrimidine-4,6(1H,5H)-dione);
+     hydro      hydro prefixes, in pairs, on the other atoms (P-31.2.2).
+   `kekule(locants)` tells whether the system has a Kekulé form with those atoms saturated. The
+   preferred split first: lowest locants for indicated hydrogen
+   (1H-cyclopenta[a]naphthalene-1,2(3H)-dione), then fewest added hydrogen
+   (2,3-dihydronaphthalene-1,4-dione), fewest hydro prefixes, and lowest locants for added
+   hydrogen, then hydro prefixes (5,6,7,8-tetrahydronaphthalen-2(4aH)-one). */
+export function hydrogenationSplits(saturated, exo, indicatedCount, kekule) {
+  const found = [];
+  if (indicatedCount < 0) return found;
   for (const indicated of subsetsOf(saturated, indicatedCount)) {
-    if (!mancudeDoubleLocants(elements, indicated)) continue;
+    if (!kekule(indicated)) continue;
     const rest = saturated.filter(loc => !indicated.includes(loc)),
       suffixed = rest.filter(loc => exo.includes(loc)),
       free = rest.filter(loc => !exo.includes(loc));
-    for (let count = suffixed.length % 2; count <= Math.min(suffixed.length, free.length); count += 2)
+    // The fewest added hydrogen atoms for this indicated hydrogen: larger sets are never preferred.
+    for (let count = 0; count <= free.length; count++) {
+      const before = found.length;
       for (const added of subsetsOf(free, count)) {
         const hydro = free.filter(loc => !added.includes(loc));
-        if (hydro.length % 2 === 0) found.push({ indicated, added, hydro });
+        if (hydro.length % 2 === 0 && kekule([...indicated, ...suffixed, ...added]))
+          found.push({ indicated, added, hydro });
       }
+      if (found.length > before) break;
+    }
   }
-  const key = item => [[item.hydro.length], [item.added.length], item.indicated, item.added, item.hydro];
+  const key = item => [item.indicated, [item.added.length], [item.hydro.length], item.added, item.hydro];
   return found.sort((a, b) => compareNumberingKeys(key(a), key(b)));
 }
 function subsetsOf(items, count) {
@@ -373,7 +338,31 @@ function subsetsOf(items, count) {
 export function hydroPrefix(hydro) {
   if (!hydro.length) return '';
   const multiplier = IUPAC_MULTIPLIERS[hydro.length];
-  return multiplier ? hydro.join(',') + '-' + multiplier + '-hidro' : null;
+  return multiplier ? hydro.map(citeLocant).join(',') + '-' + multiplier + '-hidro' : null;
+}
+/* P-31.2.1: hydro prefixes at the end of the prefixes, just before the parent name:
+   "3,4-di-hidro-", "1,2-dihidro", "4a,8a-di-hidro"; without locants when they saturate a fused
+   system completely ("deca-hidro", P-14.3.4.5). */
+const HYDRO_COUNTS = Object.freeze(
+  Object.fromEntries(
+    Object.entries(IUPAC_MULTIPLIERS)
+      .filter(([count]) => count % 2 === 0)
+      .map(([count, multiplier]) => [multiplier, +count])
+  )
+);
+export const HYDRO_PREFIXES = new RegExp(
+  `(?:^|-)(?:(\\d+[a-i]?(?:,\\d+[a-i]?)*)-)?(${Object.keys(HYDRO_COUNTS)
+    .sort((a, b) => b.length - a.length)
+    .join('|')})-?hidro-?$`
+);
+/* The locants of hydro prefixes; `all` gives them when they are not cited (every position left
+   saturated), or null where that is not allowed. */
+export function readHydroLocants(match, all = null) {
+  const count = HYDRO_COUNTS[match[2]],
+    locants = match[1] ? match[1].split(',').map(readLocant) : all;
+  return locants && locants.length === count && new Set(locants).size === count && !locants.some(Number.isNaN)
+    ? locants
+    : null;
 }
 /* Every unsaturated stem a name may end in: the retained names, and the Hantzsch–Widman names of
    3- to 10-membered rings of O, S and N. */
@@ -382,13 +371,7 @@ function mancudeStems() {
   if (MANCUDE_STEMS) return MANCUDE_STEMS;
   MANCUDE_STEMS = new Map();
   const add = (body, entry) => MANCUDE_STEMS.set(body, [...(MANCUDE_STEMS.get(body) || []), entry]);
-  for (const [key, name] of Object.entries(MANCUDE_RETAINED)) {
-    const [size, hetero] = key.split(':');
-    add(name, {
-      size: +size,
-      retained: new Map(hetero.split(',').map(item => [parseInt(item, 10), item.replace(/^\d+/, '')]))
-    });
-  }
+  for (const [key, name] of Object.entries(MANCUDE_RETAINED)) add(name, retainedKeyEntry(key));
   for (let size = 3; size <= 10; size++)
     for (let o = 0; o <= size; o++)
       for (let s = 0; o + s <= size; s++)
@@ -408,47 +391,14 @@ function mancudeStems() {
         }
   return MANCUDE_STEMS;
 }
-/* Name reader: "[indicated hydrogen-][heteroatom locants-]stem". Without indicated hydrogen, a
-   ring that needs it takes the lowest locant possible (pirrol is read as 1H-pirrol). A
-   Hantzsch–Widman name of a ring that has a retained name is not read (P-22.2.1). */
-export function readMancudeHeteromonocycleName({ s, finish }) {
-  const match = /^(?:((?:\d+h,)*\d+h)-)?(?:(\d+(?:,\d+)*)-)?([a-z]+)$/.exec(s);
-  const entries = match && mancudeStems().get(match[3]);
-  if (!entries) return undefined;
-  const hydrogen = match[1] ? match[1].split(',').map(item => parseInt(item, 10)) : null;
-  for (const entry of entries) {
-    let heteroAt = entry.retained;
-    if (heteroAt) {
-      if (match[2]) continue;
-    } else {
-      const total = entry.counts.reduce((sum, [, count]) => sum + count, 0),
-        locants = match[2] ? match[2].split(',').map(Number) : null;
-      let elements;
-      if (locants) {
-        if (
-          locants.length !== total ||
-          new Set(locants).size !== total ||
-          locants.some(loc => loc < 1 || loc > entry.size)
-        )
-          continue;
-        elements = entry.counts.flatMap(([el, count]) => Array(count).fill(el));
-        heteroAt = new Map(locants.map((loc, k) => [loc, elements[k]]));
-      } else {
-        elements = total === 1 ? [entry.counts[0][0]] : impliedHeteroArrangement(entry.size, entry.counts);
-        if (!elements) continue;
-        heteroAt = new Map(elements.map((el, k) => [k + 1, el]).filter(([, el]) => el !== 'C'));
-      }
-      if (MANCUDE_RETAINED[heteroKey(entry.size, heteroAt)]) continue;
-    }
-    const tries = hydrogen ? [hydrogen] : [[], ...Array.from({ length: entry.size }, (_, k) => [k + 1])];
-    for (const indicated of tries) {
-      const graph = buildMancudeHeteromonocycle(entry.size, heteroAt, indicated);
-      if (graph) return finish(graph, entry.size, true, null);
-    }
-  }
-  return undefined;
+/* The ring a retained-name key describes: {size, retained (Map locant → element)}. */
+function retainedKeyEntry(key) {
+  const [size, hetero] = key.split(':');
+  return {
+    size: +size,
+    retained: new Map(hetero.split(',').map(item => [parseInt(item, 10), item.replace(/^\d+/, '')]))
+  };
 }
-
 /* ================= Heteromonocycles as parent hydrides (P-22.2, P-14.4) =================
    A ring of C, O, S and N of 3 to 10 atoms is a parent hydride when it is saturated or mancude.
    Partially hydrogenated rings need hydro prefixes (P-31.1.4.2.4), not provided here. */
@@ -501,12 +451,14 @@ export function heteromonocycleHydrideName(elements, indicated, mancude) {
   else if (heteroAt.size === 1)
     name = heteroAt.has(1) ? heterocycleParent(heteroAt.get(1), size)?.hydride : null;
   else
-    name = hantzschHydrideName(
-      size,
-      new Map(
-        HANTZSCH_ELEMENTS.map(el => [el, [...heteroAt].filter(([, e]) => e === el).map(([loc]) => loc)])
-      )
-    );
+    name =
+      SATURATED_RETAINED[heteroKey(size, heteroAt)] ??
+      hantzschHydrideName(
+        size,
+        new Map(
+          HANTZSCH_ELEMENTS.map(el => [el, [...heteroAt].filter(([, e]) => e === el).map(([loc]) => loc)])
+        )
+      );
   if (!name) return null;
   const vowel = /[ao]$/.test(name) ? name.slice(-1) : '';
   return { base: name.slice(0, name.length - vowel.length), vowel };
@@ -525,6 +477,8 @@ function heteromonocycleStems() {
     for (const entry of entries) add(body, { ...entry, mancude: true });
   for (const parent of allHeterocycleParents())
     add(parent.hydride, { size: parent.size, retained: new Map([[1, parent.hetero]]), mancude: false });
+  for (const [key, name] of Object.entries(SATURATED_RETAINED))
+    add(name, { ...retainedKeyEntry(key), mancude: false });
   for (let size = 3; size <= 10; size++)
     for (let o = 0; o <= size; o++)
       for (let s = 0; o + s <= size; s++)
@@ -583,7 +537,9 @@ export function readHeteromonocycleHydrides(text) {
           if (!arrangement) continue;
           heteroAt = new Map(arrangement.map((el, k) => [k + 1, el]).filter(([, el]) => el !== 'C'));
         }
-        if (entry.mancude && MANCUDE_RETAINED[heteroKey(entry.size, heteroAt)]) continue;
+        // A Hantzsch–Widman name of a ring that has a retained name is not read (P-22.2.1).
+        if ((entry.mancude ? MANCUDE_RETAINED : SATURATED_RETAINED)[heteroKey(entry.size, heteroAt)])
+          continue;
       }
       const elements = Array.from({ length: entry.size }, (_, k) => heteroAt.get(k + 1) || 'C');
       let indicated = [];
@@ -613,4 +569,87 @@ export function readHeteromonocycleHydrides(text) {
       });
     }
   return readings;
+}
+
+/* ================= Heteromonocycles as fusion components (P-25.3.2.1) =================
+   A mancude heteromonocycle named as a component of a fused system: its name without indicated
+   hydrogen, and its heteroatom locants when the name needs them (P-25.3.1.3: [1,3]oxazolo,
+   [1,2]oxazina). Pyridine, furan, imidazole… keep their retained names (Table 2.2). */
+
+/* The numberings of a ring as a component: every ring order (positions) with the lowest locants
+   for its heteroatoms (P-22.2.2.1.3), indicated hydrogen left aside. `elements` follow the ring. */
+export function componentNumberings(elements) {
+  const n = elements.length,
+    found = [];
+  let bestKey = null;
+  for (let start = 0; start < n; start++)
+    for (const step of [1, n - 1]) {
+      const order = Array.from({ length: n }, (_, k) => (start + k * step) % n),
+        key = heteromonocycleNumberingKey(
+          order.map(p => elements[p]),
+          order.map(() => false)
+        ),
+        d = bestKey ? compareNumberingKeys(key, bestKey) : -1;
+      if (d < 0) {
+        found.length = 0;
+        bestKey = key;
+      }
+      if (d <= 0) found.push(order);
+    }
+  return found;
+}
+/* The component name of a heteromonocycle, its elements given in locant order: {stem, locants}
+   (locants null when the name does not cite them), or null. */
+export function heteromonocycleComponentName(elements) {
+  const size = elements.length,
+    heteroAt = new Map(elements.map((el, k) => [k + 1, el]).filter(([, el]) => el !== 'C')),
+    retained = MANCUDE_RETAINED[heteroKey(size, heteroAt)];
+  if (retained) return { stem: retained, locants: null };
+  const counts = heteroCounts(heteroAt),
+    ending = hantzschMancudeEnding(
+      size,
+      counts.map(([el]) => el)
+    ),
+    stem = ending && hantzschBody(counts, ending);
+  if (!stem) return null;
+  const implied = heteroAt.size === 1 || impliedHeteroArrangement(size, counts),
+    locants = HANTZSCH_ELEMENTS.flatMap(el =>
+      [...heteroAt]
+        .filter(([, e]) => e === el)
+        .map(([loc]) => loc)
+        .sort((a, b) => a - b)
+    );
+  return { stem, locants: implied ? null : locants };
+}
+/* The elements, in locant order, of the component named by `stem` with heteroatom locants
+   `locants` (null when not cited), or null. The inverse of heteromonocycleComponentName. */
+export function readHeteromonocycleComponent(stem, locants) {
+  for (const entry of mancudeStems().get(stem) || []) {
+    let elements;
+    if (entry.retained) {
+      if (locants) continue;
+      elements = Array.from({ length: entry.size }, (_, k) => entry.retained.get(k + 1) || 'C');
+    } else {
+      const heteroElements = entry.counts.flatMap(([el, count]) => Array(count).fill(el));
+      if (locants) {
+        if (
+          locants.length !== heteroElements.length ||
+          new Set(locants).size !== locants.length ||
+          locants.some(loc => !Number.isInteger(loc) || loc < 1 || loc > entry.size)
+        )
+          continue;
+        elements = Array(entry.size).fill('C');
+        locants.forEach((loc, k) => (elements[loc - 1] = heteroElements[k]));
+      } else {
+        elements =
+          heteroElements.length === 1
+            ? [heteroElements[0], ...Array(entry.size - 1).fill('C')]
+            : impliedHeteroArrangement(entry.size, entry.counts);
+        if (!elements) continue;
+      }
+    }
+    const named = heteromonocycleComponentName(elements);
+    if (named && named.stem === stem && String(named.locants) === String(locants)) return elements;
+  }
+  return null;
 }

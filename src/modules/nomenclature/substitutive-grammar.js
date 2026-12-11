@@ -40,7 +40,14 @@
    {kind, doubles, triples, locants}. */
 import { IUPAC_MULTIPLIERS, IUPAC_ROOTS, PRIMED_LOCANT_OFFSET, readLocant } from './lexicon.js';
 import { parentIsVertexTransitive } from './numbering.js';
-import { readHeteromonocycleHydrides, ringDoubleLocants } from './heteromonocycles.js';
+import {
+  HYDRO_PREFIXES,
+  readHeteromonocycleHydrides,
+  readHydroLocants,
+  ringDoubleLocants
+} from './heteromonocycles.js';
+import { readFusedHydrides, readFusedHydrogenation } from './fused-rings.js';
+import { readNamedRingSystems } from './ring-system-hydrides.js';
 import {
   IUPAC_RETAINED_BENZENE_PARENTS,
   IUPAC_SUFFIX_BY_KIND,
@@ -91,7 +98,8 @@ const RETAINED_PARENTS = Object.freeze([
   ]
 ]);
 
-const LOCANTS = '\\d+(?:,\\d+)*';
+// A locant may carry the letter of a fusion atom (4a, P-25.3.1.3).
+const LOCANTS = '\\d+[a-i]?(?:,\\d+[a-i]?)*';
 const MULTIPLIER_COUNTS = Object.freeze(
   Object.fromEntries(Object.entries(IUPAC_MULTIPLIERS).map(([count, multiplier]) => [multiplier, +count]))
 );
@@ -115,8 +123,8 @@ const SUFFIX = '(' + [...SUFFIX_SPELLINGS.keys()].sort((a, b) => b.length - a.le
 const SUFFIX_PART = new RegExp(`^([aeiou]?)(?:-(${LOCANTS})-)?${SUFFIX}$`);
 
 function readLocants(text, count) {
-  const locants = text.split(',').map(Number);
-  return locants.length === count && locants.every(loc => Number.isInteger(loc) && loc >= 1) ? locants : null;
+  const locants = text.split(',').map(readLocant);
+  return locants.length === count && locants.every(loc => loc >= 1) ? locants : null;
 }
 /* The unsaturation part: {doubles, triples, rest, implied} or null. */
 function readUnsaturation(text, hydride) {
@@ -141,8 +149,9 @@ function readUnsaturation(text, hydride) {
   const count = MULTIPLIER_COUNTS[unlocated[1]] || 1,
     { length, cyclic } = hydride;
   // P-31.1.4.2.4: locants are implied for one multiple bond in ethene, propene, ethyne, propyne
-  // and a monocycle, and for buta-1,3-diene.
+  // and a monocycle, and for buta-1,3-diene; never on a parent whose positions differ.
   let locants = null;
+  if (hydride.positionsEquivalent === false) return null;
   if (count === 1 && (cyclic || length <= 3)) locants = [1];
   else if (count === 2 && !cyclic && length === 4 && unlocated[2] === 'en') locants = [1, 3];
   if (!locants) return null;
@@ -191,20 +200,12 @@ export function readHydrideEnding(text, hydride) {
    in order of trial (longer stems first, then from left to right). */
 /* P-14.7.2: added hydrogen after the suffix locants, "-2(1h)-ona", "-2,4(1h,3h)-diona" (read
    as "-2-ona" and 1H). */
-const ADDED_HYDROGEN = /(-\d+(?:,\d+)*)\((\d+h(?:,\d+h)*)\)/;
-/* P-31.2.1: hydro prefixes at the end of the prefixes, just before the parent name:
-   "3,4-di-hidro-", "1,2-dihidro". */
-const HYDRO_PREFIXES = /(?:^|-)(\d+(?:,\d+)*)-(di|tetra|hexa|octa)-?hidro-?$/;
-function readHydroLocants(match) {
-  const locants = match[1].split(',').map(Number),
-    count = { di: 2, tetra: 4, hexa: 6, octa: 8 }[match[2]];
-  return locants.length === count && new Set(locants).size === count ? locants : null;
-}
+const ADDED_HYDROGEN = /(-\d+[a-i]?(?:,\d+[a-i]?)*)\((\d+[a-i]?h(?:,\d+[a-i]?h)*)\)/;
 export function readSubstitutiveParents(text) {
   const readings = readRingAssemblyParents(text);
   // Heteromonocycles (P-22.2): the name, with its indicated hydrogen and heteroatom locants, then
   // the ending; a mancude ring atom has no hydrogen pair for a double-bonded suffix.
-  for (const { at, end, hydride } of readHeteromonocycleHydrides(text)) {
+  for (const { at, end, hydride } of [...readHeteromonocycleHydrides(text), ...readFusedHydrides(text)]) {
     const added = ADDED_HYDROGEN.exec(text.slice(end)),
       parent = readHydrideEnding(
         added ? text.slice(end).replace(added[0], added[1]) : text.slice(end),
@@ -216,11 +217,20 @@ export function readSubstitutiveParents(text) {
       reading = { prefixText, hydride, parent };
     // A suffix double-bonded to a ring atom (-one) takes the atom out of the mancude system, as do
     // hydro prefixes and added hydrogen (P-31.2, P-14.7): the double bonds left are recomputed.
-    const doubleBonded = parent.kind && IUPAC_SUFFIX_STRUCTURES[parent.kind][0][2] !== 1;
-    if (hydride.hetero.mancude && (doubleBonded || hydro || added)) {
+    const doubleBonded = parent.kind && IUPAC_SUFFIX_STRUCTURES[parent.kind][0][2] !== 1,
+      addedLocants = added ? added[2].split(',').map(item => readLocant(item.slice(0, -1))) : [];
+    if (hydride.fused) {
+      reading.hydride = readFusedHydrogenation(
+        hydride,
+        parent.locants || [],
+        doubleBonded,
+        hydro,
+        addedLocants
+      );
+      if (!reading.hydride) continue;
+    } else if (hydride.hetero.mancude && (doubleBonded || hydro || added)) {
       const hydroLocants = hydro ? readHydroLocants(hydro) : [];
       if (!hydroLocants) continue;
-      const addedLocants = added ? added[2].split(',').map(item => parseInt(item, 10)) : [];
       const saturated = [
           ...hydride.hetero.indicated,
           ...hydroLocants,
@@ -232,6 +242,19 @@ export function readSubstitutiveParents(text) {
       reading.hydride = { ...hydride, hetero: { ...hydride.hetero, doubles } };
     }
     readings.push(reading);
+  }
+  // Von Baeyer and spiro systems (P-23, P-24): skeletal replacement prefixes, descriptor and stem,
+  // then the ending with its unsaturation (P-31.1.4.2.4, P-31.1.5.1) and suffix.
+  for (const { at, end, system } of readNamedRingSystems(text)) {
+    const hydride = {
+        length: system.size,
+        cyclic: true,
+        aromatic: false,
+        positionsEquivalent: false,
+        system
+      },
+      parent = readHydrideEnding(text.slice(end), hydride);
+    if (parent) readings.push({ prefixText: text.slice(0, at).replace(/-$/, ''), hydride, parent });
   }
   for (const [spelling, hydride, parent, retained] of RETAINED_PARENTS)
     if (text.endsWith(spelling))
@@ -261,6 +284,18 @@ export function readFreeValenceEnding(text, hydride) {
   if (!located) return null;
   const attachment = +located[1];
   return attachment >= 1 && attachment <= hydride.length ? { attachment, doubles, triples } : null;
+}
+/* Reads the ending of a substituent prefix after the stem of a ring system named by its own
+   rules (P-23: "an-2-il", "-5-en-2-il"): {attachment, doubles, triples}, or null. The locants are
+   always cited (P-31.1.4.2.4). */
+export function readRingSystemFreeValenceEnding(text, hydride) {
+  const unsaturation = readUnsaturation(text, { ...hydride, positionsEquivalent: false });
+  const located = unsaturation && /^-(\d+)-il$/.exec(unsaturation.rest);
+  if (!located) return null;
+  const attachment = +located[1];
+  return attachment >= 1 && attachment <= hydride.length
+    ? { attachment, doubles: unsaturation.doubles, triples: unsaturation.triples }
+    : null;
 }
 /* Every way to read `text` as prefixes + acyclic stem + free-valence ending:
    [{prefixText, length, attachment, doubles, triples}], longer stems first. */
