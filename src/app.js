@@ -3209,6 +3209,21 @@ import { createViewer3DRenderer, MAX_3D_EXPORT_RASTER } from './ui/viewer3d-rend
     if (q) searchMol(q);
   };
   $$('dialog .close').forEach(b => (b.onclick = () => b.closest('dialog').close()));
+  // Um clique fora da caixa (no fundo escurecido) fecha o diálogo, como o Esc. O clique só conta
+  // se começar e terminar fora dela: selecionar texto e soltar o botão fora não fecha.
+  const outsideDialog = (dialog, e) => {
+    if (e.target !== dialog) return false;
+    const r = dialog.getBoundingClientRect();
+    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  };
+  $$('dialog').forEach(dialog => {
+    let pressedOutside = false;
+    dialog.addEventListener('pointerdown', e => (pressedOutside = outsideDialog(dialog, e)));
+    dialog.addEventListener('click', e => {
+      if (pressedOutside && outsideDialog(dialog, e)) dialog.close();
+      pressedOutside = false;
+    });
+  });
   $('#btnCredits').onclick = () => $('#dlgCredits').showModal();
   function dl(name, data, type) {
     const b = data instanceof Blob ? data : new Blob([data], { type: type || 'text/plain' });
