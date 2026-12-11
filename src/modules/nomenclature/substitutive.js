@@ -7,7 +7,7 @@ import {
 } from './cip.js';
 import { IUPAC_MAX_NAMED_ATOMS, IUPAC_MAX_STEM_LENGTH } from './lexicon.js';
 import { isPrefix } from './name-tree.js';
-import { chooseParentNumbering, createOrientationScorer } from './numbering.js';
+import { chooseParentNumbering, createOrientationScorer, ringHydrogenation } from './numbering.js';
 import {
   hydrideBonds,
   hydrideLocant,
@@ -52,20 +52,50 @@ export function analyzeCharacteristicGroups(view) {
   const principal = selectPrincipalCharacteristicGroup(view, groups);
   return principal ? { groups, principal } : null;
 }
-/* P-44, P-31 and the description: the parent, its numbering, and the name's description. */
-export function describeSubstitutiveStructure(view, { groups, principal }) {
+/* P-44, P-31 and the description: the parent, its numbering, and the name's description.
+   attachments: atoms with a free valence (the units and central group of a multiplicative name,
+   multiplicative.js); they must lie on the parent, and the description then gives their locants
+   in the same order (attachmentLocants). */
+export function describeSubstitutiveStructure(view, { groups, principal }, attachments = []) {
+  const selected = selectNumberedParent(view, groups, principal, attachments);
+  if (!selected) return null;
+  const { parent, labeler } = selected;
+  if (attachments.some(atom => !parent.parentPath.includes(atom))) return null;
+  const description = describeSubstitutiveName(view, groups, principal, parent, labeler);
+  if (!description || !attachments.length) return description;
+  const hydride = parentHydride(parent);
+  return {
+    ...description,
+    attachmentLocants: attachments.map(atom => hydrideLocant(hydride, parent.parentPath.indexOf(atom)))
+  };
+}
+/* P-44 and P-31: the parent hydride and its numbering, with the prefix labeler; or null. */
+function selectNumberedParent(view, groups, principal, attachments = []) {
   const parent = selectParentSkeleton(view, groups, principal);
   if (!parent) return null;
   const labeler = createPrefixLabeler(view, groups, principal, parent);
-  const orientationScore = createOrientationScorer(view, principal, parent, labeler);
+  const orientationScore = createOrientationScorer(view, principal, parent, labeler, attachments);
   if (!parent.isCycle && !selectParentChain(parent, principal, orientationScore)) return null;
   if (!expressPrincipalGroupOnParent(view, groups, principal, parent)) return null;
   if (parent.parentPath.length > IUPAC_MAX_STEM_LENGTH) return null;
   chooseParentNumbering(parent, orientationScore);
-  return describeSubstitutiveName(view, groups, principal, parent, labeler);
+  return { parent, labeler };
+}
+/* The atoms of the parent hydride substitutive nomenclature chooses (P-44), or null; of rings
+   that tie, the first. */
+export function substitutiveParentAtoms(view, { groups, principal }) {
+  const parent = selectParentSkeleton(view, groups, principal, { acceptRingTie: true });
+  if (!parent) return null;
+  if (!parent.isCycle) {
+    const labeler = createPrefixLabeler(view, groups, principal, parent);
+    if (!selectParentChain(parent, principal, createOrientationScorer(view, principal, parent, labeler)))
+      return null;
+  }
+  return parent.parentPath.slice();
 }
 /* The description of a substitutive name, independent of its spelling:
-     parent   {length, cyclic, aromatic, doubles, triples}  (locants of multiple bonds)
+     parent   {length, cyclic, aromatic, doubles, triples,   (locants of multiple bonds)
+               hetero}  heteromonocycle: {elements (by locant), indicated (locants), mancude}
      suffix   {kind, locants, nSubstituents, nPrimeSubstituents}
      prefixes [{loc, prefix}], prefix trees (name-tree.js)
      stereo   [{loc, kind}]  CIP descriptors on the parent
@@ -103,6 +133,10 @@ function describeSubstitutiveName(view, groups, principal, parent, labeler) {
     bondPairs = hydrideBonds(hydride),
     locant = k => hydrideLocant(hydride, k);
   const pos = new Map(parentPath.map((i, k) => [i, locant(k)]));
+  const hydrogenation = parent.hetero?.partial
+    ? ringHydrogenation(view, principal, parent, parentPath)
+    : null;
+  if (parent.hetero?.partial && !hydrogenation) return null;
   for (const atomIndex of parentPath) if (!coverage.markAtom(atomIndex)) return null;
   for (const [k, j] of bondPairs) if (!coverage.markBond(parentPath[k], parentPath[j])) return null;
   const tetraDescriptors = [];
@@ -125,11 +159,13 @@ function describeSubstitutiveName(view, groups, principal, parent, labeler) {
     }
   const doubleLoc = [],
     tripleLoc = [];
-  for (const [k, j] of bondPairs) {
-    const e = cadj.get(parentPath[k]).find(x => x.i === parentPath[j]);
-    if (e && e.o >= 2.75) tripleLoc.push(locant(k));
-    else if (e && e.o >= 1.75) doubleLoc.push(locant(k));
-  }
+  // The double bonds of a mancude heteromonocycle are part of its name, like those of benzene.
+  if (!parent.hetero?.mancude)
+    for (const [k, j] of bondPairs) {
+      const e = cadj.get(parentPath[k]).find(x => x.i === parentPath[j]);
+      if (e && e.o >= 2.75) tripleLoc.push(locant(k));
+      else if (e && e.o >= 1.75) doubleLoc.push(locant(k));
+    }
   if (
     carbonyls.some(
       d =>
@@ -176,13 +212,21 @@ function describeSubstitutiveName(view, groups, principal, parent, labeler) {
     consumed.add(i);
     namedAtoms.add(i);
   };
+  // A characteristic group expressed by the suffix is joined to the parent at one point: either it
+  // contains the parent atom that carries it (-ol, -imine, -oic acid…) or it is attached to the
+  // parent by one bond (-carbonitrile…). A second junction would be a ring closed through the
+  // group, which the name does not describe (2-methylpyridine is not a hexadienimine).
   const markNamedGroup = indices => {
-    const group = indices instanceof Set ? indices : new Set(indices);
+    const group = indices instanceof Set ? indices : new Set(indices),
+      junctions = edges.filter(
+        edge =>
+          (group.has(edge.a) && !parentSet.has(edge.a) && parentSet.has(edge.c) && !group.has(edge.c)) ||
+          (group.has(edge.c) && !parentSet.has(edge.c) && parentSet.has(edge.a) && !group.has(edge.a))
+      );
+    if ([...group].filter(i => parentSet.has(i)).length + junctions.length !== 1) return false;
     for (const i of group) markNamed(i);
     if (!coverage.markGroup(group)) return false;
-    for (const edge of edges)
-      if ((group.has(edge.a) && parentSet.has(edge.c)) || (group.has(edge.c) && parentSet.has(edge.a)))
-        if (!coverage.markBond(edge.a, edge.c)) return false;
+    for (const edge of junctions) if (!coverage.markBond(edge.a, edge.c)) return false;
     return true;
   };
   // The carbon atoms of the principal groups: the centers for a chain-end or heteroatom suffix,
@@ -278,7 +322,9 @@ function describeSubstitutiveName(view, groups, principal, parent, labeler) {
     } else
       for (const c of centers)
         for (const e of adj[c])
-          if (atoms[e.i].el === 'N' && e.o === 1 && !markNamedGroup([c, e.i])) return null;
+          // The nitrogen of the suffix is outside the parent (a ring nitrogen is skeletal).
+          if (atoms[e.i].el === 'N' && e.o === 1 && !parentSet.has(e.i) && !markNamedGroup([c, e.i]))
+            return null;
   }
   const suffixLocs = (kind === 'alcohol' ? hydroxyCarbons : centers)
     .map(i => pos.get(i))
@@ -349,7 +395,25 @@ function describeSubstitutiveName(view, groups, principal, parent, labeler) {
       aromatic,
       doubles: doubleLoc,
       triples: tripleLoc,
-      assembly
+      assembly,
+      // A heteromonocycle, or the ring of an assembly of two (elements of one ring; indicated
+      // hydrogen of both, primed on the second).
+      // A partially hydrogenated ring adds its hydro prefixes and added hydrogen (P-31.2, P-14.7).
+      hetero: parent.hetero && {
+        elements: parentPath
+          .slice(0, assembly ? hydride.ringSize : parentPath.length)
+          .map(atom => atoms[atom].el),
+        indicated: hydrogenation
+          ? hydrogenation.indicated
+          : parentPath.flatMap((atom, k) => (parent.hetero.indicated.has(atom) ? [locant(k)] : [])),
+        mancude: parent.hetero.mancude,
+        hydro: hydrogenation?.hydro ?? [],
+        added: hydrogenation?.added ?? []
+      },
+      // P-28.2.1: the locants of the junction atoms of an assembly (1,1′; 2,2′-bipyridine).
+      junction: assembly
+        ? hydride.junction.map(atom => locant(parentPath.indexOf(atom))).sort((a, b) => a - b)
+        : null
     },
     suffix: { kind, locants: suffixLocs, nSubstituents, nPrimeSubstituents },
     prefixes: substituents,

@@ -1,6 +1,6 @@
 import { hasClassSeniorToEster } from './functional-class.js';
 import { comparePrefixNames } from './name-tree.js';
-import { collectSubstituentAtoms } from './perception.js';
+import { collectSubstituentAtoms, skeletalRingHeteroatoms } from './perception.js';
 import { carbonParentGroupInfo, describeAlkyl } from './substituents.js';
 import { IUPAC_FUNCTIONAL_GROUP_SENIORITY, IUPAC_MAX_MULTIPLIER_COUNT, suffixForm } from './suffixes.js';
 /* P-41: the principal characteristic group is the senior class present, cited as the suffix.
@@ -27,10 +27,11 @@ export function selectPrincipalCharacteristicGroup(view, groups) {
   let amines = amineGroups.filter(group => group.roots.length === 1).map(group => group.roots[0]),
     principalAmine = null;
   if (amineGroups.length === 1 && amineGroups[0].roots.length > 1) {
-    const group = amineGroups[0],
+    const ringHeteroatoms = new Set(skeletalRingHeteroatoms(view)),
+      group = amineGroups[0],
       options = group.roots.map(root => ({
         root,
-        info: carbonParentGroupInfo(root, group.nitrogen, adj, atoms)
+        info: carbonParentGroupInfo(root, group.nitrogen, adj, atoms, ringHeteroatoms)
       }));
     const disjoint = options.every((option, i) =>
       options

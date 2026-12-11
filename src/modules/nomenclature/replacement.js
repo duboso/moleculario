@@ -1,9 +1,9 @@
 import { implicitH } from '../chemistry.js';
 import { IUPAC_MAX_STEM_LENGTH, IUPAC_MULTIPLIERS, IUPAC_STEMS, parentBase } from './lexicon.js';
 import { citePrefixGroups } from './name-tree.js';
-import { compareLocantLists, compareNumberingKeys } from './numbering.js';
+import { compareLocantLists, compareNumberingKeys } from './locants.js';
 import { collectConnectedAtoms } from './perception.js';
-import { HANTZSCH_ELEMENTS, HANTZSCH_PREFIXES } from './ring-systems.js';
+import { HANTZSCH_ELEMENTS, HANTZSCH_PREFIXES } from './heteromonocycles.js';
 import { describeAlkyl } from './substituents.js';
 import { createIUPACCoverageLedger, iupacCoverageEdgesFromAdj } from './verification.js';
 export function nameSimpleCyclicReplacement(input, atoms, adj, heavy) {
@@ -100,7 +100,7 @@ export function nameSimpleCyclicReplacement(input, atoms, adj, heavy) {
   for (let k = 0; k < order.length; k++)
     if (!coverage.markBond(order[k], order[(k + 1) % order.length])) return null;
   if (!coverage.complete()) return null;
-  const base = parentBase(order.length, true, false, chosen.doubles, chosen.triples);
+  const base = parentBase(order.length, true, false, chosen.doubles, chosen.triples, true);
   if (!base) return null;
   return parts.join('-') + base + 'o';
 }

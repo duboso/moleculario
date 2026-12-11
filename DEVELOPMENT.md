@@ -143,7 +143,11 @@ A nomenclatura segue o Blue Book da IUPAC (recomendações de 2013), sempre por 
 | `parser.js`, `graph-builder.js` | Leitura de nomes (um leitor por operação de nomenclatura) e construção da estrutura a partir da descrição |
 | `suffixes.js` | Tabela única dos sufixos (`IUPAC_SUFFIX_FORMS`): classe P-41, forma de citação, grafia, estrutura e propriedades de cada um |
 | `lexicon.js`, `prefixes.js` | Raízes, prefixos, nomes retidos e a gramática dos prefixos |
-| `functional-class.js`, `replacement.js`, `ring-systems.js` | Ésteres, anidridos e imidas; nomenclatura de substituição; heterociclos e von Baeyer |
+| `functional-class.js`, `replacement.js`, `ring-systems.js` | Ésteres, anidridos e imidas; nomenclatura de substituição; leitura de heterociclos saturados e von Baeyer |
+| `heteromonocycles.js` | Heteromonociclos (P-22.2): nomes retidos e de Hantzsch–Widman, saturados e mancude, hidrogênio indicado e numeração; usado pelo hidreto parental, pelos prefixos e pelo leitor |
+| `locants.js` | Comparação de listas de locantes e de chaves de numeração (módulo folha, sem importações) |
+| `mononuclear.js` | Hidretos parentais mononucleares (P-21.1): azano, oxidano, sulfano… |
+| `multiplicative.js` | Nomenclatura multiplicativa (P-15.3, P-51.3): unidades idênticas, grupo central, gerador e leitor |
 | `cip.js` | Descritores estereoquímicos CIP |
 | `verification.js` | Contabilidade de átomos e ligações e equivalência de grafos |
 | `errors.js` | `NomenclatureError`, a recusa de um nome ou de uma estrutura |

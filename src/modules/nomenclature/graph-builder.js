@@ -1,6 +1,7 @@
 import { ChargeModel, implicitH } from '../chemistry.js';
 import { MAX_BONDS, MAX_LAYOUT_ATOMS } from '../constants.js';
 import { validateGraph } from '../graph.js';
+import { mancudeDoubleLocants } from './heteromonocycles.js';
 import { NomenclatureError } from './errors.js';
 import { applyIUPACStereo } from './cip.js';
 import {
@@ -12,6 +13,7 @@ import {
   parseAcyloxyPrefixName,
   requirePrefixTree
 } from './prefixes.js';
+import { PRIMED_LOCANT_OFFSET } from './lexicon.js';
 import { IUPAC_SUFFIX_STRUCTURES } from './suffixes.js';
 export function addNameAtom(g, el) {
   if (g.atoms.length >= MAX_LAYOUT_ATOMS)
@@ -93,6 +95,17 @@ const BUILD_PREFIX = Object.freeze({
       addNameBond(g, ring[i], ring[(i + 1) % size], aromatic && i % 2 === 0 ? 2 : 1);
     addOwnPrefixes(g, ring, prefixes);
   },
+  // P-29.3: a heteromonocycle with its heteroatoms and the double bonds of its mancude form.
+  heteroRing: (g, at, { hetero, attachment, prefixes }) => {
+    const size = hetero.elements.length,
+      doubles = hetero.mancude ? mancudeDoubleLocants(hetero.elements, hetero.indicated) : [];
+    if (!doubles) throw new NomenclatureError('O hidrogênio indicado não corresponde ao anel.');
+    const ring = hetero.elements.map(el => addNameAtom(g, el));
+    for (let k = 0; k < size; k++)
+      addNameBond(g, ring[k], ring[(k + 1) % size], doubles.includes(k + 1) ? 2 : 1);
+    addNameBond(g, at, ring[attachment - 1]);
+    addOwnPrefixes(g, ring, prefixes);
+  },
   // P-28.2.1: two rings joined at 1 and 1′; the free valence and the prefixes may be on either
   // ring (primed locants on the second).
   ringAssembly: (g, at, { size, aromatic, attachment, prefixes }) => {
@@ -148,9 +161,9 @@ function addSuffixGroup(g, at, structure) {
   }
   return added;
 }
-export function makeNamedChain(n, cyclic, parent, prefixes) {
+export function makeNamedChain(n, cyclic, parent, prefixes, elements = null) {
   const g = { atoms: [], bonds: [] };
-  for (let i = 0; i < n; i++) addNameAtom(g, 'C');
+  for (let i = 0; i < n; i++) addNameAtom(g, elements?.[i] ?? 'C');
   for (let i = 0; i < n - 1; i++) addNameBond(g, i, i + 1);
   if (cyclic && n > 2) addNameBond(g, n - 1, 0);
   for (const loc of parent.doubles || []) {
@@ -308,19 +321,43 @@ export function completePrefixStereodescriptors(g) {
    the inverse of renderSubstitutiveName. An aromatic parent is built in a Kekulé form. */
 export function buildSubstitutiveStructure({ parent, suffix, prefixes, stereo }) {
   if (parent.assembly) return buildRingAssemblyStructure({ parent, suffix, prefixes, stereo });
+  // A heteromonocycle carries its heteroatoms and the double bonds of its mancude form
+  // (heteromonocycles.js, readHeteromonocycleHydrides).
+  const { hetero } = parent;
   const chain = {
     kind: suffix.kind,
-    doubles: parent.aromatic ? [1, 3, 5] : parent.doubles,
+    doubles: hetero ? hetero.doubles : parent.aromatic ? [1, 3, 5] : parent.doubles,
     triples: parent.triples,
     locants: suffix.locants
   };
   return completeNamedStructure(
-    makeNamedChain(parent.length, parent.cyclic, chain, prefixes),
+    makeNamedChain(parent.length, parent.cyclic, chain, prefixes, hetero?.elements),
     suffix,
     stereo,
     parent.length,
     parent.cyclic
   );
+}
+/* P-28.2.1: two identical heteromonocycles, positions 1…n and 1′…n′ (graph atoms 0…2n−1),
+   each with its heteroatoms and the double bonds of its mancude form, joined at the junction
+   locants. */
+function buildHeteroRingAssembly(parent, suffix, prefixes, position) {
+  const n = parent.length,
+    { elements, indicated, mancude } = parent.hetero,
+    junction = parent.junction ?? [1, 1 + PRIMED_LOCANT_OFFSET];
+  if (junction.length !== 2 || junction.some(loc => Math.floor(loc) < 1 || Math.floor(loc) > n))
+    throw new NomenclatureError('Locantes de junção inválidos.');
+  const g = { atoms: [], bonds: [] };
+  for (const ring of [0, 1]) {
+    const own = indicated.filter(loc => Number.isInteger(loc) === (ring === 0)).map(Math.floor),
+      doubles = mancude ? mancudeDoubleLocants(elements, own) : [];
+    if (!doubles) throw new NomenclatureError('O hidrogênio indicado não corresponde ao anel.');
+    const atoms = elements.map(el => addNameAtom(g, el));
+    for (let k = 0; k < n; k++) addNameBond(g, atoms[k], atoms[(k + 1) % n], doubles.includes(k + 1) ? 2 : 1);
+  }
+  addNameBond(g, position(junction[0]) - 1, position(junction[1]) - 1);
+  for (const entry of prefixes) addPrefix(g, position(entry.loc) - 1, entry.prefix);
+  return completeNamedStructure(g, { ...suffix, locants: [] }, [], 2 * n, false);
 }
 /* P-28.2.1: a ring assembly of two identical monocycles of n atoms. Its positions 1…n and
    1′…n′ are first laid out as one sequence of 2n atoms (1′ follows n), carrying the prefixes and
@@ -330,6 +367,7 @@ function buildRingAssemblyStructure({ parent, suffix, prefixes, stereo }) {
     position = loc => (Number.isInteger(loc) ? loc : n + Math.floor(loc));
   if (stereo.length)
     throw new NomenclatureError('Estereodescritores num conjunto de anéis ainda não são suportados.');
+  if (parent.hetero) return buildHeteroRingAssembly(parent, suffix, prefixes, position);
   const kekule = parent.aromatic ? [1, 3, 5].flatMap(loc => [loc, n + loc]) : [],
     chain = { kind: suffix.kind, doubles: kekule, triples: [], locants: suffix.locants.map(position) };
   const g = makeNamedChain(

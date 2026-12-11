@@ -17,6 +17,7 @@ import {
   IUPAC_MULTIPLIERS,
   IUPAC_ROOTS,
   IUPAC_STEMS,
+  normalizeEnclosingMarks,
   normalizeEnglishIUPACName,
   protectStereodescriptors,
   readLocant,
@@ -32,20 +33,21 @@ import {
 import {
   acidNameFromAcylPrefix,
   IUPAC_PREFIXES,
-  normalizeEnclosingMarks,
   readPrefixTree,
   recognizedPrefixName,
   requirePrefixTree
 } from './prefixes.js';
 import { nameSimpleAcyclicReplacement, nameSimpleCyclicReplacement } from './replacement.js';
+import { allHeterocycleParents, readMancudeHeteromonocycleName } from './heteromonocycles.js';
+import { readMultiplicativeName } from './multiplicative.js';
 import {
-  allHeterocycleParents,
   buildNamedSaturatedHeterocycle,
   buildNamedVonBaeyer,
   parseSystematicHantzschName,
   parseVonBaeyerDescriptor,
   readHeterocycleSuffix
 } from './ring-systems.js';
+import { readMononuclearHydrideName } from './mononuclear.js';
 import { readHydrideEnding, readSubstitutiveParents } from './substitutive-grammar.js';
 import { namedGraphsEquivalent } from './verification.js';
 /* Whether a word of letters is a prefix the prefix grammar reads (readPrefixTree), memoized:
@@ -737,9 +739,15 @@ function readSubstitutiveName(name) {
       prefixes.some(p => Math.floor(p.loc) > n || (!assembly && !Number.isInteger(p.loc)))
     )
       continue;
+    // The numbering of a heteromonocycle is fixed by its heteroatoms first (P-14.4); the check of
+    // the other criteria on it is not provided, so its names are read as given.
     const longestParent = hasLongestNamedParent(parent, prefixes, n, cyclic),
-      preferredNumbering = hasPreferredNumbering(parent, prefixes, n, cyclic, aromatic, stereo, assembly);
-    const graph = buildSubstitutiveStructure(describe(n, cyclic, aromatic, parent, prefixes, assembly));
+      preferredNumbering =
+        Boolean(hydride.hetero) ||
+        hasPreferredNumbering(parent, prefixes, n, cyclic, aromatic, stereo, assembly);
+    const graph = buildSubstitutiveStructure(
+      describe(n, cyclic, aromatic, parent, prefixes, assembly, hydride.hetero, hydride.junction)
+    );
     if (!longestParent || !preferredNumbering) {
       if (!nonPreferredCandidate) {
         const reasons = [];
@@ -760,12 +768,15 @@ function readSubstitutiveName(name) {
    reading ends there), or the structure. */
 const NAME_READERS = Object.freeze([
   readRetainedName,
+  readMononuclearHydrideName,
+  reading => readMultiplicativeName(reading, parseIUPACName),
   readReplacementName,
   readAcylAmideName,
   readAnhydrideName,
   readAcylHalideName,
   readVonBaeyerName,
   readEsterName,
+  readMancudeHeteromonocycleName,
   readHeterocycleName,
   readSubstitutiveName
 ]);
@@ -818,8 +829,10 @@ export function parseIUPACName(name) {
       cyclic
     );
   // The structure a substitutive name describes, as renderSubstitutiveName writes it.
-  const describe = (n, cyclic, aromatic, parent, prefixes, assembly = 0) => ({
+  const describe = (n, cyclic, aromatic, parent, prefixes, assembly = 0, hetero = null, junction = null) => ({
     parent: {
+      hetero,
+      junction,
       length: n,
       cyclic,
       aromatic,

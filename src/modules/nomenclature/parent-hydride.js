@@ -1,9 +1,75 @@
 import { PRIMED_LOCANT_OFFSET } from './lexicon.js';
-import { compareNumberingKeys } from './numbering.js';
-import { carbonSkeletonComponents, collectSubstituentAtoms, joinsIdenticalRing } from './perception.js';
+import { compareNumberingKeys } from './locants.js';
+import {
+  carbonSkeletonComponents,
+  collectSubstituentAtoms,
+  joinsIdenticalRing,
+  skeletalRingHeteroatoms
+} from './perception.js';
 import { isBenzeneRing, perceiveRings } from './ring-perception.js';
+import {
+  classifyHeteromonocycle,
+  heteromonocycleHydrideName,
+  heteromonocycleNumberingKey
+} from './heteromonocycles.js';
 import { suffixForm } from './suffixes.js';
 /* P-44: selection of the parent hydride for substitutive names. */
+/* P-44.2.1 (a)–(c), (f), (g): the heteroatom criteria for the seniority of rings, as a key to
+   maximize: a heterocycle; one with nitrogen; one with the earliest heteroatom of
+   F > Cl > Br > I > O > S > Se > Te > P…; then (after the number of rings and of skeletal atoms,
+   compared by the caller) more heteroatoms, and more of each in the order
+   F > Cl > Br > I > O > S > Se > Te > N > P… */
+const HETEROATOM_SENIORITY_C = [
+  'F',
+  'Cl',
+  'Br',
+  'I',
+  'O',
+  'S',
+  'Se',
+  'Te',
+  'P',
+  'As',
+  'Sb',
+  'Bi',
+  'Si',
+  'Ge',
+  'Sn',
+  'Pb',
+  'B'
+];
+const HETEROATOM_SENIORITY_G = [
+  'F',
+  'Cl',
+  'Br',
+  'I',
+  'O',
+  'S',
+  'Se',
+  'Te',
+  'N',
+  'P',
+  'As',
+  'Sb',
+  'Bi',
+  'Si',
+  'Ge',
+  'Sn',
+  'Pb',
+  'B'
+];
+function ringHeteroatomKey(ringAtoms, atoms) {
+  const elements = ringAtoms.map(i => atoms[i].el).filter(el => el !== 'C'),
+    earliest = HETEROATOM_SENIORITY_C.findIndex(el => elements.includes(el));
+  return {
+    first: [
+      elements.length ? 1 : 0,
+      elements.includes('N') ? 1 : 0,
+      earliest < 0 ? 0 : HETEROATOM_SENIORITY_C.length - earliest
+    ],
+    last: [elements.length, ...HETEROATOM_SENIORITY_G.map(el => elements.filter(e => e === el).length)]
+  };
+}
 function carbonSkeleton(view, carbons) {
   const { edges } = view,
     cset = new Set(carbons),
@@ -22,8 +88,43 @@ function carbonSkeleton(view, carbons) {
    chain is then chosen by selectParentChain. Returns null when the structure needs a parent
    hydride not provided here (fused or bridged rings, ring assemblies, several rings without a
    principal group). */
-export function selectParentSkeleton(view, groups, principal) {
-  const { atoms, adj, edges, carbons: allCs } = view,
+/* A heteromonocycle of the parent (P-22.2): saturated or mancude, the atoms with indicated
+   hydrogen, and its name in its own numbering (to tell identical rings of an assembly); or null. */
+function classifyRing(ring, cadj, atoms) {
+  const orders = ring.map(
+      (atom, k) => cadj.get(atom).find(edge => edge.i === ring[(k + 1) % ring.length])?.o ?? 0
+    ),
+    kind = classifyHeteromonocycle(
+      ring.map(atom => atoms[atom].el),
+      orders
+    );
+  if (!kind) return null;
+  // A partially hydrogenated ring (P-31.2): its C and N atoms without ring double bond; the
+  // indicated hydrogen and hydro prefixes depend on the numbering (numbering.js).
+  if (kind.partial)
+    return { mancude: true, partial: ring.filter((_, k) => kind.partial[k]), indicatedAtoms: [], name: null };
+  const indicatedAtoms = ring.filter((_, k) => kind.indicated[k]);
+  const numbering = ringNumberings(ring)
+    .map(path => ({
+      path,
+      key: heteromonocycleNumberingKey(
+        path.map(atom => atoms[atom].el),
+        path.map(atom => indicatedAtoms.includes(atom))
+      )
+    }))
+    .reduce((low, item) => (compareNumberingKeys(item.key, low.key) < 0 ? item : low)).path;
+  const name = heteromonocycleHydrideName(
+    numbering.map(atom => atoms[atom].el),
+    numbering.map(atom => indicatedAtoms.includes(atom)),
+    kind.mancude
+  );
+  return name && { mancude: kind.mancude, indicatedAtoms, name: name.base + name.vowel };
+}
+/* acceptRingTie: between rings that tie, take the first instead of refusing (the identical rings
+   of a multiplicative name, multiplicative.js). */
+export function selectParentSkeleton(view, groups, principal, { acceptRingTie = false } = {}) {
+  const { atoms, adj, edges } = view,
+    allCs = [...view.carbons, ...skeletalRingHeteroatoms(view)],
     { nitriles, hydrazides } = groups,
     { kind, attachedGroups, amides } = principal;
   let { centers } = principal;
@@ -168,7 +269,7 @@ export function selectParentSkeleton(view, groups, principal) {
   // -carboxylic acid and the like); P-44.1.2.2: then a ring outranks a chain. Between rings
   // (P-44.2.1, P-44.2.2.2.7, P-44.4.1): more rings (a ring assembly counts its rings), more
   // skeletal atoms, more multiple bonds, more double bonds (a benzene ring counts three).
-  // A tie between rings needs a multiplicative name (P-15.3), not provided here.
+  // A tie between rings needs a multiplicative name (P-15.3, multiplicative.js).
   const attachable = Boolean(suffixForm(kind)?.attachedForm) && kind !== 'hydrazide';
   const heldBy = ring =>
     centers.filter(c => ring.includes(c) || (attachable && adj[c].some(e => ring.includes(e.i))));
@@ -203,10 +304,14 @@ export function selectParentSkeleton(view, groups, principal) {
   for (const candidate of candidates) {
     const atomsOf = candidate.rings.flat(),
       [multiple, doubles] = unsaturation(candidate.rings[0]);
+    // P-44.1.1, then P-44.2.1 (a)–(g), then P-44.4.1 (a, b).
+    const hetero = ringHeteroatomKey(atomsOf, atoms);
     candidate.score = [
       heldBy(atomsOf).length,
+      ...hetero.first,
       candidate.rings.length,
       atomsOf.length,
+      ...hetero.last,
       multiple * candidate.rings.length,
       doubles * candidate.rings.length
     ];
@@ -226,7 +331,8 @@ export function selectParentSkeleton(view, groups, principal) {
     chainHeld = bestTree?.held ?? -1;
   let principalRings = null;
   if (candidates.length && (centers.length ? ringHeld > 0 && ringHeld >= chainHeld : true)) {
-    if (candidates.length > 1 && !compareScores(candidates[0].score, candidates[1].score)) return null;
+    if (!acceptRingTie && candidates.length > 1 && !compareScores(candidates[0].score, candidates[1].score))
+      return null;
     principalRings = candidates[0].rings;
     // A ring assembly of more than two rings (terphenyl, P-28.3) is not provided here.
     if (principalRings.some(ring => identicalNeighbors(ring).some(other => !principalRings.includes(other))))
@@ -243,7 +349,8 @@ export function selectParentSkeleton(view, groups, principal) {
     isCycle = false,
     sideRingCore = null,
     pathCs = null;
-  let assembly = null;
+  let assembly = null,
+    hetero = null;
   if (principalRings?.length === 2) {
     // P-28.2.1: positions 1…n of one ring and 1′…n′ of the other, joined at 1 and 1′; the
     // numbering is then chosen among those the assembly admits (parentNumberings).
@@ -256,11 +363,23 @@ export function selectParentSkeleton(view, groups, principal) {
       return [...ring.slice(at), ...ring.slice(0, at)];
     };
     const [first, second] = principalRings;
-    const supported = aromatic || principalRings.every(ring => unsaturation(ring)[0] === 0);
+    const heteroRings = principalRings.some(ring => ring.some(atom => atoms[atom].el !== 'C'));
+    const supported = heteroRings || aromatic || principalRings.every(ring => unsaturation(ring)[0] === 0);
     if (!supported) return null;
-    assembly = { ringSize: first.length };
+    // P-28.2.1: each ring keeps its own numbering; the junction atoms get the lowest locants it
+    // allows (parentNumberings).
+    assembly = { ringSize: first.length, junction: [junction(first), junction(second)] };
     isCycle = true;
     parentPath = [...fromJunction(first), ...fromJunction(second)];
+    if (heteroRings) {
+      const kinds = principalRings.map(ring => classifyRing(ring, cadj, atoms));
+      if (kinds.some(kind => !kind?.name) || kinds[0].name !== kinds[1].name) return null;
+      hetero = {
+        mancude: kinds[0].mancude,
+        elementOf: new Map(parentPath.map(atom => [atom, atoms[atom].el])),
+        indicated: new Set(kinds.flatMap(kind => kind.indicatedAtoms))
+      };
+    }
   } else if (principalCycle) {
     isCycle = true;
     parentPath = principalCycle.slice();
@@ -319,8 +438,21 @@ export function selectParentSkeleton(view, groups, principal) {
       pathEdges = cedges.filter(e => pathSet.has(e.a) && pathSet.has(e.c));
     if (pathEdges.length !== pathCs.length - 1) return null;
   }
+  // P-22.2: a ring parent with heteroatoms is a heteromonocycle, saturated or mancude; for a
+  // mancude ring, the atoms that carry indicated hydrogen.
+  if (principalCycle && !assembly && principalCycle.some(atom => atoms[atom].el !== 'C')) {
+    const kind = classifyRing(principalCycle, cadj, atoms);
+    if (!kind) return null;
+    hetero = {
+      mancude: kind.mancude,
+      elementOf: new Map(principalCycle.map(atom => [atom, atoms[atom].el])),
+      indicated: new Set(kind.indicatedAtoms),
+      partial: kind.partial ? new Set(kind.partial) : null
+    };
+  }
   const parent = {
     skeleton: { allCs, cs, cset, cadj, cedges },
+    hetero,
     hydrazideParentCarbonNeighbors,
     ringAtoms,
     ringCore,
@@ -459,13 +591,17 @@ export function parentHydride(parent) {
       ? 'assembly'
       : !parent.isCycle
         ? 'chain'
-        : parent.aromatic
-          ? 'benzene'
-          : 'monocycle',
+        : parent.hetero
+          ? 'heteromonocycle'
+          : parent.aromatic
+            ? 'benzene'
+            : 'monocycle',
     atoms: parent.parentPath,
     cyclic: parent.isCycle,
     aromatic: parent.aromatic,
-    ringSize: parent.assembly?.ringSize ?? null
+    hetero: parent.hetero,
+    ringSize: parent.assembly?.ringSize ?? null,
+    junction: parent.assembly?.junction ?? null
   };
 }
 export function hydrideLocant(hydride, k) {
@@ -483,28 +619,53 @@ export function hydrideBonds(hydride) {
       );
   if (hydride.type === 'chain') return Array.from({ length: Math.max(0, size - 1) }, (_, k) => [k, k + 1]);
   if (hydride.type === 'assembly') {
-    const n = hydride.ringSize;
-    return [...ring(0, n), ...ring(n, n), [0, n]];
+    const n = hydride.ringSize,
+      junction = hydride.junction ? hydride.junction.map(atom => hydride.atoms.indexOf(atom)) : [0, n];
+    return [...ring(0, n), ...ring(n, n), junction];
   }
   return ring(0, size);
 }
 const PARENT_NUMBERINGS = Object.freeze({
   chain: atoms => [atoms, atoms.slice().reverse()],
   monocycle: atoms => ringNumberings(atoms),
+  // P-14.4 (a, b): a heteromonocycle keeps its Hantzsch–Widman numbering (heteroatoms), then the
+  // lowest locants for indicated hydrogen; the other criteria choose among the numberings left.
+  heteromonocycle: (atoms, { hetero }) => {
+    const keyed = ringNumberings(atoms).map(path => ({
+      path,
+      key: heteromonocycleNumberingKey(
+        path.map(atom => hetero.elementOf.get(atom)),
+        path.map(atom => hetero.indicated.has(atom))
+      )
+    }));
+    const best = keyed.reduce((low, item) => (compareNumberingKeys(item.key, low.key) < 0 ? item : low)).key;
+    return keyed.filter(item => !compareNumberingKeys(item.key, best)).map(item => item.path);
+  },
   benzene: atoms => ringNumberings(atoms),
-  // P-28.2.1: the junction atoms are 1 and 1′ (lowest locants); either ring may be unprimed, and
-  // each is numbered in either direction from its junction atom.
-  assembly: atoms => {
+  // P-28.2.1: each ring keeps the numbering of its kind (a heteromonocycle: heteroatoms, then
+  // indicated hydrogen); then the junction atoms get the lowest locants (1,1′ for carbocycles,
+  // 2,2′-bipyridine). Either ring may be the unprimed one.
+  assembly: (atoms, hydride) => {
     const n = atoms.length / 2,
-      directions = ring => [ring, [ring[0], ...ring.slice(1).reverse()]],
       [first, second] = [atoms.slice(0, n), atoms.slice(n)],
-      numberings = [];
+      junction = hydride.junction ?? [first[0], second[0]],
+      own = ring =>
+        hydride.hetero ? PARENT_NUMBERINGS.heteromonocycle(ring, hydride) : ringNumberings(ring),
+      keyed = [];
     for (const [unprimed, primed] of [
       [first, second],
       [second, first]
     ])
-      for (const a of directions(unprimed)) for (const b of directions(primed)) numberings.push([...a, ...b]);
-    return numberings;
+      for (const a of own(unprimed))
+        for (const b of own(primed)) {
+          const path = [...a, ...b],
+            locants = junction.map(atom => path.indexOf(atom)).sort((x, y) => x - y);
+          keyed.push({ path, key: [locants[0], locants[1] - n] });
+        }
+    const best = keyed.reduce((low, item) =>
+      compareNumberingKeys([item.key], [low.key]) < 0 ? item : low
+    ).key;
+    return keyed.filter(item => !compareNumberingKeys([item.key], [best])).map(item => item.path);
   }
 });
 function ringNumberings(atoms) {
@@ -518,7 +679,7 @@ function ringNumberings(atoms) {
   return numberings;
 }
 export function parentNumberings(hydride) {
-  return PARENT_NUMBERINGS[hydride.type](hydride.atoms);
+  return PARENT_NUMBERINGS[hydride.type](hydride.atoms, hydride);
 }
 /* The connected trees of a set of carbons, as sets. */
 function treesOf(carbons, cadj) {

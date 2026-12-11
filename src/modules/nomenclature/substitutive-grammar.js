@@ -38,8 +38,9 @@
 
    The result is the parent part of a name description (see describeSubstitutiveName):
    {kind, doubles, triples, locants}. */
-import { IUPAC_MULTIPLIERS, IUPAC_ROOTS, readLocant } from './lexicon.js';
+import { IUPAC_MULTIPLIERS, IUPAC_ROOTS, PRIMED_LOCANT_OFFSET, readLocant } from './lexicon.js';
 import { parentIsVertexTransitive } from './numbering.js';
+import { readHeteromonocycleHydrides, ringDoubleLocants } from './heteromonocycles.js';
 import {
   IUPAC_RETAINED_BENZENE_PARENTS,
   IUPAC_SUFFIX_BY_KIND,
@@ -188,8 +189,50 @@ export function readHydrideEnding(text, hydride) {
 }
 /* Every way to read `text` as prefixes + parent hydride + ending: [{prefixText, hydride, parent}],
    in order of trial (longer stems first, then from left to right). */
+/* P-14.7.2: added hydrogen after the suffix locants, "-2(1h)-ona", "-2,4(1h,3h)-diona" (read
+   as "-2-ona" and 1H). */
+const ADDED_HYDROGEN = /(-\d+(?:,\d+)*)\((\d+h(?:,\d+h)*)\)/;
+/* P-31.2.1: hydro prefixes at the end of the prefixes, just before the parent name:
+   "3,4-di-hidro-", "1,2-dihidro". */
+const HYDRO_PREFIXES = /(?:^|-)(\d+(?:,\d+)*)-(di|tetra|hexa|octa)-?hidro-?$/;
+function readHydroLocants(match) {
+  const locants = match[1].split(',').map(Number),
+    count = { di: 2, tetra: 4, hexa: 6, octa: 8 }[match[2]];
+  return locants.length === count && new Set(locants).size === count ? locants : null;
+}
 export function readSubstitutiveParents(text) {
   const readings = readRingAssemblyParents(text);
+  // Heteromonocycles (P-22.2): the name, with its indicated hydrogen and heteroatom locants, then
+  // the ending; a mancude ring atom has no hydrogen pair for a double-bonded suffix.
+  for (const { at, end, hydride } of readHeteromonocycleHydrides(text)) {
+    const added = ADDED_HYDROGEN.exec(text.slice(end)),
+      parent = readHydrideEnding(
+        added ? text.slice(end).replace(added[0], added[1]) : text.slice(end),
+        hydride
+      ),
+      hydro = HYDRO_PREFIXES.exec(text.slice(0, at));
+    if (!parent) continue;
+    const prefixText = (hydro ? text.slice(0, at - hydro[0].length) : text.slice(0, at)).replace(/-$/, ''),
+      reading = { prefixText, hydride, parent };
+    // A suffix double-bonded to a ring atom (-one) takes the atom out of the mancude system, as do
+    // hydro prefixes and added hydrogen (P-31.2, P-14.7): the double bonds left are recomputed.
+    const doubleBonded = parent.kind && IUPAC_SUFFIX_STRUCTURES[parent.kind][0][2] !== 1;
+    if (hydride.hetero.mancude && (doubleBonded || hydro || added)) {
+      const hydroLocants = hydro ? readHydroLocants(hydro) : [];
+      if (!hydroLocants) continue;
+      const addedLocants = added ? added[2].split(',').map(item => parseInt(item, 10)) : [];
+      const saturated = [
+          ...hydride.hetero.indicated,
+          ...hydroLocants,
+          ...addedLocants,
+          ...(doubleBonded ? parent.locants || [] : [])
+        ],
+        doubles = ringDoubleLocants(hydride.hetero.elements, saturated);
+      if (!doubles) continue;
+      reading.hydride = { ...hydride, hetero: { ...hydride.hetero, doubles } };
+    }
+    readings.push(reading);
+  }
   for (const [spelling, hydride, parent, retained] of RETAINED_PARENTS)
     if (text.endsWith(spelling))
       readings.push({ prefixText: text.slice(0, -spelling.length), hydride, parent, retained });
@@ -251,9 +294,45 @@ function readAssemblyRing(text) {
   }
   return null;
 }
+/* P-28.2.1: an assembly of two identical heteromonocycles, "<prefixes>[<indicated hydrogen>-]
+   <j>,<j′>-bi<ring>", the ring enclosed when its name begins with locants: 2,2′-bipiridina,
+   1h,1′h-2,2′-bipirrol, 2,2′-bi(1,3-tiazol). */
+const HETERO_ASSEMBLY = /^(.*?)((?:\d+′?h,)*\d+′?h-)?(\d+),(\d+)′-bi(?:\(([^()]+)\)|([a-z]+))$/;
+function readHeteroRingAssemblyParent(text) {
+  const match = HETERO_ASSEMBLY.exec(text);
+  if (!match) return null;
+  const ringText = match[5] ?? match[6],
+    ring = readHeteromonocycleHydrides(ringText).find(
+      item => item.at === 0 && ringText.slice(item.end) === item.hydride.finalVowel
+    );
+  if (!ring) return null;
+  const { elements, mancude } = ring.hydride.hetero,
+    indicated = match[2]
+      ? match[2]
+          .slice(0, -1)
+          .split(',')
+          .map(item => readLocant(item.slice(0, -1)))
+      : [],
+    junction = [+match[3], +match[4] + PRIMED_LOCANT_OFFSET];
+  if (indicated.some(Number.isNaN)) return null;
+  return {
+    prefixText: match[1].replace(/-$/, ''),
+    hydride: {
+      length: elements.length,
+      cyclic: true,
+      aromatic: false,
+      assembly: 2,
+      hetero: { elements, indicated, mancude },
+      junction
+    },
+    parent: { kind: null, doubles: [], triples: [], locants: [] }
+  };
+}
 function readRingAssemblyParents(text) {
   const readings = [],
     assemblyOf = ring => ({ ...ring, assembly: 2 });
+  const heteroAssembly = readHeteroRingAssemblyParent(text);
+  if (heteroAssembly) readings.push(heteroAssembly);
   // "Biphenyl" without the junction locants, as in general use: the junction can only be 1,1′.
   const unlocated = /(bifenila?)$/.exec(text);
   if (unlocated && !text.endsWith(ASSEMBLY_JUNCTION + unlocated[1]))

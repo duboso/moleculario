@@ -670,13 +670,17 @@ test('saturated heterocycles cite their principal characteristic group as a suff
     ['C([C@@H]1[C@H]([C@@H]([C@H](C(O1)O)O)O)O)O', '(3R,4S,5S,6R)-6-(hidroximetil)oxano-2,3,4,5-tetrol']
   ])
     assertRoundTrip(smiles, expected);
-  // The hydroxymethyl chain holds the only alcohol, so the ring cannot be the parent here.
-  assert.equal(nomenclature.nameMoleculeIUPAC(namingGraphFromSmiles('OCC1CCOCC1')), null);
+  // The hydroxymethyl chain holds the only alcohol, so it is the parent (P-44.1.1): oxan-4-yl prefix.
+  assertRoundTrip('OCC1CCOCC1', '(oxan-4-il)metanol');
 });
 
 test('skeletal replacement names are reserved for rings larger than ten members (P-22.2)', () => {
-  assert.equal(nomenclature.nameMoleculeIUPAC(namingGraphFromSmiles('c1ccncc1')), null);
+  assertRoundTrip('c1ccncc1', 'piridina');
   assertRoundTrip('C1CCCCCOCCCCC1', 'oxaciclododecano');
+});
+
+test('a ring nitrogen is skeletal: 2-methylpyridine is not named as a chain imine (P-22.2)', () => {
+  assertRoundTrip('Cc1ccccn1', '2-metilpiridina');
 });
 
 test('numerical descriptors in brackets are not treated as enclosing marks', () => {
@@ -1163,8 +1167,8 @@ test('several rings: the parent ring by P-44.1.2.2, P-44.2 and P-44.4.1', () => 
       'releitura de ' + name
     );
   }
-  // Two identical rings not joined directly need a multiplicative name (P-15.3): not provided.
-  assert.equal(nomenclature.nameMoleculeIUPAC(namingGraphFromSmiles('C(c1ccccc1)c1ccccc1')), null);
+  // Two identical rings not joined directly take a multiplicative name (P-15.3).
+  assertRoundTrip('C(c1ccccc1)c1ccccc1', '1,1′-metilenodibenzeno');
 });
 
 test('ring assemblies of two identical rings (P-28.2.1), as parents and as substituents', () => {

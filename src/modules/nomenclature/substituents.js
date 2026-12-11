@@ -14,14 +14,16 @@ import {
   comparePrefixNames,
   comparePrefixes,
   isPrefix,
+  heteroRingPrefix,
   oxyPrefix,
   ringAssemblyPrefix,
   ringPrefix,
   simplePrefix
 } from './name-tree.js';
+import { classifyHeteromonocycle, heteromonocycleNumberingKey } from './heteromonocycles.js';
 import { nameStructureIUPACInternal } from './naming.js';
 import { carboxylicHydroxyls, parseIUPACName } from './parser.js';
-import { compareLocantLists, compareNumberingKeys } from './numbering.js';
+import { compareLocantLists, compareNumberingKeys } from './locants.js';
 import {
   collectAlkylAtoms,
   collectConnectedAtoms,
@@ -41,13 +43,14 @@ import {
   sulfurAcylPrefixFromAcidName
 } from './prefixes.js';
 import { perceiveRings } from './ring-perception.js';
-export function carbonParentGroupInfo(root, nitrogen, adj, atoms) {
+export function carbonParentGroupInfo(root, nitrogen, adj, atoms, ringHeteroatoms = new Set()) {
   if (!adj[root].some(edge => edge.i === nitrogen && edge.o === 1)) return null;
+  // The skeleton reached from the root: carbons and the heteroatoms of its rings (P-22.2).
   const component = new Set([root]),
     todo = [root];
   for (let p = 0; p < todo.length; p++)
     for (const edge of adj[todo[p]])
-      if (atoms[edge.i].el === 'C' && !component.has(edge.i)) {
+      if ((atoms[edge.i].el === 'C' || ringHeteroatoms.has(edge.i)) && !component.has(edge.i)) {
         component.add(edge.i);
         todo.push(edge.i);
       }
@@ -180,7 +183,7 @@ function heteroSubstituentPrefix(carbon, edge, blocked, adj, atoms) {
    valence (locant 1) to give lowest locants to its prefixes, then (P-31.1.4.3.4) the lowest locant
    to the prefix cited first. label(ringAtom,edge,ringSet) names each exocyclic group. */
 export function describeRingSubstituent(root, blocked, adj, atoms, label = null) {
-  if (atoms[root].el !== 'C' || (atoms[root].q || 0) !== 0) return null;
+  if (!['C', 'N'].includes(atoms[root].el) || (atoms[root].q || 0) !== 0) return null;
   const cyclic = substituentRingBonds(root, blocked, adj, atoms);
   if (!cyclic.atoms.has(root)) return null;
   const ring = [root],
@@ -194,13 +197,15 @@ export function describeRingSubstituent(root, blocked, adj, atoms, label = null)
   if (
     ring.some(
       i =>
-        atoms[i].el !== 'C' ||
+        !['C', 'O', 'S', 'N'].includes(atoms[i].el) ||
         (atoms[i].q || 0) !== 0 ||
         atoms[i].stereo ||
         adj[i].filter(edge => ringSet.has(edge.i)).length !== 2
     )
   )
     return null;
+  if (ring.some(i => atoms[i].el !== 'C'))
+    return describeHeteroRingSubstituent(root, ringSet, blocked, adj, atoms, label);
   const size = ring.length,
     aromatic = isAromaticCarbocycle(ring, adj, atoms),
     saturated = ring.every(i => adj[i].every(edge => !ringSet.has(edge.i) || edge.o === 1));
@@ -265,6 +270,75 @@ export function describeRingSubstituent(root, blocked, adj, atoms, label = null)
   if (!choices.length) return null;
   choices.sort((a, b) => compareNumberingKeys(a.score, b.score));
   return ringPrefix(size, phenyl, choices[0].entries);
+}
+/* P-29.3, P-32.2.1: a heteromonocycle substituent (piridin-2-il, 1H-pirrol-1-il, oxolan-2-il),
+   numbered by its heteroatoms (Hantzsch–Widman numbering), then with the lowest locants for
+   indicated hydrogen, for the free valence, for its prefixes, and for the prefix cited first. */
+function describeHeteroRingSubstituent(root, ringSet, blocked, adj, atoms, label) {
+  const ring = [root];
+  for (let prev = -1, cur = root; ring.length < ringSet.size;) {
+    const next = adj[cur].find(edge => ringSet.has(edge.i) && edge.i !== prev && edge.i !== root);
+    if (!next) return null;
+    prev = cur;
+    cur = next.i;
+    ring.push(cur);
+  }
+  const size = ring.length,
+    kind = classifyHeteromonocycle(
+      ring.map(i => atoms[i].el),
+      ring.map((atom, k) => adj[atom].find(edge => edge.i === ring[(k + 1) % size])?.o ?? 0)
+    );
+  // A partially hydrogenated ring as a substituent (dihydropyridinyl) is not provided.
+  if (!kind || kind.partial) return null;
+  const indicated = new Set(ring.filter((_, k) => kind.indicated[k])),
+    exclude = new Set([...blocked, ...ring]),
+    nameExocyclic =
+      label ||
+      ((ringAtom, edge) =>
+        atoms[edge.i].el === 'C'
+          ? edge.o === 1
+            ? describeAlkyl(edge.i, exclude, adj, atoms)
+            : null
+          : heteroSubstituentPrefix(ringAtom, edge, exclude, adj, atoms));
+  const exocyclic = [];
+  for (const atom of ring)
+    for (const edge of adj[atom])
+      if (!exclude.has(edge.i) && atoms[edge.i].el !== 'H') {
+        const prefix = joinsIdenticalRing(atom, edge.i, adj, atoms)
+          ? null
+          : nameExocyclic(atom, edge, ringSet);
+        if (!prefix) return null;
+        exocyclic.push({ atom, prefix });
+      }
+  let best = null;
+  for (let start = 0; start < size; start++)
+    for (const direction of [1, -1]) {
+      const path = Array.from({ length: size }, (_, j) => ring[(start + direction * j + 2 * size) % size]),
+        locant = atom => path.indexOf(atom) + 1,
+        entries = exocyclic.map(item => ({ prefix: item.prefix, loc: locant(item.atom) })),
+        key = [
+          ...heteromonocycleNumberingKey(
+            path.map(i => atoms[i].el),
+            path.map(i => indicated.has(i))
+          ),
+          [locant(root)],
+          entries.map(entry => entry.loc).sort((a, b) => a - b),
+          entries
+            .slice()
+            .sort((a, b) => comparePrefixes(a.prefix, b.prefix) || a.loc - b.loc)
+            .map(entry => entry.loc)
+        ];
+      if (!best || compareNumberingKeys(key, best.key) < 0) best = { key, path, entries };
+    }
+  return heteroRingPrefix(
+    {
+      elements: best.path.map(i => atoms[i].el),
+      indicated: best.path.flatMap((i, k) => (indicated.has(i) ? [k + 1] : [])),
+      mancude: kind.mancude
+    },
+    best.path.indexOf(root) + 1,
+    best.entries
+  );
 }
 /* P-65.1.7: a substituent attached through a carbonyl carbon (bearing no other heteroatom) is an acyl
    group, named from its acid: -oic acid → -oyl, -carboxylic acid → -carbonyl (benzoyl). */
@@ -607,6 +681,8 @@ export function createPrefixLabeler(view, groups, principal, parent) {
   function externalLabel(c, e, path) {
     const atom = atoms[e.i],
       el = atom.el;
+    // A ring heteroatom with the free valence: a heteromonocycle substituent (1H-pirrol-1-il).
+    if (el !== 'C' && e.o === 1 && parent.sideRingCore?.includes(e.i)) return describeRingGroup(e.i, path);
     if (el === 'C') {
       if (e.o === 1) {
         const peroxyAcid = carbonyls.find(group => group.c === e.i && group.isPeroxyAcid);

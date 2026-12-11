@@ -5,6 +5,7 @@ import {
   citeLocant,
   parentBase
 } from './lexicon.js';
+import { heteromonocycleHydrideName } from './heteromonocycles.js';
 import { comparePrefixLocants } from './numbering.js';
 /* Substituent prefixes as a tree (P-29, P-16).
 
@@ -24,6 +25,9 @@ import { comparePrefixLocants } from './numbering.js';
                                                        (1S)-1-chloroethyl (P-93.5)
      alkylidene   {length, attachment}                 ethylidene, propan-2-ylidene (P-29.2)
      ring         {size, aromatic, prefixes}           phenyl, cyclohexyl, 4-chlorophenyl (P-29.2, P-32.1)
+     heteroRing   {hetero, attachment, prefixes}       piridin-2-il, 1H-pirrol-1-il, (5-metilfuran-2-il)
+                                                       (P-29.3, P-32.2.1); hetero: {elements, indicated,
+                                                       mancude}, as in heteromonocycles.js
      ringAssembly {size, aromatic, attachment,         [1,1′-biphenyl]-4-yl,
                    prefixes}                           4′-chloro[1,1′-biphenyl]-4-yl (P-28, P-29.3)
      chalcogenyl  {group, ending}                      ethoxy, (propan-2-yl)oxy, methylsulfanyl,
@@ -59,7 +63,7 @@ function enclosureDepth(text) {
   }
   return deepest;
 }
-function enclose(text) {
+export function enclose(text) {
   const [open, close] = IUPAC_ENCLOSING_MARKS[enclosureDepth(text) % IUPAC_ENCLOSING_MARKS.length];
   return open + text + close;
 }
@@ -231,6 +235,20 @@ const SPELL = {
       own = base && citeOwnPrefixes(node.prefixes, node.size);
     return base && own !== null ? own + base : null;
   },
+  // P-29.3, P-32.2.1: the name of the heteromonocycle without its final vowel, the locant of the
+  // free valence, "il": piridin-2-il, furan-2-il, 1H-pirrol-1-il, (5-metilfuran-2-il).
+  heteroRing: node => {
+    const name = heteromonocycleHydrideName(
+        node.hetero.elements,
+        node.hetero.elements.map((_, k) => node.hetero.indicated.includes(k + 1)),
+        node.hetero.mancude
+      ),
+      own = name && citeOwnPrefixes(node.prefixes, node.hetero.elements.length);
+    if (!name || own === null) return null;
+    return (
+      own + (own && /^\d/.test(name.base) ? '-' : '') + name.base + '-' + citeLocant(node.attachment) + '-il'
+    );
+  },
   // P-28.2.1, P-29.3: the assembly name in brackets, then the locant of the free valence; the
   // locants of the second ring are primed. Only biphenyl is provided as a substituent.
   ringAssembly: node => {
@@ -262,6 +280,7 @@ const COMPOUND = {
   alkyl: node => node.prefixes.length > 0 || node.stereo.length > 0,
   alkylidene: () => false,
   ring: node => node.prefixes.length > 0,
+  heteroRing: node => node.prefixes.length > 0,
   ringAssembly: () => true,
   chalcogenyl: node =>
     !(isContractedAlkoxy(node) && node.group.prefixes.length === 0 && node.group.stereo.length === 0),
@@ -328,6 +347,10 @@ export function alkylidenePrefix(length, attachment) {
 }
 export function ringPrefix(size, aromatic, prefixes = []) {
   return intern({ kind: 'ring', size, aromatic, prefixes: located(prefixes) });
+}
+/* hetero: {elements (by locant), indicated (locants), mancude}. */
+export function heteroRingPrefix(hetero, attachment, prefixes = []) {
+  return intern({ kind: 'heteroRing', hetero, attachment, prefixes: located(prefixes) });
 }
 export function ringAssemblyPrefix(size, aromatic, attachment, prefixes = []) {
   return intern({ kind: 'ringAssembly', size, aromatic, attachment, prefixes: located(prefixes) });

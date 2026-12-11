@@ -1,5 +1,4 @@
 import { norm } from '../constants.js';
-import { normalizeEnclosingMarks } from './prefixes.js';
 /* ================= Nomenclatura IUPAC local =================
    Parser e gerador compartilham dados de cadeias, locantes, substituintes e sufixos.
    Grafos ou padrões ainda não cobertos retornam null, sem forçar um palpite. */
@@ -190,6 +189,17 @@ const IUPAC_ENGLISH_TRANSLATIONS = Object.freeze(
     ['hydroperoxycarbonyl', 'carbonoperoxoil'],
     ['carbonoperoxoyl', 'carbonoperoxoil'],
     ['sulfanyl', 'sulfanil'],
+    // Multiplying groups (P-15.3, multiplicative.js): 2,2′-oxydi(ethan-1-ol), 1,1′-methylenedibenzene.
+    ['methylene', 'metileno'],
+    // Hydro prefixes (P-31.2): 3,4-dihydro-2H-pyran.
+    ['hydro', 'hidro'],
+    ['phenylene', 'fenileno'],
+    ['disulfanediyl', 'disulfanodi-il'],
+    ['sulfanediyl', 'sulfanodi-il'],
+    ['azanediyl', 'azanodi-il'],
+    ['diyl', 'di-il'],
+    ['triyl', 'tri-il'],
+    ['tetrayl', 'tetra-il'],
     ['sulfinyl', 'sulfinil'],
     ['sulfonyl', 'sulfonil'],
     ['hydroperoxy', 'hidroperoxi'],
@@ -315,14 +325,14 @@ export function parentBase(n, cyclic, aromatic, doubles, triples, omitSimpleUnsa
   if (doubles.length) {
     const doubleEnding = ending('double', doubles.length);
     if (!doubleEnding) return null;
-    if (doubles.length === 1 && (omitSimpleUnsaturationLocant || (cyclic && doubles[0] === 1)))
+    if (doubles.length === 1 && omitSimpleUnsaturationLocant && (!cyclic || doubles[0] === 1))
       return pre + stem + doubleEnding;
     return pre + stem + (doubles.length === 1 ? '-' : 'a-') + doubles.join(',') + '-' + doubleEnding;
   }
   if (triples.length) {
     const tripleEnding = ending('triple', triples.length);
     if (!tripleEnding) return null;
-    if (triples.length === 1 && (omitSimpleUnsaturationLocant || (cyclic && triples[0] === 1)))
+    if (triples.length === 1 && omitSimpleUnsaturationLocant && (!cyclic || triples[0] === 1))
       return pre + stem + tripleEnding;
     return pre + stem + (triples.length === 1 ? '-' : 'a-') + triples.join(',') + '-' + tripleEnding;
   }
@@ -375,4 +385,18 @@ export function citeLocant(locant) {
 export function readLocant(text) {
   const match = /^(\d+)(′?)$/.exec(text);
   return match ? Number(match[1]) + (match[2] ? PRIMED_LOCANT_OFFSET : 0) : NaN;
+}
+/* Brackets that hold only a numerical descriptor (von Baeyer, spiro: [2.2.1], [3.3.1.1^{3,7}])
+   are part of the parent name (P-23.2.2, P-24.2.1), not enclosing marks. */
+const IUPAC_NUMERICAL_DESCRIPTOR = /\[[\d.,^{}]+\]/g;
+export function normalizeEnclosingMarks(text) {
+  const descriptors = [];
+  const masked = String(text).replace(
+    IUPAC_NUMERICAL_DESCRIPTOR,
+    descriptor => '\uE000' + (descriptors.push(descriptor) - 1) + '\uE000'
+  );
+  return masked
+    .replace(/[[{]/g, '(')
+    .replace(/[\]}]/g, ')')
+    .replace(/\uE000(\d+)\uE000/g, (_, index) => descriptors[+index]);
 }

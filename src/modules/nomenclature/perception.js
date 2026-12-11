@@ -1,27 +1,6 @@
 import { implicitH } from '../chemistry.js';
 import { normalizeNonStereogenicTetrahedralMarks } from './cip.js';
 import { isMancudeRing, perceiveRings } from './ring-perception.js';
-export function hasCyclicAmideOrLactone(atoms, adj) {
-  for (const carbon of atoms.map((a, i) => (a.el === 'C' ? i : -1)).filter(i => i >= 0)) {
-    if (!adj[carbon].some(e => atoms[e.i].el === 'O' && e.o >= 1.75)) continue;
-    for (const group of adj[carbon].filter(
-      e => e.o === 1 && (atoms[e.i].el === 'N' || atoms[e.i].el === 'O')
-    )) {
-      if (atoms[group.i].el === 'O' && adj[group.i].filter(e => atoms[e.i].el !== 'H').length !== 2) continue;
-      const seen = new Set([group.i]),
-        todo = [group.i];
-      for (let p = 0; p < todo.length; p++)
-        for (const edge of adj[todo[p]])
-          if (!(todo[p] === group.i && edge.i === carbon) && !seen.has(edge.i)) {
-            seen.add(edge.i);
-            todo.push(edge.i);
-          }
-      if (seen.has(carbon)) return true;
-    }
-  }
-  return false;
-}
-
 export function collectAlkylAtoms(start, blocked, adj, atoms) {
   const group = [],
     seen = new Set([start]),
@@ -64,7 +43,7 @@ export function carbonSkeletonComponents(carbonAtoms, adj, atoms) {
     unseen.delete(root);
     for (let p = 0; p < todo.length; p++)
       for (const edge of adj[todo[p]])
-        if (atoms[edge.i].el === 'C' && unseen.has(edge.i)) {
+        if (unseen.has(edge.i)) {
           unseen.delete(edge.i);
           component.add(edge.i);
           todo.push(edge.i);
@@ -219,6 +198,24 @@ export function createMoleculeView(input) {
     carbons: heavy.filter(i => atoms[i].el === 'C')
   };
 }
+const RING_HETEROATOMS = new Set(['O', 'S', 'N']);
+/* Heteroatoms that belong to the skeleton of a ring parent or ring substituent (P-22.2): the
+   uncharged O, S and N atoms of ring systems made of C, O, S and N with at least one carbon. Other
+   heteroatoms stay out of the skeleton. */
+export function skeletalRingHeteroatoms(view) {
+  const { atoms, adj, heavy } = view,
+    { systems } = perceiveRings(new Set(heavy), adj),
+    found = [];
+  for (const system of systems) {
+    const members = [...system.atoms];
+    if (
+      members.every(i => atoms[i].el === 'C' || (RING_HETEROATOMS.has(atoms[i].el) && !(atoms[i].q || 0))) &&
+      members.some(i => atoms[i].el === 'C')
+    )
+      found.push(...members.filter(i => atoms[i].el !== 'C'));
+  }
+  return found;
+}
 /* Characteristic groups found in the structure, each with the atoms it consists of and the
    carbon atom ("center") that carries it on a parent hydride (P-33, P-41):
      carbonyls      C=O carbons classified as acid, peroxy acid, ester, amide, hydrazide,
@@ -262,9 +259,15 @@ export function perceiveCharacteristicGroups(view) {
       )
         peroxols.push({ center: carbon, oxygens: [first, terminal] });
     }
+  // P-65.6.5.1, P-66.1.4.1: a ring heteroatom next to a ring carbonyl (lactone, lactam, cyclic
+  // imide) is part of the heterocycle; the carbonyl is a ketone of it (oxan-2-ona,
+  // pirrolidina-2,5-diona), so the heteroatom counts as a skeletal neighbour, like a carbon.
+  const skeletalHetero = new Set(skeletalRingHeteroatoms(view)),
+    { isRingBond } = perceiveRings(new Set(heavy), adj);
   for (const c of carbons) {
-    const ns = adj[c],
-      heavyNs = ns.filter(e => atoms[e.i].el !== 'H');
+    const skeletal = e => atoms[e.i].el === 'C' || (skeletalHetero.has(e.i) && isRingBond(c, e.i)),
+      ns = adj[c].filter(e => atoms[e.i].el === 'C' || !skeletal(e)),
+      heavyNs = adj[c].filter(e => atoms[e.i].el !== 'H');
     const dbO = ns.filter(e => atoms[e.i].el === 'O' && e.o >= 1.75),
       allSingleO = ns.filter(e => atoms[e.i].el === 'O' && e.o < 1.75);
     const singleO = allSingleO.filter(e => adj[e.i].filter(x => atoms[x.i].el !== 'H').length === 1),
@@ -272,7 +275,7 @@ export function perceiveCharacteristicGroups(view) {
       nTriple = ns.filter(e => atoms[e.i].el === 'N' && e.o >= 2.75),
       halides = heavyNs.filter(e => ['F', 'Cl', 'Br', 'I'].includes(atoms[e.i].el) && e.o === 1);
     if (dbO.length) {
-      const carbonCount = heavyNs.filter(e => atoms[e.i].el === 'C').length;
+      const carbonCount = heavyNs.filter(skeletal).length;
       const esterO = allSingleO.filter(e => {
         const bonded = adj[e.i].filter(x => atoms[x.i].el !== 'H');
         return (
@@ -504,6 +507,9 @@ export function perceiveCharacteristicGroups(view) {
         if (next === 1) acyclicLeaves.push(edge.i);
       }
   }
+  // A ring nitrogen double-bonded to a ring carbon belongs to a heterocycle (P-22.2), not to an
+  // imine group.
+  for (let k = imines.length - 1; k >= 0; k--) if (cyclicAtoms.has(imines[k].n)) imines.splice(k, 1);
   const amideNitrogens = new Set([
     ...carbonyls.filter(group => group.isAmide).flatMap(group => group.nSingle),
     ...hydrazides.map(group => group.nitrogen)

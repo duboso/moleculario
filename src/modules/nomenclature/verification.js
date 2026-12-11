@@ -124,7 +124,8 @@ export function namedGraphsEquivalent(source, candidate) {
     );
     const aromaticBonds = new Set(),
       cycleEdges = new Set(),
-      ringAdj = atoms.map(() => []);
+      ringAdj = atoms.map(() => []),
+      smallRingBonds = new Set();
     for (const ring of findRings(
       atoms.length,
       bonds.map(bond => [bond.a, bond.b])
@@ -133,6 +134,7 @@ export function namedGraphsEquivalent(source, candidate) {
         const a = ring[k],
           b = ring[(k + 1) % ring.length],
           key = pairKey(a, b);
+        if (ring.length < 8) smallRingBonds.add(key);
         if (cycleEdges.has(key)) continue;
         cycleEdges.add(key);
         ringAdj[a].push(b);
@@ -193,8 +195,10 @@ export function namedGraphsEquivalent(source, candidate) {
     });
     if (atoms.some((atom, i) => atom.stereo && !tetra[i])) return null;
     const doubleStereo = new Map();
+    // P-93.5.1.4.1: a double bond in a ring of fewer than eight atoms has no E/Z descriptor, and
+    // an aromatic bond is compared without one.
     for (const bond of bonds)
-      if (bond.o === 2) {
+      if (bond.o === 2 && !smallRingBonds.has(pairKey(bond.a, bond.b))) {
         let descriptor = null;
         try {
           descriptor = cipDoubleDescriptor(cipGraphContext(base), bond);

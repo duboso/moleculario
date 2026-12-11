@@ -131,6 +131,110 @@ Avaliação anterior: a organização em camadas não bastava para cobrir o Blue
 - O leitor deixou de ter uma linha por sufixo ligado a anel: os nomes passam pelas regras gerais de sufixo com locante, e um sufixo de fim de cadeia num anel é recusado por regra.
 - Pendente: a hidrazida ainda tem um tratamento próprio (o carbono da carbonila fica fora do parente); ácidos e acilas como árvores de nome.
 
+## Prefixos hidro e hidrogênio adicionado, P-31.2 e P-14.7; locante do cicloalqueno, P-31.1.3.1 (10 de dezembro de 2026)
+
+- **Heteromonociclos parcialmente hidrogenados:** são nomeados a partir do parente mancude, com prefixos hidro e hidrogênio adicionado.
+  - Exemplos: `3,4-di-hidro-2H-pirano`, `1,2-di-hidropiridina`, `2,3-di-hidro-1H-pirrol`, `3,4-di-hidro-2H-pirrol`, `piridin-2(1H)-ona`, `piridin-4(1H)-ona`, `2H-piran-2-ona`, `4H-piran-4-ona`, `4-metilfuran-2(5H)-ona`, `3,4-di-hidropiridin-2(1H)-ona`, `1H-pirrol-2,5-diona`.
+  - Do retrato: uracila (`pirimidina-2,4(1H,3H)-diona`), timina (`5-metilpirimidina-2,4(1H,3H)-diona`) e citosina (`4-aminopirimidin-2(1H)-ona`).
+- **Decomposição (`hydroDescriptions`, `heteromonocycles.js`):** os átomos C e N sem dupla no anel são repartidos entre:
+  - o hidrogênio indicado do parente mancude;
+  - o hidrogênio adicionado (P-14.7.2), um átomo para cada sufixo de dupla exocíclica (-ona) que não forma par com outro;
+  - os prefixos hidro, em pares (P-31.2.2).
+  - Preferência: menos prefixos hidro, depois menos hidrogênio adicionado, depois os menores locantes.
+- **Numeração (P-14.4):** (a) heteroátomos; (b) hidrogênio indicado; (c) grupo principal e valências livres; (d) hidrogênio adicionado; (e) prefixos hidro; (f) prefixos.
+- **Citação (P-31.2.1):** os prefixos hidro são destacáveis, mas não entram na ordem alfabética: vêm logo antes do nome do parente e do hidrogênio indicado (`6-metil-3,4-di-hidro-2H-pirano`). O hidrogênio adicionado vai entre parênteses após os locantes do sufixo (`2,4(1H,3H)-diona`). Grafia portuguesa: `di-hidro`, `tetra-hidro`.
+- Pela P-31.2.3, os anéis saturados mantêm seus nomes (`piperidina`, `oxano`), e os derivados hidrogenados do benzeno são cicloalquenos (`ciclohexa-1,4-dieno`).
+- O leitor lê os mesmos nomes, também em inglês (`dihydro`).
+- **Locante do cicloalqueno (P-31.1.3.1, P-14.4(e)):** o locante 1 só é omitido no anel sem substituintes (`ciclohexeno`); com substituintes é citado (`4-metilciclohex-1-eno`, como no exemplo `3-bromocyclohex-1-ene` do Blue Book). A dúvida antiga fica resolvida.
+- Retrato completo: 4 nomes novos, nenhum alterado.
+- Pendente:
+  - Anéis parcialmente hidrogenados como substituintes (`3,4-di-hidro-2H-piran-2-il`) e em conjuntos de anéis.
+  - Carbociclos com nome mancude e hidro: só se aplicam a sistemas fundidos (`1,2,3,4-tetra-hidronaftaleno`), que ainda não existem.
+  - Prefixos `desidro` e hidrogênio adicionado em radicais e íons.
+
+## Conjuntos de dois heteromonociclos, P-28.2.1 (10 de dezembro de 2026)
+
+- Dois heteromonociclos idênticos ligados diretamente formam um conjunto de anéis, como já acontecia com os carbociclos (bifenila).
+  - Exemplos: `2,2′-bipiridina`, `4,4′-bipiridina`, `2,3′-bipiridina`, `2,2′-bitiofeno`, `2,2′-bifurano`, `2,2′-bipiperidina`, `1H,1′H-2,2′-bipirrol`, `2,2′-bi(1,3-tiazol)`, `4,4′-dimetil-2,2′-bipiridina`.
+- **Numeração:** cada anel mantém a sua (heteroátomos, depois hidrogênio indicado); os átomos de junção recebem os menores locantes que ela permite, o anel sem aspas primeiro. Para os carbociclos isso dá `1,1′`, como antes.
+- **Nome:** o hidrogênio indicado dos dois anéis, os locantes de junção, "bi" e o nome do anel, entre parênteses quando começa com locantes.
+- Anéis com os mesmos elementos em arranjos diferentes (oxazol e isoxazol) não são tratados como idênticos: cada anel é comparado pelo nome na sua própria numeração.
+- Retrato completo: 1 nome novo (`4,4′-bipiridina`), nenhum alterado.
+- Pendente:
+  - Conjuntos heterocíclicos com sufixo (`[2,2′-bipiridin]-4-ol`) e com estereodescritores.
+  - Conjuntos de três ou mais anéis (P-28.3: terfenila, terpiridina).
+  - Leitura de nomes de heterociclos em inglês (`pyridine`, `2,2'-bipyridine`): o tradutor de inglês não conhece os nomes de heterociclos; antes deste passo também não lia `pyridine`.
+
+## Nomenclatura multiplicativa, P-15.3 e P-51.3 (10 de dezembro de 2026)
+
+- **Novo `multiplicative.js`:** unidades idênticas ligadas por um grupo central multiplicador, com gerador e leitor.
+  - Exemplos: `1,1′-oxidibenzeno`, `1,1′-metilenodibenzeno`, `1,1′-(eteno-1,2-di-il)dibenzeno`, `1,1′,1′′-metanotri-iltribenzeno`, `2,2′-oxidi(etan-1-ol)`, `2,2′,2′′-nitrilotri(etan-1-ol)`, `4,4′-(propano-2,2-di-il)difenol`, `ácido 4,4′-carbonildibenzoico`, `ácido 2,2′-oxibis(5-bromobenzoico)`, `2,2′-(1,4-fenileno)di(etan-1-ol)`, `3,3′-metilenodipiridina`, `oxidimetanol`.
+- **Quando é o nome preferido (P-51.3, P-51.1.5):** quando os critérios abaixo são atendidos, o nome multiplicativo substitui o substitutivo.
+  - As ligações do grupo central às unidades são idênticas.
+  - As unidades têm o mesmo nome, com os mesmos locantes (sufixos incluídos), e o mesmo ponto de ligação.
+  - As unidades não são alcanos (P-15.3.4.2): `etoxietano` e `1-cloro-2-(2-cloroetoxi)etano` continuam substitutivos.
+  - Os grupos principais estão todos nas unidades: a benzofenona continua `difenilmetanona`.
+  - As unidades são o próprio hidreto parental que a P-44 escolhe para a molécula inteira: sai `ácido 4-oxo-heptanodioico`, não `ácido 3,3′-carbonildipropanoico`, porque a cadeia contínua contém os dois grupos ácidos.
+  - Prevalece o nome com mais unidades (P-51.3.2.1) e, depois, com o menor grupo central.
+- **Numeração das unidades (P-15.3.2):** o ponto de ligação recebe o menor locante compatível com a numeração do parente, logo depois do grupo principal (`4,4′-oxidi(butan-2-ona)`). Uma unidade mononuclear não leva locante (`oxidimetanol`), exceto com sufixo de N substituível (`1,1′-oxidimetanamina`).
+- **Citação (P-15.3.2.3):** di, tri… para unidades sem prefixos, entre parênteses quando o nome tem locantes (`di(etan-1-ol)`); bis, tris… para unidades substituídas (`oxibis(4-bromobenzeno)`). Um grupo central com locantes vai entre parênteses (`(eteno-1,2-di-il)`).
+- **Grupos centrais:**
+  - De uma tabela: `oxi`, `sulfanodi-il`, `sulfinil`, `sulfonil`, `azanodi-il`, `nitrilo`, `metileno`, `carbonil`, `metanotri-il`, `metanotetra-il`, `peroxi`, `disulfanodi-il`.
+  - Cadeias e monociclos de carbono: o nome do hidreto, os locantes das valências livres (os menores) e `di-il`, `tri-il`… (`propano-1,3-di-il`, `prop-1-eno-1,3-di-il`); benzeno-1,4-di-il é `1,4-fenileno`.
+  - O azobenzeno não entra: seu PIN é substitutivo (`difenildiazeno`, P-68.3.1.3.2), ainda não provido.
+- **Organização:**
+  - `describeSubstitutiveStructure` aceita átomos com valência livre (`attachments`) e devolve seus locantes.
+  - `selectParentSkeleton` aceita empate entre anéis (`acceptRingTie`), usado só para identificar o parente.
+  - O leitor em inglês ganhou os grupos multiplicadores (methylene, sulfanediyl, -diyl…).
+- **Defeito corrigido na verificação:** a comparação de estruturas calculava E/Z para as duplas de cada anel benzênico, e na trifenilmetana essa exploração CIP não terminava. Duplas em anéis com menos de oito átomos não têm descritor E/Z (P-93.5.1.4.1) e agora são puladas (`verification.js`).
+- Retrato completo: 72 nomes mudaram ou foram ganhos. São 51 nomes substitutivos trocados pelo multiplicativo preferido (por exemplo, `2-(2-hidroxietoxi)etan-1-ol` → `2,2′-oxidi(etan-1-ol)`) e 21 estruturas que ganharam nome.
+- Pendente:
+  - Grupos centrais compostos ou substituídos: `[etano-1,2-di-ilbis(oxi)]`, `[metilenobis(furano-5,2-di-il)]`, `oxibis(4,1-fenileno)`. Hoje caem no nome substitutivo ou ficam sem nome.
+  - Estereodescritores: com estereoquímica, o nome multiplicativo não é tentado.
+  - Unidades com locantes N (`3,3′-sulfanodi-ilbis(N,N-dimetilpropanamida)`) e unidades nomeadas por classe funcional (ésteres).
+  - Primos nos locantes N das unidades (P-15.3.2.2) e unidades em conjuntos de anéis.
+  - Dúvida ainda aberta: se um cicloalqueno substituído leva o locante da dupla (`4-metilciclohex-1-eno`). A P-31.1.3.1 diz que o locante 1 é omitido "quando sozinho", mas não dá exemplo com substituinte.
+
+## Heteromonociclos como hidretos parentais e como substituintes, P-29.3, P-31.1.4, P-44.2.1 (10 de dezembro de 2026)
+
+- **Hidreto parental do caminho substitutivo:** um heteromonociclo de 3 a 10 átomos de C, O, S e N, saturado ou mancude, entra no caminho geral como qualquer hidreto parental, com prefixos e grupo principal: `2-metilpiridina`, `piridin-3-ol`, `1H-pirrol-2-carbaldeído`, `ácido tiofeno-2-carboxílico`, `piridina-3-carbonitrila`, `1,3-tiazol-2-amina`, `1-metil-1H-imidazol`, `N,N-dimetilpiridin-4-amina`.
+  - Os heteroátomos do anel são átomos do esqueleto (`skeletalRingHeteroatoms`, `perception.js`): um N do anel não é amina nem imina.
+  - Escolha entre anéis (P-44.2.1): (a) heterociclo; (b) com N; (c) heteroátomo mais sênior na ordem F > Cl > Br > I > O > S > Se > Te > N > P…; depois mais anéis, mais átomos, mais heteroátomos e mais heteroátomos na ordem de citação; por fim, mais duplas (P-44.4.1).
+  - Numeração (P-31.1.4): a dos heteroátomos é fixa (Hantzsch–Widman); depois vêm o hidrogênio indicado, o grupo principal e os prefixos. Num anel mancude, as duplas fazem parte do nome e não recebem locantes.
+  - Um anel parcialmente hidrogenado (nem saturado nem mancude) ainda não é aceito, porque precisa dos prefixos hidro (P-31.1.4.2.4).
+- **Lactonas, lactamas e imidas cíclicas (P-65.6.5.1, P-66.1.4.1):** o carbonila do anel é uma cetona do heterociclo (`oxan-2-ona`, `pirrolidin-2-ona`, `pirrolidina-2,5-diona`, `1,3-dioxolan-2-ona`). Na classificação dos carbonilas, o heteroátomo vizinho no anel conta como átomo do esqueleto, como um carbono.
+- **Consolidação:** com isso, o caminho antigo dos heterociclos saturados (`nameSimpleHeterocycle`) e a barreira que recusava lactonas e lactamas (`hasCyclicAmideOrLactone`) ficaram sem uso e foram removidos. O retrato completo não mudou.
+- **Prefixos heterocíclicos (P-29.3, P-32.2.1):** novo tipo de prefixo `heteroRing` (`name-tree.js`): o nome do anel sem a vogal final, o locante da valência livre e "il". Exemplos: `(furan-2-il)metanol`, `2-(piridin-2-il)etan-1-ol`, `2-(1H-pirrol-1-il)etan-1-ol`, `ácido (piperidin-1-il)acético`, `(oxolan-2-il)metanol`, `ácido 4-(piridin-2-il)benzoico`.
+  - Numeração do substituinte: a dos heteroátomos; depois, o hidrogênio indicado, a valência livre, os prefixos e o prefixo citado primeiro.
+  - O leitor lê os mesmos prefixos; o construtor refaz o anel com as duplas do nome mancude.
+- **Benzofenona (`difenilmetanona`, P-64.2.2.1):** o gerador já produzia o nome, mas o leitor recusava toda metanona, porque exigia um único prefixo de carbono no carbono da ponta. A regra geral agora é: o carbono de uma cetona tem dois vizinhos de carbono; na ponta de uma cadeia, um deles vem de um prefixo, e o único carbono da metanona precisa de dois. Também sai `fenil(piridin-2-il)metanona`.
+- Organização: `normalizeEnclosingMarks` passou para `lexicon.js`, para quebrar um ciclo de importação entre o léxico e os prefixos.
+- Retrato completo: 3 nomes novos (histidina, prolina e `(oxan-4-il)metanol`), nenhum nome alterado.
+- Pendente:
+  - Hidrogênio adicionado e prefixos hidro (`piridin-2(1H)-ona`, `3,4-di-hidro-2H-pirano`, P-31.1.4.2.4, P-31.1.4.3.4). Hoje dão `null`.
+  - Conjuntos de anéis heterocíclicos (`2,2′-bipiridina`, `4,4′-bipiridina`, P-28).
+  - O leitor dos heterociclos saturados (`readHeterocycleSuffix`, `ring-systems.js`) ainda é separado do leitor geral; pode ser consolidado.
+
+## Hidretos mononucleares e heteromonociclos mancude, P-21.1 e P-22.2 (10 de dezembro de 2026)
+
+- **Hidretos mononucleares (P-21.1, Tabela 2.1):** novo `mononuclear.js`. Um átomo de B, Si, N, P, O, S ou Se com o número de ligação padrão, completado por hidrogênios, recebe o nome sistemático: `borano`, `silano`, `azano`, `fosfano`, `oxidano`, `sulfano`, `selano`. O metano continua sendo nomeado como cadeia. Pela P-21.1.1.2, "água" e "amônia" são usados na nomenclatura geral, mas seu uso como PIN foi adiado; os nomes sistemáticos são os que o sistema substitutivo exige. Os haletos de hidrogênio ficam de fora, porque seus nomes binários (cloreto de hidrogênio) também foram adiados e são os que o app usa.
+- **Heteromonociclos mancude sem substituintes (P-22.2.1, P-22.2.2, P-31.1.4.2.4):** anéis de 3 a 10 átomos de C, O, S e N com o máximo de duplas não cumulativas.
+  - Nomes retidos que são PIN (Tabela 2.2): furano, tiofeno, pirrol, pirazol, imidazol, piridina, piridazina, pirimidina, pirazina, pirano e tiopirano. Oxazol, tiazol e os iso- não são PIN: saem `1,3-oxazol`, `1,2-oxazol`, `1,3-tiazol`.
+  - Demais anéis: nome de Hantzsch–Widman com as terminações insaturadas da Tabela 2.5 (`ireno`/`irina`, `eto`, `ol`, `ina`, `epina`, `ocina`, `onina`, `ecina`).
+  - Hidrogênio indicado: um átomo de C ou N sem dupla no anel mancude é citado antes do nome (`1H-pirrol`, `2H-pirano`, `2H-1,3-dioxol`, `4H-1,2,4-triazol`).
+  - Numeração: o locante 1 vai para um heteroátomo do elemento mais sênior (O > S > N); depois, os menores locantes para os heteroátomos juntos, para os heteroátomos na ordem de citação e para o hidrogênio indicado.
+  - Os locantes dos heteroátomos são omitidos quando só há um arranjo possível (`1H-tetrazol`, `oxazireno`, `1H-azepina`). O teste é geral: enumera os arranjos dos mesmos heteroátomos no anel.
+  - Um anel que não comporta nenhuma dupla (`1,3,5-trioxano`) mantém o nome saturado.
+- **Elisão (P-22.2.2.1.2):** o "a" final de um multiplicador também cai antes de vogal (`tetrazol`, `1,2,4,5-tetroxano`; antes `tetraazol`, `tetraoxano`). Vale também para os nomes saturados.
+- Leitor: lê os mesmos nomes; sem hidrogênio indicado, um anel que precisa dele recebe o menor locante possível (`pirrol` é lido como `1H-pirrol`). Um nome de Hantzsch–Widman de um anel com nome retido (`1,3-diazol`, `azina`) não é lido.
+- Nenhum nome existente mudou; o retrato completo só ganhou nomes.
+- **Defeito corrigido (cobertura do sufixo):** para a 2-metilpiridina, o caminho substitutivo propunha `hexa-2,4-dien-1-imina`, e o registro de cobertura aceitava a ligação N–C que fecha o anel. Só a releitura recusava o nome. Agora um grupo citado como sufixo precisa se ligar ao parente por um único ponto: ou contém o átomo do parente que o carrega, ou se liga a ele por uma única ligação (`markNamedGroup`, `substitutive.js`). Nenhum nome do retrato completo mudou.
+- Pendente:
+  - ~~Heteromonociclos mancude com substituintes ou grupo principal~~: feito na seção seguinte.
+  - Locantes omitidos em nomes saturados com um só arranjo: sai `1,2,3,4,5-pentazolidina`.
+  - Anéis com mais de dez átomos e hidrogênio indicado (P-22.2.3): sai `azacicloundeca-2,4,6,8,10-pentaeno`, sem `1H-` nem o locante `1-` (o exemplo da P-22.2.3 é `1-oxacycloundeca-2,4,6,8,10-pentaene`).
+  - Outros heteroátomos (Se, P, Si, B) em anéis e hidretos mononucleares com número de ligação não padrão (λ, P-14.1.3).
+
 ## Expansão 4: vários anéis e conjuntos de anéis, P-44.2 e P-28 (10 de dezembro de 2026)
 
 - Escolha do parente entre anéis e cadeias, na ordem do Blue Book: mais grupos principais (P-44.1.1); um anel antes de uma cadeia (P-44.1.2.2); entre anéis, mais anéis, mais átomos (P-44.2.1), mais ligações múltiplas e mais duplas (P-44.4.1.1). Antes, o parente precisava conter todos os grupos principais e só podia haver um anel sem grupo principal. Exemplos: `ciclohexilbenzeno`, `ciclopentilbenzeno`, `ciclohexilcicloheptano`, `4-(4-hidroxiciclohexil)fenol`, `4-(2-hidroxietil)ciclohexan-1-ol`, `(2-ciclohexiletil)benzeno`. Grupos principais fora do parente viram prefixos.

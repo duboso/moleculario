@@ -1,6 +1,7 @@
 import { norm } from '../constants.js';
 import { NomenclatureError, rethrowUnlessRefusal } from './errors.js';
 import {
+  normalizeEnclosingMarks,
   IUPAC_BASE_PREFIX_SPELLINGS,
   IUPAC_BASE_SIMPLE_PREFIXES,
   IUPAC_MULTIPLIERS,
@@ -18,11 +19,13 @@ import {
   aminoPrefix,
   chalcogenylPrefix,
   comparePrefixNames,
+  heteroRingPrefix,
   ringAssemblyPrefix,
   ringPrefix,
   simplePrefix,
   withStereodescriptors
 } from './name-tree.js';
+import { readHeteromonocycleHydrides } from './heteromonocycles.js';
 import { parseIUPACName, parsePrefixNames } from './parser.js';
 import { retainedAcylName, retainedChainParent } from './suffixes.js';
 import { readChainSubstituents } from './substitutive-grammar.js';
@@ -32,20 +35,6 @@ import { readChainSubstituents } from './substitutive-grammar.js';
 export const IUPAC_PREFIXES = { ...IUPAC_BASE_PREFIX_SPELLINGS };
 /* Spellings of the simple prefixes, read on input as prefixes with no substituent of their own. */
 const IUPAC_SIMPLE_PREFIX_NAMES = new Set(IUPAC_BASE_SIMPLE_PREFIXES);
-/* Brackets that hold only a numerical descriptor (von Baeyer, spiro: [2.2.1], [3.3.1.1^{3,7}])
-   are part of the parent name (P-23.2.2, P-24.2.1), not enclosing marks. */
-const IUPAC_NUMERICAL_DESCRIPTOR = /\[[\d.,^{}]+\]/g;
-export function normalizeEnclosingMarks(text) {
-  const descriptors = [];
-  const masked = String(text).replace(
-    IUPAC_NUMERICAL_DESCRIPTOR,
-    descriptor => '\uE000' + (descriptors.push(descriptor) - 1) + '\uE000'
-  );
-  return masked
-    .replace(/[[{]/g, '(')
-    .replace(/[\]}]/g, ')')
-    .replace(/\uE000(\d+)\uE000/g, (_, index) => descriptors[+index]);
-}
 function unenclose(text) {
   const t = normalizeEnclosingMarks(text);
   if (t[0] !== '(' || t.at(-1) !== ')') return t;
@@ -152,6 +141,26 @@ export function parseRingPrefixName(name) {
   return prefixes && prefixes.every(prefix => prefix.loc >= 2 && prefix.loc <= size)
     ? { size, aromatic, prefixes }
     : null;
+}
+/* P-29.3: a heteromonocycle substituent, "<prefixes><heteromonocycle>-<locant>-il":
+   {hetero, attachment, prefixes}, or null. */
+function parseHeteroRingPrefixName(text) {
+  for (const { at, end, hydride } of readHeteromonocycleHydrides(text)) {
+    const tail = /^-(\d+)-il$/.exec(text.slice(end)),
+      size = hydride.length,
+      attachment = tail ? +tail[1] : 0;
+    if (attachment < 1 || attachment > size) continue;
+    const raw = text.slice(0, at).replace(/-$/, ''),
+      prefixes = raw ? parsePrefixNames(raw, false) : [];
+    if (
+      !prefixes ||
+      prefixes.some(prefix => prefix.loc < 1 || prefix.loc > size || prefix.loc === attachment)
+    )
+      continue;
+    const { elements, indicated, mancude } = hydride.hetero;
+    return { hetero: { elements, indicated, mancude }, attachment, prefixes };
+  }
+  return null;
 }
 /* The acid an acyl group comes from: propanoil ← ácido propanoico, acetil ← ácido acético. */
 export function acidNameFromAcylPrefix(acyl) {
@@ -526,6 +535,8 @@ export function readPrefixTree(name) {
   if (ring) return ringPrefix(ring.size, ring.aromatic, ring.prefixes);
   const assembly = parseRingAssemblyPrefixName(text);
   if (assembly) return ringAssemblyPrefix(6, true, assembly.attachment, assembly.prefixes);
+  const heteroRing = parseHeteroRingPrefixName(text);
+  if (heteroRing) return heteroRingPrefix(heteroRing.hetero, heteroRing.attachment, heteroRing.prefixes);
   if (parseAcylaminoPrefixName(text)) return acylaminoPrefix(text, !/^[a-z]+amido$/.test(text));
   if (parseAcyloxyPrefixName(text))
     return acyloxyPrefix(acylPrefixNamed(unenclose(text.slice(0, -'oxi'.length))));

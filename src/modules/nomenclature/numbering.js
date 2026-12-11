@@ -1,25 +1,9 @@
 import { rethrowUnlessRefusal } from './errors.js';
 import { cipDoubleDescriptor, cipGraphContext, cipTetraDescriptor } from './cip.js';
 import { comparePrefixes } from './name-tree.js';
+import { hydroDescriptions } from './heteromonocycles.js';
+import { compareLocantLists, compareNumberingKeys } from './locants.js';
 import { hydrideBonds, hydrideLocant, parentHydride, parentNumberings } from './parent-hydride.js';
-/* P-31.1.4: two sets of locants are compared term by term in increasing order of numerical value;
-   the first point of difference decides. A missing term ranks after any present one. */
-export function compareLocantLists(a, b) {
-  for (let i = 0; i < Math.max(a.length, b.length); i++) {
-    const d = (a[i] ?? Infinity) - (b[i] ?? Infinity);
-    if (d) return d;
-  }
-  return 0;
-}
-/* A numbering key is the list of the criteria of a rule, in order of precedence, each a locant list
-   (or a list of descriptor ranks); the first criterion that differs decides (P-31.1.4). */
-export function compareNumberingKeys(a, b) {
-  for (let i = 0; i < Math.max(a.length, b.length); i++) {
-    const d = compareLocantLists(a[i] ?? [], b[i] ?? []);
-    if (d) return d;
-  }
-  return 0;
-}
 const CIP_NUMBERING_PREFERENCE = Object.freeze({ Z: 0, R: 0, M: 0, r: 0, E: 1, S: 1, P: 1, s: 1 });
 export function stereochemicalDescriptorScore(descriptors) {
   return descriptors
@@ -154,11 +138,24 @@ export function validNamedParent(parent, n, cyclic, assembly = 0) {
 }
 /* P-64.1: a ketone carbon is bonded to two carbon atoms; at a chain end the second one must come
    from a carbon-attached prefix (1-phenylethan-1-one), otherwise the group is an aldehyde. */
+const CARBON_PREFIX_KINDS = new Set(['ring', 'heteroRing', 'ringAssembly', 'alkyl']);
 export function ketoneLocantsBondedToCarbon(parent, prefixes, n, cyclic) {
   if (parent.kind !== 'ketone' || cyclic) return true;
-  const carbonPrefixAt = loc =>
-    prefixes.some(entry => entry.loc === loc && ['ring', 'alkyl'].includes(entry.prefix.kind));
-  return (parent.locants || []).every(loc => (loc > 1 && loc < n) || (n > 1 && carbonPrefixAt(loc)));
+  // Carbon-attached prefixes at a locant (a ring prefix is attached through a ring carbon unless
+  // its free valence is on a heteroatom).
+  const carbonPrefixesAt = loc =>
+    prefixes.filter(
+      entry =>
+        entry.loc === loc &&
+        CARBON_PREFIX_KINDS.has(entry.prefix.kind) &&
+        (entry.prefix.kind !== 'heteroRing' ||
+          entry.prefix.hetero.elements[entry.prefix.attachment - 1] === 'C')
+    ).length;
+  // An inner carbon has two chain neighbours; a chain end needs one carbon prefix, and the one
+  // carbon of methanone two (diphenylmethanone, P-64.2.2.1).
+  return (parent.locants || []).every(
+    loc => (loc > 1 && loc < n) || carbonPrefixesAt(loc) >= (n === 1 ? 2 : 1)
+  );
 }
 export function hasLongestNamedParent(parent, prefixes, n, cyclic) {
   if (cyclic) return true;
@@ -220,7 +217,11 @@ export function canOmitSuffixLocantForSymmetry(n, cyclic, doubles, triples, loca
    substituent prefixes together, of the prefix cited first in alphanumerical order, and finally
    the CIP stereodescriptors (P-31.1.4.3.4, P-92.1.4). createOrientationScorer returns that
    comparison key for a parent path read in a given direction. */
-export function createOrientationScorer(view, principal, parent, labeler) {
+/* attachments: atoms that carry a free valence of the structure being named (the identical units
+   and the central group of a multiplicative name, P-15.3). They take the lowest locants
+   consistent with the numbering of the parent, right after the principal characteristic groups
+   (P-15.3.2.1: 4,4′-oxydi(butan-2-one), 2,2′-oxydi(ethan-1-ol)). */
+export function createOrientationScorer(view, principal, parent, labeler, attachments = []) {
   const { atoms, adj, cipGraph } = view;
   function pathStereoDescriptors(path) {
     const hydride = { ...parentHydride(parent), atoms: path },
@@ -264,7 +265,8 @@ export function createOrientationScorer(view, principal, parent, labeler) {
         .sort(byValue),
       uns = [],
       doubleUns = [];
-    if (!parent.aromatic)
+    // The unsaturation of benzene and of a mancude heteromonocycle is part of the hydride's name.
+    if (!parent.aromatic && !parent.hetero?.mancude)
       for (const [k, j] of hydrideBonds(hydride)) {
         const e = parent.skeleton.cadj.get(path[k]).find(x => x.i === path[j]);
         if (e && e.o > 1) {
@@ -288,9 +290,41 @@ export function createOrientationScorer(view, principal, parent, labeler) {
       allLocants = [...groups.values()].flat().sort(byValue);
     const firstPrefix = names.length ? groups.get(names[0]).sort(byValue) : [];
     const stereoScore = stereochemicalDescriptorScore(pathStereoDescriptors(path));
-    return [suffix, uns, doubleUns, allLocants, firstPrefix, stereoScore];
+    const valences = attachments
+      .filter(i => path.includes(i))
+      .map(i => locant(path.indexOf(i)))
+      .sort(byValue);
+    const principalAndValences = attachments.length ? [suffix, valences] : [suffix];
+    if (!parent.hetero?.partial)
+      return [...principalAndValences, uns, doubleUns, allLocants, firstPrefix, stereoScore];
+    // P-14.4 (b)–(e) for a partially hydrogenated ring: indicated hydrogen, then the principal
+    // groups, then added hydrogen, then hydro prefixes.
+    const hydrogenation = ringHydrogenation(view, principal, parent, path);
+    if (!hydrogenation) return [[Infinity]];
+    return [
+      hydrogenation.indicated,
+      ...principalAndValences,
+      hydrogenation.added,
+      hydrogenation.hydro,
+      allLocants,
+      firstPrefix,
+      stereoScore
+    ];
   }
   return orientationScore;
+}
+/* P-31.2, P-14.7: how a partially hydrogenated heteromonocycle parent numbered by `path` is named
+   from its mancude parent: {indicated, added, hydro} (locants; heteromonocycles.js), or null. */
+export function ringHydrogenation(view, principal, parent, path) {
+  const { atoms, adj } = view,
+    elements = path.map(atom => atoms[atom].el),
+    saturated = path.flatMap((atom, k) => (parent.hetero.partial.has(atom) ? [k + 1] : [])),
+    exo = path.flatMap((atom, k) =>
+      principal.centers.includes(atom) && adj[atom].some(edge => edge.o === 2 && !path.includes(edge.i))
+        ? [k + 1]
+        : []
+    );
+  return hydroDescriptions(elements, saturated, exo)[0] ?? null;
 }
 /* Numbers the parent: of the numberings the parent hydride admits, the one P-31.1.4 prefers. */
 export function chooseParentNumbering(parent, orientationScore) {
