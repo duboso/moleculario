@@ -9,9 +9,10 @@ import { HANTZSCH_ELEMENTS } from './heteromonocycles.js';
    (P-25.3.2.3.3); each numbers the periphery clockwise from the most counterclockwise non-fusion
    atom of the uppermost ring farthest to the right, fusion carbon atoms taking the locant before
    them with a letter (P-25.3.3.1.1). The criteria of P-25.3.3.1.2 choose among them. Ortho-fused
-   systems, and ortho- and peri-fused ones whose interior atoms are carbon atoms: an interior atom
-   takes the locant of the nearest peripheral atom with the number of bonds between them as a
-   superscript (P-25.3.3.3: 3a¹). Depends on no naming operation. */
+   systems, and ortho- and peri-fused ones: an interior carbon atom takes the locant of the
+   nearest peripheral atom with the number of bonds between them as a superscript (P-25.3.3.3:
+   3a¹), an interior heteroatom the number after the last peripheral one (P-25.3.3.2). Depends on
+   no naming operation. */
 
 const LETTERS = 'abcdefghijklmnopqrstuvwxyz';
 // Neighbour cells of a pointy-top hexagon in axial coordinates (doubled x, row), directions 0–5 at
@@ -28,7 +29,9 @@ const bondKey = (a, b) => (a < b ? a + ',' + b : b + ',' + a);
 
 /* The rings of a fused system, each the cycle of its atoms in ring order, or null: the smallest
    cycle through each bond, as many as the cycle rank, no atom in more than two rings (three in an
-   ortho- and peri-fused system). */
+   ortho- and peri-fused system), no bond in more than two, no two rings sharing more than one bond
+   (P-25.0), and the bonds in one ring only making a single cycle, the periphery (a bridged system
+   has none). */
 function fusedSystemRings(atoms, neighbors, peri) {
   const bonds = [];
   for (const atom of atoms) for (const other of neighbors(atom)) if (atom < other) bonds.push([atom, other]);
@@ -43,7 +46,39 @@ function fusedSystemRings(atoms, neighbors, peri) {
   const count = new Map();
   for (const ring of found) for (const atom of ring) count.set(atom, (count.get(atom) || 0) + 1);
   if ([...count.values()].some(c => c > (peri ? 3 : 2)) || count.size !== atoms.length) return null;
-  return found;
+  return hasPeriphery(found) ? found : null;
+}
+function hasPeriphery(rings) {
+  const owners = new Map();
+  rings.forEach((ring, r) =>
+    ring.forEach((atom, k) => {
+      const key = bondKey(atom, ring[(k + 1) % ring.length]);
+      owners.set(key, [...(owners.get(key) || []), r]);
+    })
+  );
+  const pairs = [...owners.values()].filter(list => list.length === 2).map(list => list.join(','));
+  if ([...owners.values()].some(list => list.length > 2) || new Set(pairs).size !== pairs.length)
+    return false;
+  const next = new Map();
+  for (const [key, list] of owners) {
+    if (list.length !== 1) continue;
+    const [a, b] = key.split(',').map(Number);
+    next.set(a, [...(next.get(a) || []), b]);
+    next.set(b, [...(next.get(b) || []), a]);
+  }
+  if ([...next.values()].some(list => list.length !== 2)) return false;
+  // One cycle through every atom with peripheral bonds.
+  const [first] = next.keys();
+  let previous = null,
+    current = first,
+    length = 0;
+  do {
+    const following = next.get(current).find(atom => atom !== previous);
+    previous = current;
+    current = following;
+    length++;
+  } while (current !== first && length <= next.size);
+  return length === next.size;
 }
 function shortestCycleThrough(a, b, neighbors) {
   const previous = new Map([[a, null]]),
@@ -355,7 +390,11 @@ export function numberFusedSystem(atoms, neighbors, elementOf, { peri = false } 
     if (!interior) continue;
     const positions = [...periphery, ...interior],
       key = [
-        ...fusedNumberingKey(periphery, fusion, elementOf),
+        ...fusedNumberingKey(
+          [...periphery, ...interior.filter(item => elementOf(item.atom) !== 'C')],
+          fusion,
+          elementOf
+        ),
         interior.map(item => item.locant).sort((a, b) => a - b)
       ];
     if (!best || compareNumberingKeys(key, bestKey) < 0) {
@@ -367,26 +406,46 @@ export function numberFusedSystem(atoms, neighbors, elementOf, { peri = false } 
 }
 export const numberOrthoFusedSystem = (atoms, neighbors, elementOf) =>
   numberFusedSystem(atoms, neighbors, elementOf);
-/* P-25.3.3.3: the interior atoms, each with the locant of the nearest peripheral atom (the lowest
-   of those equally near, P-25.3.3.3.2) and the number of bonds to it as a superscript; null when
-   one is a heteroatom (numbered after the periphery, P-25.3.3.2: not provided). */
+/* The interior atoms: a carbon atom takes the locant of the nearest peripheral atom (the lowest
+   of those equally near, P-25.3.3.3.2) and the number of bonds to it as a superscript
+   (P-25.3.3.3.1: 3a¹); heteroatoms are numbered after the peripheral atoms, continuing their
+   sequence (P-25.3.3.2.1), the senior element first (P-25.3.3.2.3: O > S > N), then the one whose
+   shortest pathway reaches the lowest-numbered peripheral atom (P-25.3.3.2.2). */
 function interiorPositions(atoms, periphery, neighbors, elementOf) {
   const locants = new Map(periphery.map(item => [item.atom, item.locant])),
-    interior = atoms.filter(atom => !locants.has(atom));
-  if (interior.some(atom => elementOf(atom) !== 'C')) return null;
-  return interior.map(atom => {
-    let distance = 0,
-      layer = [atom];
-    const seen = new Set(layer);
-    for (;;) {
-      distance++;
-      layer = layer.flatMap(at => neighbors(at)).filter(next => !seen.has(next) && seen.add(next));
-      const reached = layer.filter(next => locants.has(next));
-      if (reached.length)
-        return {
-          atom,
-          locant: interiorLocant(Math.min(...reached.map(next => locants.get(next))), distance)
-        };
-    }
-  });
+    interior = atoms.filter(atom => !locants.has(atom)),
+    nearest = atom => {
+      let distance = 0,
+        layer = [atom];
+      const seen = new Set(layer);
+      for (;;) {
+        distance++;
+        layer = layer.flatMap(at => neighbors(at)).filter(next => !seen.has(next) && seen.add(next));
+        const reached = layer.filter(next => locants.has(next));
+        if (reached.length) return { distance, locant: Math.min(...reached.map(next => locants.get(next))) };
+      }
+    },
+    seniority = atom => HANTZSCH_ELEMENTS.indexOf(elementOf(atom)),
+    lastNumber = Math.max(...periphery.map(item => Math.floor(item.locant))),
+    heteroatoms = interior
+      .filter(atom => elementOf(atom) !== 'C')
+      .map(atom => ({ atom, seniority: seniority(atom), reached: nearest(atom).locant }));
+  if (heteroatoms.some(item => item.seniority < 0)) return null;
+  heteroatoms.sort((x, y) => x.seniority - y.seniority || x.reached - y.reached);
+  // Two heteroatoms alike in both criteria: the choice is not provided.
+  if (
+    heteroatoms.some(
+      (x, k) => k && x.seniority === heteroatoms[k - 1].seniority && x.reached === heteroatoms[k - 1].reached
+    )
+  )
+    return null;
+  return [
+    ...interior
+      .filter(atom => elementOf(atom) === 'C')
+      .map(atom => {
+        const { distance, locant } = nearest(atom);
+        return { atom, locant: interiorLocant(locant, distance) };
+      }),
+    ...heteroatoms.map((item, k) => ({ atom: item.atom, locant: lastNumber + 1 + k }))
+  ];
 }

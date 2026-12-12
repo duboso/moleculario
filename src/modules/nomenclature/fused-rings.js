@@ -1,9 +1,10 @@
-import { citeLocant, IUPAC_MULTIPLIERS, readLocant } from './lexicon.js';
+import { citeLocant, IUPAC_MULTIPLIERS, LOCANT_PATTERN, readLocant } from './lexicon.js';
 import { hydroPrefix, readHydroLocants } from './heteromonocycles.js';
 import { bicyclicFusionName, readBicyclicFusionName } from './fusion-names.js';
 import { polycyclicFusionName, readPolycyclicFusionName } from './polycyclic-fusion.js';
-import { numberFusedSystem, numberOrthoFusedSystem } from './fusion-numbering.js';
+import { numberFusedSystem } from './fusion-numbering.js';
 import {
+  fromRings,
   HYDROCARBON_SERIES,
   hydrocarbonSeriesMember,
   hydrocarbonSeriesMembers
@@ -23,8 +24,9 @@ import { maximumMatchingSize, perfectMatching, takesRingDoubleBond } from './rin
    hydrocarbon-series.js). Each is [name, periphery, fusion bonds]: the peripheral atoms in
    ring order, each written as its locant (an element symbol before it for a heteroatom), and the
    bonds across the system between fusion atoms. Anthracene, phenanthrene, carbazole, acridine,
-   xanthene and purine keep their traditional numbering (P-25.3.3). Systems with interior atoms
-   (pyrene, phenalene, perimidine; superscript locants, P-25.3.3.3.1) are not provided yet. */
+   xanthene and purine keep their traditional numbering (P-25.3.3). The peri-fused benzenoids
+   (pyrene, phenalene; interior atoms with superscript locants, P-25.3.3.3.1) come from
+   hydrocarbon-series.js; perimidine and the other peri-fused heterocycles are not provided yet. */
 const FUSED_PARENTS = [
   ['indeno', '1 2 3 3a 4 5 6 7 7a', '3a-7a'],
   ['naftaleno', '1 2 3 4 4a 5 6 7 8 8a', '4a-8a'],
@@ -62,8 +64,28 @@ const FUSED_PARENTS = [
   ['tioxanteno', '1 2 3 4 4a S10 10a 5 6 7 8 8a 9 9a', '4a-9a 10a-8a'],
   ['fenotiazina', '1 2 3 4 4a S5 5a 6 7 8 9 9a N10 10a', '4a-10a 5a-9a'],
   ['fenoxazina', '1 2 3 4 4a O5 5a 6 7 8 9 9a N10 10a', '4a-10a 5a-9a'],
-  ...phenanthrolines()
-].map(([name, periphery, fusion]) => fusedTemplate(name, periphery, fusion));
+  ...phenanthrolines(),
+  // Table 2.8, numbered as any fused system: perimidine (peri-fused, an interior carbon atom),
+  // thianthrene and phenoxathiine.
+  generallyNumbered('perimidina', ['1 2 3 3a 9b 9a', '3a 4 5 6 6a 9b', '6a 7 8 9 9a 9b'], { 1: 'N', 3: 'N' }),
+  generallyNumbered('tiantreno', ['1 2 3 4 4a 10a', '4a 5 5a 9a 10 10a', '5a 6 7 8 9 9a'], {
+    5: 'S',
+    10: 'S'
+  }),
+  generallyNumbered('fenoxatiina', ['1 2 3 4 4a 10a', '4a 5 5a 9a 10 10a', '5a 6 7 8 9 9a'], {
+    5: 'O',
+    10: 'S'
+  })
+].map(([name, periphery, fusion, interior]) => fusedTemplate(name, periphery, fusion, interior));
+
+/* A retained name whose numbering is that of any fused system (P-25.3.3): [name, periphery,
+   fusion, interior], the skeleton given as in fromRings. */
+function generallyNumbered(name, rings, heteroatoms) {
+  const graph = fromRings(name, rings, heteroatoms),
+    described = describeNumbering(graph.atoms, graph.neighbors, graph.elementOf);
+  if (!described) throw new Error('fused-rings: ' + name + ' cannot be numbered');
+  return [name, described.periphery, described.fusion, described.interior];
+}
 
 /* Table 2.8: phenanthrolines, the phenanthrene skeleton with one nitrogen atom in each terminal
    ring, named by the locants of the nitrogen atoms in the numbering of the fused system
@@ -143,18 +165,20 @@ function templateRowLength(template) {
     const positions = template.locants.map((_, k) => k);
     ROW_LENGTHS.set(
       template,
-      numberOrthoFusedSystem(
+      numberFusedSystem(
         positions,
         k => template.neighbors[k],
-        k => template.elements[k]
+        k => template.elements[k],
+        { peri: true }
       )?.rowLength ?? 0
     );
   }
   return ROW_LENGTHS.get(template);
 }
 
-/* A template: {name, base, vowel, size, locants (numeric, in ring order), elements, bonds (pairs of
-   positions), able (positions able to take a double bond), indicatedCount}. */
+/* A template: {name, base, vowel, size, locants (numeric: the peripheral positions in ring order,
+   peripheralCount of them, then the interior ones), elements, bonds (pairs of positions), able
+   (positions able to take a double bond), indicatedCount}. */
 function fusedTemplate(name, periphery, fusion, interior = '') {
   const position = text => {
       const [, element = 'C', locant] = /^([A-Z][a-z]?)?(.+)$/.exec(text);
@@ -182,6 +206,7 @@ function fusedTemplate(name, periphery, fusion, interior = '') {
     base: name.slice(0, name.length - vowel.length),
     vowel,
     size,
+    peripheralCount: peripheral.length,
     locants: positions.map(item => item.locant),
     elements: positions.map(item => item.element),
     bonds,
@@ -311,7 +336,7 @@ export function fusedHydrideSpelling({ name, indicated, hydro, saturated }) {
   const template = fusedTemplateNamed(name);
   if (!template) return null;
   const named = fusedHydrideName(template, indicated),
-    hydroText = saturated && hydro.length ? IUPAC_MULTIPLIERS[hydro.length] + '-hidro' : hydroPrefix(hydro);
+    hydroText = saturated && hydro.length ? IUPAC_MULTIPLIERS[hydro.length] + 'hidro' : hydroPrefix(hydro);
   if (typeof hydroText !== 'string') return null;
   return {
     base: hydroText + (hydroText && /^\d/.test(named.base) ? '-' : '') + named.base,
@@ -320,8 +345,9 @@ export function fusedHydrideSpelling({ name, indicated, hydro, saturated }) {
 }
 /* Templates of systematic fusion names (fusion-names.js), by name. */
 const SYSTEMATIC_TEMPLATES = new Map();
-function systematicTemplate({ name, periphery, fusion }) {
-  if (!SYSTEMATIC_TEMPLATES.has(name)) SYSTEMATIC_TEMPLATES.set(name, fusedTemplate(name, periphery, fusion));
+function systematicTemplate({ name, periphery, fusion, interior }) {
+  if (!SYSTEMATIC_TEMPLATES.has(name))
+    SYSTEMATIC_TEMPLATES.set(name, fusedTemplate(name, periphery, fusion, interior));
   return SYSTEMATIC_TEMPLATES.get(name);
 }
 /* The template of a description (by name): a retained name or a systematic fusion name. */
@@ -344,7 +370,8 @@ const RETAINED_CONTEXT = Object.freeze({
   templateOf: named => systematicTemplate(named)
 });
 /* The prefixes of a fusion name, each [locants]stem[descriptor] (P-25.3.1.3), one after another. */
-const FUSION_PREFIX_CHAIN = /(?:(?:\[\d+(?:,\d+)*\])?[a-z]+\[[^[\]]+\])+/g,
+const FUSION_PREFIX_CHAIN =
+    /(?:(?:\[\d+(?:,\d+)*\])?[a-z]+\[[^[\]]+\]|(?:bis|tris|tetrakis)\([^()]+\)\[[^[\]]+\])+/g,
   // The longest base component, with its heteroatom locants ([1,2,4]triazino, [12]anuleno).
   MAX_BASE_LENGTH = 30;
 /* Where a systematic fusion name may be in `text`: [{at, template}], `at` where the name begins.
@@ -354,8 +381,10 @@ function systematicNamesIn(text) {
   const found = [],
     tryName = (start, end) => {
       const base = text.slice(start, end);
-      for (const vowel of ['', 'a', 'o']) {
-        const template = /[a-z]$/.test(base) && fusedTemplateNamed(base + vowel);
+      // A name ends in a letter, or in the parenthesis of a multiplied base (P-25.3.7.1:
+      // benzo[1,2-c:3,4-c′]bis([1,2,5]oxadiazol)), which has no final vowel to elide.
+      for (const vowel of base.endsWith(')') ? [''] : ['', 'a', 'o']) {
+        const template = /[a-z)]$/.test(base) && fusedTemplateNamed(base + vowel);
         if (template && template.base === base && !isNamedParent(template))
           found.push({ at: start, template });
       }
@@ -364,9 +393,10 @@ function systematicNamesIn(text) {
     for (let end = match.index + match[0].length + 3; end <= Math.min(text.length, match.index + 40); end++)
       tryName(match.index, end);
   // A name of two or more components: prefixes, each with its fusion descriptor ([2,3-b], [b],
-  // [4′,5′:5,6], [7]), then the base. It begins at a bracket ([1,2,4]triazolo), at a prefix right
-  // after a descriptor, or within the letters before the first bracket, right after a substituent
-  // prefix (3-metilimidazo…, 2,3-di-hidrotieno…).
+  // [4′,5′:5,6], [7]) or a multiplied composite one (bis(…)[…], P-25.3.6.3), then the base. It
+  // begins at a bracket ([1,2,4]triazolo), at a prefix right after a descriptor, or within the
+  // letters before the first bracket, right after a substituent prefix (3-metilimidazo…,
+  // 2,3-di-hidrotieno…); never inside the parentheses of bis(…).
   for (const chain of text.matchAll(FUSION_PREFIX_CHAIN)) {
     const after = chain.index + chain[0].length,
       starts = [];
@@ -376,10 +406,10 @@ function systematicNamesIn(text) {
       const char = text[at];
       if (char === '[' && !depth) starts.push(at);
       else if (/[a-z]/.test(char) && !depth && (!bracketSeen || text[at - 1] === ']')) starts.push(at);
-      if (char === '[') {
+      if (char === '[' || char === '(') {
         depth++;
         bracketSeen = true;
-      } else if (char === ']') depth--;
+      } else if (char === ']' || char === ')') depth--;
     }
     for (const start of starts)
       for (let end = after + 3; end <= Math.min(text.length, after + MAX_BASE_LENGTH); end++)
@@ -395,6 +425,8 @@ const NAMED_STEMS = [
     template: () => seriesTemplate(member)
   }))
 ];
+// Indicated hydrogen before a name: 1h-, 2h,6h-, 3a²h- (internal spelling).
+const INDICATED_BEFORE = new RegExp(`(?:((?:${LOCANT_PATTERN}h,)*${LOCANT_PATTERN}h)-)?$`);
 /* Every way to read a fused parent hydride in `text` (internal spelling): [{at, end, hydride}] as
    readHeteromonocycleHydrides gives them, `at` where its name begins (indicated hydrogen
    included), `end` where its stem ends; hydride.fused = {name, indicated}. Without indicated
@@ -420,7 +452,7 @@ export function readFusedHydrides(text) {
     }
   for (const { at, template } of [...places, ...systematicNamesIn(text)]) {
     {
-      const before = /(?:((?:\d+[a-i]?h,)*\d+[a-i]?h)-)?$/.exec(text.slice(0, at)),
+      const before = INDICATED_BEFORE.exec(text.slice(0, at)),
         given = before[1] ? before[1].split(',').map(item => readLocant(item.slice(0, -1))) : null;
       let indicated = null;
       if (given) indicated = fusedAdmitsIndicated(template, given) ? given : null;

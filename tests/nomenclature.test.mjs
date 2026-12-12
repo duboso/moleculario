@@ -14,7 +14,7 @@ import { renderSubstitutiveName } from '../src/modules/nomenclature/render.js';
 import { buildSubstitutiveStructure } from '../src/modules/nomenclature/graph-builder.js';
 import { namedGraphsEquivalent } from '../src/modules/nomenclature/verification.js';
 import { fusedTemplateNamed } from '../src/modules/nomenclature/fused-rings.js';
-import { citeLocant } from '../src/modules/nomenclature/lexicon.js';
+import { citeLocant, internalSpelling } from '../src/modules/nomenclature/lexicon.js';
 import { numberOrthoFusedSystem } from '../src/modules/nomenclature/fusion-numbering.js';
 
 const nomenclature = createNomenclature();
@@ -231,10 +231,10 @@ test('primary carboxylic hydrazides follow the P-66.3.1 rules and rebuild the N�
     ['O=CNN', 'formohidrazida', 'formohydrazide'],
     ['CC(=O)NN', 'acetohidrazida', 'acetohydrazide'],
     ['CCCCCC(=O)NN', 'pentanohidrazida', 'pentanehydrazide'],
-    ['O=C(NN)C1CCCCC1', 'ciclohexanocarbohidrazida', 'cyclohexanecarbohydrazide'],
-    ['O=C(N(C)N)C1CCCCC1', 'N-metilciclohexanocarbohidrazida', 'N-methylcyclohexanecarbohydrazide'],
-    ['O=C(NN(C))C1CCCCC1', 'N′-metilciclohexanocarbohidrazida', "N'-methylcyclohexanecarbohydrazide"],
-    ['O=C(NN)C1CC(C)CCC1', '3-metilciclohexano-1-carbohidrazida', '3-methylcyclohexane-1-carbohydrazide'],
+    ['O=C(NN)C1CCCCC1', 'ciclo-hexanocarbohidrazida', 'cyclohexanecarbohydrazide'],
+    ['O=C(N(C)N)C1CCCCC1', 'N-metilciclo-hexanocarbohidrazida', 'N-methylcyclohexanecarbohydrazide'],
+    ['O=C(NN(C))C1CCCCC1', 'N′-metilciclo-hexanocarbohidrazida', "N'-methylcyclohexanecarbohydrazide"],
+    ['O=C(NN)C1CC(C)CCC1', '3-metilciclo-hexano-1-carbohidrazida', '3-methylcyclohexane-1-carbohydrazide'],
     ['O=C(NN)c1ccccc1', 'benzohidrazida', 'benzohydrazide'],
     ['O=C(c1ccccc1)N(C)N', 'N-metilbenzohidrazida', 'N-methylbenzohydrazide'],
     ['O=C(c1ccccc1)NN(C)', 'N′-metilbenzohidrazida', "N'-methylbenzohydrazide"]
@@ -283,7 +283,7 @@ test('primary carboxylic hydrazides follow the P-66.3.1 rules and rebuild the N�
     atom.id = id;
   });
   assert.equal(nomenclature.nameMoleculeIUPAC(systematicBenzene), 'benzohidrazida');
-  assert.equal(nomenclature.parseIUPACName('ciclohexanohidrazida'), null);
+  assert.equal(nomenclature.parseIUPACName('ciclo-hexanohidrazida'), null);
 });
 
 test('retained formohydrazide names allow simple N and N′ substitution', () => {
@@ -398,7 +398,7 @@ test('peroxycarboxylic acids use the peroxoic acid suffix', () => {
     ['CC(=O)OO', 'ácido etanoperoxoico'],
     ['CCC(=O)OO', 'ácido propanoperoxoico'],
     ['OOC(=O)C(=O)OO', 'ácido etanodiperoxoico'],
-    ['C1CCCCC1C(=O)OO', 'ácido ciclohexanocarboperoxoico'],
+    ['C1CCCCC1C(=O)OO', 'ácido ciclo-hexanocarboperoxoico'],
     ['c1ccccc1C(=O)OO', 'ácido benzenocarboperoxoico'],
     ['Cc1ccccc1C(=O)OO', 'ácido 2-metilbenzeno-1-carboperoxoico']
   ];
@@ -456,7 +456,7 @@ test('common English systematic names parse to the same localized structures', (
     ['3-hydroperoxy-3-oxopropanoic acid', 'ácido 3-hidroperoxi-3-oxopropanoico'],
     ['6-hydroperoxy-6-oxohexanoic acid', 'ácido 6-hidroperoxi-6-oxohexanoico'],
     ['5-carbonoperoxoylpentanoic acid', 'ácido 6-hidroperoxi-6-oxohexanoico'],
-    ['cyclohexanecarboperoxoic acid', 'ácido ciclohexanocarboperoxoico'],
+    ['cyclohexanecarboperoxoic acid', 'ácido ciclo-hexanocarboperoxoico'],
     ['benzenecarboperoxoic acid', 'ácido benzenocarboperoxoico'],
     ['ethoxyethane', 'etoxietano'],
     ['N-ethylethanamine', 'N-etiletanamina'],
@@ -568,7 +568,7 @@ test('the euphonic "a" precedes only consonant-initial unsaturation endings', ()
   const cases = [
     ['C#CC=C', 'but-1-en-3-ino'],
     ['C#CCC=C', 'pent-1-en-4-ino'],
-    ['C#CC#CC=C', 'hex-1-en-3,5-diino'],
+    ['C#CC#CC=C', 'hex-1-en-3,5-di-ino'],
     ['C=CC#CC=C', 'hexa-1,5-dien-3-ino'],
     ['C=CC=CC#C', 'hexa-1,3-dien-5-ino']
   ];
@@ -644,13 +644,13 @@ test('retained aniline and ring-attached nitriles, with Portuguese spelling', ()
     ['CCN(C)c1ccc(Cl)cc1', '4-cloro-N-etil-N-metilanilina'],
     ['N#Cc1ccccc1', 'benzonitrila'],
     ['N#Cc1ccc(Cl)cc1', '4-clorobenzonitrila'],
-    ['N#CC1CCCCC1', 'ciclohexanocarbonitrila'],
+    ['N#CC1CCCCC1', 'ciclo-hexanocarbonitrila'],
     ['CS(=O)(=O)O', 'ácido metanossulfônico'],
     ['OS(=O)(=O)c1ccccc1', 'ácido benzenossulfônico'],
     ['Cc1ccc(S(=O)(=O)O)cc1', 'ácido 4-metilbenzeno-1-sulfônico'],
-    ['OC(=O)C1CCCCC1', 'ácido ciclohexanocarboxílico'],
+    ['OC(=O)C1CCCCC1', 'ácido ciclo-hexanocarboxílico'],
     ['CC(=O)Cl', 'cloreto de acetila'],
-    ['CNC1CCCCC1', 'N-metilciclohexanamina']
+    ['CNC1CCCCC1', 'N-metilciclo-hexanamina']
   ])
     assertRoundTrip(smiles, expected);
   const graph = nomenclature.parseIUPACName('N-metilbenzenamina');
@@ -725,7 +725,7 @@ test('esters use functional class names built from the acid name (P-65.6.3.2.1)'
     ['ClCC(=O)OCC', 'cloroacetato de etila'],
     ['CCOC(=O)c1ccccc1', 'benzoato de etila'],
     ['O=C(OC)c1ccccc1O', '2-hidroxibenzoato de metila'],
-    ['COC(=O)C1CCCCC1', 'ciclohexanocarboxilato de metila'],
+    ['COC(=O)C1CCCCC1', 'ciclo-hexanocarboxilato de metila'],
     ['C[C@@H](N)C(=O)OC', '(2R)-2-aminopropanoato de metila']
   ])
     assertRoundTrip(smiles, expected);
@@ -737,7 +737,7 @@ test('substituted alkyl groups on rings and mononuclear parents', () => {
   for (const [smiles, expected] of [
     ['ClCc1ccccc1', '(clorometil)benzeno'],
     ['FC(F)(F)c1ccccc1', '(trifluorometil)benzeno'],
-    ['CCOCC1CCCCC1', '(etoximetil)ciclohexano'],
+    ['CCOCC1CCCCC1', '(etoximetil)ciclo-hexano'],
     ['NCCc1ccc(O)c(O)c1', '4-(2-aminoetil)benzeno-1,2-diol'],
     ['OCc1ccccc1', 'fenilmetanol'],
     ['NCc1ccccc1', '1-fenilmetanamina'],
@@ -771,7 +771,7 @@ test('polyamines and polyamides locate N-prefixes with superscript locants (P-62
     ['NCCNCCN', 'N¹-(2-aminoetil)etano-1,2-diamina'],
     ['CN(C)CCN(C)CCN', 'N¹-(2-aminoetil)-N¹,N²,N²-trimetiletano-1,2-diamina'],
     ['Nc1ccc(Nc2ccccc2)cc1', 'N¹-fenilbenzeno-1,4-diamina'],
-    ['c1ccccc1NC1CCCCC1', 'N-ciclohexilanilina'],
+    ['c1ccccc1NC1CCCCC1', 'N-ciclo-hexilanilina'],
     ['CCCCNC1CC1', 'N-butilciclopropanamina'],
     ['CNC(=O)CCC(N)=O', 'N¹-metilbutanodiamida'],
     ['CNC(=O)CCCC(=O)NC', 'N¹,N⁵-dimetilpentanodiamida'],
@@ -855,17 +855,17 @@ test('esters of polyacids and polyols, and ester groups as prefixes (P-65.6.3.2,
 
 test('rings as substituents of chains and of other rings (P-29.2, P-32.1, P-44.1)', () => {
   for (const [smiles, expected] of [
-    ['OCC1CCCCC1', 'ciclohexilmetanol'],
-    ['C1CCCCC1CCO', '2-ciclohexiletan-1-ol'],
-    ['CC(=O)C1CCCCC1', '1-ciclohexiletan-1-ona'],
+    ['OCC1CCCCC1', 'ciclo-hexilmetanol'],
+    ['C1CCCCC1CCO', '2-ciclo-hexiletan-1-ol'],
+    ['CC(=O)C1CCCCC1', '1-ciclo-hexiletan-1-ona'],
     ['CC(=O)c1ccccc1', '1-feniletan-1-ona'],
-    ['OCC1CCC(C)CC1', '(4-metilciclohexil)metanol'],
+    ['OCC1CCC(C)CC1', '(4-metilciclo-hexil)metanol'],
     ['OCc1ccc(C)cc1', '(4-metilfenil)metanol'],
     ['Nc1ccc(Cc2ccccc2)cc1', '4-(fenilmetil)anilina'],
-    ['Oc1ccc(C2CCCCC2)cc1', '4-ciclohexilfenol'],
+    ['Oc1ccc(C2CCCCC2)cc1', '4-ciclo-hexilfenol'],
     ['CC(C)Cc1ccc(C(C)C(=O)O)cc1', 'ácido 2-[4-(2-metilpropil)fenil]propanoico'],
     ['c1ccccc1CCN(C)C', '2-fenil-N,N-dimetiletan-1-amina'],
-    ['CCNCC1CCCCC1', 'N-(ciclohexilmetil)etanamina']
+    ['CCNCC1CCCCC1', 'N-(ciclo-hexilmetil)etanamina']
   ])
     assertRoundTrip(smiles, expected);
   // Identical rings joined directly form a ring assembly (P-28), the parent: biphenyl-4-ol.
@@ -928,7 +928,7 @@ test('the generator and the reader share one description of a substitutive name'
     ['CNCc1ccccc1', '1-fenil-N-metilmetanamina'],
     ['OC(=O)c1ccc(Cl)cc1', 'ácido 4-clorobenzoico'],
     ['NNC(=O)c1ccccc1', 'benzohidrazida'],
-    ['OC1CCC(C)CC1', '4-metilciclohexan-1-ol'],
+    ['OC1CCC(C)CC1', '4-metilciclo-hexan-1-ol'],
     ['OC(=O)CCC#N', 'ácido 3-cianopropanoico']
   ]) {
     const graph = namingGraphFromSmiles(smiles);
@@ -936,8 +936,8 @@ test('the generator and the reader share one description of a substitutive name'
     const description = describeSubstitutiveStructure(view, analyzeCharacteristicGroups(view));
     assert.ok(description, smiles);
     assert.equal(nomenclature.nameMoleculeIUPAC(graph), expected);
-    // Rendering the description gives the internal (unaccented) spelling of the same name.
-    assert.equal(norm(renderSubstitutiveName(description)), norm(expected));
+    // Rendering the description gives the internal spelling (unaccented, no junction hyphens).
+    assert.equal(norm(renderSubstitutiveName(description)), internalSpelling(norm(expected)));
     // Building the structure from the same description gives back the input structure.
     assert.ok(namedGraphsEquivalent(graph, buildSubstitutiveStructure(description)), smiles);
   }
@@ -1009,10 +1009,10 @@ test('prefix trees read from a name spell back to the same tree', async () => {
 test('a class has a chain-end and an attached suffix, chosen by a general rule (P-65.1.2, P-66.1.1, P-66.5.1, P-66.6.1)', () => {
   for (const [smiles, expected] of [
     // On a ring: the attached suffix, with its locant when prefixes are cited (P-14.3.4).
-    ['O=C(O)C1CCCCC1', 'ácido ciclohexanocarboxílico'],
-    ['O=C1CCCCC1C(=O)O', 'ácido 2-oxociclohexano-1-carboxílico'],
-    ['ClC1CCC(C#N)CC1', '4-clorociclohexano-1-carbonitrila'],
-    ['O=CC1CCC(C=O)CC1', 'ciclohexano-1,4-dicarbaldeído'],
+    ['O=C(O)C1CCCCC1', 'ácido ciclo-hexanocarboxílico'],
+    ['O=C1CCCCC1C(=O)O', 'ácido 2-oxociclo-hexano-1-carboxílico'],
+    ['ClC1CCC(C#N)CC1', '4-clorociclo-hexano-1-carbonitrila'],
+    ['O=CC1CCC(C=O)CC1', 'ciclo-hexano-1,4-dicarbaldeído'],
     ['NC(=O)c1ccccc1C(N)=O', 'benzeno-1,2-dicarboxamida'],
     ['N#Cc1ccc(C#N)cc1', 'benzeno-1,4-dicarbonitrila'],
     // On a chain, more than the two chain ends.
@@ -1100,7 +1100,7 @@ test('English unsaturation endings are read like the Portuguese ones', () => {
     ['buta-1,3-diene', 'buta-1,3-dieno'],
     ['but-3-yn-2-one', 'but-3-in-2-ona'],
     ['hexa-1,3,5-triene', 'hexa-1,3,5-trieno'],
-    ['hepta-1,6-diyne', 'hepta-1,6-diino']
+    ['hepta-1,6-diyne', 'hepta-1,6-di-ino']
   ]) {
     const graph = nomenclature.parseIUPACName(english);
     assert.ok(graph, english);
@@ -1113,7 +1113,7 @@ test('unsaturated substituent groups are named from the alkene or alkyne (P-32.1
     ['C=Cc1ccccc1', 'etenilbenzeno'],
     ['C#Cc1ccccc1', 'etinilbenzeno'],
     ['CC(=C)c1ccccc1', '(prop-1-en-2-il)benzeno'],
-    ['C=CCC1CCCCC1O', '2-(prop-2-en-1-il)ciclohexan-1-ol'],
+    ['C=CCC1CCCCC1O', '2-(prop-2-en-1-il)ciclo-hexan-1-ol'],
     ['Oc1ccc(C=C)cc1', '4-etenilfenol'],
     ['C=COc1ccccc1', '(eteniloxi)benzeno'],
     ['C=CCOc1ccccc1', '[(prop-2-en-1-il)oxi]benzeno'],
@@ -1150,8 +1150,8 @@ test('substituent prefixes carry their own stereodescriptors (P-93.5)', () => {
     ['Oc1ccc([C@@H](C)CC)cc1', '4-[(2S)-butan-2-il]fenol'],
     ['OC(=O)c1ccc(cc1)/C=C/C', 'ácido 4-[(1E)-prop-1-en-1-il]benzoico'],
     // A contracted alkoxy prefix cites the descriptor of its alkyl group.
-    ['C[C@H](Cl)OC1CCCCC1', '[(1S)-1-cloroetoxi]ciclohexano'],
-    ['CC(C)[C@H](C)OC1CCCCC1', '{[(2S)-3-metilbutan-2-il]oxi}ciclohexano'],
+    ['C[C@H](Cl)OC1CCCCC1', '[(1S)-1-cloroetoxi]ciclo-hexano'],
+    ['CC(C)[C@H](C)OC1CCCCC1', '{[(2S)-3-metilbutan-2-il]oxi}ciclo-hexano'],
     // Functional class names: the organyl group of an ester.
     ['C[C@H](Cl)COC(C)=O', 'acetato de (2S)-2-cloropropila'],
     ['C/C=C/COC(C)=O', 'acetato de (2E)-but-2-en-1-ila']
@@ -1213,7 +1213,7 @@ test('retained names of acids and their derivatives (P-65.1.1.1, P-66.1.1.1.2, P
     ['ClCC(=O)Cl', 'cloreto de cloroacetila'],
     ['ClCCC(=O)Cl', 'cloreto de 3-cloropropanoíla'],
     ['O=C(Cl)c1ccccc1', 'cloreto de benzoíla'],
-    ['O=C(Cl)C1CCCCC1', 'cloreto de ciclohexanocarbonila'],
+    ['O=C(Cl)C1CCCCC1', 'cloreto de ciclo-hexanocarbonila'],
     ['O=C(Cl)CCC(=O)Cl', 'dicloreto de butanodioíla'],
     ['O=C(Cl)C(=O)Cl', 'dicloreto de oxalila'],
     ['C[C@H](Cl)C(=O)Cl', 'cloreto de (2S)-2-cloropropanoíla']
@@ -1247,15 +1247,15 @@ test('several rings: the parent ring by P-44.1.2.2, P-44.2 and P-44.4.1', () => 
   const cases = [
     // More skeletal atoms, then more multiple bonds (benzene counts three).
     ['C1CCC(C1)c1ccccc1', 'ciclopentilbenzeno'],
-    ['C1CCC(CC1)c1ccccc1', 'ciclohexilbenzeno'],
-    ['C1CCC(CC1)C1CCCCCC1', 'ciclohexilcicloheptano'],
-    ['Cc1ccc(cc1)C1CCCCC1', '1-ciclohexil-4-metilbenzeno'],
-    ['C1CCC(CC1)c1ccccc1C1CCCCC1', '1,2-diciclohexilbenzeno'],
+    ['C1CCC(CC1)c1ccccc1', 'ciclo-hexilbenzeno'],
+    ['C1CCC(CC1)C1CCCCCC1', 'ciclo-hexilciclo-heptano'],
+    ['Cc1ccc(cc1)C1CCCCC1', '1-ciclo-hexil-4-metilbenzeno'],
+    ['C1CCC(CC1)c1ccccc1C1CCCCC1', '1,2-diciclo-hexilbenzeno'],
     // The most principal groups first, then a ring before a chain.
-    ['Oc1ccc(cc1)C1CCC(O)CC1', '4-(4-hidroxiciclohexil)fenol'],
-    ['OCCC1CCC(O)CC1', '4-(2-hidroxietil)ciclohexan-1-ol'],
-    ['OCC(O)CC1CCC(O)CC1', '3-(4-hidroxiciclohexil)propano-1,2-diol'],
-    ['C1CCCCC1CCc1ccccc1', '(2-ciclohexiletil)benzeno']
+    ['Oc1ccc(cc1)C1CCC(O)CC1', '4-(4-hidroxiciclo-hexil)fenol'],
+    ['OCCC1CCC(O)CC1', '4-(2-hidroxietil)ciclo-hexan-1-ol'],
+    ['OCC(O)CC1CCC(O)CC1', '3-(4-hidroxiciclo-hexil)propano-1,2-diol'],
+    ['C1CCCCC1CCc1ccccc1', '(2-ciclo-hexiletil)benzeno']
   ];
   for (const [smiles, name] of cases) {
     assert.equal(nomenclature.nameMoleculeIUPAC(namingGraphFromSmiles(smiles)), name, smiles);
@@ -1271,9 +1271,9 @@ test('several rings: the parent ring by P-44.1.2.2, P-44.2 and P-44.4.1', () => 
 test('ring assemblies of two identical rings (P-28.2.1), as parents and as substituents', () => {
   const cases = [
     ['c1ccc(cc1)-c1ccccc1', '1,1′-bifenila'],
-    ['C1CCC(CC1)C1CCCCC1', '1,1′-bi(ciclohexano)'],
+    ['C1CCC(CC1)C1CCCCC1', '1,1′-bi(ciclo-hexano)'],
     ['C1CC1C1CC1', '1,1′-bi(ciclopropano)'],
-    ['CC1CCC(CC1)C1CCCCC1', '4-metil-1,1′-bi(ciclohexano)'],
+    ['CC1CCC(CC1)C1CCCCC1', '4-metil-1,1′-bi(ciclo-hexano)'],
     // Primed locants follow the unprimed ones (1 < 1′ < 2, P-14.3.5).
     ['Cc1ccccc1-c1ccccc1', '2-metil-1,1′-bifenila'],
     ['Clc1ccc(cc1)-c1ccc(Cl)cc1', '4,4′-dicloro-1,1′-bifenila'],
@@ -1281,7 +1281,7 @@ test('ring assemblies of two identical rings (P-28.2.1), as parents and as subst
     ['Oc1ccc(cc1)-c1ccc(Cl)cc1', '4′-cloro[1,1′-bifenil]-4-ol'],
     ['Nc1ccc(cc1)-c1ccc(N)cc1', '[1,1′-bifenil]-4,4′-diamina'],
     ['OC(=O)c1ccc(cc1)-c1ccccc1', 'ácido [1,1′-bifenil]-4-carboxílico'],
-    ['C1CCCCC1c1ccc(cc1)-c1ccccc1', '4-ciclohexil-1,1′-bifenila'],
+    ['C1CCCCC1c1ccc(cc1)-c1ccccc1', '4-ciclo-hexil-1,1′-bifenila'],
     // The biphenylyl prefix: its brackets are part of its name, not a level of enclosure.
     ['OCc1ccc(cc1)-c1ccccc1', '([1,1′-bifenil]-4-il)metanol'],
     ['OCc1ccc(cc1)-c1ccc(Cl)cc1', '(4′-cloro[1,1′-bifenil]-4-il)metanol'],
@@ -1366,7 +1366,7 @@ test('fused ring systems with retained names (P-25.1.1, P-25.2.1), as parents an
   // A name without indicated hydrogen takes the lowest locants possible (indeno is 1H-indene).
   for (const [name, smiles] of [
     ['indeno', 'C1=Cc2ccccc2C1'],
-    ['decahidronaftaleno', 'C1CCC2CCCCC2C1'],
+    ['deca-hidronaftaleno', 'C1CCC2CCCCC2C1'],
     ['4a,8a-di-hidronaftaleno', 'C1=CC2C=CC=CC2C=C1']
   ])
     assert.ok(namedGraphsEquivalent(nomenclature.parseIUPACName(name), namingGraphFromSmiles(smiles)), name);
@@ -1679,7 +1679,7 @@ test('heteroatom locants are omitted when only one arrangement exists, saturated
 test('stereodescriptors of ring prefixes and of the units of a multiplicative name (P-93.5)', () => {
   assertNamesRoundTrip([
     ['CN1CCC[C@H]1c1cccnc1', '3-[(2S)-1-metilpirrolidin-2-il]piridina'],
-    ['C[C@@H]1CCCC[C@H]1CC(=O)O', 'ácido [(1S,2R)-2-metilciclohexil]acético'],
+    ['C[C@@H]1CCCC[C@H]1CC(=O)O', 'ácido [(1S,2R)-2-metilciclo-hexil]acético'],
     ['OC(=O)c1ccc(cc1)[C@@H]1CCCO1', 'ácido 4-[(2S)-oxolan-2-il]benzoico'],
     ['CC[C@H](C)c1ccc(Oc2ccc(cc2)[C@@H](C)CC)cc1', '1,1′-oxibis{4-[(2S)-butan-2-il]benzeno}']
   ]);
@@ -1729,30 +1729,30 @@ test('hydrocarbons with systematic names and all-carbon fusion names (P-25.1.2, 
     ['C1=CC2=CC=CC=CC=C2C1', '1H-ciclopenta[8]anuleno'],
     ['c1ccc2c(c1)C=Cc1ccccc1C=C2', 'dibenzo[a,e][8]anuleno'],
     // (b) more rings, (g) more rings in a horizontal row.
-    ['C1=CC=C2C=C3C=CC=CC3=CC2=CC=C1', 'cicloocta[b]naftaleno'],
+    ['C1=CC=C2C=C3C=CC=CC3=CC2=CC=C1', 'ciclo-octa[b]naftaleno'],
     ['c1ccc2c(c1)ccc1cc3cc4ccccc4cc3cc12', 'benzo[a]tetraceno']
   ]);
 });
 
 test('higher-order attached components (P-25.3.4.1.1, P-25.3.4.2, P-25.3.5.4, P-25.3.8)', () => {
   assertNamesRoundTrip([
-    ['c1ccc2c(c1)C=Cc1cc3ccccc3cc1C=C2', 'benzo[5,6]cicloocta[1,2-b]naftaleno'],
+    ['c1ccc2c(c1)C=Cc1cc3ccccc3cc1C=C2', 'benzo[5,6]ciclo-octa[1,2-b]naftaleno'],
     // Naphthalene, not a benzo name, as the component of the benzene ring (P-25.3.5.4).
     ['c1ccc2c(c1)ccc1occc12', 'nafto[2,1-b]furano']
   ]);
   // Blue Book names, read and named again.
   for (const name of [
     'ciclopenta[4,5]pirrolo[2,3-c]piridina',
-    'dibenzo[4,5:6,7]cicloocta[1,2-c]furano',
+    'dibenzo[4,5:6,7]ciclo-octa[1,2-c]furano',
     'furo[3′,4′:5,6]pirazino[2,3-c]piridazina',
     'pirido[1″,2″:1′,2′]imidazo[4′,5′:5,6]pirazino[2,3-b]fenazina',
     'furo[2′,3′:4,5]pirrolo[2,3-b]imidazo[4,5-e]pirazina',
     'nafto[2′,1′:3,4]fenantro[1,2-b]tiofeno',
     '10H-furo[3′,2′:4,5]indeno[2,1-b]piridina',
-    'pirrolo[3′,2′:4,5]ciclohepta[1,2-b]quinolina',
+    'pirrolo[3′,2′:4,5]ciclo-hepta[1,2-b]quinolina',
     'pirazolo[4′,3′:6,7]oxepino[4,5-b]indol',
     '10H-furo[3′,2′:5,6]pirido[3,4-a]carbazol',
-    '5H-benzo[6,7]ciclohepta[4′,5′]indeno[1′,2′:3,4]fluoreno[2,1-b]furano'
+    '5H-benzo[6,7]ciclo-hepta[4′,5′]indeno[1′,2′:3,4]fluoreno[2,1-b]furano'
   ])
     assert.equal(nomenclature.nameMoleculeIUPAC(nomenclature.parseIUPACName(name)), name);
 });
@@ -1772,4 +1772,123 @@ test('peri-fused hydrocarbons with interior atoms (P-25.1.1, P-25.3.3.3)', () =>
   // The interior atoms take the locant of the nearest peripheral atom with a superscript.
   assert.deepEqual(fusedTemplateNamed('pireno').locants.map(citeLocant).slice(-2).sort(), ['3a¹', '5a¹']);
   assert.equal(citeLocant(fusedTemplateNamed('fenaleno').locants.at(-1)), '3a¹');
+});
+
+test('retained peri-fused systems of Table 2.7 and 2.8, numbered as any fused system (P-25.1.1, P-25.2.1)', () => {
+  assertNamesRoundTrip([
+    ['C1Cc2cccc3cccc1c23', '1,2-di-hidroacenaftileno'],
+    ['c1ccc2c(c1)-c1cccc3cccc-2c13', 'fluoranteno'],
+    ['c1ccc2c(c1)cc1ccc3cc4c5ccccc5cc5ccc6cc2c1c3c6c54', 'pirantreno'],
+    ['C1=CC2=CC3=CC=CC3=CC2=C1', 's-indaceno'],
+    ['c1cc2cccc3NC=Nc(c1)c23', '1H-perimidina'],
+    ['c1ccc2c(c1)Sc1ccccc1S2', 'tiantreno'],
+    ['c1ccc2c(c1)Oc1ccccc1S2', 'fenoxatiina'],
+    // Interior atoms in hydro prefixes and substituent locants (P-25.3.3.3).
+    ['C1CC2CCC3CCCC4C=CC(C1)C2C34', '1,2,3,3a,3a¹,4,5,5a,5a¹,6,7,8,8a,10a-tetradeca-hidropireno'],
+    ['CC12C3CCCC1CCCC2CCC3', '3a¹-metildodeca-hidro-1H-fenaleno']
+  ]);
+  for (const name of [
+    'aceantrileno',
+    '4,5-di-hidroacefenantrileno',
+    'pleiadeno',
+    'rubiceno',
+    'ovaleno',
+    'as-indaceno'
+  ])
+    assert.equal(nomenclature.nameMoleculeIUPAC(nomenclature.parseIUPACName(name)), name);
+  // The interior atom of acenaphthylene (8b in the earlier numbering) takes a superscript locant.
+  assert.equal(citeLocant(fusedTemplateNamed('acenaftileno').locants.at(-1)), '2a¹');
+});
+
+test('choice of base location, attached components and citation order (P-25.3.4.2)', () => {
+  for (const name of [
+    // P-25.3.4.2.1: no higher-order component; the most first-order ones; the most identical.
+    'ciclopenta[h]indeno[2,1-f]nafto[2,3-a]azuleno',
+    'dibenzo[c,g]fenantreno',
+    'dinafto[1,2-c:2′,1′-m]piceno',
+    // P-25.3.4.2.2: senior attached components, outwards.
+    '8H-ciclopenta[3,4]nafto[1,2-d][1,3]oxazol',
+    '7H-pirrolo[2″,1″:1′,2′]isoquinolino[4′,3′:4,5]ciclopenta[1,2-b]acridina',
+    'nafto[2′,1′:3,4]fenantro[1,2-b]tiofeno',
+    // P-25.3.4.2.3: alphabetical order; heteroatom locants break ties.
+    'furo[2′,3′:4,5]pirrolo[2,3-b]imidazo[4,5-e]pirazina',
+    '1H-ciclopropa[b]diciclopenta[2,3:6,7]oxepino[4,5-e]piridina',
+    '2H-[1,2]oxazolo[5,4-c][1,3]oxazolo[3,2-a]piridina',
+    // P-25.3.4.2.4: lowest letters, then locants, order by order.
+    'furo[3,2-h]pirrolo[3,4-a]carbazol',
+    '10H-furo[3′,2′:5,6]pirido[3,4-a]carbazol',
+    'pirrolo[3′,2′:4,5]ciclo-hepta[1,2-b]quinolina',
+    '7H-indeno[7′,1′:5,6,7]ciclo-octa[1,2,3-de]quinolina',
+    'pirano[2″,3″:6′,7′]tiepino[4′,5′:4,5]furo[3,2-c]pirazol'
+  ])
+    assert.equal(nomenclature.nameMoleculeIUPAC(nomenclature.parseIUPACName(name)), name);
+});
+
+test('identical components (P-25.3.6) and multiparent names, peri-fused too (P-25.3.7)', () => {
+  // Read, then named back as written: the examples of the Blue Book.
+  for (const name of [
+    'ditieno[2′,3′:3,4;2″,3″:6,7]ciclo-hepta[1,2-d]imidazol',
+    'ciclopenta[b]dibenzo[3,4:6,7]ciclo-hepta[1,2-e]piridina',
+    '2H,9H-bis([1,3]benzodioxolo)[4,5,6-cd:5′,6′-f]indol',
+    'bis(pirimido[5′,4′:4,5]pirrolo)[2,3-c:3′,2′-e]piridazina',
+    'furo[3,4-b]furo[3′,2′:4,5]furo[2,3-e]piridina',
+    'antra[2,1,9-def:6,5,10-d′e′f′]di-isoquinolina',
+    'pirazino[2,1,6-cd:3,4,5-c′d′]dipirrolizina',
+    'fenantro[4,5-bcd:1,2-c′]difurano',
+    'furo[3,2-b:4,5-b′]difurano',
+    'benzo[1,2-c:3,4-c′]bis([1,2,5]oxadiazol)'
+  ])
+    assert.equal(nomenclature.nameMoleculeIUPAC(nomenclature.parseIUPACName(name)), name);
+});
+
+test('fused and ring-system central groups of multiplicative names (P-15.3, P-29.6)', () => {
+  assertNamesRoundTrip([
+    ['OCCc1ccc2cc(CCO)ccc2c1', '2,2′-(naftaleno-2,6-di-il)di(etan-1-ol)'],
+    ['O=C(O)c1ccc(c2ccc3cc(c4ccc(C(=O)O)cc4)ccc3c2)cc1', 'ácido 4,4′-(naftaleno-2,6-di-il)dibenzoico'],
+    ['OCCc1ccc2[nH]c(CCO)cc2c1', '2,2′-(1H-indol-2,5-di-il)di(etan-1-ol)'],
+    // A fusion atom has a letter locant.
+    ['OCCC12CCCCC1(CCO)CCCC2', '2,2′-(deca-hidronaftaleno-4a,8a-di-il)di(etan-1-ol)']
+  ]);
+});
+
+test('ring groups with a double free valence end in -ilideno (P-29.2, P-31.1.4.2.4)', () => {
+  assertNamesRoundTrip([
+    ['OC(=O)C=C1CCCCC1', 'ácido ciclo-hexilidenoacético'],
+    ['OCC(=C1CCCCC1)C', '2-ciclo-hexilidenopropan-1-ol'],
+    ['O=C1CCC(=CC#N)CC1', '(4-oxociclo-hexilideno)acetonitrila'],
+    ['OCC=C1CCNCC1', '2-(piperidin-4-ilideno)etan-1-ol'],
+    // The atom of the free valence takes the indicated hydrogen.
+    ['OC(=O)C=C1C=COC=C1', 'ácido (4H-piran-4-ilideno)acético'],
+    ['OC(=O)C=C1c2ccccc2-c2ccccc21', 'ácido (9H-fluoren-9-ilideno)acético'],
+    ['OC(=O)C=C1CCc2ccccc12', 'ácido (2,3-di-hidro-1H-inden-1-ilideno)acético']
+  ]);
+});
+
+test('peri-fusion names: all the sides of the base, no fusion carbon locants of the prefix (P-25.3.1.3, P-25.3.8.4)', () => {
+  assertNamesRoundTrip([
+    // Benzo[a]pyrene: tetraphene, with more rings in its horizontal row, is the base (P-25.3.2.4).
+    ['C1=CC=C2C3=C4C(=CC2=C1)C=CC5=C4C(=CC=C5)C=C3', 'benzo[pqr]tetrafeno'],
+    ['c1cc2ccc3cncc4ccc(c1)c2c34', 'nafto[2,1,8-def]isoquinolina']
+  ]);
+  // Blue Book names, read and named again; an interior nitrogen atom is numbered after the
+  // periphery (P-25.3.3.2).
+  for (const name of [
+    'nafto[2,1,8-def]quinolina',
+    'nafto[2,1,8-mna]acridina',
+    '6H-pirrolo[3,2,1-de]acridina',
+    'quinolizino[4,5,6-bc]quinazolina',
+    '1H-[1,4]oxazino[3,4,5-cd]pirrolizina',
+    'ciclopenta[ij]pentaleno[2,1,6-cde]azuleno',
+    'dibenzo[cd,lm]perileno',
+    '7H-benzo[de]antraceno'
+  ])
+    assert.equal(nomenclature.nameMoleculeIUPAC(nomenclature.parseIUPACName(name)), name);
+  // Small rings are components when two rings have five or more members (P-25.0).
+  for (const name of ['nafto[1,8a-b]azirina', '1H-ciclobuta[de]naftaleno'])
+    assert.equal(nomenclature.nameMoleculeIUPAC(nomenclature.parseIUPACName(name)), name);
+  // A bridged system is not a fused one: two of its rings share two bonds (P-25.0).
+  assert.equal(
+    nomenclature.nameMoleculeIUPAC(nomenclature.parseIUPACName('triciclo[4.4.1.1^1,5]dodecano')),
+    'triciclo[4.4.1.1^1,5]dodecano'
+  );
 });

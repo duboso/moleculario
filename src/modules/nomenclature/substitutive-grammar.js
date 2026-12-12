@@ -41,6 +41,7 @@
 import {
   IUPAC_MULTIPLIERS,
   IUPAC_ROOTS,
+  LOCANT_PATTERN,
   PRIMED_LOCANT_OFFSET,
   readBondLocant,
   readLocant
@@ -104,8 +105,9 @@ const RETAINED_PARENTS = Object.freeze([
   ]
 ]);
 
-// A locant may carry the letter of a fusion atom (4a, P-25.3.1.3).
-const LOCANTS = '\\d+[a-i]?(?:,\\d+[a-i]?)*';
+// A locant may carry the letter of a fusion atom (4a, P-25.3.1.3) and the superscript of an
+// interior one (3a¹, P-25.3.3.3).
+const LOCANTS = `${LOCANT_PATTERN}(?:,${LOCANT_PATTERN})*`;
 const MULTIPLIER_COUNTS = Object.freeze(
   Object.fromEntries(Object.entries(IUPAC_MULTIPLIERS).map(([count, multiplier]) => [multiplier, +count]))
 );
@@ -212,7 +214,7 @@ export function readHydrideEnding(text, hydride) {
    in order of trial (longer stems first, then from left to right). */
 /* P-14.7.2: added hydrogen after the suffix locants, "-2(1h)-ona", "-2,4(1h,3h)-diona" (read
    as "-2-ona" and 1H). */
-const ADDED_HYDROGEN = /(-\d+[a-i]?(?:,\d+[a-i]?)*)\((\d+[a-i]?h(?:,\d+[a-i]?h)*)\)/;
+const ADDED_HYDROGEN = new RegExp(`(-${LOCANTS})\\((${LOCANT_PATTERN}h(?:,${LOCANT_PATTERN}h)*)\\)`);
 export function readSubstitutiveParents(text) {
   const readings = readRingAssemblyParents(text);
   // Heteromonocycles (P-22.2): the name, with its indicated hydrogen and heteroatom locants, then

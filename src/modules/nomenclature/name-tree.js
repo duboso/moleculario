@@ -1,9 +1,10 @@
 import {
-  IUPAC_COMPLEX_MULTIPLIERS,
-  IUPAC_NUMERICAL_DESCRIPTOR,
-  IUPAC_MULTIPLIERS,
-  IUPAC_STEMS,
   citeLocant,
+  IUPAC_COMPLEX_MULTIPLIERS,
+  IUPAC_MULTIPLIERS,
+  IUPAC_NUMERICAL_DESCRIPTOR,
+  IUPAC_STEMS,
+  LOCANT_PATTERN,
   parentBase,
   unsaturatedHydrideBase
 } from './lexicon.js';
@@ -28,6 +29,8 @@ import { comparePrefixLocants } from './numbering.js';
                                                        (1S)-1-chloroethyl (P-93.5)
      alkylidene   {length, attachment}                 ethylidene, propan-2-ylidene (P-29.2)
      ring         {size, aromatic, prefixes}           phenyl, cyclohexyl, 4-chlorophenyl (P-29.2, P-32.1)
+     (the ring kinds below and ring take `bond: 2` for a double free valence: cyclohexylidene,
+      piperidin-4-ylidene, 9H-fluoren-9-ylidene, P-29.2, P-31.1.4.2.4)
      heteroRing   {hetero, attachment, prefixes}       piridin-2-il, 1H-pirrol-1-il, (5-metilfuran-2-il)
      fusedRing    {fused, attachment, prefixes}        naftalen-2-il, 1H-indol-3-il,
                                                        1,2,3,4-tetra-hidronaftalen-1-il
@@ -160,7 +163,10 @@ function citeStereodescriptors(stereo) {
   return stereo.length ? '(' + stereo.map(({ loc, kind }) => citeLocant(loc) + kind).join(',') + ')-' : '';
 }
 /* Stereodescriptors do not take part in the alphanumerical order (P-14.5). */
-const STEREODESCRIPTOR_LIST = /\(\d+[a-i]?′*[RSEZrsez](?:,\d+[a-i]?′*[RSEZrsez])*\)-/g;
+const STEREODESCRIPTOR_LIST = new RegExp(
+  `\\(${LOCANT_PATTERN}′*[RSEZrsez](?:,${LOCANT_PATTERN}′*[RSEZrsez])*\\)-`,
+  'g'
+);
 export function prefixAlphaKey(name) {
   return String(name)
     .replace(STEREODESCRIPTOR_LIST, '')
@@ -249,6 +255,9 @@ function citeOwnPrefixes(prefixes, length) {
   return prefixes.length ? citePrefixGroups(groupPrefixLocants(prefixes), length === 1) : '';
 }
 const IUPAC_RING_PREFIX_ENDINGS = Object.freeze({ aromatic6: 'fenil' });
+/* The ending of a ring group named from its hydride: "-il", or "-ilideno" for a double free
+   valence (P-29.2: piperidin-4-ilideno). */
+const freeValenceEnding = node => (node.bond === 2 ? '-ilideno' : '-il');
 function ringPrefixBase(size, aromatic) {
   if (aromatic) return size === 6 ? IUPAC_RING_PREFIX_ENDINGS.aromatic6 : null;
   return IUPAC_STEMS[size] && size >= 3 ? 'ciclo' + IUPAC_STEMS[size] + 'il' : null;
@@ -264,7 +273,8 @@ const SPELL = {
   ring: node => {
     const base = ringPrefixBase(node.size, node.aromatic),
       own = base && citeOwnPrefixes(node.prefixes, node.size);
-    return base && own !== null ? citeStereodescriptors(node.stereo) + own + base : null;
+    if (!base || own === null || (node.aromatic && node.bond === 2)) return null;
+    return citeStereodescriptors(node.stereo) + own + base + (node.bond === 2 ? 'ideno' : '');
   },
   // P-29.3, P-32.2.1: the name of the heteromonocycle without its final vowel, the locant of the
   // free valence, "il": piridin-2-il, furan-2-il, 1H-pirrol-1-il, (5-metilfuran-2-il).
@@ -283,7 +293,7 @@ const SPELL = {
       name.base +
       '-' +
       citeLocant(node.attachment) +
-      '-il'
+      freeValenceEnding(node)
     );
   },
   // P-29.3, P-25: the name of the fused system (hydro prefixes, indicated hydrogen) without its
@@ -304,7 +314,7 @@ const SPELL = {
       '-' +
       citeLocant(node.attachment) +
       added +
-      '-il'
+      freeValenceEnding(node)
     );
   },
   // P-23, P-24, P-29.3, P-32.1.3: the von Baeyer or spiro name with its unsaturation endings, the
@@ -322,7 +332,7 @@ const SPELL = {
       name +
       '-' +
       citeLocant(node.attachment) +
-      '-il'
+      freeValenceEnding(node)
     );
   },
   // P-28.2.1, P-29.3: the assembly name in brackets, then the locant of the free valence; the
@@ -455,6 +465,17 @@ export function ringPrefix(size, aromatic, prefixes = []) {
 /* hetero: {elements (by locant), indicated (locants), mancude}. */
 export function heteroRingPrefix(hetero, attachment, prefixes = []) {
   return intern({ kind: 'heteroRing', hetero, attachment, prefixes: located(prefixes), stereo: NO_STEREO });
+}
+/* P-29.2, P-31.1.4.2.4: a ring group whose free valence is a double bond (ciclo-hexilideno,
+   piperidin-4-ilideno, 9H-fluoren-9-ilideno); null for a group that cannot have one. */
+const YLIDENE_KINDS = new Set(['ring', 'heteroRing', 'fusedRing', 'ringSystem']);
+export function ylidenePrefix(prefix) {
+  if (!prefix || !YLIDENE_KINDS.has(prefix.kind) || prefix.bond === 2) return null;
+  // The node without the fields that intern() derives from it.
+  const node = { ...prefix, bond: 2 };
+  delete node.text;
+  delete node.compound;
+  return intern(node);
 }
 /* The kinds of prefix that name a ring group: its free valence is on a ring atom. */
 export const RING_PREFIX_KINDS = Object.freeze(

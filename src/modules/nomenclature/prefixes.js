@@ -1,11 +1,14 @@
 import { norm } from '../constants.js';
 import { NomenclatureError, rethrowUnlessRefusal } from './errors.js';
 import {
-  normalizeEnclosingMarks,
+  bondLocantPositions,
+  internalSpelling,
   IUPAC_BASE_PREFIX_SPELLINGS,
   IUPAC_BASE_SIMPLE_PREFIXES,
   IUPAC_MULTIPLIERS,
   IUPAC_STEMS,
+  LOCANT_PATTERN,
+  normalizeEnclosingMarks,
   readLocant,
   readStereodescriptorList,
   ringSystemBondLocant
@@ -29,7 +32,8 @@ import {
   ringAssemblyPrefix,
   ringPrefix,
   simplePrefix,
-  withStereodescriptors
+  withStereodescriptors,
+  ylidenePrefix
 } from './name-tree.js';
 import { HYDRO_PREFIXES, readHeteromonocycleHydrides } from './heteromonocycles.js';
 import { fusedTemplateNamed, readFusedHydrides, readFusedHydrogenation } from './fused-rings.js';
@@ -150,12 +154,16 @@ export function parseRingPrefixName(name) {
     ? { size, aromatic, prefixes }
     : null;
 }
+// The free valence of a fused prefix with its indicated hydrogen: -2(1h)-il.
+const FUSED_PREFIX_TAIL = new RegExp(
+  `^-(${LOCANT_PATTERN})(?:\\((${LOCANT_PATTERN}h(?:,${LOCANT_PATTERN}h)*)\\))?-il$`
+);
 /* P-29.3, P-25: a fused ring substituent, "<prefixes><hydro prefixes><fused name>-<locant>
    [(<added hydrogen>)]-il": {fused: {name, indicated, hydro, added, saturated}, attachment,
-   prefixes}, or null. */
-function parseFusedRingPrefixName(text) {
+   prefixes}, or null; with `double`, the atom of the free valence has no ring double bond. */
+function parseFusedRingPrefixName(text, double = false) {
   for (const { at, end, hydride } of readFusedHydrides(text)) {
-    const tail = /^-(\d+[a-i]?)(?:\((\d+[a-i]?h(?:,\d+[a-i]?h)*)\))?-il$/.exec(text.slice(end));
+    const tail = FUSED_PREFIX_TAIL.exec(text.slice(end));
     if (!tail) continue;
     const template = fusedTemplateNamed(hydride.fused.name),
       attachment = readLocant(tail[1]),
@@ -163,7 +171,7 @@ function parseFusedRingPrefixName(text) {
       before = text.slice(0, at),
       hydro = HYDRO_PREFIXES.exec(before);
     if (!template.locants.includes(attachment)) continue;
-    const read = readFusedHydrogenation(hydride, [attachment], false, hydro, added);
+    const read = readFusedHydrogenation(hydride, [attachment], double, hydro, added);
     if (!read) continue;
     const raw = (hydro ? before.slice(0, before.length - hydro[0].length) : before).replace(/-$/, ''),
       prefixes = raw ? parsePrefixNames(raw, false) : [];
@@ -418,7 +426,7 @@ for (const table of [
   Object.freeze(table);
 export function parseAlkylPrefixName(name) {
   if (typeof name !== 'string' || !name) return null;
-  const canonical = normalizeEnclosingMarks(norm(name).replace(/\s+/g, ''));
+  const canonical = normalizeEnclosingMarks(internalSpelling(norm(name).replace(/\s+/g, '')));
   const direct = IUPAC_ALKYL_PREFIXES[canonical];
   if (direct)
     return { length: direct.length, attachment: direct.attachment, prefixes: [], doubles: [], triples: [] };
@@ -602,6 +610,45 @@ function acylPrefixNamed(name) {
 function alkylTree(parsed) {
   return alkylPrefix(parsed.length, parsed.attachment, parsed.prefixes, parsed.doubles, parsed.triples);
 }
+/* A ring group named from its hydride, "…il" (`double`: its free valence a double bond, the name
+   read without "ideno"): a cycloalkyl or phenyl, heteromonocyclic, fused, von Baeyer or spiro
+   group; null when the text is none of these. */
+function readRingGroupPrefix(text, double) {
+  const ring = parseRingPrefixName(text);
+  if (ring) {
+    const prefix = ringPrefix(ring.size, ring.aromatic, ring.prefixes);
+    return double ? ylidenePrefix(prefix) : prefix;
+  }
+  const heteroRing = parseHeteroRingPrefixName(text);
+  // A double free valence on a mancude ring takes indicated hydrogen (4H-piran-4-ilideno).
+  if (
+    heteroRing &&
+    (!double || !heteroRing.hetero.mancude || heteroRing.hetero.indicated.includes(heteroRing.attachment))
+  ) {
+    const prefix = heteroRingPrefix(heteroRing.hetero, heteroRing.attachment, heteroRing.prefixes);
+    return double ? ylidenePrefix(prefix) : prefix;
+  }
+  const fusedRing = parseFusedRingPrefixName(text, double);
+  if (fusedRing) {
+    const prefix = fusedRingPrefix(fusedRing.fused, fusedRing.attachment, fusedRing.prefixes);
+    return double ? ylidenePrefix(prefix) : prefix;
+  }
+  const ringSystem = parseRingSystemPrefixName(text);
+  if (ringSystem) {
+    // A double free valence on an atom with a ring multiple bond would make cumulated bonds.
+    const bonds = [...ringSystem.doubles, ...ringSystem.triples];
+    if (double && bonds.some(loc => bondLocantPositions(loc).includes(ringSystem.attachment))) return null;
+    const prefix = ringSystemPrefix(
+      ringSystem.system,
+      ringSystem.attachment,
+      ringSystem.doubles,
+      ringSystem.triples,
+      ringSystem.prefixes
+    );
+    return double ? ylidenePrefix(prefix) : prefix;
+  }
+  return null;
+}
 /* Reads a substituent prefix, given by its internal spelling (see recognizedPrefixName), as a
    prefix tree (name-tree.js); null if it is not a prefix this grammar knows. */
 export function readPrefixTree(name) {
@@ -613,23 +660,15 @@ export function readPrefixTree(name) {
     return prefix && withStereodescriptors(prefix, described.stereo);
   }
   if (IUPAC_SIMPLE_PREFIX_STRUCTURES[text]) return simplePrefix(text);
-  const ring = parseRingPrefixName(text);
-  if (ring) return ringPrefix(ring.size, ring.aromatic, ring.prefixes);
   const assembly = parseRingAssemblyPrefixName(text);
   if (assembly) return ringAssemblyPrefix(6, true, assembly.attachment, assembly.prefixes);
-  const heteroRing = parseHeteroRingPrefixName(text);
-  if (heteroRing) return heteroRingPrefix(heteroRing.hetero, heteroRing.attachment, heteroRing.prefixes);
-  const fusedRing = parseFusedRingPrefixName(text);
-  if (fusedRing) return fusedRingPrefix(fusedRing.fused, fusedRing.attachment, fusedRing.prefixes);
-  const ringSystem = parseRingSystemPrefixName(text);
-  if (ringSystem)
-    return ringSystemPrefix(
-      ringSystem.system,
-      ringSystem.attachment,
-      ringSystem.doubles,
-      ringSystem.triples,
-      ringSystem.prefixes
-    );
+  const ringGroup = readRingGroupPrefix(text, false);
+  if (ringGroup) return ringGroup;
+  // P-29.2: a ring group with a double free valence, "-ilideno" for "-il".
+  if (text.endsWith('ilideno')) {
+    const ylidene = readRingGroupPrefix(text.slice(0, -'ilideno'.length) + 'il', true);
+    if (ylidene) return ylidene;
+  }
   // P-65.6.3.2.3: "<oxy>carbonil" (metoxicarbonil, fenoxicarbonil).
   if (text.endsWith('oxicarbonil')) {
     const oxy = readPrefixTree(unenclose(text.slice(0, -'carbonil'.length)));

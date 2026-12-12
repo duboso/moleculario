@@ -11,17 +11,20 @@ import {
   completePrefixStereodescriptors
 } from './graph-builder.js';
 import {
+  internalSpelling,
   IUPAC_COMPLEX_MULTIPLIERS,
   IUPAC_MULTIPLIERS,
   IUPAC_ROOTS,
-  normalizeEnclosingMarks,
+  LOCANT_PATTERN,
   nitrogenLocant,
+  normalizeEnclosingMarks,
   normalizeEnglishIUPACName,
-  protectStereodescriptors,
   organylGroupName,
+  protectStereodescriptors,
   readLocant,
   readNitrogenLocant,
-  restoreStereodescriptors
+  restoreStereodescriptors,
+  SUPERSCRIPT_DIGITS
 } from './lexicon.js';
 import {
   hasLongestNamedParent,
@@ -57,9 +60,12 @@ function readPrefixWord(word) {
    [{loc, prefix}], prefix trees (name-tree.js); null if the text is not such a run. */
 /* Reads a sequence of substituent prefixes with their locants; primed locants (4′) only when
    `allowPrimed` (a ring assembly parent, P-28.2.1). */
-/* The locants of a prefix: numerals, with the letter of a fusion atom (4a-metil, P-25.3.1.3), and
-   primed when allowed. Which locants the parent has is checked when the name is assembled. */
-const PREFIX_LOCANT = '\\d+(?:[a-i](?=[,′-]))?';
+/* The locants of a prefix: numerals, with the letter of a fusion atom (4a-metil, P-25.3.1.3) or
+   of an interior atom (3a¹-metil, P-25.3.3.3), and primed when allowed. Which locants the parent
+   has is checked when the name is assembled. A letter belongs to a locant only before a
+   superscript, a comma, a prime or a hyphen. */
+const PREFIX_LOCANT = `\\d+(?:[a-i](?:[${SUPERSCRIPT_DIGITS}]+|(?=[,′-])))?`;
+const STEREODESCRIPTOR_PART = new RegExp(`^(${LOCANT_PATTERN})?([′']*)([RSEZrsez])$`);
 const PREFIX_LOCANTS = new RegExp(`^${PREFIX_LOCANT}(?:,${PREFIX_LOCANT})*`),
   PRIMED_PREFIX_LOCANTS = new RegExp(`^${PREFIX_LOCANT}′?(?:,${PREFIX_LOCANT}′?)*`);
 export function parsePrefixNames(raw, allowUnlocated = false, allowPrimed = false) {
@@ -661,7 +667,7 @@ function readEsterWords(source) {
   if (!match) return undefined;
   const organyls = [];
   for (const word of match[2].trim().split(/\s+e\s+/)) {
-    const read = readOrganylWord(norm(protectStereodescriptors(word)));
+    const read = readOrganylWord(internalSpelling(norm(protectStereodescriptors(word))));
     if (!read) return null;
     organyls.push(...read);
   }
@@ -675,11 +681,11 @@ function readEsterWords(source) {
 function readPolyolEster(source) {
   const match = /^(\S+)\s+de\s+(\S+)$/i.exec(source.trim());
   if (!match) return undefined;
-  const organyl = normalizeEnclosingMarks(norm(match[2])),
+  const organyl = normalizeEnclosingMarks(internalSpelling(norm(match[2]))),
     central = buildCentralGroup(organylGroupName(organyl), parseIUPACName);
   if (!central) return undefined;
   const count = central.valences.length,
-    anions = normalizeEnclosingMarks(norm(match[1]));
+    anions = normalizeEnclosingMarks(internalSpelling(norm(match[1])));
   let acid = null;
   for (const multiplier of [IUPAC_COMPLEX_MULTIPLIERS[count], IUPAC_MULTIPLIERS[count]]) {
     if (!multiplier || !anions.startsWith(multiplier)) continue;
@@ -756,12 +762,14 @@ export function parseIUPACName(name) {
   let source = restoreStereodescriptors(name.trim()).replace(/^[áa]cido\s*/i, '');
   const stereo = [];
   const descriptor = source.match(
-    /^\(\s*((?:\d+[a-i]?[′']*[RSEZrsez]|[RSEZrsez])(?:\s*,\s*(?:\d+[a-i]?[′']*[RSEZrsez]|[RSEZrsez]))*)\s*\)\s*-/
+    new RegExp(
+      `^\\(\\s*((?:${LOCANT_PATTERN}[′']*[RSEZrsez]|[RSEZrsez])(?:\\s*,\\s*(?:${LOCANT_PATTERN}[′']*[RSEZrsez]|[RSEZrsez]))*)\\s*\\)\\s*-`
+    )
   );
   if (descriptor) {
     for (const part of descriptor[1].split(',')) {
-      // A fusion atom has a letter locant (4aR, P-25.3.1.3).
-      const m = /^(\d+[a-i]?)?([′']*)([RSEZrsez])$/.exec(part.trim());
+      // A fusion atom has a letter locant (4aR, P-25.3.1.3), an interior one a superscript too.
+      const m = STEREODESCRIPTOR_PART.exec(part.trim());
       if (!m) return null;
       // E/Z have no lowercase meaning, so their case is normalized; r/s keep theirs.
       const kind = m[3] === 'e' || m[3] === 'z' ? m[3].toUpperCase() : m[3];

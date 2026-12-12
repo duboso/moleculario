@@ -184,12 +184,12 @@ const IUPAC_ENGLISH_TRANSLATIONS = Object.freeze(
     // Hydro prefixes (P-31.2): 3,4-dihydro-2H-pyran.
     ['hydro', 'hidro'],
     ['phenylene', 'fenileno'],
-    ['disulfanediyl', 'disulfanodi-il'],
-    ['sulfanediyl', 'sulfanodi-il'],
-    ['azanediyl', 'azanodi-il'],
-    ['diyl', 'di-il'],
-    ['triyl', 'tri-il'],
-    ['tetrayl', 'tetra-il'],
+    ['disulfanediyl', 'disulfanodiil'],
+    ['sulfanediyl', 'sulfanodiil'],
+    ['azanediyl', 'azanodiil'],
+    ['diyl', 'diil'],
+    ['triyl', 'triil'],
+    ['tetrayl', 'tetrail'],
     ['sulfinyl', 'sulfinil'],
     ['sulfonyl', 'sulfonil'],
     ['hydroperoxy', 'hidroperoxi'],
@@ -243,6 +243,28 @@ const IUPAC_ENGLISH_TRANSLATIONS = Object.freeze(
    Every s/r-initial morpheme of this vocabulary starts with "sulf"; names are read and built
    in the undoubled internal form. */
 const PORTUGUESE_DOUBLED_JUNCTION = /([aeiou])s(?=sulf)/g;
+/* Acordo Ortográfico (Base XVI, 1): a hyphen joins a prefix to an element that begins with h or
+   with the vowel the prefix ends with. In names this applies to the multipliers and to "ciclo":
+   di-hidro, tetra-hidro, ciclo-hexano, ciclo-octano, di-il, di-ino, di-isoquinolina,
+   tri-iodometano, tetra-azaciclododecano, bi-imidazol (but tetrail, dieno: different vowels).
+   Substituent prefixes are names, not prefixes, and join without it (2-metilhexano). Names are
+   built and read in the internal form, without these hyphens, as in English. */
+const VOWEL_JUNCTIONS = Object.freeze(
+  [
+    ['(?:di|tri|bi)', '[ih]'],
+    ['(?:tetr|pent|hex|hept|oct|non|dec|cos|cont)a', '[ah]'],
+    ['ciclo', '[oh]']
+  ].map(([prefix, next]) => ({
+    joined: new RegExp(`(${prefix})(?=${next})`, 'g'),
+    hyphenated: new RegExp(`(${prefix})-(?=${next})`, 'g')
+  }))
+);
+/* The internal form of a Portuguese name: junction hyphens removed, doubled s undone. */
+export function internalSpelling(text) {
+  let internal = text;
+  for (const { hyphenated } of VOWEL_JUNCTIONS) internal = internal.replace(hyphenated, '$1');
+  return internal.replace(PORTUGUESE_DOUBLED_JUNCTION, '$1');
+}
 export function normalizeEnglishIUPACName(name) {
   const source = norm(name).replace(/\s+/g, '').replace(/[’']/g, '′');
   let normalized = '';
@@ -256,11 +278,11 @@ export function normalizeEnglishIUPACName(name) {
       cursor += translation[0].length;
     } else normalized += source[cursor++];
   }
-  return normalizeEnclosingMarks(normalized.replace(PORTUGUESE_DOUBLED_JUNCTION, '$1'));
+  return normalizeEnclosingMarks(internalSpelling(normalized));
 }
 /* Portuguese spelling of the internal name: s doubles after a vowel at a morpheme junction
    (metanossulfônico, dissulfeto) and accented morphemes take their written accents. The parser
-   reverses both through norm() and PORTUGUESE_DOUBLED_JUNCTION. */
+   reverses both through norm() and internalSpelling. */
 const PORTUGUESE_ACCENTED_MORPHEMES = Object.freeze([
   [/carboxilico/g, 'carboxílico'],
   [/sulfonico/g, 'sulfônico'],
@@ -275,6 +297,7 @@ const PORTUGUESE_ACCENTED_MORPHEMES = Object.freeze([
 export function localizePortugueseSpelling(name) {
   if (typeof name !== 'string') return name;
   let spelled = name.replace(/([aeiou])(?=sulf)/g, '$1s');
+  for (const { joined } of VOWEL_JUNCTIONS) spelled = spelled.replace(joined, '$1-');
   for (const [pattern, accented] of PORTUGUESE_ACCENTED_MORPHEMES)
     spelled = spelled.replace(pattern, accented);
   return spelled;
@@ -473,7 +496,10 @@ export function readNitrogenLocant(text) {
   if (digits && !(Number(digits) >= 1)) return null;
   return { primes: match[1].length, at: digits ? Number(digits) : null };
 }
-const SUPERSCRIPT_DIGITS = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+export const SUPERSCRIPT_DIGITS = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+/* A written locant, for regular expressions: a number, with the letter of a fusion atom (4a,
+   P-25.3.1.3) and the superscript of an interior atom (3a¹, P-25.3.3.3). */
+export const LOCANT_PATTERN = `\\d+(?:[a-i][${SUPERSCRIPT_DIGITS}]*)?`;
 function superscriptDigits(number) {
   return [...String(number)].map(digit => SUPERSCRIPT_DIGITS[+digit]).join('');
 }
@@ -492,20 +518,32 @@ export function readLocant(text) {
   );
 }
 /* Brackets that hold only a numerical descriptor (von Baeyer, spiro: [2.2.1], [3.3.1.1^{3,7}]),
-   a fusion descriptor or the locants of a fusion component ([2,3-b], [b], [1,3]oxazolo; of a
+   a fusion descriptor or the locants of a fusion component ([2,3-b], [b], [2,1,8-def], [cd,lm],
+   [1,3]oxazolo; of a
    higher-order component, [4′,5′:5,6], [4′,5′], P-25.3.4.1.1) are part of the parent name (P-23.2.2,
    P-24.2.1, P-25.3.1.3), not enclosing marks. */
-const FUSION_LOCANTS = '\\d+[a-z]?[′″‴]*(?:,\\d+[a-z]?[′″‴]*)*';
+const FUSION_LOCANTS = '\\d+[a-z]?[′″‴]*(?:,\\d+[a-z]?[′″‴]*)*',
+  // The letters of the sides of a base component, several in peri-fusion ([def], [d′e′f′]).
+  SIDE_LETTERS = '(?:[a-z][′″‴]*)+';
 export const IUPAC_NUMERICAL_DESCRIPTOR = new RegExp(
-  `\\[(?:[\\d.,^{}]+|${FUSION_LOCANTS}-[a-z]{1,3}[′″‴]*(?::${FUSION_LOCANTS}-[a-z]{1,3}[′″‴]*)*|` +
-    `${FUSION_LOCANTS}(?::${FUSION_LOCANTS})*|[a-z](?:,[a-z])*)\\]`,
+  `\\[(?:[\\d.,^{}]+|${FUSION_LOCANTS}-${SIDE_LETTERS}(?::${FUSION_LOCANTS}-${SIDE_LETTERS})*|` +
+    `${FUSION_LOCANTS}(?:[:;]${FUSION_LOCANTS})*|${SIDE_LETTERS}(?:,${SIDE_LETTERS})*)\\]`,
   'g'
 );
+/* Whether the letters of each component in a fusion descriptor name consecutive sides (P-25.3.1.3:
+   [def], [mna] going on from the last side to a): `bifenil` in [1,1′-bifenil] is a word. */
+function sideRuns(descriptor) {
+  return [...descriptor.matchAll(/(?<![a-z])[a-z](?:[′″‴]*[a-z])*/g)].every(([run]) => {
+    const letters = run.replace(/[′″‴]/g, '');
+    return [...letters].every(
+      (letter, k) => !k || letter === 'a' || letter.charCodeAt(0) === letters.charCodeAt(k - 1) + 1
+    );
+  });
+}
 export function normalizeEnclosingMarks(text) {
   const descriptors = [];
-  const masked = String(text).replace(
-    IUPAC_NUMERICAL_DESCRIPTOR,
-    descriptor => '\uE000' + (descriptors.push(descriptor) - 1) + '\uE000'
+  const masked = String(text).replace(IUPAC_NUMERICAL_DESCRIPTOR, descriptor =>
+    sideRuns(descriptor) ? '\uE000' + (descriptors.push(descriptor) - 1) + '\uE000' : descriptor
   );
   return masked
     .replace(/[[{]/g, '(')

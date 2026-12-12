@@ -110,6 +110,24 @@ function benzenoid(name, cells) {
   return g.graph(name);
 }
 
+/* Rings given by labels of their atoms in ring order (`'1 2 2a 8b 8a'`): rings sharing a label
+   share that atom; `heteroatoms` gives the element of a label that is not carbon. The labels only
+   describe the skeleton; the numbering comes from fusion-numbering.js. */
+export function fromRings(name, rings, heteroatoms = {}) {
+  const g = new RingGraph(),
+    atomOf = new Map();
+  for (const ring of rings) {
+    const atoms = ring.split(' ').map(label => {
+      if (!atomOf.has(label)) atomOf.set(label, g.atom());
+      return atomOf.get(label);
+    });
+    atoms.forEach((atom, k) => g.link(atom, atoms[(k + 1) % atoms.length]));
+  }
+  const graph = g.graph(name),
+    elements = new Map([...atomOf].map(([label, atom]) => [atom, heteroatoms[label] || 'C']));
+  return { ...graph, elementOf: atom => elements.get(atom) };
+}
+
 /* Each member: {name, atomCount, ringCount, build()}. */
 const MEMBERS = [];
 function add(name, atomCount, ringCount, build) {
@@ -174,6 +192,65 @@ add('coroneno', 24, 7, () =>
     [1, -1]
   ])
 );
+
+// Table 2.7, peri-fused with rings other than benzene: a five-membered ring across two rings of
+// naphthalene (acenaftileno), with a benzene ring fused to it (fluoranteno) or to naphthalene
+// (aceantrileno: anthracene; acefenantrileno: phenanthrene); a seven-membered ring across
+// naphthalene with a benzene ring fused to its middle bond (pleiadeno); anthracene with a benzene
+// ring joined to each side by a five-membered ring (rubiceno).
+const ACENAPHTHYLENE = ['1 2 2a 8b 8a', '2a 3 4 5 5a 8b', '5a 6 7 8 8a 8b'];
+add('acenaftileno', 12, 3, () => fromRings('acenaftileno', ACENAPHTHYLENE));
+add('fluoranteno', 16, 4, () => fromRings('fluoranteno', [...ACENAPHTHYLENE, '1 b1 b2 b3 b4 2']));
+add('aceantrileno', 16, 4, () => fromRings('aceantrileno', [...ACENAPHTHYLENE, '3 b1 b2 b3 b4 4']));
+add('acefenantrileno', 16, 4, () => fromRings('acefenantrileno', [...ACENAPHTHYLENE, '4 b1 b2 b3 b4 5']));
+add('pleiadeno', 18, 4, () =>
+  fromRings('pleiadeno', ['1 2 3 4 4a 8a', '4a 5 6 7 8 8a', '8 8a 1 c1 c2 c3 c4', 'c2 b1 b2 b3 b4 c3'])
+);
+add('rubiceno', 26, 7, () =>
+  fromRings('rubiceno', [
+    '1 2 3 4 4a 9a',
+    '4a 10 10a 8a 9 9a',
+    '10a 5 6 7 8 8a',
+    '9 9a 1 b1 b2',
+    'b1 b2 b3 b4 b5 b6',
+    '10 4a 4 c1 c2',
+    'c1 c2 c3 c4 c5 c6'
+  ])
+);
+// Ovalene: three, four and three hexagons in rows.
+add('ovaleno', 32, 10, () =>
+  benzenoid('ovaleno', [
+    [-1, 1],
+    [1, 1],
+    [3, 1],
+    [-2, 0],
+    [0, 0],
+    [2, 0],
+    [4, 0],
+    [-1, -1],
+    [1, -1],
+    [3, -1]
+  ])
+);
+
+// Pyranthrene (1,2:7,8-dibenzanthanthrene): two rows of three hexagons, a benzene ring fused to
+// the outer end of each row.
+add('pirantreno', 30, 8, () =>
+  benzenoid('pirantreno', [
+    [-1, -1],
+    [0, 0],
+    [2, 0],
+    [4, 0],
+    [1, 1],
+    [3, 1],
+    [5, 1],
+    [6, 2]
+  ])
+);
+// Table 2.7: s-indacene and as-indacene, a five-membered ring fused to each of two bonds of
+// benzene, opposite (s) or with one bond between them (as).
+add('s-indaceno', 12, 3, () => fromRings('s-indaceno', ['1 2 3 4 5 6', '1 2 a1 a2 a3', '4 5 b1 b2 b3']));
+add('as-indaceno', 12, 3, () => fromRings('as-indaceno', ['1 2 3 4 5 6', '1 2 a1 a2 a3', '3 4 b1 b2 b3']));
 
 /* The members with `atomCount` atoms and `ringCount` rings. */
 export const hydrocarbonSeriesMembers = (atomCount, ringCount) =>

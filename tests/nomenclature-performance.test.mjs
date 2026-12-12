@@ -18,7 +18,7 @@ const CASES = [
   [
     'éster ramificado longo',
     'CC(C)(C)C(C(C)(C)C)C(C(C)(C)C)C(C(C)(C)C)CCCCC(=O)OCC(O)CO',
-    '9,9-dimetil-6,7,8-tris(2-metilpropan-2-il)decanoato de 2,3-dihidroxipropila'
+    '9,9-dimetil-6,7,8-tris(2-metilpropan-2-il)decanoato de 2,3-di-hidroxipropila'
   ],
   // The read-back check built the CIP digraphs of every C=O bond (14 s).
   [

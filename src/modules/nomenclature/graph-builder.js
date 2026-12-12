@@ -90,51 +90,57 @@ const BUILD_PREFIX = Object.freeze({
   simple: (g, at, prefix) => addSuffixGroup(g, at, IUPAC_SIMPLE_PREFIX_STRUCTURES[prefix.name]),
   alkyl: (g, at, prefix) => addChain(g, at, prefix, 1),
   alkylidene: (g, at, prefix) => addChain(g, at, prefix, 2),
-  ring: (g, at, { size, aromatic, prefixes, stereo }) => {
+  // The ring groups bonded by their free valence, double for an "-ilideno" group (P-29.2).
+  ring: (g, at, { size, aromatic, prefixes, stereo, bond = 1 }) => {
     const ring = Array.from({ length: size }, () => addNameAtom(g, 'C'));
-    addNameBond(g, at, ring[0]);
+    addNameBond(g, at, ring[0], bond);
     for (let i = 0; i < size; i++)
       addNameBond(g, ring[i], ring[(i + 1) % size], aromatic && i % 2 === 0 ? 2 : 1);
     addRingStereodescriptors(g, stereo, loc => ring[loc - 1]);
     addOwnPrefixes(g, ring, prefixes);
   },
   // P-29.3: a heteromonocycle with its heteroatoms and the double bonds of its mancude form.
-  heteroRing: (g, at, { hetero, attachment, prefixes, stereo }) => {
+  heteroRing: (g, at, { hetero, attachment, prefixes, stereo, bond = 1 }) => {
     const size = hetero.elements.length,
       doubles = hetero.mancude ? mancudeDoubleLocants(hetero.elements, hetero.indicated) : [];
     if (!doubles) throw new NomenclatureError('O hidrogênio indicado não corresponde ao anel.');
+    // A double free valence on a mancude ring needs indicated hydrogen there (4H-piran-4-ilideno).
+    if (bond === 2 && hetero.mancude && !hetero.indicated.includes(attachment))
+      throw new NomenclatureError('A valência livre dupla exige hidrogênio indicado no átomo.');
     const ring = hetero.elements.map(el => addNameAtom(g, el));
     for (let k = 0; k < size; k++)
       addNameBond(g, ring[k], ring[(k + 1) % size], doubles.includes(k + 1) ? 2 : 1);
-    addNameBond(g, at, ring[attachment - 1]);
+    addNameBond(g, at, ring[attachment - 1], bond);
     addRingStereodescriptors(g, stereo, loc => ring[loc - 1]);
     addOwnPrefixes(g, ring, prefixes);
   },
   // P-25: a fused system with the double bonds of one Kekulé form of its hydrogenation; a free
-  // valence on a fusion atom leaves it without one.
-  fusedRing: (g, at, { fused, attachment, prefixes, stereo }) => {
+  // valence on a fusion atom, or a double one, leaves its atom without one.
+  fusedRing: (g, at, { fused, attachment, prefixes, stereo, bond = 1 }) => {
     const template = fusedTemplateNamed(fused.name),
       position = loc => template.locants.indexOf(loc),
-      fusion = template.neighbors[position(attachment)].length > 2 ? [attachment] : [],
-      doubles = fusedDoubleBonds(template, [...fused.indicated, ...fused.hydro, ...fused.added, ...fusion]);
+      exo = bond === 2 || template.neighbors[position(attachment)].length > 2 ? [attachment] : [],
+      doubles = fusedDoubleBonds(template, [
+        ...new Set([...fused.indicated, ...fused.hydro, ...fused.added, ...exo])
+      ]);
     if (!doubles) throw new NomenclatureError('A hidrogenação do sistema fundido não é possível.');
     const atoms = template.elements.map(el => addNameAtom(g, el)),
       double = new Set(doubles.map(([a, b]) => Math.min(a, b) + ',' + Math.max(a, b)));
     for (const [a, b] of template.bonds)
       addNameBond(g, atoms[a], atoms[b], double.has(Math.min(a, b) + ',' + Math.max(a, b)) ? 2 : 1);
-    addNameBond(g, at, atoms[position(attachment)]);
+    addNameBond(g, at, atoms[position(attachment)], bond);
     addRingStereodescriptors(g, stereo, loc => atoms[position(loc)]);
     for (const { loc, prefix } of prefixes) addPrefix(g, atoms[position(loc)], prefix);
   },
   // P-23, P-24: a von Baeyer or spiro system with the multiple bonds of its ending.
-  ringSystem: (g, at, { system, attachment, doubles, triples, prefixes, stereo }) => {
+  ringSystem: (g, at, { system, attachment, doubles, triples, prefixes, stereo, bond = 1 }) => {
     const skeleton = ringSystemNamed(system.replacement, system.stem);
     if (!skeleton) throw new NomenclatureError('O sistema de anéis não é reconhecido.');
     const order = new Map([...doubles.map(loc => [loc, 2]), ...triples.map(loc => [loc, 3])]),
       atoms = skeleton.elements.map(el => addNameAtom(g, el));
     for (const [a, b] of skeleton.bonds)
       addNameBond(g, atoms[a], atoms[b], order.get(ringSystemBondLocant(a + 1, b + 1)) ?? 1);
-    addNameBond(g, at, atoms[attachment - 1]);
+    addNameBond(g, at, atoms[attachment - 1], bond);
     addRingStereodescriptors(g, stereo, loc => atoms[loc - 1]);
     for (const { loc, prefix } of prefixes) addPrefix(g, atoms[loc - 1], prefix);
   },
@@ -434,7 +440,31 @@ export function completePrefixStereodescriptors(g) {
 }
 /* The structure described by a substitutive name description (see describeSubstitutiveName):
    the inverse of renderSubstitutiveName. An aromatic parent is built in a Kekulé form. */
-export function buildSubstitutiveStructure({ parent, suffix, prefixes, stereo }) {
+export function buildSubstitutiveStructure(description) {
+  const g = buildParentStructure(description);
+  if (g) PARENT_POSITIONS.set(g, parentPositionOf(description.parent));
+  return g;
+}
+/* The atoms of a structure built from a substitutive name that hold the positions of its parent
+   hydride, by locant: those of a chain, monocycle or von Baeyer or spiro system are its first
+   atoms in locant order; those of a fused system follow its template; those of a ring assembly,
+   the positions 1…n and 1′…n′. */
+const PARENT_POSITIONS = new WeakMap();
+function parentPositionOf(parent) {
+  if (parent.fused) {
+    const { locants } = fusedTemplateNamed(parent.fused.name);
+    return loc => locants.indexOf(loc);
+  }
+  if (parent.assembly) return loc => (Number.isInteger(loc) ? loc : parent.length + Math.floor(loc)) - 1;
+  const size = parent.system ? parent.system.size : parent.length;
+  return loc => (Number.isInteger(loc) && loc >= 1 && loc <= size ? loc - 1 : -1);
+}
+/* The atom of the structure `g` (built by buildSubstitutiveStructure) at the locant `loc` of its
+   parent hydride, or −1. */
+export function parentAtomAt(g, loc) {
+  return PARENT_POSITIONS.get(g)?.(loc) ?? -1;
+}
+function buildParentStructure({ parent, suffix, prefixes, stereo }) {
   if (parent.assembly) return buildRingAssemblyStructure({ parent, suffix, prefixes, stereo });
   if (parent.fused) return buildFusedStructure({ parent, suffix, prefixes, stereo });
   if (parent.system) return buildRingSystemStructure({ parent, suffix, prefixes, stereo });

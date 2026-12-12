@@ -17,7 +17,8 @@ import {
   ringAssemblyPrefix,
   ringPrefix,
   simplePrefix,
-  withStereodescriptors
+  withStereodescriptors,
+  ylidenePrefix
 } from './name-tree.js';
 import {
   classifyHeteromonocycle,
@@ -104,8 +105,14 @@ function heteroSubstituentPrefix(carbon, edge, blocked, adj, atoms) {
 }
 /* P-29.2/P-32.1: a monocyclic carbocycle substituent, phenyl or cycloalkyl, numbered from its free
    valence (locant 1) to give lowest locants to its prefixes, then (P-31.1.4.3.4) the lowest locant
-   to the prefix cited first. label(ringAtom,edge,ringSet) names each exocyclic group. */
-export function describeRingSubstituent(root, blocked, adj, atoms, label = null) {
+   to the prefix cited first. label(ringAtom,edge,ringSet) names each exocyclic group. `bond` is
+   the order of the free valence: 2 for a ring "-ilideno" group (P-29.2: ciclo-hexilideno), whose
+   atom has no ring double bond and may take indicated or added hydrogen (P-31.1.4.2.4). */
+export function describeRingSubstituent(root, blocked, adj, atoms, label = null, bond = 1) {
+  const group = describeRingGroupOf(root, blocked, adj, atoms, label, bond);
+  return bond === 2 ? ylidenePrefix(group) : group;
+}
+function describeRingGroupOf(root, blocked, adj, atoms, label, bond) {
   if (!['C', 'N'].includes(atoms[root].el) || (atoms[root].q || 0) !== 0) return null;
   const cyclic = substituentRingBonds(root, blocked, adj, atoms);
   if (!cyclic.atoms.has(root)) return null;
@@ -121,13 +128,13 @@ export function describeRingSubstituent(root, blocked, adj, atoms, label = null)
   // A polycyclic system: a fused one (P-25) when it has a fusion name, a von Baeyer one (P-23)
   // otherwise (P-52.2.4.3).
   if (ring.some(i => adj[i].filter(edge => ringSet.has(edge.i)).length !== 2)) {
-    const fused = describeFusedRingSubstituent(root, ringSet, blocked, adj, atoms, label);
+    const fused = describeFusedRingSubstituent(root, ringSet, blocked, adj, atoms, label, bond);
     return fused === undefined
-      ? describeRingSystemSubstituent(root, ringSet, blocked, adj, atoms, label)
+      ? describeRingSystemSubstituent(root, ringSet, blocked, adj, atoms, label, bond)
       : fused;
   }
   if (ring.some(i => atoms[i].el !== 'C'))
-    return describeHeteroRingSubstituent(root, ringSet, blocked, adj, atoms, label);
+    return describeHeteroRingSubstituent(root, ringSet, blocked, adj, atoms, label, bond);
   const size = ring.length,
     aromatic = isAromaticCarbocycle(ring, adj, atoms),
     saturated = ring.every(i => adj[i].every(edge => !ringSet.has(edge.i) || edge.o === 1));
@@ -203,7 +210,7 @@ export function describeRingSubstituent(root, blocked, adj, atoms, label = null)
    (P-31.1.4). A free valence on a fusion atom takes added hydrogen (naphthalen-4a(2H)-yl,
    P-58.2.2). Undefined when the system has no fusion name, null when it has one but the
    substituent cannot be named. */
-function describeFusedRingSubstituent(root, ringSet, blocked, adj, atoms, label) {
+function describeFusedRingSubstituent(root, ringSet, blocked, adj, atoms, label, bond) {
   const fused = perceiveFusedSystem(
     ringSet,
     atom => adj[atom].filter(edge => ringSet.has(edge.i)),
@@ -218,7 +225,7 @@ function describeFusedRingSubstituent(root, ringSet, blocked, adj, atoms, label)
   for (const path of fused.numberings) {
     const locant = atom => template.locants[path.indexOf(atom)],
       attachment = locant(root),
-      exo = template.neighbors[path.indexOf(root)].length > 2 ? [attachment] : [],
+      exo = bond === 2 || template.neighbors[path.indexOf(root)].length > 2 ? [attachment] : [],
       splits = hydrogenationSplits(
         path.filter(atom => saturated.has(atom)).map(locant),
         exo,
@@ -291,7 +298,7 @@ function exocyclicRingPrefixes(ringSet, blocked, adj, atoms, label) {
    (P-31.1.4.2.4: biciclo[4.2.0]oct-1(8)-en-3-il), then the lowest locants to the free valence, the
    multiple bonds, the prefixes
    together and the prefix cited first (P-31.1.4). */
-function describeRingSystemSubstituent(root, ringSet, blocked, adj, atoms, label) {
+function describeRingSystemSubstituent(root, ringSet, blocked, adj, atoms, label, bond) {
   const system = perceiveNamedRingSystem(
     ringSet,
     atom => adj[atom].filter(edge => ringSet.has(edge.i)).map(edge => edge.i),
@@ -340,7 +347,7 @@ function describeRingSystemSubstituent(root, ringSet, blocked, adj, atoms, label
 /* P-29.3, P-32.2.1: a heteromonocycle substituent (piridin-2-il, 1H-pirrol-1-il, oxolan-2-il),
    numbered by its heteroatoms (Hantzsch–Widman numbering), then with the lowest locants for
    indicated hydrogen, for the free valence, for its prefixes, and for the prefix cited first. */
-function describeHeteroRingSubstituent(root, ringSet, blocked, adj, atoms, label) {
+function describeHeteroRingSubstituent(root, ringSet, blocked, adj, atoms, label, bond) {
   const ring = [root];
   for (let prev = -1, cur = root; ring.length < ringSet.size;) {
     const next = adj[cur].find(edge => ringSet.has(edge.i) && edge.i !== prev && edge.i !== root);
@@ -356,8 +363,10 @@ function describeHeteroRingSubstituent(root, ringSet, blocked, adj, atoms, label
     );
   // A partially hydrogenated ring as a substituent (dihydropyridinyl) is not provided.
   if (!kind || kind.partial) return null;
-  const indicated = new Set(ring.filter((_, k) => kind.indicated[k])),
-    exclude = new Set([...blocked, ...ring]),
+  const indicated = new Set(ring.filter((_, k) => kind.indicated[k]));
+  // A double free valence on a mancude ring takes the indicated hydrogen (4H-piran-4-ilideno).
+  if (bond === 2 && kind.mancude && !indicated.has(root)) return null;
+  const exclude = new Set([...blocked, ...ring]),
     nameExocyclic =
       label ||
       ((ringAtom, edge) =>
@@ -777,10 +786,15 @@ export function createPrefixLabeler(view, groups, principal, parent) {
     acylaminoPrefixCache = new Map();
   /* P-29.2/P-32.1: a monocyclic carbocycle attached to the parent is phenyl or cycloalkyl, numbered
      from the free valence (locant 1) to give the lowest locants to its prefixes. */
-  function describeRingGroup(root, path) {
+  function describeRingGroup(root, path, bond = 1) {
     if (!parent.sideRingCore || !parent.sideRingCore.includes(root)) return null;
-    return describeRingSubstituent(root, new Set(path), adj, atoms, (ringAtom, edge, ringSet) =>
-      externalLabel(ringAtom, edge, [...path, ...ringSet])
+    return describeRingSubstituent(
+      root,
+      new Set(path),
+      adj,
+      atoms,
+      (ringAtom, edge, ringSet) => externalLabel(ringAtom, edge, [...path, ...ringSet]),
+      bond
     );
   }
   function sulfurAcylPrefix(root, sulfur, oxoCount, path, alkylName) {
@@ -834,7 +848,11 @@ export function createPrefixLabeler(view, groups, principal, parent) {
           ? describeRingGroup(e.i, path)
           : describeAlkyl(e.i, new Set(path), adj, atoms);
       }
-      return e.o === 2 ? describeAlkylidene(e.i, c, new Set(path), adj, atoms) : null;
+      if (e.o !== 2) return null;
+      // P-29.2: a ring atom with the double free valence makes a ring "-ilideno" group.
+      return parent.sideRingCore?.includes(e.i)
+        ? describeRingGroup(e.i, path, 2)
+        : describeAlkylidene(e.i, c, new Set(path), adj, atoms);
     }
     if (el === 'O') {
       if (e.o === 2) return simplePrefix('oxo');

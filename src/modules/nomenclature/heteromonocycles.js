@@ -1,4 +1,4 @@
-import { IUPAC_MULTIPLIERS, citeLocant, readLocant } from './lexicon.js';
+import { citeLocant, IUPAC_MULTIPLIERS, LOCANT_PATTERN, readLocant } from './lexicon.js';
 import { compareNumberingKeys } from './locants.js';
 /* Names of heteromonocyclic parent hydrides (P-22.2): retained names and Hantzsch–Widman names,
    saturated and mancude, with their numbering (P-22.2.2.1.3, P-14.4) and indicated hydrogen
@@ -307,8 +307,11 @@ export function hydroDescriptions(elements, saturated, exo) {
    (1H-cyclopenta[a]naphthalene-1,2(3H)-dione), then fewest added hydrogen
    (2,3-dihydronaphthalene-1,4-dione), fewest hydro prefixes, and lowest locants for added
    hydrogen, then hydro prefixes (5,6,7,8-tetrahydronaphthalen-2(4aH)-one). */
-export function hydrogenationSplits(saturated, exo, indicatedCount, kekule) {
-  const found = [];
+export function hydrogenationSplits(saturatedLocants, exo, indicatedCount, kekule) {
+  const found = [],
+    // In ascending order, so that every list made from them is (an interior locant, 3a¹, comes
+    // after the peripheral ones in a template).
+    saturated = [...saturatedLocants].sort((a, b) => a - b);
   if (indicatedCount < 0) return found;
   for (const indicated of subsetsOf(saturated, indicatedCount)) {
     if (!kekule(indicated)) continue;
@@ -337,7 +340,7 @@ function subsetsOf(items, count) {
 export function hydroPrefix(hydro) {
   if (!hydro.length) return '';
   const multiplier = IUPAC_MULTIPLIERS[hydro.length];
-  return multiplier ? hydro.map(citeLocant).join(',') + '-' + multiplier + '-hidro' : null;
+  return multiplier ? hydro.map(citeLocant).join(',') + '-' + multiplier + 'hidro' : null;
 }
 /* P-31.2.1: hydro prefixes at the end of the prefixes, just before the parent name:
    "3,4-di-hidro-", "1,2-dihidro", "4a,8a-di-hidro"; without locants when they saturate a fused
@@ -352,7 +355,7 @@ const HYDRO_COUNTS = Object.freeze(
 /* Hydro prefixes before the parent's name (P-31.1.4.2.4): with locants after a hyphen, or without
    them (every position saturated) also right after another prefix (4a-metildeca-hidronaftaleno). */
 export const HYDRO_PREFIXES = new RegExp(
-  `(?:(?:^|-)(\\d+[a-i]?(?:,\\d+[a-i]?)*)-|^|-|(?<=[a-z′)\\]}]))(${Object.keys(HYDRO_COUNTS)
+  `(?:(?:^|-)(${LOCANT_PATTERN}(?:,${LOCANT_PATTERN})*)-|^|-|(?<=[a-z′)\\]}]))(${Object.keys(HYDRO_COUNTS)
     .sort((a, b) => b.length - a.length)
     .join('|')})-?hidro-?$`
 );

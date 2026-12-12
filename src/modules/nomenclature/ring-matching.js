@@ -3,11 +3,11 @@
    able to take a double bond. Every such atom left unmatched carries indicated hydrogen. A leaf
    module: the graphs are given as `neighbors(node)` over a set of nodes (atoms or locants). */
 
-/* Whether a ring atom can take a ring double bond in a neutral mancude system: a carbon atom, or
-   a nitrogen atom with at most two ring bonds (a nitrogen atom common to two rings, as in
-   indolizine, has none to spare). */
+/* Whether a ring atom can take a ring double bond in a neutral mancude system: a carbon atom with
+   at most three ring bonds (one with four, as 8a in nafto[1,8a-b]azirina, has none to spare), or a
+   nitrogen atom with at most two (a nitrogen atom common to two rings, as in indolizine). */
 export function takesRingDoubleBond(element, ringBondCount) {
-  return element === 'C' || (element === 'N' && ringBondCount <= 2);
+  return (element === 'C' && ringBondCount <= 3) || (element === 'N' && ringBondCount <= 2);
 }
 /* The size of a maximum matching of `nodes` (exhaustive search with a bound; ring systems are
    small and a perfect or near-perfect matching is found at once). */

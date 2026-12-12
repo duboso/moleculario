@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.10.8
+
+### Nomenclatura (pendências dos fundidos)
+
+- Nomes de fusão peri (P-25.3.1.3, P-25.3.8.4), todos os lados da base citados juntos e os carbonos de fusão do componente anexado omitidos: `nafto[2,1,8-def]quinolina`, `6H-pirrolo[3,2,1-de]acridina`, `dibenzo[cd,lm]perileno`; o benzo[a]pireno sai `benzo[pqr]tetrafeno`. Heteroátomos internos numerados depois da periferia (P-25.3.3.2). Anéis de três e quatro membros como componentes (`nafto[1,8a-b]azirina`).
+- Nomes retidos peri-fundidos da Tabela 2.7 (`acenaftileno`, `fluoranteno`, `aceantrileno`, `acefenantrileno`, `pleiadeno`, `rubiceno`, `ovaleno`, `pirantreno`, `s-indaceno`, `as-indaceno`) e da Tabela 2.8 (`1H-perimidina`, `tiantreno`, `fenoxatiina`).
+- Locantes de átomos internos (`3a¹`) lidos nos prefixos, nos prefixos hidro e nos estereodescritores.
+- Um sistema em que dois anéis compartilham mais de uma ligação não é fundido (P-25.0): `triciclo[4.4.1.1^1,5]dodecano` deixa de virar um nome de fusão inválido.
+- Prefixos de anel com valência livre dupla (P-29.2): `ácido ciclo-hexilidenoacético`, `2-(piperidin-4-ilideno)etan-1-ol`, `ácido (9H-fluoren-9-ilideno)acético`.
+- Escolha do local da base e dos componentes anexados (P-25.3.4.2.1–2) e ordem de citação pelos locantes dos heteroátomos: `ciclopenta[h]indeno[2,1-f]nafto[2,3-a]azuleno`, `2H-[1,2]oxazolo[5,4-c][1,3]oxazolo[3,2-a]piridina`.
+- Componentes idênticos de ordem superior e compostos (P-25.3.6): `ditieno[2′,3′:3,4;2″,3″:6,7]ciclo-hepta[1,2-d]imidazol`, `bis(pirimido[5′,4′:4,5]pirrolo)[2,3-c:3′,2′-e]piridazina`.
+- Multiparente peri e com `bis(…)` (P-25.3.7): `antra[2,1,9-def:6,5,10-d′e′f′]di-isoquinolina`, `furo[3,2-b:4,5-b′]difurano`, `benzo[1,2-c:3,4-c′]bis([1,2,5]oxadiazol)`.
+- Fundidos como grupo central multiplicativo: `2,2′-(naftaleno-2,6-di-il)di(etan-1-ol)`.
+
+### Grafia
+
+- Hífen do Acordo Ortográfico entre um multiplicador ou `ciclo` e o elemento que começa com h ou com a mesma vogal, como na tradução portuguesa das regras da IUPAC: `ciclo-hexano`, `ciclo-octano`, `di-ino`, `di-isoquinolina`, `tri-iodometano`, `tetra-azaciclododecano`, `bi-imidazol`, `di-hidroxi` (já eram assim `di-hidro` e `di-il`); `tetrail` passa a ser escrito sem hífen. As duas grafias continuam sendo lidas.
+
 ## 0.10.7
 
 ### Nomenclatura (pendências das fases A a D)
