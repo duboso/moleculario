@@ -90,6 +90,46 @@ Referência: *Nomenclature of Organic Chemistry: IUPAC Recommendations and Prefe
 
 Estado em 10/12/2026: no retrato completo, 2 804 de 25 633 estruturas ficam sem nome (2 376 acíclicas). Ordem proposta das fases:
 
+Ordem de trabalho (decidida em 11/12/2026): primeiro todas as pendências das fases já abertas, sem começar etapa nova enquanto houver alguma; depois as etapas novas.
+
+1. Fundidos (C): pontes (P-25.4), poli-helicenos, demais itens de C.
+2. Espiro (D2): componentes policíclicos e átomo espiro comum a três anéis.
+3. Estereoquímica (B): descritores r/s em anéis (P-92.5).
+4. Lacunas acíclicas (A), na ordem da lista.
+5. Anéis só de heteroátomos (`pentazolidina`) e os demais itens de "Anéis e conjuntos" que não dependem da D3.
+6. Organização do código.
+7. Dúvidas em aberto.
+8. Etapa D3: conjuntos de anéis gerais (P-28.3), com unidades de qualquer tipo (fundidos, von Baeyer, espiro), locantes compostos e mais de dois anéis (`terfenila`, `2,2′-binaftaleno`), também como unidade e grupo central multiplicativo.
+9. Etapa E: cargas, radicais e outros elementos.
+10. Etapa F: leitura em inglês.
+11. Etapas G a L (capítulos do Blue Book ainda não abertos), descritas em "Roteiro até o Blue Book completo".
+
+### Roteiro até o Blue Book completo
+
+Situação por capítulo do Blue Book. "Parcial" quer dizer que há partes implementadas e pendências listadas nas fases acima; "não iniciado", que o capítulo ainda não foi lido nem auditado. O primeiro passo de cada etapa nova é ler o capítulo inteiro e listar aqui as suas regras, como foi feito com P-25.
+
+- **P-1 Regras gerais** (P-10–P-16): parcial. Feitos: termos numéricos, locantes, marcas de inclusão, operações substitutiva, multiplicativa, de classe funcional e de substituição esquelética. Faltam: operações subtrativas (`desidro`, `desoxi`, P-15.5; etapa E), aditivas (P-15.1), substituição esquelética além dos casos atuais (P-15.4), conjuntiva (P-15.6, só nomenclatura geral).
+- **P-2 Hidretos parentais** (P-20–P-29): parcial. Feitos: mononucleares, cadeias, monociclos, Hantzsch–Widman, von Baeyer, espiro de monociclos, fundidos (orto, peri, multiparente), conjuntos de dois anéis, prefixos substituintes. Faltam: pontes em fundidos (P-25.4, fase C), espiro policíclico (D2), conjuntos gerais (P-28, D3), fanos (P-26, etapa G), fulerenos (P-27, etapa G), outros heteroátomos (etapa H).
+- **P-3 Grupos característicos e hidrogenação** (P-30–P-35): parcial. Feitos: insaturação, hidro, hidrogênio indicado e adicionado, sufixos e prefixos das classes suportadas. Faltam os das classes pendentes (fases A e E).
+- **P-4 Construção do nome** (P-41–P-46): parcial. Feitos: senioridade das classes suportadas, escolha do parente, P-45. Faltam as classes ainda não suportadas e a senioridade de ácidos de elementos (P-42) com a etapa H.
+- **P-5 Escolha do PIN** (P-51–P-54): parcial. Faltam os casos de nomes retidos e de tipo de nome das classes pendentes.
+- **P-6 Classes de compostos** (P-61–P-69): parcial. Feitos boa parte de P-61 a P-66. Faltam: lacunas da fase A; ácidos inorgânicos como parentes (P-67: fosfônico, fosfínico, bórico…), compostos de elementos dos grupos 13 a 16 (P-68: B, Si, Ge, Sn, P, As, Sb, Se, Te; etapa H) e organometálicos (P-69, etapa I).
+- **P-7 Radicais, íons e espécies relacionadas** (P-70–P-77): não iniciado (etapa E).
+- **P-8 Compostos isotopicamente modificados** (P-81–P-84): não iniciado (etapa J).
+- **P-9 Configuração e conformação** (P-91–P-94): parcial. Feitos: CIP, R/S, r/s, E/Z, descritores em prefixos e unidades. Faltam: descritores auxiliares de P-92.5 (fase B), `rel`, `rac`, `cis`/`trans` relativos e outros descritores (P-93), conformação (P-94; etapa K).
+- **P-10 Produtos naturais** (P-101–P-107): não iniciado, salvo a pendência dos aminoácidos (fase A). Esteroides, alcaloides e outros parentes de produtos naturais, carboidratos, aminoácidos e peptídeos, ciclitóis, nucleosídeos e nucleotídeos, lipídios (etapa L).
+
+Etapas novas, depois da F:
+
+- **G.** Fanos (P-26) e fulerenos (P-27).
+- **H.** Elementos dos grupos 13 a 16 em cadeias e anéis, número de ligação não padrão (λ, P-14.1.3) e ácidos inorgânicos como parentes (P-67, P-68).
+- **I.** Organometálicos (P-69).
+- **J.** Compostos isotopicamente modificados (P-8).
+- **K.** Restante de P-9: descritores relativos e conformação.
+- **L.** Produtos naturais (P-10).
+
+Fora do Blue Book, e por isso fora da meta: coordenação (Red Book), polímeros, sais como nomes de mistura.
+
 ### A. Lacunas acíclicas
 
 - Poliéster de um poliol com ânions diferentes (P-65.6.3.3.3.2, `methylene acetate formate`): recusado; falta a grafia portuguesa do método (1).
@@ -109,7 +149,7 @@ Estado em 10/12/2026: no retrato completo, 2 804 de 25 633 estruturas ficam sem 
 
 ### B. Multiplicativa e estereoquímica
 
-- Terfenila e conjuntos de anéis como unidade ou grupo central (fase D); sistemas fundidos como grupo central: recusado (o leitor de grupos centrais toma o locante k como o átomo k − 1, o que não vale para fundidos).
+- Terfenila e conjuntos de anéis como unidade ou grupo central (D3).
 - Unidades nomeadas por classe funcional (ésteres).
 - Descritores de pseudoassimetria em anéis (`1,4-dimetilciclo-hexano` cis/trans, decalina): falta calcular os descritores auxiliares de P-92.5 no dígrafo da raiz (R⁰/S⁰ dos nós internos); o cálculo atual usa os descritores globais, circulares nesses casos, e recusa. O descritor do PIN da decalina deve ser r/s (a confirmar), não `(4aR,8aS)`.
 
