@@ -1,0 +1,274 @@
+import { nameStructureIUPACInternal } from './naming.js';
+import { perceiveCharacteristicGroups } from './perception.js';
+import { selectPrincipalCharacteristicGroup } from './principal-group.js';
+import { IUPAC_MULTIPLIERS } from './lexicon.js';
+import { acylGroupFromAcidName } from './prefixes.js';
+import { createIUPACCoverageLedger } from './verification.js';
+import { comparePrefixNames } from './name-tree.js';
+export function nameSimpleAcidAnhydride(input) {
+  const atoms = input.atoms,
+    index = new Map(atoms.map((atom, i) => [atom.id === undefined ? i : atom.id, i])),
+    adj = atoms.map(() => []),
+    edges = [];
+  for (const bond of input.bonds) {
+    const a = index.get(bond.a),
+      b = index.get(bond.b);
+    if (a === undefined || b === undefined) continue;
+    adj[a].push({ i: b, o: bond.o });
+    adj[b].push({ i: a, o: bond.o });
+    edges.push({ a, c: b, o: bond.o });
+  }
+  const carbonyls = atoms
+    .map((atom, i) =>
+      atom.el === 'C' && adj[i].filter(edge => atoms[edge.i].el === 'O' && edge.o >= 1.75).length === 1
+        ? i
+        : -1
+    )
+    .filter(i => i >= 0);
+  for (let oxygen = 0; oxygen < atoms.length; oxygen++)
+    if (atoms[oxygen].el === 'O' && (atoms[oxygen].q || 0) === 0) {
+      const neighbors = adj[oxygen].filter(edge => atoms[edge.i].el !== 'H');
+      if (neighbors.length !== 2 || neighbors.some(edge => edge.o !== 1 || !carbonyls.includes(edge.i)))
+        continue;
+      const sides = neighbors.map(({ i: start }) => {
+        const side = new Set([start]),
+          todo = [start];
+        for (let p = 0; p < todo.length; p++)
+          for (const edge of adj[todo[p]])
+            if (edge.i !== oxygen && atoms[edge.i].el !== 'H' && !side.has(edge.i)) {
+              side.add(edge.i);
+              todo.push(edge.i);
+            }
+        return side;
+      });
+      if ([...sides[0]].some(i => sides[1].has(i))) continue;
+      const covered = new Set([...sides[0], ...sides[1], oxygen]);
+      if (atoms.some((atom, i) => atom.el !== 'H' && !covered.has(i))) continue;
+      const coverage = createIUPACCoverageLedger(atoms, edges, adj);
+      if (!coverage.markGroup(sides[0]) || !coverage.markGroup(sides[1]) || !coverage.markAtom(oxygen))
+        continue;
+      if (neighbors.some(edge => !coverage.markBond(oxygen, edge.i)) || !coverage.complete()) continue;
+      const acidNames = [];
+      for (let k = 0; k < 2; k++) {
+        const fragment = extractAcidFragment(input, index, sides[k], neighbors[k].i, oxygen);
+        const acidName = fragment ? nameStructureIUPACInternal(fragment) : null;
+        if (!acidName || !acidName.startsWith('ácido ')) {
+          acidNames.length = 0;
+          break;
+        }
+        acidNames.push(acidName.slice('ácido '.length));
+      }
+      if (acidNames.length !== 2) return null;
+      // P-65.7.1: the acid names in alphanumerical order (P-14.5): letters first, locants aside
+      // (anidrido acético 4-clorobenzoico).
+      acidNames.sort(comparePrefixNames);
+      return 'anidrido ' + (acidNames[0] === acidNames[1] ? acidNames[0] : acidNames.join(' '));
+    }
+  return null;
+}
+/* The parent compound R-CO-XH of an ester, anhydride or acylamino side: the side's atoms,
+   renumbered, with the linking atom (O or N) kept as the terminal heteroatom. Stereo references
+   and bond directions follow the renumbering. */
+export function extractAcidFragment(input, index, side, carbonyl, linkOxygen, linkElement = 'O') {
+  return extractSubstructure(input, index, side, { carbonyl, linkOxygen, linkElement });
+}
+/* The atoms `side` of a structure as a structure of their own, renumbered, with stereo references
+   and bond directions following the renumbering (null when a stereo reference leaves `side`); a
+   `link` atom {carbonyl, linkOxygen, linkElement} is added on the carbonyl, standing for the atom
+   linkOxygen of the structure. */
+export function extractSubstructure(input, index, side, link = null) {
+  const map = new Map(),
+    fragment = { atoms: [], bonds: [] };
+  for (const old of side) (map.set(old, fragment.atoms.length), fragment.atoms.push(null));
+  const hydroxyl = fragment.atoms.length;
+  if (link) map.set(link.linkOxygen, hydroxyl);
+  const newId = ref => {
+    if (ref === null) return null;
+    const old = index.get(ref);
+    return map.has(old) ? map.get(old) : undefined;
+  };
+  for (const old of side) {
+    const atom = input.atoms[old];
+    let stereo = null;
+    if (atom.stereo) {
+      const refs = atom.stereo.refs.map(newId);
+      if (refs.some(ref => ref === undefined)) return null;
+      stereo = { ...atom.stereo, refs };
+    }
+    fragment.atoms[map.get(old)] = { ...atom, id: map.get(old), stereo };
+  }
+  if (link) fragment.atoms.push({ el: link.linkElement, q: 0, id: hydroxyl, x: 0, y: 0, stereo: null });
+  for (const bond of input.bonds) {
+    const a = index.get(bond.a),
+      b = index.get(bond.b);
+    if (!side.has(a) || !side.has(b)) continue;
+    fragment.bonds.push({
+      a: map.get(a),
+      b: map.get(b),
+      o: bond.o,
+      dir: bond.dir,
+      dirFrom: bond.dirFrom === bond.a ? map.get(a) : bond.dirFrom === bond.b ? map.get(b) : undefined
+    });
+  }
+  if (link) fragment.bonds.push({ a: map.get(link.carbonyl), b: hydroxyl, o: 1 });
+  return fragment;
+}
+/* P-41: classes senior to esters that this module perceives: acids whose characteristic group
+   keeps an OH on C, S or P (carboxylic, peroxy, sulfonic, sulfinic, phosphonic) and anhydrides. */
+export function hasClassSeniorToEster(atoms, adj) {
+  const heavyNeighbors = i => adj[i].filter(edge => atoms[edge.i].el !== 'H');
+  for (let center = 0; center < atoms.length; center++) {
+    if (!['C', 'S', 'P'].includes(atoms[center].el)) continue;
+    const oxo = adj[center].some(edge => atoms[edge.i].el === 'O' && edge.o >= 1.75);
+    if (!oxo) continue;
+    for (const edge of adj[center]) {
+      if (atoms[edge.i].el !== 'O' || edge.o !== 1 || (atoms[edge.i].q || 0) !== 0) continue;
+      const others = heavyNeighbors(edge.i).filter(item => item.i !== center);
+      if (!others.length) return true;
+      if (others.length === 1 && atoms[others[0].i].el === 'O' && heavyNeighbors(others[0].i).length === 1)
+        return true;
+      if (
+        others.length === 1 &&
+        atoms[center].el === 'C' &&
+        atoms[others[0].i].el === 'C' &&
+        adj[others[0].i].some(item => atoms[item.i].el === 'O' && item.o >= 1.75)
+      )
+        return true;
+    }
+  }
+  return false;
+}
+/* Conservative P-66.1.2 subset: neutral secondary imides with two linear, saturated alkanoyl groups. */
+export function nameSimpleAcyclicImide(input) {
+  const atoms = input.atoms || [],
+    index = new Map(atoms.map((atom, i) => [atom.id === undefined ? i : atom.id, i])),
+    adj = atoms.map(() => []),
+    heavy = atoms.map((atom, i) => (atom.el === 'H' ? -1 : i)).filter(i => i >= 0);
+  if (heavy.some(i => atoms[i].stereo) || (input.bonds || []).some(bond => bond.dir)) return null;
+  for (const bond of input.bonds || []) {
+    const a = index.get(bond.a),
+      b = index.get(bond.b);
+    if (a === undefined || b === undefined) return null;
+    adj[a].push({ i: b, o: bond.o });
+    adj[b].push({ i: a, o: bond.o });
+  }
+  const nitrogens = heavy.filter(atom => atoms[atom].el === 'N' && (atoms[atom].q || 0) === 0);
+  if (nitrogens.length !== 1) return null;
+  const nitrogen = nitrogens[0],
+    neighbors = adj[nitrogen].filter(edge => atoms[edge.i].el !== 'H');
+  if (neighbors.length !== 2 || neighbors.some(edge => edge.o !== 1 || atoms[edge.i].el !== 'C')) return null;
+  const carbonyls = neighbors.map(edge => edge.i);
+  if (
+    carbonyls.some(
+      carbon => adj[carbon].filter(edge => atoms[edge.i].el === 'O' && edge.o >= 1.75).length !== 1
+    )
+  )
+    return null;
+  const sides = carbonyls.map(start => {
+    const side = new Set([start]),
+      todo = [start];
+    for (let cursor = 0; cursor < todo.length; cursor++)
+      for (const edge of adj[todo[cursor]]) {
+        if (edge.i === nitrogen || atoms[edge.i].el === 'H' || side.has(edge.i)) continue;
+        side.add(edge.i);
+        todo.push(edge.i);
+      }
+    return side;
+  });
+  if ([...sides[0]].some(atom => sides[1].has(atom))) return null;
+  const covered = new Set([...sides[0], ...sides[1], nitrogen]);
+  if (heavy.some(atom => !covered.has(atom))) return null;
+  const describeSide = (side, carbonyl, addition) => {
+    const carbons = [...side].filter(atom => atoms[atom].el === 'C'),
+      oxygens = [...side].filter(atom => atoms[atom].el === 'O');
+    if (!carbons.includes(carbonyl) || oxygens.length !== 1 || side.size !== carbons.length + 1) return null;
+    const oxo = adj[carbonyl].filter(edge => side.has(edge.i) && atoms[edge.i].el === 'O' && edge.o >= 1.75);
+    if (oxo.length !== 1 || oxo[0].i !== oxygens[0]) return null;
+    const carbonAdj = new Map(carbons.map(atom => [atom, []]));
+    let carbonEdges = 0;
+    for (const atom of carbons)
+      for (const edge of adj[atom])
+        if (side.has(edge.i) && atoms[edge.i].el === 'C') {
+          if (edge.o !== 1) return null;
+          carbonAdj.get(atom).push(edge.i);
+          carbonEdges++;
+        }
+    if (
+      carbonEdges !== 2 * (carbons.length - 1) ||
+      [...carbonAdj.values()].some(list => list.length > 2) ||
+      carbonAdj.get(carbonyl).length !== (carbons.length > 1 ? 1 : 0)
+    )
+      return null;
+    const graph = { atoms: [], bonds: [] },
+      map = new Map();
+    for (const atom of side) {
+      map.set(atom, graph.atoms.length);
+      graph.atoms.push({ ...atoms[atom], id: graph.atoms.length, stereo: null });
+    }
+    for (const atom of side)
+      for (const edge of adj[atom])
+        if (side.has(edge.i) && atom < edge.i)
+          graph.bonds.push({ a: map.get(atom), b: map.get(edge.i), o: edge.o });
+    const added = graph.atoms.length;
+    graph.atoms.push({ el: addition === 'amide' ? 'N' : 'O', q: 0, id: added, x: 0, y: 0 });
+    graph.bonds.push({ a: map.get(carbonyl), b: added, o: 1 });
+    const name = nameStructureIUPACInternal(graph);
+    if (!name) return null;
+    if (addition === 'amide') return name.endsWith('amida') ? { name, carbons: carbons.length } : null;
+    if (!name.startsWith('ácido ')) return null;
+    const acidBody = name.slice('ácido '.length);
+    if (!acidBody.endsWith('oico')) return null;
+    return { name: acidBody.slice(0, -4) + 'oil', carbons: carbons.length };
+  };
+  const sidesNamed = sides.map((side, index) => ({ side, carbonyl: carbonyls[index] }));
+  const names = sidesNamed.map(({ side, carbonyl }) => ({
+    acid: describeSide(side, carbonyl, 'acid'),
+    amide: describeSide(side, carbonyl, 'amide')
+  }));
+  if (names.some(entry => !entry.acid || !entry.amide)) return null;
+  let parent = 0,
+    acyl = 1;
+  if (names[1].amide.carbons > names[0].amide.carbons) {
+    parent = 1;
+    acyl = 0;
+  } else if (names[0].amide.carbons === names[1].amide.carbons) {
+    if (names[0].amide.name !== names[1].amide.name || names[0].acid.name !== names[1].acid.name) return null;
+    parent = 0;
+    acyl = 1;
+  }
+  return 'N-' + names[acyl].acid.name + names[parent].amide.name;
+}
+/* P-65.5.1: an acyl halide is named by functional class nomenclature, the halide name followed by
+   "de" and the acyl group of its acid (cloreto de acetila, cloreto de benzoíla, cloreto de
+   3-cloropropanoíla, dicloreto de butanodioíla). The acid is the structure with each halogen
+   replaced by OH, named by the general rules; the halides must be alike and account for every
+   acid group of that name (otherwise a more senior acid group remains, and the name is not
+   given here). */
+const ACYL_HALIDE_NAMES = Object.freeze({ F: 'fluoreto', Cl: 'cloreto', Br: 'brometo', I: 'iodeto' });
+export function nameAcylHalide(view) {
+  const { input } = view;
+  const { atoms, adj } = view;
+  const groups = [];
+  for (let carbon = 0; carbon < atoms.length; carbon++) {
+    if (atoms[carbon].el !== 'C' || !adj[carbon].some(edge => atoms[edge.i].el === 'O' && edge.o === 2))
+      continue;
+    for (const edge of adj[carbon])
+      if (ACYL_HALIDE_NAMES[atoms[edge.i].el] && edge.o === 1 && adj[edge.i].length === 1 && !atoms[edge.i].q)
+        groups.push({ carbon, halogen: edge.i });
+  }
+  if (!groups.length || new Set(groups.map(group => atoms[group.halogen].el)).size !== 1) return null;
+  // P-41: acids, anhydrides and esters are senior to acid halides; beside one of them the halide is
+  // a prefix (4-cloro-4-oxobutanoato de metila).
+  if (selectPrincipalCharacteristicGroup(view, perceiveCharacteristicGroups(view))?.kind !== 'acidHalide')
+    return null;
+  // The view keeps the atom order of the input, so a halogen's index is its index in the input.
+  const halogens = new Set(groups.map(group => group.halogen)),
+    acid = {
+      atoms: input.atoms.map((atom, i) => (halogens.has(i) ? { ...atom, el: 'O', q: 0 } : atom)),
+      bonds: input.bonds
+    };
+  const acyl = acylGroupFromAcidName(nameStructureIUPACInternal(acid));
+  if (!acyl || acyl.count !== groups.length) return null;
+  const halide = ACYL_HALIDE_NAMES[atoms[groups[0].halogen].el];
+  return (groups.length > 1 ? IUPAC_MULTIPLIERS[groups.length] : '') + halide + ' de ' + acyl.name + 'a';
+}
