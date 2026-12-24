@@ -1,0 +1,49 @@
+// O que se desenha por cima da imagem 3D: ângulos de ligação, vetores de dipolo, símbolos dos átomos e nome da geometria. `view` é a
+// vista do quadro (view.js), com as fatias dos ângulos em `angles`.
+import { drawAngleLabels } from './bond-angles.js';
+import { drawBondDipoles } from './bond-dipoles.js';
+
+export function drawOverlays(V, ctx, view, dpr) {
+  if (V.showDipoles) drawBondDipoles(V, ctx, view, dpr);
+  if (V.showBondAngles) drawAngleLabels(ctx, view, view.angles, V.bg, dpr);
+  if (V.labels) drawAtomSymbols(ctx, view, dpr);
+  if (V.showShapeName && V.shape) drawShapeName(ctx, view, V.shape, V.bg, dpr);
+}
+
+/* Nome da forma e a sua notação (AX₄E), acima da molécula: embaixo ficam os botões do visualizador. */
+function drawShapeName(ctx, { width }, { name, notation }, background, dpr) {
+  const size = Math.max(15, Math.min(24, width * 0.045)),
+    x = width / 2,
+    y = size * 1.6;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = background === 'light' ? 'rgba(255,255,255,.92)' : 'rgba(0,0,0,.72)';
+  ctx.fillStyle = background === 'light' ? '#1b2430' : '#fff';
+  for (const [text, font, line] of [
+    [name[0].toUpperCase() + name.slice(1), `bold ${size}px system-ui`, 0],
+    [notation, `${Math.round(size * 0.72)}px system-ui`, size * 1.05]
+  ]) {
+    ctx.font = font;
+    ctx.strokeText(text, x, y + line);
+    ctx.fillText(text, x, y + line);
+  }
+}
+
+function drawAtomSymbols(ctx, { P, project, visible, sc }, dpr) {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.font = `bold ${Math.max(10, Math.min(18, sc * 0.45))}px system-ui`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgba(0,0,0,.7)';
+  ctx.fillStyle = '#fff';
+  for (const p of P) {
+    if (!visible(p)) continue;
+    const q = project(p);
+    ctx.strokeText(p.a.el, q.x, q.y);
+    ctx.fillText(p.a.el, q.x, q.y);
+  }
+}

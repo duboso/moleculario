@@ -1,0 +1,31 @@
+{
+  "name": "moleculario",
+  "version": "0.13.0",
+  "description": "Editor de moléculas no navegador: desenho 2D, nomes IUPAC, visualização 3D.",
+  "license": "BSD-3-Clause",
+  "homepage": "https://duboso.github.io/moleculario/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/duboso/moleculario.git"
+  },
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test",
+    "check": "node scripts/check.mjs",
+    "lint": "eslint",
+    "format": "prettier --write --ignore-path .prettierignore --no-error-on-unmatched-pattern src tests scripts eslint.config.js",
+    "format:check": "prettier --check --ignore-path .prettierignore --no-error-on-unmatched-pattern src tests scripts eslint.config.js"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "esbuild": "0.28.2",
+    "eslint": "9.39.5",
+    "globals": "17.15.0",
+    "prettier": "3.10.2"
+  }
+}
