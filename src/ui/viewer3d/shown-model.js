@@ -38,7 +38,8 @@ export function createShownModel(viewer, { potential, stopVibrations, setVibrati
     setAvailable(checkbox, V.shape ? '' : m ? 'Só com um único átomo central, como CH₄' : NO_MOLECULE);
     checkbox.checked = !!V.shape && V.showShapeName;
   }
-  function showAtoms(m) {
+  function showAtoms(m, isProvisional) {
+    V.isProvisional = isProvisional;
     V.atoms = V.restAtoms = m.atoms;
     V.bonds = m.bonds;
     V.bondAngleTriplets = V.showBondAngles ? buildBondAngleTriplets(m.atoms, m.bonds) : [];
@@ -64,14 +65,14 @@ export function createShownModel(viewer, { potential, stopVibrations, setVibrati
       draw3();
       return;
     }
-    showAtoms(m);
+    showAtoms(m, V.relaxing);
     // O mapa espera a relaxação, que muda a geometria.
     if (V.potentialMode && !V.relaxing) potential.schedule();
   }
   /* Mostra uma geometria intermediária da relaxação, que não substitui a atual. */
   function setMol3Preview(m) {
     potential.discard();
-    showAtoms(m);
+    showAtoms(m, true);
   }
   return Object.freeze({ setMol3, setMol3Preview });
 }

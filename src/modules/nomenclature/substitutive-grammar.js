@@ -110,6 +110,8 @@ const RETAINED_PARENTS = Object.freeze([
     BENZENE,
     { kind, doubles: [], triples: [], locants: [1] }
   ]),
+  // P-63.8.1: the other name of phenoxide, only read.
+  ['fenolato', BENZENE, { kind: 'olate', doubles: [], triples: [], locants: [1] }],
   // P-73.2.2.1, P-29.2: the contracted carbocations of saturated chains and monocycles, with the
   // cation at position 1 (metílio, propílio, ciclobutílio); a prefix without locant is only read
   // on the mononuclear one.

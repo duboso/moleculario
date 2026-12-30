@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src data:; script-src 'sha256-Ar+KGrkp8/QZncPaofWxhn4ZzzvpnzGB0WHuYmI/nh8='; style-src 'unsafe-inline'; img-src data: blob:; worker-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src data:; script-src 'sha256-0wz5ChUbddCnwTgh2LH1oVCV4vfIs0jeob314v98Grc='; style-src 'unsafe-inline'; img-src data: blob:; worker-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="Editor de moléculas simples, executado no navegador.">
 <meta property="og:type" content="website">
@@ -164,6 +164,8 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
 #info3d{background:rgba(34,34,34,.8);color:var(--on-accent);border:0}
 #info3d sub{font-size:.8em;line-height:0}
 #info3d [title]{pointer-events:auto;cursor:help}
+/* A nota da nuvem de elétrons (viewer3d/index.js), depois do que estiver escrito no rodapé. */
+#info3d[data-note]:not(:empty)::after{content:' · ' attr(data-note)}
 #relaxingNotice{position:absolute;left:50%;bottom:66px;transform:translateX(-50%);padding:8px 16px;border-radius:var(--r-box);background:rgba(34,34,34,.8);color:var(--on-accent);font-size:15px;white-space:nowrap;pointer-events:none}
 #relaxingNotice:empty{display:none}
 #potScale{width:92px;padding:0;accent-color:var(--accent)}
@@ -571,7 +573,7 @@ section.panel-2d{border-right:1px solid var(--rule)}
         </div>
         <div class="extras-panel" id="extrasPanel" hidden>
           <label title="Mostrar todos os hidrogênios, com as ligações, também nas imagens 2D exportadas"><input autocomplete="off" type="checkbox" id="chkHydrogens"> Hidrogênios</label>
-          <label title="Mostrar por onde os elétrons das ligações conjugadas se espalham, com uma linha tracejada, no 2D, no 3D e nas imagens exportadas; no 2D, a carga do conjunto vai em um círculo"><input autocomplete="off" type="checkbox" id="chkResonance"> Deslocalização de e⁻</label>
+          <label title="Mostrar por onde os elétrons das ligações conjugadas se espalham, também nas imagens exportadas: no 2D, com uma linha tracejada e a carga do conjunto em um círculo; no 3D, com uma nuvem"><input autocomplete="off" type="checkbox" id="chkResonance"> Deslocalização de e⁻</label>
           <label title="Mostrar os pares de elétrons livres dos átomos, no 2D, no 3D e nas imagens exportadas"><input autocomplete="off" type="checkbox" id="chkLonePairs" checked> Pares livres</label>
           <label title="Desenhar com profundidade as gaiolas e os anéis com pontes que não cabem bem no plano, na busca, ao desenhar e ao reorganizar; a espessura das linhas toma o lugar das cunhas"><input autocomplete="off" type="checkbox" id="chkPerspective" checked> Perspectiva</label>
           <label title="Inferir algumas cargas formais automaticamente; desative para voltar à edição manual"><input autocomplete="off" type="checkbox" id="chkAutoCharge" checked> Cargas automáticas</label>
@@ -639,7 +641,7 @@ section.panel-2d{border-right:1px solid var(--rule)}
             </div>
             <label title="Mostrar ou ocultar hidrogênios"><input autocomplete="off" type="checkbox" id="chkH" checked> Hidrogênios</label>
             <label title="Mostrar os símbolos dos elementos"><input autocomplete="off" type="checkbox" id="chkLab"> Rótulos</label>
-            <label title="Mostrar por onde os elétrons das ligações conjugadas se espalham, com uma linha tracejada, no 3D, no 2D e nas imagens exportadas"><input autocomplete="off" type="checkbox" id="chkResonance3D"> Deslocalização de e⁻</label>
+            <label title="Mostrar por onde os elétrons das ligações conjugadas se espalham, também nas imagens exportadas: no 3D, com uma nuvem aproximada; no 2D, com uma linha tracejada"><input autocomplete="off" type="checkbox" id="chkResonance3D"> Deslocalização de e⁻</label>
             <label title="Mostrar os pares de elétrons livres dos átomos no 3D e no 2D"><input autocomplete="off" type="checkbox" id="chkLonePairs3D" checked> Pares livres</label>
           </div>
           <div class="view-group" role="group" aria-labelledby="viewGroupView">
@@ -695,11 +697,11 @@ section.panel-2d{border-right:1px solid var(--rule)}
 </dialog>
 <dialog id="dlgCredits" aria-labelledby="dlgCreditsTitle">
   <div class="dialog-head"><h3 id="dlgCreditsTitle">Sobre o <i>moleculário</i></h3><button class="close">Fechar</button></div>
-  <p><b>Versão:</b> 0.14.0<br><b>Copyright:</b> © 2026 Victor Dubas<br><b>Licença:</b> BSD 3-Clause</p>
+  <p><b>Versão:</b> 0.14.1<br><b>Copyright:</b> © 2026 Victor Dubas<br><b>Licença:</b> BSD 3-Clause</p>
   <p>O app roda no seu navegador. O código é próprio, a não ser onde as referências dizem o contrário.</p>
   <p>O maior orgulho é o algoritmo aberto de nomenclatura IUPAC em português, criado do zero e, até onde sei, <b>o primeiro algoritmo brasileiro desse tipo</b> (os nomes são gerados pelo app diretamente em português, sem busca em outros sites ou programas).</p>
   <p><b>Desenvolvimento:</b> a ideia e o projeto do app são meus. Eu decidi o que ele faz, como aparece na tela e o que mostrar ou simplificar para a sala de aula. Já o código foi escrito pelo Claude (Opus 5.6, Opus 5.5 e Sonnet 5.5) e pelo GPT (6.2 Sol e 6 Luna), com alguns toques do Gemini (4 Hydrogen). Eles também escolheram os algoritmos e sugeriram as fontes dos dados.</p>
-  <p><b>Sobre a nomenclatura:</b> estamos nos baseando nas referências originais da IUPAC, em inglês, porque a edição brasileira está desatualizada. Por conta disso, estou tendo que decidir como fica a grafia em português, o que é extremamente trabalhoso e ainda está em progresso.</p>
+  <p><b>Sobre a nomenclatura:</b> estamos nos baseando nas referências originais da IUPAC, em inglês, porque a edição brasileira está desatualizada. Por isso, estou tendo que decidir como fica a grafia em português, o que é extremamente trabalhoso e ainda está em progresso. Também por conta disso, alguns nomes podem ser diferentes do que você espera. Na maioria das vezes, é porque as normas mudaram (em 2013) e não há uma versão brasileira das normas atuais. Por exemplo: desde 2013, a cadeia principal em hidrocarbonetos insaturados é a que possui mais átomos de carbono, independentemente de possuir ou não uma insaturação. Mas o app também pode errar: se desconfiar de um nome, <a href="https://github.com/duboso/moleculario/issues" target="_blank" rel="noopener noreferrer">me avise</a>. Enfim, até onde vai o meu conhecimento, <b>essa é também a primeira tentativa (pelo menos pública) de uma localização das recomendações mais recentes de nomenclatura orgânica da IUPAC</b> (que, novamente, são de 2013!).</p>
   <details>
     <summary>Atalhos de teclado</summary>
     <p><b>Em toda a página</b> (no Mac, <kbd>⌘</kbd> no lugar de <kbd>Ctrl</kbd>)</p>
@@ -757,7 +759,8 @@ section.panel-2d{border-right:1px solid var(--rule)}
     <summary>Nomenclatura e estruturas</summary>
     <ul>
       <li><b>Nomenclatura orgânica:</b> IUPAC Blue Book: Favre e Powell, <i>Nomenclature of Organic Chemistry: IUPAC Recommendations and Preferred Names 2013</i>, Royal Society of Chemistry (2014; <a href="https://doi.org/10.1039/9781849733069" target="_blank" rel="noopener noreferrer">DOI</a>; <a href="https://iupac.qmul.ac.uk/BlueBook/" target="_blank" rel="noopener noreferrer">versão on-line</a>, preparada por G. P. Moss).</li>
-      <li><b>Nomenclatura inorgânica:</b> IUPAC Red Book: Connelly, Damhus, Hartshorn e Hutton, <i>Nomenclature of Inorganic Chemistry: IUPAC Recommendations 2005</i>, RSC Publishing (2005), IR-4, IR-5, IR-8 e tabela IX. Usado nas fórmulas de sais, hidratos e ácidos e nos nomes de compostos binários (hexafluoreto de enxofre), hidratos, adutos e íons inorgânicos (dissulfito).</li>
+      <li><b>Nomenclatura inorgânica:</b> IUPAC Red Book: Connelly, Damhus, Hartshorn e Hutton, <i>Nomenclature of Inorganic Chemistry: IUPAC Recommendations 2005</i>, RSC Publishing (2005), IR-4, IR-5, IR-8 e tabela IX. <b>Fórmulas:</b> a ordem dos elementos e dos íons em sais, ácidos e hidratos. <b>Nomes:</b> compostos binários (hexafluoreto de enxofre), sais e cargas dos metais (ferro(3+)), íons e ácidos inorgânicos (dissulfito, ácido isotiociânico), hidratos e outros adutos.</li>
+      <li><b>Carbamatos de oximas (aldicarbe):</b> o Blue Book não traz um composto assim. O nome deles, como formamidas, tem a mesma forma do <a href="https://www.alanwood.net/pesticides/aldicarb.html" target="_blank" rel="noopener noreferrer"><i>Compendium of Pesticide Common Names</i></a>.</li>
       <li><b>SMILES:</b> <a href="http://opensmiles.org/opensmiles.html" target="_blank" rel="noopener noreferrer">especificação OpenSMILES</a>, editada por Craig A. James; linguagem criada por Weininger, <i>J. Chem. Inf. Comput. Sci.</i> 28 (1988), 31–36 (<a href="https://doi.org/10.1021/ci00057a005" target="_blank" rel="noopener noreferrer">DOI</a>).</li>
       <li><b>Fórmulas:</b> ordem de Hill para os compostos orgânicos, <i>J. Am. Chem. Soc.</i> 22 (1900), 478–494 (<a href="https://doi.org/10.1021/ja02046a005" target="_blank" rel="noopener noreferrer">DOI</a>).</li>
       <li><b>α-Ciclodextrina e morfina:</b> a estrutura e a configuração das que estão na biblioteca do app foram conferidas no PubChem (<a href="https://pubchem.ncbi.nlm.nih.gov/compound/444913" target="_blank" rel="noopener noreferrer">ciclodextrina</a>, <a href="https://pubchem.ncbi.nlm.nih.gov/compound/5288826" target="_blank" rel="noopener noreferrer">morfina</a>). O nome ciclomalto-hexaose segue a regra <a href="https://iupac.qmul.ac.uk/2carb/37.html" target="_blank" rel="noopener noreferrer">2-Carb-37.4</a> da nomenclatura de carboidratos da IUPAC (1996).</li>
@@ -775,6 +778,7 @@ section.panel-2d{border-right:1px solid var(--rule)}
       <li><b>Forma em volta de cada átomo:</b> pela repulsão entre os pares de elétrons (VSEPR), Gillespie e Nyholm, <i>Q. Rev. Chem. Soc.</i> 11 (1957), 339–380 (<a href="https://doi.org/10.1039/qr9571100339" target="_blank" rel="noopener noreferrer">DOI</a>).</li>
       <li><b>Comprimentos e ângulos das ligações:</b> há um valor para cada tipo de ligação. A maioria vem, com arredondamento, de medidas reunidas pelo NIST no <i>Computational Chemistry Comparison and Benchmark Database</i>, SRD 101, versão 22 (2022), editada por Russell D. Johnson III (<a href="https://doi.org/10.18434/T47C7Z" target="_blank" rel="noopener noreferrer">DOI</a>). Os que não têm medida lá vêm de cálculos quânticos feitos para o app (B3LYP-D3(BJ)/def2-TZVP): as ligações S–N, P–N, P–O, Si–N e Si–O, as de C sp² com I, P, S e Si, e o ângulo do O ligado a Si. Nas de C sp², a medida do C sp³ foi corrigida pela diferença calculada entre os dois.</li>
       <li><b>Ligações dos anéis aromáticos fundidos:</b> no naftaleno e em outros anéis fundidos, as ligações C–C não são todas iguais. O app estima quanto cada uma tem de dupla pelo método de Hückel, <i>Z. Phys.</i> 70 (1931), 204–286 (<a href="https://doi.org/10.1007/BF01339530" target="_blank" rel="noopener noreferrer">DOI</a>), e daí o comprimento. A relação entre os dois foi ajustada a cálculos quânticos do naftaleno e do azuleno feitos para o app (B3LYP-D3(BJ)/def2-TZVP).</li>
+      <li><b>Nuvem dos elétrons deslocalizados:</b> é a superfície em que a densidade aproximada dos elétrons π tem um certo valor. Eles se dividem entre os átomos pelo método de Hückel, com a correção de Wheland e Mann, <i>J. Chem. Phys.</i> 17 (1949), 264–268 (<a href="https://doi.org/10.1063/1.1747237" target="_blank" rel="noopener noreferrer">DOI</a>), para a carga de cada átomo. Os orbitais têm a forma dada por Slater, <i>Phys. Rev.</i> 36 (1930), 57–64 (<a href="https://doi.org/10.1103/PhysRev.36.57" target="_blank" rel="noopener noreferrer">DOI</a>), e a sobreposição deles entra como em Löwdin, <i>J. Chem. Phys.</i> 18 (1950), 365–375 (<a href="https://doi.org/10.1063/1.1747632" target="_blank" rel="noopener noreferrer">DOI</a>). Os parâmetros são próprios, ajustados a cálculos quânticos de 108 moléculas, radicais e íons planos feitos para o app (B3LYP/6-31G*). Em volta de um átomo sem um plano, como o S do sulfato, a nuvem é só um esquema.</li>
       <li><b>Giro das ligações simples:</b> o ângulo preferido das ligações S–S, N–N, N–O, N–S e O–O vem de cálculos quânticos feitos para o app (ωB97X/def2-TZVP), assim como a preferência de dois flúores em carbonos vizinhos por ficarem próximos.</li>
       <li><b>Montagem do modelo 3D:</b> as distâncias entre os átomos são corrigidas aos poucos, como em Müller et al., <i>J. Vis. Commun. Image Represent.</i> 18 (2007), 109–118 (<a href="https://doi.org/10.1016/j.jvcir.2007.01.005" target="_blank" rel="noopener noreferrer">DOI</a>). Depois, na relaxação, o modelo desce até um mínimo de energia pelo método L-BFGS, Liu e Nocedal, <i>Math. Program.</i> 45 (1989), 503–528 (<a href="https://doi.org/10.1007/BF01589116" target="_blank" rel="noopener noreferrer">DOI</a>), com as fórmulas de Blondel e Karplus, <i>J. Comput. Chem.</i> 17 (1996), 1132–1141 (<a href="https://doi.org/10.1002/(SICI)1096-987X(19960715)17:9%3C1132::AID-JCC5%3E3.0.CO;2-T" target="_blank" rel="noopener noreferrer">DOI</a>) para o giro das ligações.</li>
       <li><b>Íons e moléculas separadas no 3D:</b> a posição deles vem da atração e da repulsão entre as cargas parciais dos átomos, calculadas como no mapa de potencial.</li>
@@ -3988,7 +3992,22 @@ Es 252:830
 	}
 
 	// src/modules/resonance.js
-	var OCTET_BONDS = { N: 3, P: 3, As: 3, Sb: 3, O: 2, S: 2, Se: 2, Te: 2, F: 1, Cl: 1, Br: 1, I: 1, Xe: 0 };
+	var OCTET_BONDS = {
+		N: 3,
+		P: 3,
+		As: 3,
+		Sb: 3,
+		O: 2,
+		S: 2,
+		Se: 2,
+		Te: 2,
+		F: 1,
+		Cl: 1,
+		Br: 1,
+		I: 1,
+		Xe: 0
+	};
+	var ORBITAL_ELECTRONS = { pi: 1, expanded: 1, pair: 2, empty: 0, single: 1 };
 	function indexed({ atoms, bonds }) {
 		const at = new Map(atoms.map((atom, i) => [atom.id ?? i, i])), ends = bonds.map(({ a, b }) => [at.get(a), at.get(b)]), orders = bonds.map(({ o }) => o), around = atoms.map(() => []);
 		ends.forEach(([a, b], bond) => {
@@ -3996,7 +4015,15 @@ Es 252:830
 			around[b].push({ to: a, bond });
 		});
 		const sumAt = (i) => around[i].reduce((sum, { bond }) => sum + orders[bond], 0), hydrogens = atoms.map((atom, i) => hydrogensOf(atom, sumAt(i)));
-		return { atoms, ends, around, hydrogens, orders, charges: atoms.map(({ q }) => q || 0), sumAt };
+		return {
+			atoms,
+			ends,
+			around,
+			hydrogens,
+			orders,
+			charges: atoms.map(({ q }) => q || 0),
+			sumAt
+		};
 	}
 	function openCumulated({ atoms, around, orders, charges }) {
 		atoms.forEach(({ el }, end) => {
@@ -4130,7 +4157,13 @@ Es 252:830
 			rings: loops.map((ring) => ring.atoms.map(idOf)),
 			charges: [],
 			carriers: new Set(),
-			lonePairs: new Map()
+			lonePairs: new Map(),
+			electrons: new Map(
+				[...new Set([...conjugated].flatMap((bond) => graph.ends[bond]))].map((i) => [
+					idOf(i),
+					ORBITAL_ELECTRONS[orbitals[i]]
+				])
+			)
 		}, isDoubleDonor = (i) => orbitals[i] === "pair" && charges[i] === -2;
 		for (const bond of conjugated) {
 			const facesDoubleDonor = graph.ends[bond].some(
@@ -4160,9 +4193,15 @@ Es 252:830
 	}
 	function sharedCharges({ atoms, bonds }) {
 		if (!atoms.some(({ q }) => q)) return [];
-		return resonanceHybrid({ atoms: atoms.map((atom, id) => ({ ...atom, id })), bonds }).charges.filter(({ kind }) => kind !== "radical").map(({ kind, carriers }) => {
+		return resonanceHybrid({
+			atoms: atoms.map((atom, id) => ({ ...atom, id })),
+			bonds
+		}).charges.filter(({ kind }) => kind !== "radical").map(({ kind, carriers }) => {
 			const sign = kind === "negative" ? -1 : 1, drawn = carriers.find((i) => Math.sign(atoms[i].q || 0) === sign);
-			return { sign, atoms: carriers.filter((i) => atoms[i].el === atoms[drawn]?.el) };
+			return {
+				sign,
+				atoms: carriers.filter((i) => atoms[i].el === atoms[drawn]?.el)
+			};
 		}).filter((group) => group.atoms.length > 1);
 	}
 	var sharedAnions = (molecule) => sharedCharges(molecule).filter(({ sign }) => sign < 0).map(({ atoms }) => atoms);
@@ -5246,9 +5285,8 @@ Es 252:830
 		};
 	}
 
-	// src/modules/geometry3d/pi-orders.js
-	var NITROGEN = 0.5;
-	function eigen(A) {
+	// src/modules/symmetric-eigen.js
+	function symmetricEigen(A) {
 		const n = A.length, V = A.map((_, i) => A.map((_2, j) => i === j ? 1 : 0));
 		for (let sweep = 0; sweep < 50; sweep++) {
 			let largest2 = 0;
@@ -5257,20 +5295,31 @@ Es 252:830
 					largest2 = Math.max(largest2, Math.abs(A[p][q]));
 					if (Math.abs(A[p][q]) < 1e-12) continue;
 					const tau = (A[q][q] - A[p][p]) / (2 * A[p][q]), t = (tau >= 0 ? 1 : -1) / (Math.abs(tau) + Math.hypot(1, tau)), c = 1 / Math.hypot(1, t), s = t * c;
-					for (let k = 0; k < n; k++)
-						[A[k][p], A[k][q]] = [c * A[k][p] - s * A[k][q], s * A[k][p] + c * A[k][q]];
-					for (const M of [A, V])
-						for (let k = 0; k < n; k++)
-							[M[p][k], M[q][k]] = [c * M[p][k] - s * M[q][k], s * M[p][k] + c * M[q][k]];
+					for (let k = 0; k < n; k++) {
+						const x = A[k][p], y = A[k][q];
+						A[k][p] = c * x - s * y;
+						A[k][q] = s * x + c * y;
+					}
+					for (const M of [A, V]) {
+						const P = M[p], Q = M[q];
+						for (let k = 0; k < n; k++) {
+							const x = P[k], y = Q[k];
+							P[k] = c * x - s * y;
+							Q[k] = s * x + c * y;
+						}
+					}
 				}
 			if (largest2 < 1e-10) break;
 		}
 		return { values: A.map((row, i) => row[i]), vectors: V };
 	}
+
+	// src/modules/geometry3d/pi-orders.js
+	var NITROGEN = 0.5;
 	function piBondOrders(bonds, el) {
 		const atoms = [...new Set(bonds.flat())], index = new Map(atoms.map((atom, i) => [atom, i])), A = atoms.map((a) => atoms.map((b) => a === b && el[a] === "N" ? NITROGEN : 0));
 		for (const [a, b] of bonds) A[index.get(a)][index.get(b)] = A[index.get(b)][index.get(a)] = 1;
-		const { values, vectors } = eigen(A), occupied = values.map((value, i) => ({ value, i })).sort((x, y) => y.value - x.value).slice(0, atoms.length / 2).map(({ i }) => vectors[i]);
+		const { values, vectors } = symmetricEigen(A), occupied = values.map((value, i) => ({ value, i })).sort((x, y) => y.value - x.value).slice(0, atoms.length / 2).map(({ i }) => vectors[i]);
 		return bonds.map(([a, b]) => occupied.reduce((sum, v) => sum + 2 * v[index.get(a)] * v[index.get(b)], 0));
 	}
 
@@ -6894,11 +6943,14 @@ Es 252:830
 				if (!best || start.errors < best.errors || start.errors === best.errors && start[measure] < gain * best[measure])
 					best = start;
 			},
-			/* Se, pelo que já foi julgado, a partida de número `index` é necessária. */
-			needs(index) {
+			/* O número da última partida necessária, pelo que já foi julgado: 0 se a primeira basta. */
+			get last() {
 				if (best.errors)
-					return index < Math.max(min, Math.min(max, Math.round(workPerAtom / best.result.atoms.length)));
-				return best[measure] > tolerance && index <= attempts;
+					return Math.max(min, Math.min(max, Math.round(workPerAtom / best.result.atoms.length))) - 1;
+				return best[measure] > tolerance ? attempts : 0;
+			},
+			needs(index) {
+				return index <= this.last;
 			}
 		});
 	}
@@ -7908,7 +7960,22 @@ Es 252:830
 	}
 
 	// src/modules/resonance.js
-	var OCTET_BONDS = { N: 3, P: 3, As: 3, Sb: 3, O: 2, S: 2, Se: 2, Te: 2, F: 1, Cl: 1, Br: 1, I: 1, Xe: 0 };
+	var OCTET_BONDS = {
+		N: 3,
+		P: 3,
+		As: 3,
+		Sb: 3,
+		O: 2,
+		S: 2,
+		Se: 2,
+		Te: 2,
+		F: 1,
+		Cl: 1,
+		Br: 1,
+		I: 1,
+		Xe: 0
+	};
+	var ORBITAL_ELECTRONS = { pi: 1, expanded: 1, pair: 2, empty: 0, single: 1 };
 	function indexed({ atoms, bonds }) {
 		const at = new Map(atoms.map((atom, i) => [atom.id ?? i, i])), ends = bonds.map(({ a, b }) => [at.get(a), at.get(b)]), orders = bonds.map(({ o }) => o), around = atoms.map(() => []);
 		ends.forEach(([a, b], bond) => {
@@ -7916,7 +7983,15 @@ Es 252:830
 			around[b].push({ to: a, bond });
 		});
 		const sumAt = (i) => around[i].reduce((sum, { bond }) => sum + orders[bond], 0), hydrogens = atoms.map((atom, i) => hydrogensOf(atom, sumAt(i)));
-		return { atoms, ends, around, hydrogens, orders, charges: atoms.map(({ q }) => q || 0), sumAt };
+		return {
+			atoms,
+			ends,
+			around,
+			hydrogens,
+			orders,
+			charges: atoms.map(({ q }) => q || 0),
+			sumAt
+		};
 	}
 	function openCumulated({ atoms, around, orders, charges }) {
 		atoms.forEach(({ el }, end) => {
@@ -8050,7 +8125,13 @@ Es 252:830
 			rings: loops.map((ring) => ring.atoms.map(idOf)),
 			charges: [],
 			carriers: new Set(),
-			lonePairs: new Map()
+			lonePairs: new Map(),
+			electrons: new Map(
+				[...new Set([...conjugated].flatMap((bond) => graph.ends[bond]))].map((i) => [
+					idOf(i),
+					ORBITAL_ELECTRONS[orbitals[i]]
+				])
+			)
 		}, isDoubleDonor = (i) => orbitals[i] === "pair" && charges[i] === -2;
 		for (const bond of conjugated) {
 			const facesDoubleDonor = graph.ends[bond].some(
@@ -8080,9 +8161,15 @@ Es 252:830
 	}
 	function sharedCharges({ atoms, bonds }) {
 		if (!atoms.some(({ q }) => q)) return [];
-		return resonanceHybrid({ atoms: atoms.map((atom, id) => ({ ...atom, id })), bonds }).charges.filter(({ kind }) => kind !== "radical").map(({ kind, carriers }) => {
+		return resonanceHybrid({
+			atoms: atoms.map((atom, id) => ({ ...atom, id })),
+			bonds
+		}).charges.filter(({ kind }) => kind !== "radical").map(({ kind, carriers }) => {
 			const sign = kind === "negative" ? -1 : 1, drawn = carriers.find((i) => Math.sign(atoms[i].q || 0) === sign);
-			return { sign, atoms: carriers.filter((i) => atoms[i].el === atoms[drawn]?.el) };
+			return {
+				sign,
+				atoms: carriers.filter((i) => atoms[i].el === atoms[drawn]?.el)
+			};
 		}).filter((group) => group.atoms.length > 1);
 	}
 
@@ -8251,43 +8338,9 @@ Es 252:830
 		};
 	}
 
-	// src/modules/potential/surface.js
-	var shapeOf = (el) => SURFACE[el] ?? { radius: (EL[el]?.rv ?? 1.7) + 0.3, decay: 0.3 };
-	function densityGrid({ atoms }, onProgress) {
-		const shapes = atoms.map(({ el }) => shapeOf(el)), n = atoms.length;
-		let minX = Infinity, minY = Infinity, minZ = Infinity, maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
-		for (let i = 0; i < n; i++) {
-			const { x, y, z } = atoms[i], pad = shapes[i].radius + 1.1;
-			minX = Math.min(minX, x - pad);
-			minY = Math.min(minY, y - pad);
-			minZ = Math.min(minZ, z - pad);
-			maxX = Math.max(maxX, x + pad);
-			maxY = Math.max(maxY, y + pad);
-			maxZ = Math.max(maxZ, z + pad);
-		}
-		const spans = [maxX - minX, maxY - minY, maxZ - minZ], sizeAt = (step2) => spans.map((span) => Math.ceil(span / step2) + 1);
-		let step = Math.max(0.19, Math.cbrt(spans[0] * spans[1] * spans[2] / 14e4));
-		while (sizeAt(step).reduce((product, size) => product * size) > 18e4) step *= 1.03;
-		const [nx, ny, nz] = sizeAt(step), values = new Float32Array(nx * ny * nz), stride = Math.max(1, Math.floor(nz / 20));
-		for (let iz = 0; iz < nz; iz++) {
-			const z = minZ + iz * step;
-			for (let iy = 0; iy < ny; iy++) {
-				const y = minY + iy * step, row = (iz * ny + iy) * nx;
-				for (let ix = 0; ix < nx; ix++) {
-					const x = minX + ix * step;
-					let density = Number.MIN_VALUE;
-					for (let j = 0; j < n; j++) {
-						const a = atoms[j], { radius, decay } = shapes[j], dx = x - a.x, dy = y - a.y, dz = z - a.z;
-						density += Math.exp((radius - Math.sqrt(dx * dx + dy * dy + dz * dz)) / decay);
-					}
-					values[row + ix] = Math.log(density);
-				}
-			}
-			if (iz % stride === 0) onProgress(Math.round((iz + 1) / nz * 100));
-		}
-		return { minX, minY, minZ, step, nx, ny, nz, values };
-	}
-	function isosurfaceMesh(cloud, onProgress) {
+	// src/modules/isosurface.js
+	function isosurfaceMesh(cloud, onProgress = () => {
+	}) {
 		const { nx, ny, nz, step, minX, minY, minZ } = cloud, values = cloud.values, plane = nx * ny, pointCount = values.length;
 		const positions = [], normals = [], indices = [], edgeCache = new Map(), gradientCache = new Map();
 		const tetrahedra = [
@@ -8326,6 +8379,15 @@ Es 252:830
 			edgeCache.set(key, index);
 			return index;
 		};
+		const addTriangle = (a, b, c, outward) => {
+			const [i, j, k] = [3 * a, 3 * b, 3 * c], ux = positions[j] - positions[i], uy = positions[j + 1] - positions[i + 1], uz = positions[j + 2] - positions[i + 2], vx = positions[k] - positions[i], vy = positions[k + 1] - positions[i + 1], vz = positions[k + 2] - positions[i + 2], facing = (uy * vz - uz * vy) * outward[0] + (uz * vx - ux * vz) * outward[1] + (ux * vy - uy * vx) * outward[2];
+			if (facing < 0) indices.push(a, c, b);
+			else indices.push(a, b, c);
+		};
+		const outwardOf = (inside, outside) => {
+			const middle = (corners) => corners.map(gridCoords).reduce((sum, point) => sum.map((x, axis) => x + point[axis] / corners.length), [0, 0, 0]), from = middle(inside);
+			return middle(outside).map((x, axis) => x - from[axis]);
+		};
 		const polygonize = (corners, tetra) => {
 			const inside = [], outside = [];
 			for (const corner of tetra) {
@@ -8334,23 +8396,15 @@ Es 252:830
 				else outside.push(index);
 			}
 			if (!inside.length || !outside.length) return;
-			if (inside.length === 1) {
-				indices.push(
-					vertexFor(inside[0], outside[0]),
-					vertexFor(inside[0], outside[1]),
-					vertexFor(inside[0], outside[2])
-				);
-			} else if (inside.length === 3) {
-				indices.push(
-					vertexFor(outside[0], inside[0]),
-					vertexFor(outside[0], inside[2]),
-					vertexFor(outside[0], inside[1])
-				);
-			} else {
-				const ac = vertexFor(inside[0], outside[0]), ad = vertexFor(inside[0], outside[1]);
-				const bc = vertexFor(inside[1], outside[0]), bd = vertexFor(inside[1], outside[1]);
-				indices.push(ac, ad, bc, ad, bd, bc);
+			const outward = outwardOf(inside, outside);
+			if (inside.length === 2) {
+				const [ac, ad, bc, bd] = inside.flatMap((from) => outside.map((to) => vertexFor(from, to)));
+				addTriangle(ac, ad, bc, outward);
+				addTriangle(ad, bd, bc, outward);
+				return;
 			}
+			const [alone, others] = inside.length === 1 ? [inside[0], outside] : [outside[0], inside];
+			addTriangle(...others.map((other) => vertexFor(alone, other)), outward);
 		};
 		const stride = Math.max(1, Math.floor((nz - 1) / 20));
 		for (let z = 0; z < nz - 1; z++) {
@@ -8385,6 +8439,43 @@ Es 252:830
 			normals: Float32Array.from(normals),
 			indices: Uint32Array.from(indices)
 		};
+	}
+
+	// src/modules/potential/surface.js
+	var shapeOf = (el) => SURFACE[el] ?? { radius: (EL[el]?.rv ?? 1.7) + 0.3, decay: 0.3 };
+	function densityGrid({ atoms }, onProgress) {
+		const shapes = atoms.map(({ el }) => shapeOf(el)), n = atoms.length;
+		let minX = Infinity, minY = Infinity, minZ = Infinity, maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+		for (let i = 0; i < n; i++) {
+			const { x, y, z } = atoms[i], pad = shapes[i].radius + 1.1;
+			minX = Math.min(minX, x - pad);
+			minY = Math.min(minY, y - pad);
+			minZ = Math.min(minZ, z - pad);
+			maxX = Math.max(maxX, x + pad);
+			maxY = Math.max(maxY, y + pad);
+			maxZ = Math.max(maxZ, z + pad);
+		}
+		const spans = [maxX - minX, maxY - minY, maxZ - minZ], sizeAt = (step2) => spans.map((span) => Math.ceil(span / step2) + 1);
+		let step = Math.max(0.19, Math.cbrt(spans[0] * spans[1] * spans[2] / 14e4));
+		while (sizeAt(step).reduce((product, size) => product * size) > 18e4) step *= 1.03;
+		const [nx, ny, nz] = sizeAt(step), values = new Float32Array(nx * ny * nz), stride = Math.max(1, Math.floor(nz / 20));
+		for (let iz = 0; iz < nz; iz++) {
+			const z = minZ + iz * step;
+			for (let iy = 0; iy < ny; iy++) {
+				const y = minY + iy * step, row = (iz * ny + iy) * nx;
+				for (let ix = 0; ix < nx; ix++) {
+					const x = minX + ix * step;
+					let density = Number.MIN_VALUE;
+					for (let j = 0; j < n; j++) {
+						const a = atoms[j], { radius, decay } = shapes[j], dx = x - a.x, dy = y - a.y, dz = z - a.z;
+						density += Math.exp((radius - Math.sqrt(dx * dx + dy * dy + dz * dz)) / decay);
+					}
+					values[row + ix] = Math.log(density);
+				}
+			}
+			if (iz % stride === 0) onProgress(Math.round((iz + 1) / nz * 100));
+		}
+		return { minX, minY, minZ, step, nx, ny, nz, values };
 	}
 	function molecularSurface(model, onProgress) {
 		const grid = densityGrid(model, (value) => onProgress(Math.round(value * 0.7))), mesh = isosurfaceMesh(grid, (value) => onProgress(70 + Math.round(value * 0.3))), radius = Math.max(
@@ -9323,6 +9414,8 @@ Es 252:830
 		],
 		[["azida de hidrogênio"], "[NH-][N+]#N", "azida de hidrogênio"],
 		[["ácido isociânico"], "N=C=O", "ácido isociânico", ["isocyanic acid"]],
+		// Red Book, tabela IR-8.2.
+		[["ácido isotiociânico"], "N=C=S", "ácido isotiociânico", ["isothiocyanic acid"]],
 		[["bromo"], "BrBr", "dibromo", ["bromine", "Br2"]],
 		[["cloreto de alumínio"], "Cl[Al](Cl)Cl", "tricloreto de alumínio"],
 		[["cloro"], "ClCl", "dicloro", ["chlorine", "Cl2"]],
@@ -11928,6 +12021,8 @@ Es 252:830
 		// Inorganic ions in salts: cloreto de amônio, hidróxido de sódio, óxido de cálcio.
 		[/amonio\b/g, "amônio"],
 		[/hidroxido\b/g, "hidróxido"],
+		// P-63.8.1: metóxido de sódio, terc-butóxido de potássio.
+		[/(met|et|prop|but|fen)oxido\b/g, "$1óxido"],
 		// Cyanic acid and its analogues (P-65.2.2).
 		[/^(ácido (?:tio|seleno|teluro)?)cianico$/, "$1ciânico"],
 		[/^((?:di|tri)?)oxido(?= de )/g, "$1óxido"],
@@ -11951,6 +12046,7 @@ Es 252:830
 		[/acetico/g, "acético"],
 		[/formico/g, "fórmico"],
 		[/oxalico/g, "oxálico"],
+		[/oxamico/g, "oxâmico"],
 		[/oila\b/g, "oíla"]
 	]);
 	var ACID_LETTERS = "(?:Se|Te|O|S)(?:,(?:Se|Te|O|S))*-";
@@ -16768,7 +16864,14 @@ Es 252:830
 		const others = adj[chalcogen].filter((edge) => edge.i !== nitrogen && atoms[edge.i].el !== "H");
 		if (others.length > 1 || others.some((edge) => edge.o !== 1)) return false;
 		return others.every(
-			({ i }) => atoms[i].el === "C" && !hasHeteroMultipleBond(i, adj, atoms) || isAminoNitrogen(i, chalcogen, adj, atoms) || isPeroxyCarbonGroup(i, chalcogen, adj, atoms)
+			({ i }) => atoms[i].el === "C" && !hasHeteroMultipleBond(i, adj, atoms) || isAminoNitrogen(i, chalcogen, adj, atoms) || isOximeAcyl(i, chalcogen, nitrogen, adj, atoms) || isPeroxyCarbonGroup(i, chalcogen, adj, atoms)
+		);
+	}
+	function isOximeAcyl(carbon, oxygen, nitrogen, adj, atoms) {
+		if (atoms[oxygen].el !== "O" || atoms[carbon].el !== "C" || atoms[carbon].q) return false;
+		const others = heavyEdges(carbon, adj, atoms).filter((edge) => edge.i !== oxygen);
+		return adj[nitrogen].some((edge) => edge.o === 2 && atoms[edge.i].el === "C") && others.filter((edge) => atoms[edge.i].el === "O" && isDoubleChalcogen(edge, adj, atoms)).length === 1 && others.every(
+			(edge) => atoms[edge.i].el === "O" ? edge.o === 2 : edge.o === 1 && ["C", "N"].includes(atoms[edge.i].el)
 		);
 	}
 	function isPeroxyCarbonGroup(atom, from, adj, atoms) {
@@ -16787,6 +16890,25 @@ Es 252:830
 		if (atoms[i].el !== "C") return false;
 		const others = adj[i].filter((edge) => atoms[edge.i].el !== "H" && !blocked.has(edge.i));
 		return others.some((edge) => isDoubleChalcogen(edge, adj, atoms)) && others.every((edge) => atoms[edge.i].el === "C" || isDoubleChalcogen(edge, adj, atoms));
+	}
+	function isHydrazideCarbon(carbon, nitrogen, adj, atoms) {
+		if (atoms[carbon].el !== "C" || atoms[carbon].q || isRingAtom(carbon, adj, atoms)) return false;
+		const others = heavyEdges(carbon, adj, atoms).filter((edge) => edge.i !== nitrogen), isPlain = (i, neighbours) => !atoms[i].q && heavyEdges(i, adj, atoms).length === neighbours, imino = others.find((edge) => edge.o === 2 && atoms[edge.i].el === "N");
+		if (imino) return isPlain(imino.i, 1) && others.every((edge) => edge === imino || atoms[edge.i].el === "C");
+		const bearer = others.find((edge) => atoms[edge.i].el === "N");
+		if (others.length !== 2 || !bearer || !others.some((edge) => isDoubleChalcogen(edge, adj, atoms)))
+			return false;
+		const second = heavyEdges(bearer.i, adj, atoms).find((edge) => edge.i !== carbon);
+		return isPlain(bearer.i, 2) && atoms[second.i].el === "N" && (second.o === 2 ? !atoms[second.i].q && heavyEdges(second.i, adj, atoms).length <= 2 : isPlain(second.i, 1));
+	}
+	function isHydrazonoylCenter(carbon, nitrogen, adj, atoms) {
+		if (!["C", "S"].includes(atoms[carbon].el) || atoms[carbon].q || isRingAtom(carbon, adj, atoms))
+			return false;
+		const others = heavyEdges(carbon, adj, atoms).filter((edge) => edge.i !== nitrogen), [imino] = others.filter((edge) => edge.o === 2 && atoms[edge.i].el === "N");
+		if (!imino || atoms[imino.i].q || others.some((edge) => edge !== imino && atoms[edge.i].el !== "C"))
+			return false;
+		const [end, ...more] = heavyEdges(imino.i, adj, atoms).filter((edge) => edge.i !== carbon);
+		return !more.length && end?.o === 1 && atoms[end.i].el === "N" && !atoms[end.i].q && heavyEdges(end.i, adj, atoms).length === 1;
 	}
 	function isCarboxyCarbon(carbon, adj, atoms) {
 		if (atoms[carbon].el !== "C" || atoms[carbon].q) return false;
@@ -19254,7 +19376,7 @@ Es 252:830
 			],
 			nSubstitutable: true,
 			retainedChain: [
-				{ length: 1, count: 1, name: "formamida", substitution: "nitrogen" },
+				{ length: 1, count: 1, name: "formamida", substitution: "all", unlocatedAt: null },
 				{ length: 2, count: 1, name: "acetamida", substitution: "all" },
 				{ length: 2, count: 2, name: "oxamida", substitution: "nitrogen" }
 			],
@@ -19340,7 +19462,8 @@ Es 252:830
 			structure: [["N", -1, 3]],
 			retainedChain: [
 				{ length: 1, count: 1, name: "formonitrila", substitution: "none" },
-				{ length: 2, count: 1, name: "acetonitrila", substitution: "all" }
+				{ length: 2, count: 1, name: "acetonitrila", substitution: "all" },
+				{ length: 2, count: 2, name: "oxalonitrila", substitution: "none" }
 			],
 			attachedForm: "carbonitrile"
 		},
@@ -19497,8 +19620,9 @@ Es 252:830
 				["O", 0, 1, -1]
 			]
 		},
-		// P-72.2.2.2.2: anions of hydroxy compounds, "-ol" → "-olate" (propan-2-olato,
-		// benzeno-1,2-bis(olato)); phenolate is retained.
+		// P-72.2.2.2.2: anions of hydroxy compounds, "-ol" → "-olate" (propan-2-olato, benzeno-1,2-bis(olato)). Methoxide and
+		// phenoxide are retained also with substituents; ethoxide, propoxide and butoxide only without them, as in
+		// P-63.8.3 and P-77.2.2: 3-hydroxypropan-1-olate, 2-hydroxyethan-1-olate.
 		olate: {
 			class: "alcohol",
 			ionOf: "alcohol",
@@ -19507,7 +19631,13 @@ Es 252:830
 			suffix: "olato",
 			enclosedMultiple: true,
 			structure: [["O", -1, 1, -1]],
-			retainedBenzene: "fenolato"
+			retainedChain: [
+				{ length: 1, count: 1, name: "metoxido", substitution: "all" },
+				{ length: 2, count: 1, name: "etoxido", substitution: "none" },
+				{ length: 3, count: 1, name: "propoxido", substitution: "none" },
+				{ length: 4, count: 1, name: "butoxido", substitution: "none" }
+			],
+			retainedBenzene: "fenoxido"
 		},
 		thiolate: {
 			class: "thiol",
@@ -20872,6 +21002,11 @@ Es 252:830
 			return own === null ? null : citeStereodescriptors(node.group.stereo) + own + groupIsotopes(node) + IUPAC_STEMS[node.group.length] + "oxi";
 		},
 		amino: (node) => {
+			const nitro = node.substituents.findIndex((prefix) => isPrefix(prefix, "nitro"));
+			if (nitro !== -1) {
+				const others = node.substituents.filter((_, k) => k !== nitro), own2 = citePrefixGroups(groupPrefixLocants(others.map((prefix) => ({ prefix, loc: "N" }))), true);
+				return own2 === null ? null : own2 + "nitramido";
+			}
 			const aniline = anilineRing(node);
 			if (aniline) {
 				const others = node.substituents.filter((_, k) => k !== node.substituents.indexOf(aniline)), own2 = citePrefixGroups(
@@ -21026,7 +21161,7 @@ Es 252:830
 		ringAssembly: () => true,
 		phane: () => true,
 		chalcogenyl: (node) => isPhenoxy(node) ? node.group.prefixes.length > 0 : !isTertButoxy(node) && !(isContractedAlkoxy(node) && node.group.prefixes.length === 0 && node.group.stereo.length === 0),
-		amino: (node) => SPELL.amino(node) !== "anilino",
+		amino: (node) => !["anilino", "nitramido"].includes(SPELL.amino(node)),
 		acyl: (node) => node.substituted,
 		acyloxy: () => true,
 		oxycarbonyl: () => true,
@@ -21870,7 +22005,7 @@ Es 252:830
 		if (acyl === "carbonil") return "ácido carbonico";
 		if (/^carbono(?:tio|seleno|teluro)il$/.test(acyl))
 			return "O,O-ácido " + acyl.slice(0, -"il".length) + "ico";
-		if (/carbamoil$/.test(acyl)) return "ácido " + acyl.slice(0, -"oil".length) + "ico";
+		if (/carbamoil$|^oxamoil$/.test(acyl)) return "ácido " + acyl.slice(0, -"oil".length) + "ico";
 		if (/carbono(?:fluor|clor|brom|iod|az|cian)idoil$/.test(acyl))
 			return "ácido " + acyl.slice(0, -"oil".length) + "ico";
 		if (/carbono(?:fluor|clor|brom|iod|az|cian)ido(?:tio|seleno|teluro)il$/.test(acyl))
@@ -21928,6 +22063,7 @@ Es 252:830
 			return { name: body.slice(0, -"ico".length) + "oil", count: multiplied(nitrogenSuffix) };
 		if (body.endsWith("carboxilico"))
 			return { name: body.slice(0, -"carboxilico".length) + "carbonil", count: multiplied("carboxilico") };
+		if (body === "oxamico") return { name: "oxamoil", count: 1 };
 		const retained = [1, 2].flatMap((length) => [1, 2].map((count2) => retainedChainParent("acid", length, count2)));
 		const retainedAcid = retained.find((entry) => entry && body.endsWith(entry.name));
 		if (retainedAcid) return { name: body.slice(0, -"ico".length) + "il", count: retainedAcid.count };
@@ -21945,11 +22081,9 @@ Es 252:830
 		const acyl = acylGroupFromAcidName(acidName);
 		return acyl?.count === 1 ? acylPrefix(acyl.name, !isSimplePrefixName(acyl.name)) : null;
 	}
+	var COMPOUND_AMIDO = /(?:sulf[io]n|tio|seleno|teluro|hidrazon)amido$|(?:imido|carbo|sulf[io]no)hidrazido$/;
 	function acylaminoPrefixNamed(name) {
-		return acylaminoPrefix(
-			name,
-			!/^[a-z]+(amido|hidrazido)$/.test(name) || /(?:sulf[io]n|tio|seleno|teluro)amido$/.test(name)
-		);
+		return acylaminoPrefix(name, !/^[a-z]+(amido|hidrazido)$/.test(name) || COMPOUND_AMIDO.test(name));
 	}
 	function acylaminoPrefixFromAmideName(amideName) {
 		if (!amideName?.endsWith("amida")) return null;
@@ -21958,9 +22092,10 @@ Es 252:830
 	}
 	function acylhydrazidoPrefixFromHydrazideName(hydrazideName) {
 		if (!hydrazideName?.endsWith("hidrazida") || hydrazideName.includes("N′")) return null;
-		const name = hydrazideName.slice(0, -1) + "o";
-		return acylaminoPrefix(name, !/^[a-z]+hidrazido$/.test(name));
+		return acylaminoPrefixNamed(hydrazideName.slice(0, -1) + "o");
 	}
+	var isHydrazonamido = (prefix) => /hidrazonamido$/.test(prefix?.name ?? "");
+	var isImidohydrazido = (prefix) => /(?:imido|(?:hidrazina|diazeno)carbo)hidrazido$/.test(prefix?.name ?? "");
 	var RETAINED_ACYL_NAMES = Object.freeze(
 		[1, 2].flatMap((length) => [1, 2].map((count2) => retainedChainParent("acid", length, count2))).filter(Boolean).map((acid) => acid.name.replace(/ico$/, "il"))
 	);
@@ -22095,7 +22230,7 @@ Es 252:830
 	function parseAcylaminoPrefixName(name, parseName) {
 		const text = normalizeEnclosingMarks(name);
 		if (text.endsWith("hidrazido")) return parseAcylhydrazidoPrefixName(text, parseName);
-		if (!text.endsWith("amido") || text === "amido") return null;
+		if (!text.endsWith("amido") || text === "amido" || text.endsWith("nitramido")) return null;
 		let graph = null;
 		try {
 			graph = parseName(text.slice(0, -1) + "a");
@@ -22131,11 +22266,11 @@ Es 252:830
 			adj[b.a].push({ i: b.b, o: b.o });
 			adj[b.b].push({ i: b.a, o: b.o });
 		}
-		const isCarbonyl = (i) => graph.atoms[i].el === "C" && adj[i].some((x) => graph.atoms[x.i].el !== "N" && ACYL_HETEROATOMS.has(graph.atoms[x.i].el) && x.o >= 1.75);
+		const isCarbonyl = (i) => graph.atoms[i].el === "C" && adj[i].some((x) => ACYL_HETEROATOMS.has(graph.atoms[x.i].el) && x.o >= 1.75);
 		const nitrogens = graph.atoms.flatMap(
-			(atom, i) => atom.el === "N" && (atom.q || 0) === 0 && adj[i].length === 1 && adj[i][0].o === 1 && graph.atoms[adj[i][0].i].el === "N" && adj[adj[i][0].i].some((x) => isCarbonyl(x.i)) ? [i] : []
+			(atom, i) => atom.el === "N" && (atom.q || 0) === 0 && adj[i].length === 1 && adj[i][0].o === 1 && graph.atoms[adj[i][0].i].el === "N" && adj[adj[i][0].i].some((x) => x.o === 1 && isCarbonyl(x.i)) ? [i] : []
 		);
-		return nitrogens.length === 1 ? { graph: readAs(graph, text), nitrogen: nitrogens[0] } : null;
+		return nitrogens.length === 1 || text === "hidrazinacarbohidrazido" ? { graph: readAs(graph, text), nitrogen: nitrogens[0] } : null;
 	}
 
 	// src/modules/nomenclature/graph-builder.js
@@ -25269,6 +25404,11 @@ Es 252:830
 		["10λ⁴-selenoxanten-10-ilio", "selenoxantilio"],
 		["10λ⁴-teluroxanten-10-ilio", "teluroxantilio"]
 	]);
+	var OXAMIC_NAMES = new Map([
+		["amino(oxo)acetico", "oxamico"],
+		["amino(oxo)acetato", "oxamato"]
+	]);
+	var expandOxamic = (name) => [...OXAMIC_NAMES].find(([, retained]) => retained === name)?.[0] ?? name;
 	var RETAINED_YLIUM_WORD = new RegExp(
 		`-?(${[...RETAINED_YLIUM_CATIONS.values()].sort((a, b) => b.length - a.length).join("|")})$`
 	);
@@ -25316,7 +25456,8 @@ Es 252:830
 		const prefixCount2 = [...groups.values()].reduce((count2, locants) => count2 + locants.length, 0) + nitrogenPrefixes.length;
 		const nitrogenSuffix = IUPAC_N_SUBSTITUTABLE_SUFFIX_KINDS.includes(kind), parentPositionPrefixes = prefixCount2 - nitrogenPrefixes.length;
 		const retained = !cyclic && !aromatic && !doubles.length && !triples.length && !suffixLocantsCited && !isotopes?.suffix ? retainedChainParent(kind, parentLength, suffixLocs.length || 1) : null;
-		const retainedUsable = retained && (retained.substitution === "all" || retained.substitution === "nitrogen" && parentPositionPrefixes === 0 || prefixCount2 === 0);
+		const retainedUsable = retained && // Propoxide is propan-1-olate.
+		(suffixLocs[0] ?? 1) === 1 && (retained.substitution === "all" || retained.substitution === "nitrogen" && parentPositionPrefixes === 0 || prefixCount2 === 0);
 		const omitPrefixLocants = (
 			// P-82.6.1.1: one cited locant makes the others cited, 1-(⁷⁹Br)bromo(2-¹³C)benzeno.
 			!/\d-/.test(isotopes?.parent ?? "") && (prefixLocantsImplied2 || (parentLength === 1 || retainedUsable && retained.substitution === "all") && !cyclic && !nitrogenSuffix || // P-14.3.3: not beside cited suffix locants (1-feniletano-1,2-diol).
@@ -25326,7 +25467,7 @@ Es 252:830
 			for (const [cited, locants] of groups) groups.set(cited, Array(locants.length).fill(centerLocant));
 		if (nitrogenLocantsImplied)
 			for (const { prefix: cited } of nitrogenPrefixes) groups.set(cited, [...groups.get(cited) ?? [], 1]);
-		const prefix = citeNamePrefixes(
+		let prefix = citeNamePrefixes(
 			groups,
 			nitrogenLocantsImplied ? [] : nitrogenPrefixes,
 			omitPrefixLocants || nitrogenLocantsImplied,
@@ -25361,8 +25502,14 @@ Es 252:830
 			body = base.slice(0, -"an".length) + IUPAC_SUFFIX_BY_KIND.ylium[1];
 		else if (RETAINED_YLIUM_CATIONS.has(body)) body = RETAINED_YLIUM_CATIONS.get(body);
 		else retainedWord = false;
+		let included = [];
+		if (!isotopes && OXAMIC_NAMES.has(prefix + body)) {
+			included = spans?.splice(0).map((span) => span.prefix) ?? [];
+			body = OXAMIC_NAMES.get(prefix + body);
+			prefix = "";
+		}
 		const start = prefix.length + (prefix && /^[\dλ]/.test(body) ? 1 : 0), end = start + body.length;
-		if (retainedWord) spans?.push({ part: "whole", start, end });
+		if (retainedWord) spans?.push({ part: "whole", included, start, end });
 		else
 			spans?.push(
 				{ part: "parent", start, end: start + suffixStart },
@@ -26021,6 +26168,8 @@ Es 252:830
 			BENZENE,
 			{ kind, doubles: [], triples: [], locants: [1] }
 		]),
+		// P-63.8.1: the other name of phenoxide, only read.
+		["fenolato", BENZENE, { kind: "olate", doubles: [], triples: [], locants: [1] }],
 		// P-73.2.2.1, P-29.2: the contracted carbocations of saturated chains and monocycles, with the
 		// cation at position 1 (metílio, propílio, ciclobutílio); a prefix without locant is only read
 		// on the mononuclear one.
@@ -27006,7 +27155,7 @@ Es 252:830
 		return null;
 	});
 	var CHALCOGEN_ENDINGS = Object.freeze(["oxi", "sulfanil", "selanil", "telanil"]);
-	var IMINO_GROUP_KINDS = new Set(["alkyl", "acyl", "chalcogenyl", ...RING_PREFIX_KINDS]);
+	var IMINO_GROUP_KINDS = new Set(["alkyl", "acyl", "acyloxy", "chalcogenyl", ...RING_PREFIX_KINDS]);
 	function readNitrogenGroups(text, parseName) {
 		const read = parsePrefixNames(text, parseName, true);
 		return read?.every(
@@ -27044,11 +27193,14 @@ Es 252:830
 		"heteroChainyl"
 	]);
 	function readCompositeAminoPrefix(text, parseName) {
-		if (!text.endsWith("amino") || text === "amino") return null;
-		const read = parsePrefixNames(text.slice(0, -"amino".length), parseName, true);
+		const nitro = text.endsWith("nitramido"), body = text.slice(0, -(nitro ? "nitramido" : "amino").length);
+		if (nitro && !body) return aminoPrefix([simplePrefix("nitro")]);
+		if (!nitro && !text.endsWith("amino") || !body) return null;
+		const read = parsePrefixNames(body, parseName, true);
 		if (!read || read.some((entry) => !entry.unlocated)) return null;
 		const trees = read.map((entry) => entry.prefix);
-		return trees.every(isAminoGroup) ? aminoPrefix(trees) : null;
+		if (!trees.every(isAminoGroup)) return null;
+		return aminoPrefix(nitro ? [...trees, simplePrefix("nitro")] : trees);
 	}
 	var HALOGEN_PREFIXES = ["fluoro", "cloro", "bromo", "iodo"];
 	var isAminoGroup = (prefix) => prefix.kind === "alkyl" || RING_PREFIX_KINDS.has(prefix.kind) || COMPOSITE_AMINO_KINDS.has(prefix.kind) || isOxoacylGroup(prefix) || isNitroGroupPrefix(prefix) || // P-68.3.1.1.1.5: hidroxiamino, metoxi(metil)amino.
@@ -27703,6 +27855,12 @@ Es 252:830
 		if (atoms[from].el === "N") return null;
 		const named = nitrogenChain(orders, { group: true });
 		if (!named || order > (chain.length > 2 || orders[0] === 2 ? 1 : 2)) return null;
+		if (chain.length === 2 && order === 1 && orders[0] === 1 && chain.every((nitrogen) => heavyEdges(nitrogen, adj, atoms).length === 2) && heavyEdges(chain[1], adj, atoms).some(
+			(edge) => edge.i !== first && edge.o === 1 && isHydrazideCarbon(edge.i, chain[1], adj, atoms)
+		)) {
+			const hydrazido = describeAcylhydrazidoGroup(first, from, atoms, adj, namer);
+			if (isImidohydrazido(hydrazido)) return hydrazido;
+		}
 		const inner = new Set([...blocked, from, ...chain]), source = stereodescriptorsOf(atoms), prefixes = [], stereo = [], reached = [];
 		for (const [k, atom] of chain.entries()) {
 			const own = orders[k] === 2 && source.double(atom, chain[k + 1]);
@@ -27892,6 +28050,11 @@ Es 252:830
 				const side = new Set(collectConnectedAtoms(edge.i, new Set([carbon]), adj, atoms));
 				return side.has(carbon) || [...side].some((i) => blocked.has(i)) ? null : describeSubstitutedAcylamino(side, acyl.i, atoms, namer);
 			}
+		}
+		const hydrazonoyl = atom.el === "N" && others.find((x) => isHydrazonoylCenter(x.i, edge.i, adj, atoms));
+		if (hydrazonoyl && others.every((x) => x.o === 1 && (x === hydrazonoyl || atoms[x.i].el === "C"))) {
+			const side = new Set(collectConnectedAtoms(edge.i, new Set([carbon]), adj, atoms)), amido = !side.has(carbon) && ![...side].some((i) => blocked.has(i)) && describeSubstitutedAcylamino(side, hydrazonoyl.i, atoms, namer);
+			if (amido && isHydrazonamido(amido)) return amido;
 		}
 		const isGroupCenter = (i) => atoms[i].el === "C" || isMononuclearyl(i, adj, atoms) && (!ACID_FORMERS.includes(atoms[i].el) || atom.el === "N" && atoms[i].el === "B");
 		const isAdmitted = (item) => isGroupCenter(item.i) || // [cloro(metil)amino], clorossulfanil.
@@ -29756,7 +29919,7 @@ Es 252:830
 		};
 	}
 	function carbonylGroup(c, bonds, isHydrazide, view, context) {
-		const { atoms, adj, hydrogenCount } = view, { heavyNs, carbonCount, dbO, chalcogen, allSingleO, singleO, singleX, nSingle, halides, oneGroup } = bonds, replacedAcid = oneGroup && singleX.length === 1 && (chalcogen === "O" || chalcogen === atoms[singleX[0].i].el), beyondX = singleX.flatMap((e) => adj[e.i].filter((x) => x.i !== c && atoms[x.i].el !== "H")), isThioester = replacedAcid && beyondX.length === 1 && beyondX[0].o === 1 && atoms[beyondX[0].i].el === "C" && !adj[beyondX[0].i].some((x) => isDoubleChalcogen(x, adj, atoms)), esterO = esterOxygens(c, allSingleO, chalcogen, view, context), peroxyOxygens = peroxyAcidOxygens(c, allSingleO, view), acidCharge = singleO.length === 1 ? atoms[singleO[0].i].q || 0 : 0, isAcid2 = replacedAcid && !beyondX.length || oneGroup && singleO.length === 1 && (acidCharge === 0 || acidCharge === -1) && !atoms[dbO[0].i].q, isPeroxyAcid = oneGroup && chalcogen === "O" && allSingleO.length === 1 && peroxyOxygens.length === 2, isAmide = oneGroup && !allSingleO.length && nSingle.length === 1 && !isHydrazide, alone = dbO.length === 1 && heavyNs.length === carbonCount + 1, isPseudoketone = oneGroup && !nSingle.length && carbonCount === 1 && linksPseudoketone(c, view, context);
+		const { atoms, adj, hydrogenCount } = view, { heavyNs, carbonCount, dbO, chalcogen, allSingleO, singleO, singleX, nSingle, halides, oneGroup } = bonds, replacedAcid = oneGroup && singleX.length === 1 && (chalcogen === "O" || chalcogen === atoms[singleX[0].i].el), beyondX = singleX.flatMap((e) => adj[e.i].filter((x) => x.i !== c && atoms[x.i].el !== "H")), isThioester = replacedAcid && beyondX.length === 1 && beyondX[0].o === 1 && atoms[beyondX[0].i].el === "C" && !adj[beyondX[0].i].some((x) => isDoubleChalcogen(x, adj, atoms)), esterO = esterOxygens(c, allSingleO, chalcogen, view, context), peroxyOxygens = peroxyAcidOxygens(c, allSingleO, view), acidCharge = singleO.length === 1 ? atoms[singleO[0].i].q || 0 : 0, isAcid2 = replacedAcid && !beyondX.length || oneGroup && singleO.length === 1 && (acidCharge === 0 || acidCharge === -1) && !atoms[dbO[0].i].q, isPeroxyAcid = oneGroup && chalcogen === "O" && allSingleO.length === 1 && peroxyOxygens.length === 2, isAmide = !isHydrazide && nSingle.length === 1 && (oneGroup && !allSingleO.length || isOximeCarbamate(c, bonds, view, context)), alone = dbO.length === 1 && heavyNs.length === carbonCount + 1, isPseudoketone = oneGroup && !nSingle.length && carbonCount === 1 && linksPseudoketone(c, view, context);
 		return {
 			c,
 			chalcogen,
@@ -29786,6 +29949,12 @@ Es 252:830
 			isKetone: (alone || isPseudoketone) && (carbonCount >= 2 || carbonCount === 1 && !hydrogenCount(c)),
 			isAcidHalide: oneGroup && !allSingleO.length && !nSingle.length && halides.length === 1 && carbonCount <= 1
 		};
+	}
+	function isOximeCarbamate(c, { heavyNs, dbO, chalcogen, allSingleO, nSingle }, { atoms, adj }, { inRing: inRing2 }) {
+		if (heavyNs.length !== 3 || dbO.length !== 1 || chalcogen !== "O") return false;
+		if (allSingleO.length !== 1 || nSingle.length !== 1 || atoms[allSingleO[0].i].q || inRing2(c)) return false;
+		const beyond2 = heavyEdges(allSingleO[0].i, adj, atoms).filter((edge) => edge.i !== c);
+		return beyond2.length === 1 && beyond2[0].o === 1 && atoms[beyond2[0].i].el === "N" && !atoms[beyond2[0].i].q && adj[beyond2[0].i].some((edge) => edge.o === 2 && atoms[edge.i].el === "C");
 	}
 	var esterOxygens = (c, edges, chalcogen, { atoms, adj }, { skeletalHetero }) => edges.filter((e) => {
 		const bonded = heavyEdges(e.i, adj, atoms);
@@ -30372,7 +30541,7 @@ Es 252:830
 		if (e.o === 2) return iminoPrefix(e.i, c, new Set(path), adj, atoms, namer);
 		if (e.o === 1 && isNitroGroup(e.i, c, adj, atoms)) return simplePrefix("nitro");
 		const acylN = ns.find(
-			(x) => x.i !== c && x.o === 1 && (isAcylCarbon(x.i, new Set([e.i]), adj, atoms) || isSulfurAcyl(x.i, e.i, adj, atoms) || isImidoylCarbon(x.i, new Set([e.i]), adj, atoms))
+			(x) => x.i !== c && x.o === 1 && (isAcylCarbon(x.i, new Set([e.i]), adj, atoms) || isSulfurAcyl(x.i, e.i, adj, atoms) || isImidoylCarbon(x.i, new Set([e.i]), adj, atoms) || isHydrazonoylCenter(x.i, e.i, adj, atoms))
 		);
 		const ylidene = ns.find((x) => x.i !== c && x.o === 2);
 		if (ylidene) {
@@ -30385,7 +30554,8 @@ Es 252:830
 			return groups.every(Boolean) ? aminoPrefix(groups) : null;
 		}
 		const amido = acylN && acylamidoLabel(labeling, c, e, path, acylN);
-		if (amido !== void 0) return amido;
+		if (amido !== void 0 && (isHydrazonamido(amido) || !isHydrazonoylCenter(acylN.i, e.i, adj, atoms)))
+			return amido;
 		if (atom.q === 0 && e.o === 1 && // P-62.2.1.3: the parent atom may be the nitrogen of a ring (1-aminopiperidina).
 		ns.every(
 			(x) => x.o === 1 && (x.i === c || atoms[x.i].el === "C" || isMononuclearyl(x.i, adj, atoms) && !["P", "As", "Sb"].includes(atoms[x.i].el) || isNitrogenChalcogenGroup(x.i, e.i, adj, atoms) || isOxoacidAcyl(x.i, e.i, adj, atoms) || isNitroOrNitroso(x.i, e.i, adj, atoms) || HALOGENS.includes(atoms[x.i].el))
@@ -30451,11 +30621,15 @@ Es 252:830
 			(atom) => (atoms[atom].q || 0) !== 0 || atoms[atom].stereo || groups.cyclicAtoms.has(atom)
 		))
 			return null;
-		const acylated = adj[second].filter((x) => x.i !== first && isAcylCarbon(x.i, new Set([second]), adj, atoms));
+		const acylated = adj[second].filter(
+			(x) => x.i !== first && x.o === 1 && (isAcylCarbon(x.i, new Set([second]), adj, atoms) || // The nitrogen atoms with other groups make a hydrazinyl group.
+			unit === "hidrazin" && [first, second].every((atom) => heavyEdges(atom, adj, atoms).length === 2) && isHydrazideCarbon(x.i, second, adj, atoms))
+		);
 		if (acylated.length && e.o === 1) {
 			if (unit !== "hidrazin" || acylated.length !== 1 || adj[first].some((x) => x.i !== c && x.i !== second && atoms[x.i].el !== "H"))
 				return null;
-			return acylhydrazidoLabel(labeling, first, c, path);
+			const label = acylhydrazidoLabel(labeling, first, c, path);
+			if (isImidohydrazido(label) || !isHydrazideCarbon(acylated[0].i, second, adj, atoms)) return label;
 		}
 		return hydrazinylGroup(labeling, c, e, path, unit, second);
 	}
@@ -31919,11 +32093,16 @@ Es 252:830
 				(letter) => letter && letter[0].toUpperCase() + letter.slice(1).toLowerCase()
 			);
 			for (const letter of bearers) letters5.add(letter);
-			const read = readOrganylWord(internalSpelling(norm(protectStereodescriptors(word))), parseName);
+			const text = internalSpelling(norm(protectStereodescriptors(word))), read = readOrganylWord(text, parseName) ?? readOximeWord(match[1], text, parseName);
 			if (!read || cited && bearers.length !== read.length) return null;
 			organyls.push(...read.map((organyl, k) => ({ ...organyl, atom: bearers[k] ?? null })));
 		}
 		return { acid: acidOfAnion(match[1]), organyls, acidAtom: letters5.size === 1 ? [...letters5][0] : "mixed" };
+	}
+	function readOximeWord(anion, word, parseName) {
+		if (!/carbamato[)\]}]*$/i.test(anion) || !/ilideno[)\]}]*amino[)\]}]*$/.test(word)) return null;
+		const name = recognizedPrefixName(normalizeEnclosingMarks(word).replace(/^\((.*)\)$/, "$1"), parseName), prefix = name && readPrefixTree(name, parseName);
+		return prefix ? [{ loc: null, prefix }] : null;
 	}
 	function readOrganylWord(word, parseName) {
 		const located3 = /^((?:\d+′*)(?:,\d+′*)*)-(.+)$/.exec(word);
@@ -31992,7 +32171,9 @@ Es 252:830
 					} else found.groups.push({ key: element, atoms: [i], root, charge, roots: [] });
 				} else if (charge) return null;
 				else if (element === "N" && !isRingAtom(i, adj, atoms)) {
-					const [second] = beyond2.filter((edge) => atoms[edge.i].el === "N");
+					const [second] = beyond2.filter(
+						(edge) => atoms[edge.i].el === "N" && !(nitro && isNitroOrNitroso(edge.i, i, adj, atoms))
+					);
 					if (second) {
 						if (beyond2.length > 1 || heavy(second.i).length > 1 || second.o !== 1 || atoms[second.i].q)
 							return null;
@@ -32008,8 +32189,8 @@ Es 252:830
 		const isPlain = ({ key: key2 }) => key2 === "O" || key2 === "amide" && (el === "N" || HALOGENS.includes(el)) || acid.stem.startsWith("hipo") && CHALCOGENS.includes(key2);
 		if (!acid || acid.plain && ![...found.doubles, ...found.groups].every(isPlain)) return null;
 		if ((el === "N" || HALOGENS.includes(el)) && found.groups.some(
-			({ roots }) => roots.some(
-				(root) => adj[root].some((edge) => edge.o >= 2 && atoms[edge.i].el !== "C" && atoms[edge.i].el !== "H")
+			({ atoms: [bearer], roots }) => roots.some(
+				(root) => !isNitroOrNitroso(root, bearer, adj, atoms) && adj[root].some((edge) => edge.o >= 2 && atoms[edge.i].el !== "C" && atoms[edge.i].el !== "H")
 			)
 		))
 			return null;
@@ -32048,6 +32229,11 @@ Es 252:830
 		if (!candidates.length) return void 0;
 		const centers = candidates.map((atom) => oxoacidCenter(atom, view)).filter(Boolean);
 		if (!centers.length) return void 0;
+		const nitric = centers.find(({ acid: acid2 }) => acid2.stem === "nitr" && acid2.ending === "ico");
+		if (nitric && centers.length === 2 && centers.every(
+			({ acid: acid2, groups: groups2 }) => acid2.element === "N" && groups2[0]?.key === "amide" && groups2[0].atoms[0] === nitric.groups[0].atoms[0]
+		))
+			centers.splice(0, 2, nitric);
 		if (centers.length > 1) {
 			const plain3 = ({ acid: acid2, doubles: doubles2, groups: groups2 }) => acid2.element === "P" && [...doubles2, ...groups2].every(({ key: key2 }) => key2 === "O"), senior = seniorSuffixClass(view, perceiveCharacteristicGroups(view)), best = Math.min(...centers.map((center) => rankOf(RANKED_AFTER[classOf(center)])));
 			if (centers.every((center) => plain3(center) || center.acid.element === "B" && centers.some(plain3)) || heavy.some((atom) => isIonic(atom, view)))
@@ -33805,7 +33991,7 @@ Es 252:830
 		const kind = selectPrincipalCharacteristicGroup(view, groups)?.kind;
 		if (!CARBONIC_CLASSES.includes(kind))
 			return acids.some(
-				({ hydroxyls }) => hydroxyls.some(({ root }) => root !== null && atoms[root].el === "N")
+				({ center, hydroxyls }) => hydroxyls.some(({ root }) => root !== null && atoms[root].el === "N") && !groups.carbonyls.some((group) => group.c === center && group.isAmide)
 			) && !(IUPAC_FUNCTIONAL_GROUP_SENIORITY.indexOf(kind) < IUPAC_FUNCTIONAL_GROUP_SENIORITY.indexOf("amide") && kind) ? null : void 0;
 		const chains = groups.polycarbonic;
 		if (chains.length) return chains.length === 1 ? namePolycarbonicChain(chains[0], view, namer) : null;
@@ -34157,18 +34343,20 @@ Es 252:830
 		["1,4-dimetilbenzeno", "1,4-xileno", "1,4-xylene"],
 		["etino", "acetileno", "acetylene"],
 		["metoxibenzeno", "anisol", "anisole"],
-		["(2E)-1,3-difenilprop-2-en-1-ona", "chalcona", "chalcone"]
+		["(2E)-1,3-difenilprop-2-en-1-ona", "chalcona", "chalcone"],
+		["2-metilpropan-2-olato", "tercbutoxido", "tert-butoxide"]
 	];
+	var READ_ONLY = [["propan-2-olato", "isopropoxido", "isopropoxide"]];
 	var BY_SYSTEMATIC = new Map(RETAINED.map(([systematic, retained]) => [systematic, retained]));
 	var BY_RETAINED = new Map(
-		RETAINED.flatMap(([systematic, retained, english]) => [
+		[...RETAINED, ...READ_ONLY].flatMap(([systematic, retained, english]) => [
 			[retained, { systematic, retained }],
 			[english, { systematic, retained }]
 		])
 	);
 	var preferredWholeName = (name) => BY_SYSTEMATIC.get(name) ?? name;
 	function readRetainedName(name, parseName) {
-		const entry = BY_RETAINED.get(name.trim().toLowerCase());
+		const entry = BY_RETAINED.get(internalSpelling(norm(name)));
 		if (!entry) return void 0;
 		const graph = parseName(entry.systematic);
 		return graph && composedOf(graph, [{ text: entry.retained, atoms: graph.atoms.map((_, i) => i) }]);
@@ -34252,6 +34440,17 @@ Es 252:830
 	]);
 	var MOST_CENTERS = 4;
 	var HYPO = "hipo";
+	function hydrogensImplied(places, hydrogens) {
+		const spread = (k, left) => k === places.length ? left ? [] : [[]] : Array.from(
+			{ length: Math.min(places[k].free, left) + 1 },
+			(_, own) => spread(k + 1, left - own).map((rest) => [own, ...rest])
+		).flat(), textOf2 = (list) => list.map(({ free, groups }) => free + groups.slice().sort().join()).join(";"), turns = textOf2(places) === textOf2(places.slice().reverse());
+		return new Set(
+			spread(0, hydrogens).map(
+				(own) => turns ? [own.join(), own.slice().reverse().join()].sort()[0] : own.join()
+			)
+		).size === 1;
+	}
 	function polyacidOf({ atoms, adj, heavy }) {
 		const edges = (atom) => heavyEdges(atom, adj, atoms), isAcidElement = (atom) => ACIDS2.some(({ element }) => element === atoms[atom].el), isBridge = (atom) => atoms[atom].el === "O" && edges(atom).length === 2 && edges(atom).every((edge) => edge.o === 1 && isAcidElement(edge.i)) && new Set(edges(atom).map((edge) => atoms[edge.i].el)).size === 1, bridges = heavy.filter(isBridge), pair2 = bridges.length ? null : heavy.filter(isAcidElement).flatMap(
 			(atom) => edges(atom).filter((edge) => edge.o === 1 && edge.i > atom && atoms[edge.i].el === atoms[atom].el).map((edge) => [atom, edge.i])
@@ -34300,12 +34499,17 @@ Es 252:830
 			return charged.length ? anion : "ácido " + count2 + acid.stem;
 		}
 		if ((!acid.chain || hypo) && organyls.length !== groups.length) return null;
-		if (charged.length && hydrogens) return null;
 		const described = organyls.map(
 			({ oxygen, root }) => atoms[root].el === "C" && !adj[root].some((edge) => edge.o >= 2 && atoms[edge.i].el !== "C") ? describeGroup(root, oxygen, new Set([oxygen]), adj, atoms, namer) : null
 		);
 		if (!described.every(Boolean)) return null;
-		const uniform = described.every((prefix) => prefix.text === described[0].text), implied = uniform && (organyls.length === 1 ? organyls[0].end : organyls.length === groups.length);
+		const uniform = described.every((prefix) => prefix.text === described[0].text), hydrogensTold = !charged.length || !hydrogens || hydrogensImplied(
+			centers.map((_, k) => ({
+				free: groups.filter(({ place, root }) => place === k && root === null).length,
+				groups: described.filter((_2, i) => organyls[i].place === k).map(({ text }) => text)
+			})),
+			hydrogens
+		), implied = hydrogensTold && uniform && (organyls.length === 1 ? organyls[0].end : organyls.length === groups.length);
 		if (!implied && (!acid.chain || hypo)) return null;
 		if (implied) {
 			const word = citeOrganylGroup(
@@ -34315,31 +34519,37 @@ Es 252:830
 			);
 			return word && anion + " de " + word;
 		}
-		const last = centers.length - 1, [cited] = [(k) => 2 * k + 1, (k) => 2 * (last - k) + 1].map(
-			(locantOf) => [
+		const last = centers.length - 1, [cited] = [(k) => 2 * k + 1, (k) => 2 * (last - k) + 1].map((locantOf) => ({
+			hydrogenLocants: hydrogensTold ? [] : groups.filter(({ root, charge }) => root === null && !charge).map(({ place }) => locantOf(place)).sort((a, b) => a - b),
+			words: [
 				...groupPrefixLocants(
 					organyls.map(({ place }, k) => ({ prefix: described[k], loc: locantOf(place) }))
 				)
 			].sort(([a], [b]) => comparePrefixes(a, b)).map(([prefix, locants]) => [prefix, locants.sort((a, b) => a - b)])
-		).map((words2) => {
+		})).map(({ words: words2, hydrogenLocants }) => {
 			const locants = words2.flatMap(([, own]) => own);
-			return { words: words2, key: [locants.slice().sort((a, b) => a - b), locants] };
+			return {
+				words: words2,
+				hydrogenLocants,
+				key: [locants.slice().sort((a, b) => a - b), locants, hydrogenLocants]
+			};
 		}).sort((a, b) => compareNumberingKeys(a.key, b.key)), words = cited.words.map(([prefix, locants]) => {
 			const word = citeOrganylGroup(prefix, locants, false);
 			if (!word) return null;
 			const enclosed = locants.length === 1 && (prefix.compound || /\d/.test(word));
 			return locants.join(",") + "-" + (enclosed ? enclose(word) : word);
 		});
-		return words.every(Boolean) ? anion + " de " + words.join(", ").replace(/, (?=[^ ]+$)/, " e ") : null;
+		const located3 = cited.hydrogenLocants.length ? cited.hydrogenLocants.join(",") + "-" : "";
+		return words.every(Boolean) ? located3 + anion + " de " + words.join(", ").replace(/, (?=[^ ]+$)/, " e ") : null;
 	}
 	var normalized2 = (text) => normalizeEnclosingMarks(internalSpelling(norm(text)));
 	var NAME5 = new RegExp(
-		`^(?:(${Object.values(IUPAC_MULTIPLIERS).join("|")})?-?hidrogeno)?-?(hipo)?(di|tri|tetra)(${ACIDS2.flatMap(({ stem, anion }) => [stem, anion]).join("|")})$`
+		`^(?:(?:(\\d+(?:,\\d+)*)-)?(${Object.values(IUPAC_MULTIPLIERS).join("|")})?-?hidrogeno)?-?(hipo)?(di|tri|tetra)(${ACIDS2.flatMap(({ stem, anion }) => [stem, anion]).join("|")})$`
 	);
 	function readPolynuclearOxoacid(source, parseName) {
 		const [, isAcid2, body, organylText] = /^([áa]cido\s+)?(\S+)(\s+de\s+\S.*)?$/i.exec(source.trim()) ?? [];
 		if (!body) return void 0;
-		const [, multiplier, hypo, count2, word] = NAME5.exec(normalized2(body)) ?? [];
+		const [, hydrogenLocants, multiplier, hypo, count2, word] = NAME5.exec(normalized2(body)) ?? [];
 		if (!word) return void 0;
 		const acid = ACIDS2.find((entry) => entry[isAcid2 ? "stem" : "anion"] === word);
 		if (!acid || (!acid.chain || hypo) && count2 !== "di" || hypo && acid.element === "S") return void 0;
@@ -34370,14 +34580,31 @@ Es 252:830
 		if (located3.length && located3.length !== organyls.length) return null;
 		if (!located3.length && organyls.length > 1 && organyls.length !== free.length) return null;
 		if (organyls.length + hydrogens > free.length) return null;
-		if (organyls.length > 1 && hydrogens && organyls.length + hydrogens !== free.length) return null;
+		const places = chain.map((_, k) => ({ free: 0, groups: [], loc: 2 * k + 1 }));
 		beginOrganyls(graph);
 		for (const { prefix, atom, loc } of organyls) {
 			const at = loc === null ? 0 : free.findIndex((place) => place.loc === loc);
 			if (atom && atom !== "O" || at < 0) return null;
-			addPrefix(graph, free.splice(at, 1)[0].oxygen, prefix, parseName);
+			const [{ oxygen, loc: own }] = free.splice(at, 1);
+			places.find((place) => place.loc === own).groups.push(prefix.text);
+			addPrefix(graph, oxygen, prefix, parseName);
 		}
-		if (!isAcid2) for (const { oxygen } of free.slice(hydrogens)) graph.atoms[oxygen].q = -1;
+		for (const { loc } of free) places.find((place) => place.loc === loc).free++;
+		const bearers = [];
+		if (hydrogenLocants) {
+			const locants = hydrogenLocants.split(",").map(Number);
+			if (locants.length !== hydrogens || !located3.length) return null;
+			for (const loc of locants) {
+				const at = free.findIndex((place) => place.loc === loc);
+				if (at < 0) return null;
+				bearers.push(...free.splice(at, 1));
+			}
+		} else {
+			if (organyls.length && free.length !== hydrogens && hydrogens && !hydrogensImplied(places, hydrogens))
+				return null;
+			bearers.push(...free.splice(0, hydrogens));
+		}
+		if (!isAcid2) for (const { oxygen } of free) graph.atoms[oxygen].q = -1;
 		return functionalName(completePrefixStereodescriptors(validateNamedGraph(graph)));
 	}
 	function readCount(multiplier) {
@@ -35064,7 +35291,7 @@ Es 252:830
 			let name = (monatomic ?? inorganicIonOf(graph))?.name;
 			if (!name) {
 				if (graph.atoms.length === 1 && !["B", "Al"].includes(graph.atoms[0].el)) return void 0;
-				name = nameIon(graph);
+				name = preferredWholeName(nameIon(graph));
 				if (!name) return null;
 			}
 			const known = species.get(name);
@@ -36028,11 +36255,11 @@ Es 252:830
   formato:formate oxalato:oxalate benzoato:benzoate acetil:acetyl formil:formyl benzoil:benzoyl
   acetila:acetyl benzoila:benzoyl oxalil:oxalyl oxalila:oxalyl acetamida:acetamide formamida:formamide
   benzamida:benzamide formamido acetonitrila:acetonitrile benzonitrila:benzonitrile
-  acetaldeido:acetaldehyde formaldeido:formaldehyde benzaldeido:benzaldehyde oxamida:oxamide
+  acetaldeido:acetaldehyde formaldeido:formaldehyde benzaldeido:benzaldehyde oxamida:oxamide oxamico:oxamic oxamato:oxamate
   carbamato:carbamate carbamico:carbamic carbonico:carbonic carbonato:carbonate ureia:urea
   guanidina:guanidine hidroxilamina:hydroxylamine hidrazina:hydrazine hidrazin:hydrazin
   hidrazinil:hydrazinyl hidrazinilideno:hydrazinylidene hidrazono:hydrazono hidrazinacarb:hydrazinecarb
-  diazeno:diazene diazenil:diazenyl diazen diazonio:diazonium amonia:ammonia agua:water aminio:aminium
+  diazeno:diazene diazenocarb:diazenecarb diazenil:diazenyl diazen diazonio:diazonium amonia:ammonia agua:water aminio:aminium
   iminio:iminium azanio:azanium fosfanio:phosphanium oxidanio:oxidanium sulfanio:sulfanium
   selanio:selanium telanio:tellanium arsanio:arsanium estibanio:stibanium boranio:boranium
   aminioil:aminiumyl iminioil:iminiumyl azanioil:azaniumyl fosfanioil:phosphaniumyl sulfanioil:sulfaniumyl
@@ -36050,7 +36277,8 @@ Es 252:830
   talio:thallium chumbo:lead bismuto:bismuth
   magnesio:magnesium calcio:calcium estroncio:strontium bario:barium ciclo:cyclo biciclo:bicyclo
   espiro:spiro bi ter hidro:hydro oxa tia:thia aza selena telura:tellura benzeno:benzene benzen
-  fenil:phenyl fenila:phenyl fenol:phenol fenolato:phenolate anilina:aniline anilino fenileno:phenylene
+  fenil:phenyl fenila:phenyl fenol:phenol fenolato:phenolate metoxido:methoxide etoxido:ethoxide propoxido:propoxide isopropoxido:isopropoxide
+  butoxido:butoxide tercbutoxido:tert-butoxide fenoxido:phenoxide anilina:aniline anilino fenileno:phenylene
   bifenil:biphenyl bifenila:biphenyl terfenil:terphenyl terfenila:terphenyl quaterfenil:quaterphenyl
   quaterfenila:quaterphenyl fenetil:phenethyl benzil:benzyl metileno:methylene metilideno:methylidene
   piridina:pyridine piridin:pyridin piridino:pyrido pirido:pyrido pirazina:pyrazine pirazin:pyrazin
@@ -36115,7 +36343,7 @@ Es 252:830
   benzoxadiazina:benzoxadiazine benzoxadisilina:benzoxadisiline benzoxadifosfepina:benzoxadiphosphepine
   tetrafeno:tetraphene pirimido:pyrimido pirazino:pyrazino piridazino:pyridazino
   acetohidrazida:acetohydrazide formohidrazida:formohydrazide acetohidrazido:acetohydrazido
-  formohidrazido:formohydrazido formonitrila:formonitrile tetrol nitrilo:nitrilo
+  formohidrazido:formohydrazido formonitrila:formonitrile oxalonitrila:oxalonitrile tetrol nitrilo:nitrilo
   carbonotioil:carbonothioyl carbotiohidrazida:carbothiohydrazide carboselenaldeido:carboselenaldehyde
   carbonitrilio:carbonitrilium carboxamidio:carboxamidium trinaftileno:trinaphthylene
   isofosfinolina:isophosphinoline isofosfinolin:isophosphinolin isofosfindol:isophosphindole
@@ -36142,7 +36370,7 @@ Es 252:830
   isotiocianatido:isothiocyanatido amid imid imido hidrazid:hydrazid hidrazido:hydrazido hidrazon:hydrazon
   hidrazono:hydrazono carbono carbon carbam carbamo carbox carboxi:carboxy ditio:dithio
   tritio:trithio enoico:enoic inoico:ynoic oil:oyl oila:oyl ila:yl peroxo diperoxo tioperoxi:thioperoxy ditioperoxi:dithioperoxy
-  cianamida:cyanamide nitramida:nitramide tiocianato:thiocyanato cianato:cyanato cianeto:cyanide azida:azide
+  cianamida:cyanamide nitramida:nitramide nitramido tiocianato:thiocyanato cianato:cyanato cianeto:cyanide azida:azide
   isocianato:isocyanate isotiocianato:isothiocyanate amonio:ammonium uronio:uronium hidroxido:hydroxide permanganato:permanganate cromato:chromate triazano:triazane
   triaz triazan formazano:formazan guanidinio:guanidinium ueto:uide guanidina:guanidine etenona:ethenone
   trioxidano:trioxidane trioxidan plumbano:plumbane plumban plumbil:plumbyl estibano:stibane estiban:stiban
@@ -36249,6 +36477,7 @@ Es 252:830
 			["lact", "lact"],
 			["mal", "mal"],
 			["citr", "citr"],
+			["oxam", "oxam"],
 			["pyruv", "piruv"],
 			["nicotin", "nicotin"],
 			["isonicotin", "isonicotin"]
@@ -36259,9 +36488,12 @@ Es 252:830
 		["ethylene", "etileno"],
 		["propylene", "propileno"],
 		["vinylidene", "vinilideno"],
-		["methoxide", "metanolato"],
-		["ethoxide", "etanolato"],
-		["phenoxide", "fenolato"]
+		["methoxide", "metoxido"],
+		["ethoxide", "etoxido"],
+		["propoxide", "propoxido"],
+		["isopropoxide", "isopropoxido"],
+		["butoxide", "butoxido"],
+		["phenoxide", "fenoxido"]
 	])
 		PORTUGUESE2.set(english, portuguese);
 	for (const [english, portuguese] of [...PORTUGUESE2]) {
@@ -36313,7 +36545,7 @@ Es 252:830
 		return head && words.every(Boolean) ? `${head} de ${joined4(words)}` : null;
 	}
 	function portugueseFromEnglish(name) {
-		const words = name.trim().replace(/[’']/g, "′").replace(/[A-Z](?=[a-z]{2})/g, (letter) => letter.toLowerCase()).replace(/(?<=^|[-,])alpha(?=[-,])/gi, "α").replace(/tert-butoxide$/, "2-methylpropan-2-olate").replace(/N(\d+)(?=′)/g, (_, digits) => "N" + [...digits].map((digit) => "⁰¹²³⁴⁵⁶⁷⁸⁹"[digit]).join("")).replace(
+		const words = name.trim().replace(/[’']/g, "′").replace(/[A-Z](?=[a-z]{2})/g, (letter) => letter.toLowerCase()).replace(/(?<=^|[-,])alpha(?=[-,])/gi, "α").replace(/N(\d+)(?=′)/g, (_, digits) => "N" + [...digits].map((digit) => "⁰¹²³⁴⁵⁶⁷⁸⁹"[digit]).join("")).replace(
 			/\[[\d.,⁰¹²³⁴⁵⁶⁷⁸⁹]+\]/g,
 			(descriptor) => descriptor.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+(?:,[⁰¹²³⁴⁵⁶⁷⁸⁹]+)*/g, (digits) => "^" + digits.normalize("NFKD"))
 		).split(/\s+/);
@@ -36628,12 +36860,14 @@ Es 252:830
 		if (hydrogens > 0) words.splice(-2, 1);
 		if (words.length < 2 || !/ate\)?$/i.test(words.at(-1))) return void 0;
 		const organyls = words.slice(0, -1);
-		if (!organyls.every((word) => /yl[)\]}]*$/i.test(word))) return void 0;
+		const isOxime = (word) => /ylidene[)\]}]*amino[)\]}]*$/i.test(word) && /carbamate$/i.test(words.at(-1));
+		if (!organyls.every((word) => /yl[)\]}]*$/i.test(word) || isOxime(word))) return void 0;
 		const anion = normalizeEnglishIUPACName(words.at(-1));
 		if (!/ato\)?$/.test(anion ?? "")) return void 0;
 		return hydrogenPrefix(hydrogens) + anion + " de " + organyls.map((word) => {
 			const [, letters5 = "", group] = /^((?:Se|Te|O|S)(?:,(?:Se|Te|O|S))*-)?(.*)$/i.exec(word);
-			return letters5 + organylWord(normalizeEnglishIUPACName(group));
+			const own = normalizeEnglishIUPACName(group);
+			return letters5 + (isOxime(word) ? own : organylWord(own));
 		}).join(" e ");
 	}
 	function readPolyolEster(source) {
@@ -36839,7 +37073,7 @@ Es 252:830
 		if (!s) return null;
 		const extracted = extractNitrogenLocatedPrefixes(s, parseIUPACName);
 		if (!extracted) return null;
-		s = expandRetainedYlium(extracted.rest);
+		s = expandOxamic(expandRetainedYlium(extracted.rest));
 		const nitrogenPrefixes = extracted.nitrogen.map(({ loc, name: name2 }) => ({
 			loc,
 			prefix: requirePrefixTree(name2, parseIUPACName)
@@ -38009,8 +38243,8 @@ Es 252:830
 		if (!rendered) return null;
 		const { parent, suffix, prefixes, organyls, oxide } = atoms, { ester } = rendered, name = comparable(ester ? ester.acidName : rendered.name);
 		if (name.length !== (ester ? ester.acidName : rendered.name).length) return null;
-		const painting = { text: name, owner: blank(name.length), parts: [], acid: -1 }, whole = [...parent, ...suffix], retained = rendered.spans.some(({ part }) => part === "whole");
-		const acid = addPart(painting, retained ? whole : suffix);
+		const painting = { text: name, owner: blank(name.length), parts: [], acid: -1 }, whole = rendered.spans.find(({ part }) => part === "whole"), included = whole?.included?.flatMap((prefix) => prefixes.get(prefix)?.atoms ?? []) ?? [];
+		const acid = addPart(painting, whole ? [...parent, ...suffix, ...included] : suffix);
 		if (rendered.spans.some(({ part }) => part === "class")) painting.acid = acid;
 		for (const { part, prefix, descriptor, start, end } of rendered.spans) {
 			if (part === "prefix") {
@@ -39537,18 +39771,21 @@ Es 252:830
 				if (!best || start.errors < best.errors || start.errors === best.errors && start[measure] < gain * best[measure])
 					best = start;
 			},
-			/* Se, pelo que já foi julgado, a partida de número `index` é necessária. */
-			needs(index) {
+			/* O número da última partida necessária, pelo que já foi julgado: 0 se a primeira basta. */
+			get last() {
 				if (best.errors)
-					return index < Math.max(min, Math.min(max, Math.round(workPerAtom / best.result.atoms.length)));
-				return best[measure] > tolerance && index <= attempts;
+					return Math.max(min, Math.min(max, Math.round(workPerAtom / best.result.atoms.length))) - 1;
+				return best[measure] > tolerance ? attempts : 0;
+			},
+			needs(index) {
+				return index <= this.last;
 			}
     });
   }
 	var chosenModel = ({ result, errors }) => errors ? { ...result, wrongConfiguration: true } : result;
-	async function relaxedModel(lanes, { hasTime = () => true, onBest = null } = {}) {
+	async function relaxedModel(lanes, { hasTime = () => true, onBest = null, onAttempt = null } = {}) {
 		const choice = createChoice(STRAINED), finished = new Map();
-		let next = 1, judged = 1;
+		let next = 1, judged = 1, announced = 0;
 		choice.add(await lanes[0](0));
 		function judge() {
 			for (; choice.needs(judged) && finished.has(judged); judged++) {
@@ -39556,8 +39793,11 @@ Es 252:830
 				choice.add(finished.get(judged));
 				if (choice.best !== before) onBest?.(choice.best.result);
 			}
-			return !choice.needs(judged);
+			if (!choice.needs(judged)) return true;
+			if (announced !== judged) onAttempt?.(announced = judged, choice.last);
+			return false;
     }
+		if (judge()) return chosenModel(choice.best);
 		await new Promise((resolve, reject) => {
 			const work = async (lane) => {
 				while (choice.needs(next) && hasTime()) {
@@ -39668,7 +39908,7 @@ Es 252:830
 			layouts.add(request);
 			return request.finally(() => layouts.delete(request));
     }
-		async function relax({ model: model2, seed, randomSeed }, onPreview) {
+		async function relax({ model: model2, seed, randomSeed }, { onPreview, onAttempt }) {
 			cancel("Cálculo substituído por uma operação mais recente.");
 			const deadline = performance.now() + RELAX.maxDuration, timeLeft = () => deadline - performance.now(), startOn = (worker) => (index) => worker.request(
 				"relaxation",
@@ -39676,7 +39916,8 @@ Es 252:830
 				{ onProgress: onPreview }
 			), relaxed = await relaxedModel([client, helper].filter(Boolean).map(startOn), {
 				hasTime: () => timeLeft() > 0,
-				onBest: onPreview
+				onBest: onPreview,
+				onAttempt
 			});
 			cancel("A relaxação terminou.");
 			return relaxed;
@@ -40284,7 +40525,22 @@ Es 252:830
   }
 
 	// src/modules/resonance.js
-	var OCTET_BONDS = { N: 3, P: 3, As: 3, Sb: 3, O: 2, S: 2, Se: 2, Te: 2, F: 1, Cl: 1, Br: 1, I: 1, Xe: 0 };
+	var OCTET_BONDS = {
+		N: 3,
+		P: 3,
+		As: 3,
+		Sb: 3,
+		O: 2,
+		S: 2,
+		Se: 2,
+		Te: 2,
+		F: 1,
+		Cl: 1,
+		Br: 1,
+		I: 1,
+		Xe: 0
+  };
+	var ORBITAL_ELECTRONS = { pi: 1, expanded: 1, pair: 2, empty: 0, single: 1 };
 	function indexed({ atoms, bonds }) {
 		const at = new Map(atoms.map((atom, i) => [atom.id ?? i, i])), ends = bonds.map(({ a, b }) => [at.get(a), at.get(b)]), orders = bonds.map(({ o }) => o), around = atoms.map(() => []);
 		ends.forEach(([a, b], bond) => {
@@ -40292,7 +40548,15 @@ Es 252:830
 			around[b].push({ to: a, bond });
     });
 		const sumAt = (i) => around[i].reduce((sum, { bond }) => sum + orders[bond], 0), hydrogens = atoms.map((atom, i) => hydrogensOf(atom, sumAt(i)));
-		return { atoms, ends, around, hydrogens, orders, charges: atoms.map(({ q }) => q || 0), sumAt };
+		return {
+			atoms,
+			ends,
+			around,
+			hydrogens,
+			orders,
+			charges: atoms.map(({ q }) => q || 0),
+			sumAt
+    };
   }
 	function openCumulated({ atoms, around, orders, charges }) {
 		atoms.forEach(({ el }, end) => {
@@ -40426,7 +40690,13 @@ Es 252:830
 			rings: loops.map((ring) => ring.atoms.map(idOf)),
 			charges: [],
 			carriers: new Set(),
-			lonePairs: new Map()
+			lonePairs: new Map(),
+			electrons: new Map(
+				[...new Set([...conjugated].flatMap((bond) => graph.ends[bond]))].map((i) => [
+					idOf(i),
+					ORBITAL_ELECTRONS[orbitals[i]]
+				])
+			)
     }, isDoubleDonor = (i) => orbitals[i] === "pair" && charges[i] === -2;
 		for (const bond of conjugated) {
 			const facesDoubleDonor = graph.ends[bond].some(
@@ -41408,9 +41678,21 @@ Es 252:830
 			}
 			ctx.restore();
     }
+		let heldGrid = null;
+		function alignedGrid() {
+			const anchor = model2.mol.atoms[0] || { x: 0, y: 0 }, edge = model2.mol.atoms.length && model2.adj.get(anchor.id)?.[0], other2 = edge && model2.amap.get(edge.n), bondAngle = other2 ? Math.atan2(other2.y - anchor.y, other2.x - anchor.x) : PI / 6;
+			return { x: anchor.x, y: anchor.y, rot: bondAngle - PI / 6 };
+    }
+		function holdGrid() {
+			heldGrid ??= alignedGrid();
+    }
+		function alignGrid() {
+			heldGrid = null;
+    }
 		function drawHexGrid(W, H) {
 			if (BL * view.s < 12) return;
-			const anchor = model2.mol.atoms[0] || { x: 0, y: 0 }, edge = model2.mol.atoms.length && model2.adj.get(anchor.id)?.[0], other2 = edge && model2.amap.get(edge.n), bondAngle = other2 ? Math.atan2(other2.y - anchor.y, other2.x - anchor.x) : PI / 6, rot = bondAngle - PI / 6, c = Math.cos(rot), sn = Math.sin(rot), r3 = Math.sqrt(3);
+			if (!editor.drag && !model2.mol.bonds.length) alignGrid();
+			const anchor = heldGrid ?? alignedGrid(), { rot } = anchor, c = Math.cos(rot), sn = Math.sin(rot), r3 = Math.sqrt(3);
 			const toLocal = (x, y) => {
 				const dx2 = x - anchor.x, dy2 = y - anchor.y;
 				return [dx2 * c + dy2 * sn, -dx2 * sn + dy2 * c];
@@ -41663,7 +41945,7 @@ Es 252:830
 			}
 			return best;
     }
-		return Object.freeze({ draw2D, queueDraw2D, hitAtom, hitTarget });
+		return Object.freeze({ draw2D, queueDraw2D, hitAtom, hitTarget, holdGrid, alignGrid });
   }
 
 	// src/modules/spellings.js
@@ -42593,7 +42875,7 @@ Es 252:830
 		tools,
 		changed: changed2
   }) {
-		const { addAtom, reindex, updateRingCenters } = model2, { clearManualStereoWedgesForAtomMove } = wedges, { draw2D, queueDraw2D, hitTarget } = draw, { onToolUp, updateChainDrag, rememberGestureUndo, rollbackDrag } = tools;
+		const { addAtom, reindex, updateRingCenters } = model2, { clearManualStereoWedgesForAtomMove } = wedges, { draw2D, queueDraw2D, hitTarget, holdGrid } = draw, { onToolUp, updateChainDrag, rememberGestureUndo, rollbackDrag } = tools;
 		const touchPointers = new Map();
 		let pinchGesture = null;
 		function pointerPosition(e) {
@@ -42725,6 +43007,7 @@ Es 252:830
 				if (!editor.drag.pushed && !isDragged(editor.drag, sx, sy)) return;
 				model2.revision++;
 				if (!editor.drag.pushed) rememberGestureUndo(editor.drag);
+				holdGrid();
 				const [mx, my] = toM(sx, sy);
 				editor.drag.ha.x = mx + editor.drag.ox;
 				editor.drag.ha.y = my + editor.drag.oy;
@@ -43717,10 +44000,14 @@ Es 252:830
 			while (editor.drag)
 				await new Promise((resolve) => window.addEventListener("lostpointercapture", resolve, { once: true }));
     }
-		function showWhole() {
-			view.view.r = 0;
+		function showRedrawn() {
+			draw.alignGrid();
 			view.fitView();
 			draw.draw2D();
+    }
+		function showWhole() {
+			view.view.r = 0;
+			showRedrawn();
     }
 		return Object.freeze({
 			view,
@@ -43734,6 +44021,7 @@ Es 252:830
 			highlight,
 			holdNotice,
 			released,
+			showRedrawn,
 			showWhole
     });
   }
@@ -44882,6 +45170,59 @@ Es 252:830
     }
   }
 
+	// src/ui/viewer3d/mesh-raster.js
+	function forEachMeshPixel(frame, { positions, normals, potentials, indices }, paint) {
+		const { R, surface, rw, rh, sx, sy, dpr, cx, cy, sc, eyeX, Dc } = frame, { depth } = surface, vertexCount = positions.length / 3;
+		if (!vertexCount || !indices.length) return;
+		if (surface.projectedMesh?.length !== vertexCount * 7)
+			surface.projectedMesh = new Float32Array(vertexCount * 7);
+		const projected = surface.projectedMesh;
+		for (let i = 0; i < vertexCount; i++) {
+			const i3 = i * 3, o = i * 7, x = positions[i3], y = positions[i3 + 1], z = positions[i3 + 2], px = R[0][0] * x + R[0][1] * y + R[0][2] * z, py = R[1][0] * x + R[1][1] * y + R[1][2] * z, pz = R[2][0] * x + R[2][1] * y + R[2][2] * z, cameraDepth = Math.max(0.08, Dc - pz), factor = Dc / cameraDepth;
+			projected[o] = (cx + (eyeX + (px - eyeX) * factor) * sc) * dpr * sx;
+			projected[o + 1] = (cy - py * sc * factor) * dpr * sy;
+			projected[o + 2] = cameraDepth / Dc;
+			for (let axis = 0; axis < 3; axis++)
+				projected[o + 3 + axis] = R[axis][0] * normals[i3] + R[axis][1] * normals[i3 + 1] + R[axis][2] * normals[i3 + 2];
+			projected[o + 6] = potentials ? potentials[i] : 0;
+    }
+		const edge = (ax, ay, bx, by, x, y) => (x - ax) * (by - ay) - (y - ay) * (bx - ax);
+		for (let ti = 0; ti < indices.length; ti += 3) {
+			const oa = indices[ti] * 7, ob = indices[ti + 1] * 7, oc = indices[ti + 2] * 7, ax = projected[oa], ay = projected[oa + 1], bx = projected[ob], by = projected[ob + 1], cx0 = projected[oc], cy0 = projected[oc + 1], area = edge(ax, ay, bx, by, cx0, cy0);
+			if (area < 1e-8) continue;
+			const x0 = Math.max(0, Math.floor(Math.min(ax, bx, cx0))), x1 = Math.min(rw - 1, Math.ceil(Math.max(ax, bx, cx0)) - 1), y0 = Math.max(0, Math.floor(Math.min(ay, by, cy0))), y1 = Math.min(rh - 1, Math.ceil(Math.max(ay, by, cy0)) - 1);
+			if (x0 > x1 || y0 > y1) continue;
+			const invArea = 1 / area, inverseA = 1 / projected[oa + 2], inverseB = 1 / projected[ob + 2], inverseC = 1 / projected[oc + 2], e0dx = cy0 - by, e1dx = ay - cy0, e2dx = by - ay, e0dy = bx - cx0, e1dy = cx0 - ax, e2dy = ax - bx;
+			let rowE0 = edge(bx, by, cx0, cy0, x0 + 0.5, y0 + 0.5), rowE1 = edge(cx0, cy0, ax, ay, x0 + 0.5, y0 + 0.5), rowE2 = edge(ax, ay, bx, by, x0 + 0.5, y0 + 0.5);
+			for (let py = y0; py <= y1; py++) {
+				let e0 = rowE0, e1 = rowE1, e2 = rowE2;
+				for (let px = x0; px <= x1; px++) {
+					const w0 = e0 * invArea, w1 = e1 * invArea, w2 = e2 * invArea;
+					if (w0 >= -1e-6 && w1 >= -1e-6 && w2 >= -1e-6) {
+						const invDepth = w0 * inverseA + w1 * inverseB + w2 * inverseC, depthT = 1 / invDepth, idx = py * rw + px;
+						if (invDepth > 0 && depthT < depth[idx]) {
+							const q0 = w0 * inverseA * depthT, q1 = w1 * inverseB * depthT, q2 = 1 - q0 - q1, nx = projected[oa + 3] * q0 + projected[ob + 3] * q1 + projected[oc + 3] * q2, ny = projected[oa + 4] * q0 + projected[ob + 4] * q1 + projected[oc + 4] * q2, nz = projected[oa + 5] * q0 + projected[ob + 5] * q1 + projected[oc + 5] * q2, shrink = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
+							paint(
+								idx,
+								depthT,
+								nx * shrink,
+								ny * shrink,
+								nz * shrink,
+								projected[oa + 6] * q0 + projected[ob + 6] * q1 + projected[oc + 6] * q2
+							);
+						}
+					}
+					e0 += e0dx;
+					e1 += e1dx;
+					e2 += e2dx;
+				}
+				rowE0 += e0dy;
+				rowE1 += e1dy;
+				rowE2 += e2dy;
+			}
+    }
+  }
+
 	// src/modules/vsepr.js
 	var SHAPES = Object.freeze({
 		"2,0": "linear",
@@ -45014,19 +45355,19 @@ Es 252:830
 				return dot3(a, cross3(b, c)) / determinant;
 			});
     };
-		const carried = pairs.map(({ atom, direction }) => {
+		const carried2 = pairs.map(({ atom, direction }) => {
 			if (!turns.has(atom)) turns.set(atom, turnOf(atom));
 			const push = cross3(turns.get(atom), direction);
 			return { atom, direction: normalize(direction.map((x, k) => x + push[k])) };
     });
 		return [...turns.keys()].flatMap((atom) => {
-			const own = carried.filter((pair) => pair.atom === atom);
+			const own = carried2.filter((pair) => pair.atom === atom);
 			if (neighbors[atom].length < 2) return own;
 			const ligands = neighbors[atom].map(({ n }) => after(atom, n)), start = own.map(({ direction }) => direction);
 			return spreadPairs(ligands, own.length, start).map((direction) => ({ atom, direction }));
     });
   }
-	function cloudWidths(pairs, carried, rest, atoms, bonds) {
+	function cloudWidths(pairs, carried2, rest, atoms, bonds) {
 		const neighbors = neighborsOf2(rest, bonds), lengthIn = (all, i, n) => Math.hypot(...["x", "y", "z"].map((k) => all[n][k] - all[i][k])), crowding = (all, own, k) => {
 			const { atom, direction } = own[k], toward = towardIn(all), closeness = (other2) => 1 / Math.max(0.05, 1 - dot3(direction, other2));
 			let sum = 0;
@@ -45037,13 +45378,14 @@ Es 252:830
 			});
 			return sum;
     };
-		return carried.map((_, k) => Math.sqrt(crowding(rest, pairs, k) / crowding(atoms, carried, k)));
+		return carried2.map((_, k) => Math.sqrt(crowding(rest, pairs, k) / crowding(atoms, carried2, k)));
   }
 
 	// src/ui/viewer3d/light.js
 	var TOWARD_LIGHT = [-0.22, 0.32, 0.92];
 	var LIGHT2 = TOWARD_LIGHT.map((x) => x / Math.hypot(...TOWARD_LIGHT));
 	var SHADE = { ambient: 0.5, diffuse: 0.5, wrap: 0.35 };
+	var ELECTRON_CLOUD = { color: [170, 184, 200], opacity: 0.22, rim: 0.4, shade: 0.72 };
 	var SOLID_LIGHT = {
 		below: 0.25,
 		above: 0.42,
@@ -45054,83 +45396,515 @@ Es 252:830
 		haze: 0.45
   };
 
-	// src/ui/viewer3d/resonance.js
-	var LINES = {
-		bs: { radius: 0.05, dash: 0.17, gap: 0.42 },
-		sticks: { radius: 0.045, dash: 0.16, gap: 0.32 },
-		wire: { radius: 0.022, dash: 0.13, gap: 0.17 }
-  };
-	var LINE_COLOR = [206, 212, 220];
-	var ELECTRON = { radius: 0.11, color: [255, 250, 225] };
-	var ELECTRON_BEYOND_LINE = 0.36;
-	var STRAIGHT = 0.15;
-	var lengthOf = (v) => Math.hypot(...v);
-	var unit2 = (v) => v.map((x) => x / (lengthOf(v) || 1));
-	var scaled = (v, k) => v.map((x) => x * k);
-	var plus = (a, b, k = 1) => a.map((x, axis) => x + b[axis] * k);
-	var pointOf2 = ({ x, y, z }) => [x, y, z];
-	var perpendicularTo = (v) => unit2(cross3(v, Math.abs(v[2]) < 0.9 * lengthOf(v) ? [0, 0, 1] : [1, 0, 0]));
-	function planeOf(ids, neighbors, points) {
-		let widest = null;
-		const crosses = [];
-		for (const center of ids)
-			neighbors[center].forEach((from, k) => {
-				for (const to of neighbors[center].slice(k + 1)) {
-					const normal = cross3(
-						unit2(sub3(points[from], points[center])),
-						unit2(sub3(points[to], points[center]))
-					), entry2 = { normal, triple: [from, center, to], size: lengthOf(normal) };
-					crosses.push(entry2);
-					if (!widest || entry2.size > widest.size + 1e-6) widest = entry2;
+	// src/modules/isosurface.js
+	function isosurfaceMesh(cloud, onProgress = () => {
+  }) {
+		const { nx, ny, nz, step, minX, minY, minZ } = cloud, values = cloud.values, plane = nx * ny, pointCount = values.length;
+		const positions = [], normals = [], indices = [], edgeCache = new Map(), gradientCache = new Map();
+		const tetrahedra = [
+			[0, 5, 1, 6],
+			[0, 1, 2, 6],
+			[0, 2, 3, 6],
+			[0, 3, 7, 6],
+			[0, 7, 4, 6],
+			[0, 4, 5, 6]
+		];
+		const gridCoords = (index) => {
+			const z = Math.floor(index / plane), rem = index - z * plane, y = Math.floor(rem / nx), x = rem - y * nx;
+			return [minX + x * step, minY + y * step, minZ + z * step];
+    };
+		const gradientAt = (index) => {
+			if (gradientCache.has(index)) return gradientCache.get(index);
+			const z = Math.floor(index / plane), rem = index - z * plane, y = Math.floor(rem / nx), x = rem - y * nx;
+			const xm = x > 0 ? index - 1 : index, xp = x + 1 < nx ? index + 1 : index;
+			const ym = y > 0 ? index - nx : index, yp = y + 1 < ny ? index + nx : index;
+			const zm = z > 0 ? index - plane : index, zp = z + 1 < nz ? index + plane : index;
+			const gx = xp === xm ? 0 : (values[xp] - values[xm]) / ((xp === index || xm === index ? 1 : 2) * step);
+			const gy = yp === ym ? 0 : (values[yp] - values[ym]) / ((yp === index || ym === index ? 1 : 2) * step);
+			const gz = zp === zm ? 0 : (values[zp] - values[zm]) / ((zp === index || zm === index ? 1 : 2) * step);
+			const gradient = [gx, gy, gz];
+			gradientCache.set(index, gradient);
+			return gradient;
+    };
+		const vertexFor = (a, b) => {
+			const lo = Math.min(a, b), hi = Math.max(a, b), key = lo * pointCount + hi, cached = edgeCache.get(key);
+			if (cached !== void 0) return cached;
+			const va = values[a], vb = values[b], t = Math.max(0, Math.min(1, va / (va - vb))), ca = gridCoords(a), cb = gridCoords(b), ga = gradientAt(a), gb = gradientAt(b);
+			const index = positions.length / 3;
+			positions.push(ca[0] + (cb[0] - ca[0]) * t, ca[1] + (cb[1] - ca[1]) * t, ca[2] + (cb[2] - ca[2]) * t);
+			const gx = -(ga[0] + (gb[0] - ga[0]) * t), gy = -(ga[1] + (gb[1] - ga[1]) * t), gz = -(ga[2] + (gb[2] - ga[2]) * t), length2 = Math.hypot(gx, gy, gz) || 1;
+			normals.push(gx / length2, gy / length2, gz / length2);
+			edgeCache.set(key, index);
+			return index;
+    };
+		const addTriangle = (a, b, c, outward) => {
+			const [i, j, k] = [3 * a, 3 * b, 3 * c], ux = positions[j] - positions[i], uy = positions[j + 1] - positions[i + 1], uz = positions[j + 2] - positions[i + 2], vx = positions[k] - positions[i], vy = positions[k + 1] - positions[i + 1], vz = positions[k + 2] - positions[i + 2], facing = (uy * vz - uz * vy) * outward[0] + (uz * vx - ux * vz) * outward[1] + (ux * vy - uy * vx) * outward[2];
+			if (facing < 0) indices.push(a, c, b);
+			else indices.push(a, b, c);
+    };
+		const outwardOf = (inside, outside) => {
+			const middle2 = (corners) => corners.map(gridCoords).reduce((sum, point) => sum.map((x, axis) => x + point[axis] / corners.length), [0, 0, 0]), from = middle2(inside);
+			return middle2(outside).map((x, axis) => x - from[axis]);
+    };
+		const polygonize = (corners, tetra) => {
+			const inside = [], outside = [];
+			for (const corner of tetra) {
+				const index = corners[corner];
+				if (values[index] >= 0) inside.push(index);
+				else outside.push(index);
+			}
+			if (!inside.length || !outside.length) return;
+			const outward = outwardOf(inside, outside);
+			if (inside.length === 2) {
+				const [ac, ad, bc, bd] = inside.flatMap((from) => outside.map((to) => vertexFor(from, to)));
+				addTriangle(ac, ad, bc, outward);
+				addTriangle(ad, bd, bc, outward);
+				return;
+			}
+			const [alone, others] = inside.length === 1 ? [inside[0], outside] : [outside[0], inside];
+			addTriangle(...others.map((other2) => vertexFor(alone, other2)), outward);
+    };
+		const stride = Math.max(1, Math.floor((nz - 1) / 20));
+		for (let z = 0; z < nz - 1; z++) {
+			const zOffset = z * plane, nextZ = zOffset + plane;
+			for (let y = 0; y < ny - 1; y++) {
+				const row = zOffset + y * nx, nextRow = nextZ + y * nx;
+				for (let x = 0; x < nx - 1; x++) {
+					const base = row + x, corners = [
+						base,
+						base + 1,
+						base + nx + 1,
+						base + nx,
+						nextRow + x,
+						nextRow + x + 1,
+						nextRow + x + nx + 1,
+						nextRow + x + nx
+					];
+					let low = Infinity, high = -Infinity;
+					for (const index of corners) {
+						const value = values[index];
+						low = Math.min(low, value);
+						high = Math.max(high, value);
+					}
+					if (low >= 0 || high < 0) continue;
+					for (const tet of tetrahedra) polygonize(corners, tet);
 				}
-			});
-		if (!widest || widest.size < STRAIGHT) return null;
-		const sum = crosses.reduce(
-			(total, { normal }) => plus(total, normal, dot3(normal, widest.normal) < 0 ? -1 : 1),
-			[0, 0, 0]
-    );
-		return { normal: unit2(sum), triple: widest.triple };
+			}
+			if (z % stride === 0) onProgress(Math.round((z + 1) / (nz - 1) * 100));
+    }
+		return {
+			positions: Float32Array.from(positions),
+			normals: Float32Array.from(normals),
+			indices: Uint32Array.from(indices)
+    };
   }
+
+	// src/modules/symmetric-eigen.js
+	function symmetricEigen(A) {
+		const n = A.length, V = A.map((_, i) => A.map((_2, j) => i === j ? 1 : 0));
+		for (let sweep = 0; sweep < 50; sweep++) {
+			let largest = 0;
+			for (let p = 0; p < n; p++)
+				for (let q = p + 1; q < n; q++) {
+					largest = Math.max(largest, Math.abs(A[p][q]));
+					if (Math.abs(A[p][q]) < 1e-12) continue;
+					const tau = (A[q][q] - A[p][p]) / (2 * A[p][q]), t = (tau >= 0 ? 1 : -1) / (Math.abs(tau) + Math.hypot(1, tau)), c = 1 / Math.hypot(1, t), s = t * c;
+					for (let k = 0; k < n; k++) {
+						const x = A[k][p], y = A[k][q];
+						A[k][p] = c * x - s * y;
+						A[k][q] = s * x + c * y;
+					}
+					for (const M of [A, V]) {
+						const P = M[p], Q = M[q];
+						for (let k = 0; k < n; k++) {
+							const x = P[k], y = Q[k];
+							P[k] = c * x - s * y;
+							Q[k] = s * x + c * y;
+						}
+					}
+				}
+			if (largest < 1e-10) break;
+    }
+		return { values: A.map((row, i) => row[i]), vectors: V };
+  }
+
+	// src/modules/pi-electrons.js
+	var energy = {
+		C: 0,
+		B3: -0.14,
+		N1: 0.13,
+		N2: 0.47,
+		N3: 0.23,
+		O1: 1.2,
+		O2: 0.83,
+		F: 1.78,
+		P2: 0.02,
+		S1: 0.95,
+		S2: -0.26,
+		Cl: 1.26,
+		Br: 1.35
+  };
+	var coupling = {
+		"C-C": { value: 1, length: 1.397 },
+		"B3-C": { value: 0.71, length: 1.55 },
+		"B3-N3": { value: 0.93, length: 1.436 },
+		"B3-O2": { value: 0.83, length: 1.365 },
+		"B3-F": { value: 1.45, length: 1.307 },
+		"B3-Cl": { value: 1.19, length: 1.742 },
+		"C-N1": { value: 1.34, length: 1.157 },
+		"C-N2": { value: 1.07, length: 1.333 },
+		"C-N3": { value: 0.84, length: 1.373 },
+		"C-O1": { value: 1.37, length: 1.253 },
+		"C-O2": { value: 0.87, length: 1.348 },
+		"C-F": { value: 0.87, length: 1.35 },
+		"C-P2": { value: 0.72, length: 1.719 },
+		"C-S1": { value: 0.91, length: 1.664 },
+		"C-S2": { value: 0.37, length: 1.722 },
+		"C-Cl": { value: 0.58, length: 1.732 },
+		"Br-C": { value: 0.55, length: 1.884 },
+		"N1-N2": { value: 1.18, length: 1.133 },
+		"N2-N2": { value: 0.99, length: 1.314 },
+		"N2-N3": { value: 0.7, length: 1.388 },
+		"N2-O1": { value: 1.17, length: 1.207 },
+		"N2-O2": { value: 0.68, length: 1.43 },
+		"N2-S2": { value: 0.29, length: 1.715 },
+		"N3-O1": { value: 1.06, length: 1.235 },
+		"N3-O2": { value: 0.61, length: 1.43 },
+		"O1-O2": { value: 0.61, length: 1.318 }
+  };
+	var OTHER_COUPLING = 0.7;
+	var LENGTH_DECAY = 1.63;
+	var REPULSION = 1.07;
+	var NEUTRAL = { N3: 2, O2: 2, F: 2, P3: 2, S2: 2, Cl: 2, Br: 2, B3: 0 };
+	var SIMILAR = {
+		Si: "C",
+		Ge: "C",
+		As: "P",
+		Sb: "P",
+		Se: "S",
+		Te: "S",
+		I: "Br"
+  };
+	var UNTYPED = new Set(["C", "F", "Cl", "Br"]);
+	var SLATER = {
+		B: [2, 1.3],
+		C: [2, 1.511],
+		N: [2, 1.755],
+		O: [2, 2.025],
+		F: [2, 2.262],
+		Si: [3, 1.383],
+		P: [3, 1.6],
+		S: [3, 1.817],
+		Cl: [3, 2.033],
+		Ge: [3.7, 1.527],
+		As: [3.7, 1.703],
+		Se: [3.7, 1.878],
+		Br: [3.7, 2.054],
+		Sb: [4, 1.575],
+		Te: [4, 1.738],
+		I: [4, 1.9]
+  };
+	var BOHR = 0.529177;
+	var PAIR_RANGE = 3.6;
+	var OVERLAP_RANGE = 3;
+	var REACH = 2.5;
+	var NODE = 0.15;
+	function typeOf({ el, arms }) {
+		const known = SIMILAR[el] ?? el;
+		return UNTYPED.has(known) ? known : known + arms;
+  }
+	function couplingOf(a, b, distance3) {
+		const { value, length: length2 } = coupling[[a, b].sort().join("-")] ?? {
+			value: OTHER_COUPLING,
+			length: distance3
+    };
+		return value * Math.exp(-LENGTH_DECAY * (distance3 - length2));
+  }
+	function filled(H, electrons) {
+		const n = H.length, { values, vectors } = symmetricEigen(H.map((row) => [...row])), order = values.map((_, i) => i).sort((i, j) => values[j] - values[i]), P = H.map(() => new Float64Array(n));
+		let left = electrons;
+		for (let i = 0; left > 1e-9 && i < n; ) {
+			let end = i + 1;
+			while (end < n && values[order[i]] - values[order[end]] < 1e-5) end++;
+			const share = Math.min(left, 2 * (end - i)) / (end - i);
+			for (const k of order.slice(i, end))
+				for (let a = 0; a < n; a++)
+					for (let b = 0; b < n; b++) P[a][b] += share * vectors[k][a] * vectors[k][b];
+			left -= share * (end - i);
+			i = end;
+    }
+		return P;
+  }
+	function piPopulations(orbitals, links) {
+		const types = orbitals.map(typeOf), linked = new Set(links.flatMap(([a, b]) => [`${a},${b}`, `${b},${a}`])), total = orbitals.reduce((sum, { electrons }) => sum + electrons, 0), neutral = types.map((type) => NEUTRAL[type] ?? 1), neutralTotal = neutral.reduce((sum, x) => sum + x, 0) || 1, H = orbitals.map(
+			(one, i) => orbitals.map(
+				(other2, j) => linked.has(`${one.atom},${other2.atom}`) ? couplingOf(types[i], types[j], Math.hypot(...sub3(one.at, other2.at))) * dot3(one.normal, other2.normal) : 0
+			)
+    );
+		let populations = neutral.map((x) => x * total / neutralTotal), P;
+		for (let round = 0; round < 60; round++) {
+			orbitals.forEach((_, i) => {
+				H[i][i] = (energy[types[i]] ?? 0) + REPULSION * (neutral[i] - populations[i]);
+			});
+			P = filled(H, total);
+			const change = P.map((row, i) => row[i] - populations[i]);
+			if (Math.max(...change.map(Math.abs)) < 1e-3) break;
+			populations = populations.map((x, i) => x + 0.4 * change[i]);
+    }
+		return P;
+  }
+	var slaterOf = (el) => {
+		const [n, exponent] = SLATER[el] ?? SLATER.C;
+		return {
+			n,
+			exponent,
+			scale: Math.sqrt((2 * exponent) ** (2 * n + 1) / gamma(2 * n + 1)) * Math.sqrt(3 / (4 * Math.PI))
+    };
+  };
+	function gamma(x) {
+		let product = 1;
+		for (let k = 0; k < 8; k++) product *= x + k;
+		const y = x + 8;
+		return Math.sqrt(2 * Math.PI / y) * (y / Math.E) ** y * Math.exp(1 / (12 * y)) / product;
+  }
+	var radial = ({ n, exponent, scale }, r) => scale * r ** (n - 2) * Math.exp(-exponent * r);
+	var overlaps = new Map();
+	function overlapOf(one, other2, distance3) {
+		const key = [one, other2].sort().join() + distance3.toFixed(2);
+		if (overlaps.has(key)) return overlaps.get(key);
+		const [a, b] = [one, other2].map(slaterOf), step = 0.2, half = distance3 / BOHR / 2;
+		let sum = 0;
+		for (let x = -half - 7; x < half + 7; x += step)
+			for (let y = step / 2; y < 7; y += step)
+				sum += y ** 3 * radial(a, Math.hypot(x + half, y)) * radial(b, Math.hypot(x - half, y));
+		const overlap = Math.PI * sum * step * step;
+		overlaps.set(key, overlap);
+		return overlap;
+  }
+	function piDensityMatrix(orbitals, links) {
+		const P = piPopulations(orbitals, links), n = orbitals.length, S = orbitals.map(
+			(one, i) => orbitals.map((other2, j) => {
+				if (i === j) return 1;
+				const distance3 = Math.hypot(...sub3(one.at, other2.at));
+				return one.atom !== other2.atom && distance3 < OVERLAP_RANGE ? overlapOf(one.el, other2.el, distance3) * dot3(one.normal, other2.normal) : 0;
+			})
+		), { values, vectors } = symmetricEigen(S), root = P.map(
+			(_, i) => P.map(
+				(_2, j) => values.reduce(
+					(sum, value, k) => sum + vectors[k][i] * vectors[k][j] / Math.sqrt(Math.max(value, 0.05)),
+					0
+				)
+			)
+		), times = (A, B) => A.map((row) => {
+			const out = new Float64Array(n);
+			for (let k = 0; k < n; k++) for (let j = 0; j < n; j++) out[j] += row[k] * B[k][j];
+			return out;
+    });
+		return times(times(root, P), root);
+  }
+	function addPiDensity(values, { low, size, counts }, orbitals, matrix, factor) {
+		const [nx, ny] = counts, boxes = orbitals.map((orbital) => boxOf(orbital, low, size, counts));
+		for (let i = 0; i < orbitals.length; i++)
+			for (let j = 0; j <= i; j++) {
+				const weight = (i === j ? 1 : 2) * factor * matrix[i][j];
+				if (Math.abs(matrix[i][j]) < 3e-3) continue;
+				if (Math.hypot(...sub3(orbitals[i].at, orbitals[j].at)) > PAIR_RANGE) continue;
+				const [a, b] = [boxes[i], boxes[j]], first = a.first.map((x, axis) => Math.max(x, b.first[axis])), last = a.last.map((x, axis) => Math.min(x, b.last[axis]));
+				for (let z = first[2]; z <= last[2]; z++)
+					for (let y = first[1]; y <= last[1]; y++) {
+						const fromA = a.rowAt(y, z), fromB = b.rowAt(y, z), row = (z * ny + y) * nx;
+						for (let x = first[0]; x <= last[0]; x++)
+							values[row + x] += weight * a.values[fromA + x] * b.values[fromB + x];
+					}
+			}
+  }
+	function boxOf({ el, at, normal }, low, size, counts) {
+		const slater = slaterOf(el), first = at.map((x, axis) => Math.max(0, Math.ceil((x - REACH - low[axis]) / size))), last = at.map((x, axis) => Math.min(counts[axis] - 1, Math.floor((x + REACH - low[axis]) / size))), width = last[0] - first[0] + 1, depth = last[1] - first[1] + 1, values = new Float32Array(Math.max(0, width * depth * (last[2] - first[2] + 1))), edge = radial(slater, REACH / BOHR);
+		let k = 0;
+		for (let iz = first[2]; iz <= last[2]; iz++)
+			for (let iy = first[1]; iy <= last[1]; iy++)
+				for (let ix = first[0]; ix <= last[0]; ix++, k++) {
+					const x = low[0] + ix * size - at[0], y = low[1] + iy * size - at[1], z = low[2] + iz * size - at[2], r = Math.sqrt(x * x + y * y + z * z);
+					if (r >= REACH) continue;
+					const height = x * normal[0] + y * normal[1] + z * normal[2], near = (height / NODE) ** 2;
+					values[k] = height / BOHR * (near < 9 ? 1 - Math.exp(-near) : 1) * (radial(slater, Math.max(r, 1e-6) / BOHR) - edge);
+				}
+		return {
+			first,
+			last,
+			values,
+			rowAt: (y, z) => ((z - first[2]) * depth + (y - first[1])) * width - first[0]
+    };
+  }
+
+	// src/modules/delocalized-cloud.js
+	var DENSITY = 0.0213;
+	var TUBE = { radius: 0.6, blend: 0.16 };
+	var LIFT = { base: 0.41, perRadius: 0.22 };
+	var STRAIGHT = 0.15;
+	var PYRAMIDAL = 0.25;
+	var SAME_PLANE = 0.75;
+	var GRID = { step: 0.12, points: 26e4, margin: 2 };
+	var pointOf2 = ({ x, y, z }) => [x, y, z];
+	var scaled = (v, k) => v.map((x) => x * k);
+	var unit2 = (v) => scaled(v, 1 / (Math.hypot(...v) || 1));
+	var isMetal = (el) => Boolean(EL[el]?.metal);
+	var liftOf = (el) => LIFT.base + LIFT.perRadius * (EL[el]?.rv ?? 1.7);
+	function orbitalAt(arms) {
+		if (arms.length > 3) return { isSolid: true };
+		if (arms.length < 2) return {};
+		const [a, b, c] = arms, normal = c ? cross3(sub3(b, a), sub3(c, a)) : cross3(a, b);
+		if (Math.hypot(...normal) < STRAIGHT) return {};
+		const axis = unit2(normal);
+		return c && Math.abs(dot3(a, axis)) > PYRAMIDAL ? { isSolid: true } : { normal: axis };
+  }
+	function cloudOfSystem(system, atoms, bonds, electrons, armsOf) {
+		const links = new Map(), normals = new Map(), tips = new Map(), solid = new Set();
+		for (const k of system)
+			for (const [id, to] of [
+				[bonds[k].a, bonds[k].b],
+				[bonds[k].b, bonds[k].a]
+			]) {
+				if (!links.has(id)) links.set(id, []);
+				links.get(id).push({ to, order: bonds[k].o });
+			}
+		for (const [id, around] of links) {
+			const arms = armsOf(id), { normal, isSolid } = orbitalAt(arms);
+			if (isSolid) solid.add(id);
+			else if (normal && around.length === 1 && arms.length === 2 && around[0].order === 1)
+				tips.set(id, normal);
+			else if (normal) normals.set(id, normal);
+    }
+		const linear = linearParts();
+		for (const part of linear) {
+			let source = [...part].flatMap(
+				(id) => links.get(id).flatMap(({ to }) => normals.has(to) ? [{ id, normal: normals.get(to) }] : [])
+			);
+			if (!source.length)
+				source = [...part].flatMap((id) => tips.has(id) ? [{ id, normal: tips.get(id) }] : []);
+			const triples = [...part].flatMap(
+				(id) => links.get(id).filter(({ to, order }) => order === 3 && to > id && part.has(to))
+			).length;
+			part.isRound = !source.length || triples > 1 || source.some(({ normal }) => Math.abs(dot3(normal, source[0].normal)) < SAME_PLANE);
+			if (!source.length) {
+				const [id] = part, [axis] = armsOf(id);
+				source = [
+					{
+						id,
+						normal: unit2(cross3(axis, Math.abs(axis[0]) < 0.8 ? [1, 0, 0] : [0, 1, 0]))
+					}
+				];
+			}
+			for (const { id, normal } of source) {
+				if (part.normals.has(id)) continue;
+				part.normals.set(id, normal);
+				for (const { to } of links.get(id)) if (part.has(to)) source.push({ id: to, normal });
+			}
+			if (!part.isRound) for (const [id, normal] of part.normals) normals.set(id, normal);
+    }
+		const roundOf = (id) => linear.find((part) => part.isRound && part.has(id)), orbitals = [], flat = system.filter((k) => !solid.has(bonds[k].a) && !solid.has(bonds[k].b));
+		for (const id of new Set(flat.flatMap((k) => [bonds[k].a, bonds[k].b]))) {
+			const { el, q } = atoms[id], arms = armsOf(id), orbital = { el, arms: arms.length, at: pointOf2(atoms[id]), atom: id }, round = roundOf(id);
+			if (!round || tips.has(id)) {
+				const normal = round?.normals.get(id) ?? normals.get(id);
+				orbitals.push({ ...orbital, normal, electrons: electrons.get(id) });
+				continue;
+			}
+			const first = round.normals.get(id), second = unit2(cross3(arms[0], first)), shared = nonbondingElectrons(el, q || 0, arms.length) - (arms.length === 1 ? 2 : 0);
+			for (const normal of [first, second]) orbitals.push({ ...orbital, normal, electrons: shared / 2 });
+    }
+		return {
+			orbitals,
+			links: flat.map((k) => [bonds[k].a, bonds[k].b]),
+			tubes: system.filter((k) => !flat.includes(k)).map((k) => ({
+				from: pointOf2(atoms[bonds[k].a]),
+				to: pointOf2(atoms[bonds[k].b])
+			})),
+			atoms: [...links.keys()],
+			normals
+    };
+		function linearParts() {
+			const seen = new Set(), parts = [];
+			for (const start of links.keys()) {
+				if (seen.has(start) || normals.has(start) || solid.has(start)) continue;
+				const part = new Set([start]);
+				part.normals = new Map();
+				for (const id of part)
+					for (const { to } of links.get(id)) if (!normals.has(to) && !solid.has(to)) part.add(to);
+				for (const id of part) seen.add(id);
+				parts.push(part);
+			}
+			return parts;
+    }
+  }
+	function delocalizedClouds(atoms, bonds, { systems, electrons }) {
+		const around = atoms.map(() => []);
+		for (const { a, b } of bonds) {
+			around[a].push(b);
+			around[b].push(a);
+    }
+		const armsOf = (id) => around[id].filter((to) => !isMetal(atoms[to].el)).map((to) => unit2(sub3(pointOf2(atoms[to]), pointOf2(atoms[id])))), clouds = systems.map((system) => cloudOfSystem(system, atoms, bonds, electrons, armsOf));
+		return {
+			clouds,
+			normals: new Map(clouds.flatMap(({ normals }) => [...normals]))
+    };
+  }
+	function cloudMesh(clouds) {
+		const meshes = clouds.map((cloud) => systemMesh(cloud)), joined = (key, Type, shift = () => 0) => {
+			const all = new Type(meshes.reduce((sum, mesh) => sum + mesh[key].length, 0));
+			let at = 0;
+			for (const mesh of meshes) {
+				const by = shift(mesh);
+				for (const value of mesh[key]) all[at++] = value + by;
+			}
+			return all;
+    };
+		let vertices = 0;
+		return {
+			positions: joined("positions", Float32Array),
+			normals: joined("normals", Float32Array),
+			indices: joined("indices", Uint32Array, ({ positions }) => {
+				const before = vertices;
+				vertices += positions.length / 3;
+				return before;
+			})
+    };
+  }
+	function systemMesh(cloud) {
+		const { orbitals, links, tubes } = cloud, points = [...orbitals.map(({ at }) => at), ...tubes.flatMap(({ from, to }) => [from, to])], low = [0, 1, 2].map((axis) => Math.min(...points.map((p) => p[axis])) - GRID.margin), high = [0, 1, 2].map((axis) => Math.max(...points.map((p) => p[axis])) + GRID.margin), volume = low.reduce((product, x, axis) => product * (high[axis] - x), 1), size = Math.max(GRID.step, Math.cbrt(volume / GRID.points)), counts = low.map((x, axis) => Math.ceil((high[axis] - x) / size) + 1), values = new Float32Array(counts[0] * counts[1] * counts[2]);
+		if (orbitals.length) {
+			cloud.matrix ??= piDensityMatrix(orbitals, links);
+			addPiDensity(values, { low, size, counts }, orbitals, cloud.matrix, 1 / DENSITY);
+    }
+		for (const tube of tubes) addTube(values, { low, size, counts }, tube);
+		for (let i = 0; i < values.length; i++) values[i] = Math.log(Math.max(values[i], 1e-3));
+		const [minX, minY, minZ] = low, [nx, ny, nz] = counts;
+		return isosurfaceMesh({ minX, minY, minZ, step: size, nx, ny, nz, values });
+  }
+	function addTube(values, { low, size, counts }, { from, to }) {
+		const along = sub3(to, from), squared = dot3(along, along) || 1, pad = TUBE.radius + 3 * TUBE.blend + size, first = low.map((x, axis) => Math.max(0, Math.floor((Math.min(from[axis], to[axis]) - pad - x) / size))), last = low.map(
+			(x, axis) => Math.min(counts[axis] - 1, Math.ceil((Math.max(from[axis], to[axis]) + pad - x) / size))
+    );
+		for (let iz = first[2]; iz <= last[2]; iz++)
+			for (let iy = first[1]; iy <= last[1]; iy++)
+				for (let ix = first[0]; ix <= last[0]; ix++) {
+					const x = low[0] + ix * size - from[0], y = low[1] + iy * size - from[1], z = low[2] + iz * size - from[2], t = Math.max(0, Math.min(1, (x * along[0] + y * along[1] + z * along[2]) / squared)), distance3 = Math.hypot(x - t * along[0], y - t * along[1], z - t * along[2]);
+					values[(iz * counts[1] + iy) * counts[0] + ix] += Math.exp((TUBE.radius - distance3) / TUBE.blend);
+				}
+  }
+
+	// src/ui/viewer3d/resonance.js
+	var ELECTRON = { radius: 0.11, color: [255, 250, 225] };
+	var CARRIERS = 3;
+	var FADE = 0.35;
+	var pointOf3 = ({ x, y, z }) => [x, y, z];
 	function describe(atoms, bonds) {
 		const hybrid = resonanceHybrid({
 			// No 3D, todos os hidrogênios são átomos.
 			atoms: atoms.map(({ el, q }, id) => ({ id, el, q, hx: 0 })),
 			bonds: bonds.map(({ a, b, o }, id) => ({ id, a, b, o }))
     });
-		if (!hybrid.bonds.size) return null;
-		const points = atoms.map(pointOf2), neighbors = atoms.map(() => []), paths = [];
-		for (const { a, b } of bonds) {
-			neighbors[a].push(b);
-			neighbors[b].push(a);
-    }
-		const addPaths = (ids, systems, rings, keep) => {
-			const plane = planeOf(ids, neighbors, points), normal = plane?.normal ?? perpendicularTo(sub3(points[ids[0]], points[neighbors[ids[0]].find((id) => ids.includes(id))])), u = perpendicularTo(normal), v = cross3(normal, u), flat = delocalizationPaths({
-				...hybrid,
-				systems,
-				rings,
-				element: (id) => atoms[id].el,
-				position: (id) => [dot3(points[id], u), dot3(points[id], v)],
-				neighbors: (id) => neighbors[id]
-			});
-			for (const path of flat.filter(keep)) {
-				let last = normal;
-				const count = path.atoms.length, turns = path.atoms.map((id, k) => {
-					if (!path.closed && (k === 0 || k === count - 1)) return 0;
-					const [from, to] = [path.atoms[(k + count - 1) % count], path.atoms[(k + 1) % count]], cross2 = cross3(unit2(sub3(points[from], points[id])), unit2(sub3(points[to], points[id])));
-					if (lengthOf(cross2) < STRAIGHT) return 0;
-					const turn = path.sector ? -path.side : dot3(cross2, last) < 0 ? -1 : 1;
-					last = scaled(unit2(cross2), turn);
-					return turn;
-				});
-				paths.push({ ...path, turns, triple: plane?.triple ?? null });
-			}
-    };
-		for (const ring of hybrid.rings) addPaths(ring, [], [ring], () => true);
-		for (const system of hybrid.systems) {
-			const ends = system.map((id) => [bonds[id].a, bonds[id].b]);
-			addPaths([...new Set(ends.flat())], [ends], hybrid.rings, (path) => !hybrid.rings.includes(path.atoms));
-    }
-		return { hybrid, paths, neighbors };
+		return hybrid.bonds.size ? { hybrid, ...delocalizedClouds(atoms, bonds, hybrid) } : null;
   }
 	function shownResonance(V) {
 		if (!V.showResonance || V.style === "sf" || V.potentialMode && V.potentialData) return null;
@@ -45148,102 +45922,95 @@ Es 252:830
 		for (const [id, pairs] of shown.hybrid.lonePairs)
 			orders[bonds.findIndex(({ a, b }, k) => (a === id || b === id) && shown.hybrid.bonds.has(k))] += pairs;
 		return {
-			atoms: atoms.map((atom, id) => ({ ...atom, q: (atom.q || 0) + (shown.hybrid.lonePairs.get(id) ?? 0) })),
+			atoms: atoms.map((atom, id) => ({
+				...atom,
+				q: (atom.q || 0) + (shown.hybrid.lonePairs.get(id) ?? 0)
+			})),
 			bonds: bonds.map((bond, k) => ({ ...bond, o: orders[k] }))
     };
   }
-	function cornersOf({ atoms, side, closed, turns, triple }, points, gapOf, clearance) {
-		const count = atoms.length;
-		let normal = null;
-		if (triple) {
-			const [from, center, to] = triple.map((id) => points[id]);
-			normal = unit2(cross3(sub3(from, center), sub3(to, center)));
-    }
-		const offset = (direction, about) => {
-			const off = cross3(about, direction);
-			return lengthOf(off) > 1e-3 ? scaled(unit2(off), side) : perpendicularTo(direction);
-    }, corners = atoms.map((id, k) => {
-			if (!closed && (k === 0 || k === count - 1)) return null;
-			const [previous, next] = [atoms[(k + count - 1) % count], atoms[(k + 1) % count]], center = points[id], [toPrevious, toNext] = [sub3(points[previous], center), sub3(points[next], center)], [before, after] = [unit2(toPrevious), unit2(toNext)];
-			if (turns[k]) normal = scaled(unit2(cross3(before, after)), turns[k]);
-			normal ??= perpendicularTo(after);
-			return cornerCurve({
-				center,
-				before,
-				after,
-				offBefore: offset(scaled(before, -1), normal),
-				offAfter: offset(after, normal),
-				gaps: [gapOf(previous, id), gapOf(id, next)],
-				needed: clearance(id),
-				longest: 0.45 * Math.min(lengthOf(toPrevious), lengthOf(toNext))
-			});
-    });
-		return { corners, offset, normal };
+	function cloudKind({ clouds }) {
+		const hasDensity = clouds.some(({ orbitals }) => orbitals.length), hasScheme = clouds.some(({ tubes }) => tubes.length);
+		if (hasDensity && hasScheme) return "mixed";
+		return hasDensity ? "density" : "scheme";
   }
-	function linePoints(path, points, gapOf, clearance, neighbors) {
-		const { atoms, closed } = path, { corners, offset, normal } = cornersOf(path, points, gapOf, clearance), line = atoms.flatMap((id, k) => {
-			if (corners[k]) return curvePoints(corners[k]);
-			const isFirst = k === 0, other2 = atoms[isFirst ? 1 : k - 1], gap = gapOf(id, other2), along = unit2(sub3(points[other2], points[id])), travel = isFirst ? along : scaled(along, -1), corner = corners[isFirst ? 1 : k - 1], off = corner ? unit2(offAxis(sub3(isFirst ? corner.start : corner.end, points[other2]), along)) : offset(travel, normal ?? perpendicularTo(along)), inset = neighbors[id].length > 1 ? 0.7 * gap : 0;
-			return [plus(plus(points[id], along, inset), off, gap)];
-    });
-		if (closed) line.push(line[0]);
-		return { line, corners };
-  }
-	var offAxis = (v, axis) => plus(v, axis, -dot3(v, axis));
 	var wholeLines = (shown, bond, k) => shown?.hybrid.bonds.get(k) ?? bond.o;
-	function resonanceShapes(V, { P }, shown) {
-		const { hybrid, paths, neighbors } = shown, { radius, dash, gap } = LINES[V.style], points = P.map(pointOf2), bondAt = new Map(
-			V.bonds.flatMap(({ a, b }, k) => [
-				[`${a},${b}`, k],
-				[`${b},${a}`, k]
-			])
-		), gapOf = (a, b) => gap * (hybrid.bonds.get(bondAt.get(`${a},${b}`)) === 2 ? 1.2 : 1), clearance = (id) => atomRadius(P[id].a, V.style) + 2 * radius, cylinders = [], spheres = [], cornersAt = new Map(), tone = LINE_COLOR.map((x) => x * CYLINDER.tone), pointFrom = ([x, y, z]) => ({ x, y, z });
-		for (const path of paths) {
-			const { line, corners } = linePoints(path, points, gapOf, clearance, neighbors);
-			for (const points2 of dashes(line, path.closed, dash)) {
-				const [a, b] = [points2[0], points2.at(-1)].map(pointFrom);
-				cylinders.push({ a, b, r: radius, ca: LINE_COLOR, cb: LINE_COLOR });
-				for (const p of [a, b]) spheres.push({ p, r: radius, color: tone, specular: CYLINDER.specular });
+	function cloudOf(V, shown) {
+		if (V.isProvisional) return null;
+		shown.mesh ??= cloudMesh(shown.clouds);
+		if (V.atoms === V.restAtoms) return shown.mesh;
+		if (shown.moved?.atoms !== V.atoms)
+			shown.moved = {
+				atoms: V.atoms,
+				mesh: { ...shown.mesh, positions: carried(V, shown) }
+			};
+		return shown.moved.mesh;
+  }
+	function carried({ atoms, restAtoms }, shown) {
+		const { positions } = shown.mesh, count = positions.length / 3, moved = Float32Array.from(positions);
+		shown.carriers ??= carriersOf(positions, shown.clouds, restAtoms);
+		const { ids, weights } = shown.carriers, shifts = atoms.map(({ x, y, z }, id) => [x - restAtoms[id].x, y - restAtoms[id].y, z - restAtoms[id].z]);
+		for (let i = 0; i < count; i++)
+			for (let k = 0; k < CARRIERS; k++) {
+				const weight = weights[CARRIERS * i + k];
+				if (!weight) continue;
+				const shift = shifts[ids[CARRIERS * i + k]];
+				for (let axis = 0; axis < 3; axis++) moved[3 * i + axis] += weight * shift[axis];
 			}
-			corners.forEach((corner, k) => {
-				const id = path.atoms[k];
-				if (corner) cornersAt.set(id, [...cornersAt.get(id) ?? [], corner]);
+		return moved;
+  }
+	function carriersOf(positions, clouds, atoms) {
+		const members = [...new Set(clouds.flatMap((cloud) => cloud.atoms))], count = positions.length / 3, ids = new Uint32Array(CARRIERS * count), weights = new Float32Array(CARRIERS * count);
+		for (let i = 0; i < count; i++) {
+			const nearest = [];
+			for (const id of members) {
+				const { x, y, z } = atoms[id], distance3 = Math.hypot(positions[3 * i] - x, positions[3 * i + 1] - y, positions[3 * i + 2] - z);
+				if (nearest.length === CARRIERS && distance3 >= nearest[CARRIERS - 1].distance) continue;
+				nearest.push({ id, distance: distance3 });
+				nearest.sort((a, b) => a.distance - b.distance);
+				nearest.length = Math.min(nearest.length, CARRIERS);
+			}
+			const shares = nearest.map(({ distance: distance3 }) => Math.exp((nearest[0].distance - distance3) / FADE)), total = shares.reduce((sum, share) => sum + share, 0);
+			nearest.forEach(({ id }, k) => {
+				ids[CARRIERS * i + k] = id;
+				weights[CARRIERS * i + k] = shares[k] / total;
 			});
     }
-		for (const { kind, ring, center } of hybrid.charges) {
-			if (kind !== "radical") continue;
-			const place = ring ? scaled(
-				ring.reduce((sum, id) => plus(sum, points[id]), [0, 0, 0]),
-				1 / ring.length
-			) : besideLine(
-				points[center],
-				cornersAt.get(center) ?? [],
-				neighbors[center].map((id) => points[id])
-			);
-			spheres.push({ p: pointFrom(place), r: ELECTRON.radius, color: ELECTRON.color, specular: 0.3 });
-    }
-		return { cylinders, spheres };
+		return { ids, weights };
   }
-	function besideLine(center, corners, around) {
-		const directions2 = around.map((p) => unit2(sub3(p, center))), crowding = ({ direction: direction2 }) => Math.max(...directions2.map((d) => dot3(d, direction2)));
-		if (!corners.length) {
-			const away = scaled(directions2.reduce(plus, [0, 0, 0]), -1);
-			return plus(center, lengthOf(away) > 0.1 ? unit2(away) : perpendicularTo(directions2[0]), 0.9);
-    }
-		const { top, direction } = corners.reduce(
-			(best, corner) => crowding(corner) < crowding(best) - 1e-3 ? corner : best
-    );
-		return plus(top, direction, ELECTRON_BEYOND_LINE);
+	function delocalizedElectrons(V, { P, R }, { hybrid, normals }) {
+		return hybrid.charges.filter(({ kind }) => kind === "radical").map(({ ring, center }) => {
+			let p = { x: 0, y: 0, z: 0 };
+			if (ring)
+				for (const id of ring) for (const axis of ["x", "y", "z"]) p[axis] += P[id][axis] / ring.length;
+			else {
+				const normal = normals.get(center), lift = liftOf(V.atoms[center].el), axis = normal ? R.map((row) => dot3(row, normal)) : unit3(cross3(pointOf3(P[center]), [0.3, 0.5, 0.8]));
+				const sign = axis[2] < 0 ? -lift : lift;
+				p = {
+					x: P[center].x + sign * axis[0],
+					y: P[center].y + sign * axis[1],
+					z: P[center].z + sign * axis[2]
+				};
+			}
+			return { p, r: ELECTRON.radius, color: ELECTRON.color, specular: 0.3 };
+    });
+  }
+	var unit3 = (v) => {
+		const length2 = Math.hypot(...v);
+		return length2 > 1e-6 ? v.map((x) => x / length2) : [0, 0, 1];
+  };
+	function blendCloud(frame, mesh) {
+		const { data, rayX, rayY } = frame.surface, { rw, Dc } = frame, { color, opacity, rim, shade } = ELECTRON_CLOUD;
+		forEachMeshPixel(frame, mesh, (idx, _depth, nx, ny, nz) => {
+			const dx = rayX[idx % rw], dy = rayY[idx / rw | 0], facing = Math.abs(nx * dx + ny * dy - nz * Dc) / Math.sqrt(dx * dx + dy * dy + Dc * Dc), alpha = opacity + rim * (1 - facing) ** 2, lit = shade + (1 - shade) * Math.max(0, nx * LIGHT2[0] + ny * LIGHT2[1] + nz * LIGHT2[2]), j = 4 * idx;
+			for (let c = 0; c < 3; c++) data[j + c] += (color[c] * lit - data[j + c]) * alpha;
+    });
   }
 
 	// src/ui/viewer3d/lone-pairs.js
 	var LOBE = {
 		length: 1.15,
 		sink: 0.18,
-		color: [170, 184, 200],
-		opacity: 0.22,
-		rim: 0.4,
-		shade: 0.72,
 		steps: 20,
 		halvings: 8
   };
@@ -45261,8 +46028,8 @@ Es 252:830
     }
 		const { pairs } = V.lonePairs;
 		if (atoms === restAtoms) return pairs;
-		const carried = carryLonePairs(pairs, restAtoms, atoms, bonds), widths = cloudWidths(pairs, carried, restAtoms, atoms, bonds);
-		return carried.map((pair, k) => ({ ...pair, width: widths[k] }));
+		const carried2 = carryLonePairs(pairs, restAtoms, atoms, bonds), widths = cloudWidths(pairs, carried2, restAtoms, atoms, bonds);
+		return carried2.map((pair, k) => ({ ...pair, width: widths[k] }));
   }
 	function lonePairShapes(V, { P, R }) {
 		const electrons = [], lobes = [];
@@ -45286,7 +46053,7 @@ Es 252:830
 		return { lobes: lobes.sort((a, b) => middleZ(a) - middleZ(b)), electrons };
   }
 	function blendLobe(frame, lobe) {
-		const { project, bounds, surface, rw, sc, eyeX, Dc } = frame, { depth, rayX, rayY, data } = surface, { axis, width } = lobe, { length: length2, color, opacity, rim, shade, steps, halvings } = LOBE, center = length2 / (2 * width), radius = length2 / 2 * Math.max(width, 1 / width), middle2 = {
+		const { project, bounds, surface, rw, sc, eyeX, Dc } = frame, { depth, rayX, rayY, data } = surface, { axis, width } = lobe, { length: length2, steps, halvings } = LOBE, { color, opacity, rim, shade } = ELECTRON_CLOUD, center = length2 / (2 * width), radius = length2 / 2 * Math.max(width, 1 / width), middle2 = {
 			x: lobe.x + axis[0] * center,
 			y: lobe.y + axis[1] * center,
 			z: lobe.z + axis[2] * center
@@ -45355,85 +46122,24 @@ Es 252:830
 	var MESH_SPECULAR = 0.045;
 	var potentialRange = (V) => Math.max(0.01, V.potScale * V.potDielectric);
 	function renderPotentialMesh(V, mesh, frame) {
-		const { R, surface, shadePixel, rw, rh, sx, sy, dpr, cx, cy, sc, eyeX, Dc } = frame, { depth, rayX, rayY } = surface;
-		const positions = mesh.positions, normals = mesh.normals, potentials = mesh.potentials, indices = mesh.indices, vertexCount = positions.length / 3;
-		if (!vertexCount || !indices.length) return;
-		let projected = surface.projectedMesh;
-		if (surface.projectedMeshSource !== mesh || !projected || projected.length !== vertexCount * 7) {
-			projected = new Float32Array(vertexCount * 7);
-			surface.projectedMesh = projected;
-			surface.projectedMeshSource = mesh;
-    }
-		for (let i = 0; i < vertexCount; i++) {
-			const i3 = i * 3, o = i * 7, x = positions[i3], y = positions[i3 + 1], z = positions[i3 + 2];
-			const px = R[0][0] * x + R[0][1] * y + R[0][2] * z, py = R[1][0] * x + R[1][1] * y + R[1][2] * z, pz = R[2][0] * x + R[2][1] * y + R[2][2] * z;
-			const nx = R[0][0] * normals[i3] + R[0][1] * normals[i3 + 1] + R[0][2] * normals[i3 + 2], ny = R[1][0] * normals[i3] + R[1][1] * normals[i3 + 1] + R[1][2] * normals[i3 + 2], nz = R[2][0] * normals[i3] + R[2][1] * normals[i3 + 1] + R[2][2] * normals[i3 + 2];
-			const cameraDepth = Math.max(0.08, Dc - pz), factor = Dc / cameraDepth;
-			projected[o] = (cx + (eyeX + (px - eyeX) * factor) * sc) * dpr * sx;
-			projected[o + 1] = (cy - py * sc * factor) * dpr * sy;
-			projected[o + 2] = cameraDepth / Dc;
-			projected[o + 3] = nx;
-			projected[o + 4] = ny;
-			projected[o + 5] = nz;
-			projected[o + 6] = potentials[i];
-    }
-		const colors = potentialColors(V), lastStep = POTENTIAL_STEPS - 1, scale = potentialRange(V), edge = (ax, ay, bx, by, x, y) => (x - ax) * (by - ay) - (y - ay) * (bx - ax);
-		for (let ti = 0; ti < indices.length; ti += 3) {
-			const ia = indices[ti], ib = indices[ti + 1], ic = indices[ti + 2], oa = ia * 7, ob = ib * 7, oc = ic * 7;
-			const ax = projected[oa], ay = projected[oa + 1], bx = projected[ob], by = projected[ob + 1], cx0 = projected[oc], cy0 = projected[oc + 1];
-			const nxFace = projected[oa + 3] + projected[ob + 3] + projected[oc + 3], nyFace = projected[oa + 4] + projected[ob + 4] + projected[oc + 4], nzFace = projected[oa + 5] + projected[ob + 5] + projected[oc + 5];
-			const da = projected[oa + 2], db = projected[ob + 2], dc = projected[oc + 2];
-			const centerX = ((ax / (dpr * sx) - cx) * da + (bx / (dpr * sx) - cx) * db + (cx0 / (dpr * sx) - cx) * dc) / (3 * sc) + eyeX * (1 - (da + db + dc) / 3);
-			const centerY = ((cy - ay / (dpr * sy)) * da + (cy - by / (dpr * sy)) * db + (cy - cy0 / (dpr * sy)) * dc) / (3 * sc);
-			const centerZ = Dc * (1 - (da + db + dc) / 3);
-			if (nxFace * (eyeX - centerX) + nyFace * -centerY + nzFace * (Dc - centerZ) <= 0) continue;
-			const area = edge(ax, ay, bx, by, cx0, cy0);
-			if (Math.abs(area) < 1e-8) continue;
-			const x0 = Math.max(0, Math.floor(Math.min(ax, bx, cx0))), x1 = Math.min(rw - 1, Math.ceil(Math.max(ax, bx, cx0)) - 1);
-			const y0 = Math.max(0, Math.floor(Math.min(ay, by, cy0))), y1 = Math.min(rh - 1, Math.ceil(Math.max(ay, by, cy0)) - 1);
-			if (x0 > x1 || y0 > y1) continue;
-			const invArea = 1 / area, e0dx = cy0 - by, e1dx = ay - cy0, e2dx = by - ay, e0dy = bx - cx0, e1dy = cx0 - ax, e2dy = ax - bx;
-			const px0 = x0 + 0.5, py0 = y0 + 0.5;
-			let rowE0 = edge(bx, by, cx0, cy0, px0, py0), rowE1 = edge(cx0, cy0, ax, ay, px0, py0), rowE2 = edge(ax, ay, bx, by, px0, py0);
-			for (let py = y0; py <= y1; py++) {
-				let e0 = rowE0, e1 = rowE1, e2 = rowE2;
-				const row = py * rw;
-				for (let px = x0; px <= x1; px++) {
-					const w0 = e0 * invArea, w1 = e1 * invArea, w2 = e2 * invArea;
-					if (w0 >= -1e-6 && w1 >= -1e-6 && w2 >= -1e-6) {
-						const invDepth = w0 / projected[oa + 2] + w1 / projected[ob + 2] + w2 / projected[oc + 2];
-						if (invDepth > 0) {
-							const depthT = 1 / invDepth, idx = row + px;
-							if (depthT < depth[idx]) {
-								const q0 = w0 / projected[oa + 2] / invDepth, q1 = w1 / projected[ob + 2] / invDepth, q2 = 1 - q0 - q1;
-								let nx = projected[oa + 3] * q0 + projected[ob + 3] * q1 + projected[oc + 3] * q2, ny = projected[oa + 4] * q0 + projected[ob + 4] * q1 + projected[oc + 4] * q2, nz = projected[oa + 5] * q0 + projected[ob + 5] * q1 + projected[oc + 5] * q2;
-								const normalLength = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
-								nx /= normalLength;
-								ny /= normalLength;
-								nz /= normalLength;
-								const value = Math.max(
-									-1,
-									Math.min(
-										1,
-										(projected[oa + 6] * q0 + projected[ob + 6] * q1 + projected[oc + 6] * q2) / scale
-									)
-								);
-								const place = (value * 0.5 + 0.5) * lastStep, step = Math.min(Math.floor(place), lastStep - 1), f = place - step, from = colors[step], to = colors[step + 1], cr = Math.round(from[0] + (to[0] - from[0]) * f), cg = Math.round(from[1] + (to[1] - from[1]) * f), cb = Math.round(from[2] + (to[2] - from[2]) * f);
-								const hx = eyeX + rayX[px] * depthT, hy = rayY[py] * depthT, hz = Dc - Dc * depthT;
-								depth[idx] = depthT;
-								shadePixel(idx, hx, hy, hz, nx, ny, nz, cr, cg, cb, MESH_SPECULAR);
-							}
-						}
-					}
-					e0 += e0dx;
-					e1 += e1dx;
-					e2 += e2dx;
-				}
-				rowE0 += e0dy;
-				rowE1 += e1dy;
-				rowE2 += e2dy;
-			}
-    }
+		const { surface, shadePixel, eyeX, Dc } = frame, { depth, rayX, rayY } = surface, colors = potentialColors(V), lastStep = POTENTIAL_STEPS - 1, scale = potentialRange(V);
+		forEachMeshPixel(frame, mesh, (idx, depthT, nx, ny, nz, potential) => {
+			const place = (Math.max(-1, Math.min(1, potential / scale)) * 0.5 + 0.5) * lastStep, step = Math.min(Math.floor(place), lastStep - 1), f = place - step, from = colors[step], to = colors[step + 1], hx = eyeX + rayX[idx % surface.w] * depthT, hy = rayY[idx / surface.w | 0] * depthT, hz = Dc - Dc * depthT;
+			depth[idx] = depthT;
+			shadePixel(
+				idx,
+				hx,
+				hy,
+				hz,
+				nx,
+				ny,
+				nz,
+				Math.round(from[0] + (to[0] - from[0]) * f),
+				Math.round(from[1] + (to[1] - from[1]) * f),
+				Math.round(from[2] + (to[2] - from[2]) * f),
+				MESH_SPECULAR
+			);
+    });
   }
 	var LEGEND = { bottom: 10, barWidth: 140, barHeight: 8, gap: 8, line: 16, halo: 2 };
 	var LEGEND_COLORS = {
@@ -45442,7 +46148,7 @@ Es 252:830
 		gray: { text: "#111", unit: "#111" }
   };
 	function drawPotentialLegend(V, target) {
-		const { context: ctx, dpr = 1, w: width, h: height } = target, { bottom, barWidth, barHeight, gap, line, halo } = LEGEND, { text, unit: unit4 } = LEGEND_COLORS[V.bg] || LEGEND_COLORS.dark, middle2 = width / 2, left = middle2 - barWidth / 2, right = middle2 + barWidth / 2, barMiddle = height - bottom - 1.5 * line;
+		const { context: ctx, dpr = 1, w: width, h: height } = target, { bottom, barWidth, barHeight, gap, line, halo } = LEGEND, { text, unit: unit5 } = LEGEND_COLORS[V.bg] || LEGEND_COLORS.dark, middle2 = width / 2, left = middle2 - barWidth / 2, right = middle2 + barWidth / 2, barMiddle = height - bottom - 1.5 * line;
 		ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 		const gradient = ctx.createLinearGradient(left, 0, right, 0);
 		potentialColors(V).forEach((color, k) => gradient.addColorStop(k / (POTENTIAL_STEPS - 1), rgb(color)));
@@ -45459,7 +46165,7 @@ Es 252:830
 		for (const [label, x, y, align, size, color] of [
 			["−" + V.potScale, left - gap, barMiddle, "right", 12, text],
 			["+" + V.potScale, right + gap, barMiddle, "left", 12, text],
-			["kcal·mol⁻¹·e⁻¹", middle2, barMiddle + line, "center", 11, unit4]
+			["kcal·mol⁻¹·e⁻¹", middle2, barMiddle + line, "center", 11, unit5]
 		]) {
 			ctx.font = `${size}px system-ui`;
 			ctx.textAlign = align;
@@ -45818,6 +46524,12 @@ vec4 shadedSolid(vec3 color, vec3 normal, vec3 direction, float specular, float 
     1.0
   );
 }
+// Um ponto de uma nuvem de elétrons, mais opaca no contorno.
+vec4 translucent(vec3 normal, vec3 direction) {
+  float edge = 1.0 - abs(dot(normal, direction)),
+    lit = ${number(ELECTRON_CLOUD.shade)} + (1.0 - ${number(ELECTRON_CLOUD.shade)}) * max(0.0, dot(normal, ${vector(LIGHT2)}));
+  return vec4(${vector(ELECTRON_CLOUD.color)} / 255.0 * lit, ${number(ELECTRON_CLOUD.opacity)} + ${number(ELECTRON_CLOUD.rim)} * edge * edge);
+}
 `;
 	var SPHERE2 = {
 		attributes: { center: 3, radius: 1, color: 3, specular: 1 },
@@ -45967,10 +46679,8 @@ void main() {
   vec3 across = (hit - raw * pole) / swell;
   float r = length(vec2(along, length(across)));
   vec3 normal = normalize(3.0 * r / swell * across + (3.0 * r - 2.0 * size) * along * swell * pole);
-  float edge = 1.0 - abs(dot(normal, direction)),
-    lit = ${number(LOBE.shade)} + (1.0 - ${number(LOBE.shade)}) * max(0.0, dot(normal, ${vector(LIGHT2)}));
   gl_FragDepth = depthAt(middle.z - ${number(LOBE_RADIUS)} / swell * pole.z + hit.z);
-  paint = vec4(${vector(LOBE.color)} / 255.0 * lit, ${number(LOBE.opacity)} + ${number(LOBE.rim)} * edge * edge);
+  paint = translucent(normal, direction);
 }`
   };
 	var SECTOR_PROGRAM = {
@@ -46036,6 +46746,27 @@ void main() {
     normalize(point - eye),
     ${number(MESH_SPECULAR)}
   );
+}`
+  };
+	var CLOUD = {
+		attributes: { position: 3, normal: 3 },
+		vertex: `${VERTEX}
+uniform mat3 turn;
+in vec3 position;
+in vec3 normal;
+out vec3 point;
+out vec3 facing;
+void main() {
+  point = turn * position;
+  facing = turn * normal;
+  gl_Position = projection * vec4(point, 1.0);
+}`,
+		fragment: `${FRAGMENT}
+in vec3 point;
+in vec3 facing;
+void main() {
+  vec3 normal = normalize(facing);
+  paint = translucent(normal, normalize(point - eye));
 }`
   };
 	var PLANE = {
@@ -46105,6 +46836,7 @@ void main() {
 		lobe: LOBE_PROGRAM,
 		sector: SECTOR_PROGRAM,
 		surface: SURFACE,
+		cloud: CLOUD,
 		plane: PLANE,
 		tint: TINT,
 		resolve: RESOLVE
@@ -46190,7 +46922,7 @@ void main() {
   }
 	function createGpuRenderer({ onChange, testing = false }) {
 		const canvas = document.createElement("canvas");
-		let state = "idle", gl = null, programs = null, pace = null, scene = null, layers = null, mesh = null;
+		let state = "idle", gl = null, programs = null, pace = null, scene = null, layers = null, meshes = {};
 		function setState(next) {
 			if (state === next) return;
 			const usable = state === "ready";
@@ -46200,7 +46932,8 @@ void main() {
 		function turnOff() {
 			setState("off");
 			gl?.getExtension("WEBGL_lose_context")?.loseContext();
-			gl = programs = scene = layers = mesh = null;
+			gl = programs = scene = layers = null;
+			meshes = {};
 			canvas.width = canvas.height = 1;
     }
 		function prepare() {
@@ -46219,7 +46952,8 @@ void main() {
 		function build() {
 			if (state === "off") return;
 			state = "preparing";
-			scene = layers = mesh = null;
+			scene = layers = null;
+			meshes = {};
 			const started = startPrograms(gl), parallel = gl.getExtension("KHR_parallel_shader_compile"), isDone = ({ program }) => gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR);
 			gl.flush();
 			const finish = () => {
@@ -46293,33 +47027,36 @@ void main() {
 			gl.bindFramebuffer(gl.FRAMEBUFFER, image.framebuffer);
 			gl.viewport(0, 0, image.columns, image.rows);
     }
-		function storeMesh(source) {
-			if (mesh?.source === source) return;
-			if (mesh) {
-				mesh.buffers.forEach((buffer) => gl.deleteBuffer(buffer));
-				gl.deleteVertexArray(mesh.array);
-			}
-			const array = gl.createVertexArray(), { program } = programs.surface, buffers = [];
-			gl.bindVertexArray(array);
-			const load = (kind, data) => {
-				const buffer = gl.createBuffer();
-				buffers.push(buffer);
-				gl.bindBuffer(kind, buffer);
-				gl.bufferData(kind, data, gl.STATIC_DRAW);
+		function storeMesh(name, source) {
+			const mesh = meshes[name] ??= { array: gl.createVertexArray(), stored: {} }, { program } = programs[name];
+			gl.bindVertexArray(mesh.array);
+			const load = (kind, key) => {
+				const data = source[key], kept = mesh.stored[key] ??= { buffer: gl.createBuffer() };
+				if (kept.data === data) return false;
+				kept.data = data;
+				gl.bindBuffer(kind, kept.buffer);
+				gl.bufferData(kind, data, gl.DYNAMIC_DRAW);
+				return true;
 			};
-			for (const [attribute, data, count] of [
-				["position", source.positions, 3],
-				["normal", source.normals, 3],
-				["potential", source.potentials, 1]
+			for (const [attribute, key, count] of [
+				["position", "positions", 3],
+				["normal", "normals", 3],
+				["potential", "potentials", 1]
 			]) {
+				if (!source[key] || !load(gl.ARRAY_BUFFER, key)) continue;
 				const at = gl.getAttribLocation(program, attribute);
-				load(gl.ARRAY_BUFFER, data);
 				gl.enableVertexAttribArray(at);
 				gl.vertexAttribPointer(at, count, gl.FLOAT, false, 0, 0);
 			}
-			load(gl.ELEMENT_ARRAY_BUFFER, source.indices);
+			load(gl.ELEMENT_ARRAY_BUFFER, "indices");
 			gl.bindVertexArray(null);
-			mesh = { source, array, buffers, count: source.indices.length };
+			mesh.count = source.indices.length;
+    }
+		function drawMesh(name) {
+			gl.bindVertexArray(meshes[name].array);
+			gl.enable(gl.CULL_FACE);
+			gl.drawElements(gl.TRIANGLES, meshes[name].count, gl.UNSIGNED_INT, 0);
+			gl.disable(gl.CULL_FACE);
     }
 		function draw(V, content, views, { canvas: target, context, dpr }, exporting) {
 			if (state !== "ready" || gl.isContextLost()) return false;
@@ -46359,7 +47096,8 @@ void main() {
 					)
 				)
 			};
-			if (content.mesh) storeMesh(content.mesh);
+			if (content.mesh) storeMesh("surface", content.mesh);
+			if (content.cloud) storeMesh("cloud", content.cloud);
 			bindImage(scene);
 			gl.disable(gl.BLEND);
 			gl.enable(gl.DEPTH_TEST);
@@ -46371,7 +47109,7 @@ void main() {
 				const uniforms = {
 					...viewUniforms(view, size, columns, rows),
 					haze: [...backgroundOf(V).map((x) => x / 255), 1 / view.radius]
-				}, both = views.length === 1, paintEye = () => gl.colorMask(both || eye === 0, both || eye === 1, both || eye === 1, true);
+				}, both = views.length === 1, turn = [0, 1, 2].flatMap((k) => V.R.map((row) => row[k])), paintEye = () => gl.colorMask(both || eye === 0, both || eye === 1, both || eye === 1, true);
 				paintEye();
 				gl.disable(gl.BLEND);
 				gl.enable(gl.DEPTH_TEST);
@@ -46379,12 +47117,11 @@ void main() {
 				gl.clear(gl.DEPTH_BUFFER_BIT);
 				if (content.mesh) {
 					use("surface", uniforms, {
-						turn: [0, 1, 2].flatMap((k) => V.R.map((row) => row[k])),
+						turn,
 						range: potentialRange(V),
 						colors: potentialColors(V).flat()
 					});
-					gl.bindVertexArray(mesh.array);
-					gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_INT, 0);
+					drawMesh("surface");
 				}
 				for (const name of ["cylinder", "sphere"])
 					if (counts[name]) {
@@ -46397,6 +47134,10 @@ void main() {
 				if (counts.lobe) {
 					use("lobe", uniforms);
 					drawInstances(counts.lobe);
+				}
+				if (content.cloud) {
+					use("cloud", uniforms, { turn });
+					drawMesh("cloud");
 				}
 				if (counts.sector) {
 					if (sectorsOnTop(V)) gl.disable(gl.DEPTH_TEST);
@@ -46458,7 +47199,7 @@ void main() {
 	var COLOR = "#ffcf3f";
 	var OUTLINE = "rgba(8,12,18,.8)";
 	var SMALLEST_DIFFERENCE = 0.05;
-	var unit3 = (v) => {
+	var unit4 = (v) => {
 		const length2 = Math.hypot(...v) || 1;
 		return v.map((x) => x / length2);
   };
@@ -46472,7 +47213,7 @@ void main() {
 			if (!P[a] || !P[b] || !visible(P[a]) || !visible(P[b])) continue;
 			const enA = EL[P[a].a.el]?.en, enB = EL[P[b].a.el]?.en, difference = Math.abs(enA - enB);
 			if (!(difference >= SMALLEST_DIFFERENCE)) continue;
-			const [positive, negative] = enA < enB ? [P[a], P[b]] : [P[b], P[a]], bond = between(positive, negative), bondLength = Math.hypot(...bond), axis = unit3(bond);
+			const [positive, negative] = enA < enB ? [P[a], P[b]] : [P[b], P[a]], bond = between(positive, negative), bondLength = Math.hypot(...bond), axis = unit4(bond);
 			const length2 = Math.min(bondLength * 0.95, 0.55 + 0.5 * difference), middle2 = shifted(positive, axis, bondLength / 2);
 			drawArrow(
 				ctx,
@@ -46593,12 +47334,13 @@ void main() {
     };
   }
 	function describeScene(V, view) {
-		const mesh = V.potentialMode && V.potentialData ? V.potentialData.mesh : null, resonance = shownResonance(V), lines = resonance ? resonanceShapes(V, view, resonance) : { cylinders: [], spheres: [] }, { cylinders, spheres } = mesh ? { cylinders: [], spheres: [] } : moleculeSolids(V, view, (bond, k) => wholeLines(resonance, bond, k)), { lobes, electrons } = V.showLonePairs && !mesh ? lonePairShapes(V, view) : { lobes: [], electrons: [] };
+		const mesh = V.potentialMode && V.potentialData ? V.potentialData.mesh : null, resonance = shownResonance(V), { cylinders, spheres } = mesh ? { cylinders: [], spheres: [] } : moleculeSolids(V, view, (bond, k) => wholeLines(resonance, bond, k)), { lobes, electrons } = V.showLonePairs && !mesh ? lonePairShapes(V, view) : { lobes: [], electrons: [] };
 		return {
 			mesh,
-			cylinders: [...cylinders, ...lines.cylinders],
-			spheres: [...spheres, ...lines.spheres, ...electrons],
+			cylinders,
+			spheres: [...spheres, ...resonance ? delocalizedElectrons(V, view, resonance) : [], ...electrons],
 			lobes,
+			cloud: resonance ? cloudOf(V, resonance) : null,
 			sectors: V.showBondAngles ? angleSectors(V, view) : [],
 			planes: V.showSymmetryPlanes && V.symmetryPlanes.length > 0
     };
@@ -46698,8 +47440,7 @@ void main() {
 					rowTo: new Int32Array(rh),
 					rayX: new Float32Array(rw),
 					rayY: new Float32Array(rh),
-					projectedMesh: null,
-					projectedMeshSource: null
+					projectedMesh: null
 				};
 			}
 			const { img, pixels32, depth, rayX, rayY, rowFrom, rowTo } = target.surface;
@@ -46737,6 +47478,7 @@ void main() {
 				renderSolids(frame, scene);
 				shadeSolids(frame);
 				for (const lobe of scene.lobes) blendLobe(frame, lobe);
+				if (scene.cloud) blendCloud(frame, scene.cloud);
 			}
 			if (scene.sectors.length) renderAngleSectors(V, frame, scene.sectors);
 			if (scene.planes) renderSymmetryPlanes(V, frame);
@@ -47037,7 +47779,7 @@ void main() {
     }
 		const inside = bonds.filter((bond) => ids.has(bond.a)), parts = formulaParts(counts, atoms, inside, amap, adj);
 		const isLabelled = Object.keys(labelled).length > 0, flat = parts.flatMap(
-			([unit4, n]) => isLabelled && Array.isArray(unit4) ? unit4.map(([el, m]) => [el, m * n]) : [[unit4, n]]
+			([unit5, n]) => isLabelled && Array.isArray(unit5) ? unit5.map(([el, m]) => [el, m * n]) : [[unit5, n]]
     );
 		return flat.flatMap(([el, n]) => {
 			const out = [];
@@ -47063,19 +47805,19 @@ void main() {
 	var firstSymbol = (parts) => Array.isArray(parts[0][0]) ? firstSymbol(parts[0][0]) : parts[0][0];
 	var byFirstSymbol = (a, b) => firstSymbol(a.parts).localeCompare(firstSymbol(b.parts));
 	function saltParts(ions, chargeOf, bonds, amap, adj) {
-		const isMetal = (parts) => EL[firstSymbol(parts)]?.metal, unitsOf = (sign) => tally(
+		const isMetal2 = (parts) => EL[firstSymbol(parts)]?.metal, unitsOf = (sign) => tally(
 			ions.filter((ion) => Math.sign(chargeOf(ion)) === sign).map((ion) => {
 				const parts = partsOf(ion, bonds, amap, adj);
 				const isHydroxide = parts.length === 2 && parts[0][0] === "H" && parts[1][0] === "O";
 				return isHydroxide && sign < 0 && parts.every(([, n]) => n === 1) ? parts.reverse() : parts;
 			})
-		).sort((a, b) => sign > 0 && !isMetal(a.parts) - !isMetal(b.parts) || byFirstSymbol(a, b));
+		).sort((a, b) => sign > 0 && !isMetal2(a.parts) - !isMetal2(b.parts) || byFirstSymbol(a, b));
 		const cations = unitsOf(1), anions = unitsOf(-1), written = ({ parts, count }, isGrouped) => {
 			if (count === 1) return isGrouped && parts.length > 1 ? [[parts, 1]] : parts;
-			const [[unit4, n, isotope]] = parts;
-			return parts.length === 1 && n === 1 ? [[unit4, count, isotope]] : [[parts, count]];
+			const [[unit5, n, isotope]] = parts;
+			return parts.length === 1 && n === 1 ? [[unit5, count, isotope]] : [[parts, count]];
     };
-		return [...cations.flatMap((unit4) => written(unit4)), ...anions.flatMap((unit4, i) => written(unit4, i > 0))];
+		return [...cations.flatMap((unit5) => written(unit5)), ...anions.flatMap((unit5, i) => written(unit5, i > 0))];
   }
 	function molecularFormula(atoms, bonds) {
 		const amap = new Map(atoms.map((atom) => [atom.id, atom])), adj = new Map(atoms.map((atom) => [atom.id, []]));
@@ -47147,6 +47889,8 @@ void main() {
 		],
 		[["azida de hidrogênio"], "[NH-][N+]#N", "azida de hidrogênio"],
 		[["ácido isociânico"], "N=C=O", "ácido isociânico", ["isocyanic acid"]],
+		// Red Book, tabela IR-8.2.
+		[["ácido isotiociânico"], "N=C=S", "ácido isotiociânico", ["isothiocyanic acid"]],
 		[["bromo"], "BrBr", "dibromo", ["bromine", "Br2"]],
 		[["cloreto de alumínio"], "Cl[Al](Cl)Cl", "tricloreto de alumínio"],
 		[["cloro"], "ClCl", "dicloro", ["chlorine", "Cl2"]],
@@ -48249,7 +48993,7 @@ void main() {
 	function createNameEntry({ model: model2, names: names2, onHighlight, onNameKnown }) {
 		function stats() {
 			const { terms, charge: q, mass: mw } = molecularFormula(model2.mol.atoms, model2.mol.bonds), markup = (parts) => parts.map(
-				([unit4, n, isotope]) => (isotope ? "<sup>" + isotope + "</sup>" : "") + (Array.isArray(unit4) ? "(" + markup(unit4) + ")" : escapeMarkup(unit4)) + (n > 1 ? "<sub>" + n + "</sub>" : "")
+				([unit5, n, isotope]) => (isotope ? "<sup>" + isotope + "</sup>" : "") + (Array.isArray(unit5) ? "(" + markup(unit5) + ")" : escapeMarkup(unit5)) + (n > 1 ? "<sub>" + n + "</sub>" : "")
 			).join(""), f = terms.map(({ count, parts }) => (count > 1 ? count : "") + markup(parts)).join("·") + (q ? "<sup>" + (Math.abs(q) > 1 ? Math.abs(q) : "") + (q > 0 ? "+" : "−") + "</sup>" : "");
 			return { f, mw };
     }
@@ -48375,15 +49119,15 @@ void main() {
 		if (!sign) {
 			if (!mark && !charge) add2(body, 0);
     } else {
-			const unit4 = sign === "+" ? 1 : -1;
-			if (charge) add2(body, unit4 * Number(plain(charge, superscripts)));
+			const unit5 = sign === "+" ? 1 : -1;
+			if (charge) add2(body, unit5 * Number(plain(charge, superscripts)));
 			else if (body.includes("^")) {
 				const [atoms, value] = body.split("^");
-				if (/^\d*$/.test(value)) add2(atoms, unit4 * Number(value || 1));
+				if (/^\d*$/.test(value)) add2(atoms, unit5 * Number(value || 1));
 			} else {
-				add2(body, unit4);
+				add2(body, unit5);
 				const last = /^(.*\D\d*)(\d)$/.exec(body);
-				if (last) add2(last[1], unit4 * Number(last[2]));
+				if (last) add2(last[1], unit5 * Number(last[2]));
 			}
     }
 		return readings.length ? readings : null;
@@ -48823,8 +49567,7 @@ void main() {
 			if (!isWanted(positions)) return keepDrawing();
 			if (undoable) model2.pushUndo();
 			place(members, positions);
-			editor2D2.view.fitView();
-			editor2D2.draw2D();
+			editor2D2.showRedrawn();
     }
 		const cleanUp = () => redraw(() => true);
 		const isDeep = ({ z }) => z !== void 0;
@@ -49122,7 +49865,8 @@ void main() {
 	// src/ui/viewer3d/frames.js
 	var MAX_3D_FPS = 60;
 	var MIN_3D_FRAME_MS = 1e3 / MAX_3D_FPS;
-	function createFrames(viewer, updateVibrationFrame) {
+	function createFrames(viewer, updateVibrationFrame, onDraw = () => {
+  }) {
 		const { V, renderer } = viewer, { draw3Now } = renderer;
 		let draw3Queued = 0, last3DScreenFrame = 0, raf = 0, lastAutoFrame = 0;
 		function draw3(highQualityExport = false, target = viewer.target) {
@@ -49135,6 +49879,11 @@ void main() {
 		function screen3DFrameReady(now) {
 			return renderer.usesGpu ? now !== last3DScreenFrame : !last3DScreenFrame || now - last3DScreenFrame >= MIN_3D_FRAME_MS - 1.5;
     }
+		function drawScreen(now) {
+			last3DScreenFrame = now;
+			draw3Now(false, viewer.target);
+			onDraw();
+    }
 		function queueDraw3() {
 			if (draw3Queued) return;
 			const draw = (now) => {
@@ -49143,8 +49892,7 @@ void main() {
 					return;
 				}
 				draw3Queued = 0;
-				last3DScreenFrame = now;
-				draw3Now(false, viewer.target);
+				drawScreen(now);
 			};
 			draw3Queued = requestAnimationFrame(draw);
     }
@@ -49165,8 +49913,7 @@ void main() {
 				}
 				if (vibrating) shouldDraw = updateVibrationFrame(now) || shouldDraw;
 				if (shouldDraw) {
-					last3DScreenFrame = now;
-					draw3Now(false, viewer.target);
+					drawScreen(now);
 				}
 			}
 			if (V.auto && !V.relaxing || V.vibrating && viewer.vibrationState) raf = requestAnimationFrame(loop);
@@ -49196,6 +49943,7 @@ void main() {
 	var SETTLE_MS = 220;
 	var RELAXING_NOTICE_MS = 500;
 	var RELAXING_NOTICE = "Calculando estrutura…";
+	var attemptNotice = (index, last) => `Procurando uma forma melhor… (${index} de ${last})`;
 	function appendPointGroup(target, group) {
 		if (!group) return;
 		const symbol = document.createElement("span"), index = document.createElement("sub");
@@ -49207,7 +49955,7 @@ void main() {
   }
 	function createGeometry(viewer, { model: model2, calculations: calculations2, frames, menu, setMol3, setMol3Preview, lockControls }) {
 		const { V } = viewer, notice = createWaitNotice("Calculando 3D…", "Modelo 3D pronto.");
-		let t3 = 0, tNotice = 0;
+		let t3 = 0, tNotice = 0, relaxingNotice = "";
 		function describeGeometry() {
 			$("#info3d").textContent = "";
 			if (V.symmetry) appendPointGroup($("#info3d"), V.symmetry.group);
@@ -49217,16 +49965,21 @@ void main() {
 			V.relaxing = active;
 			lockControls(active);
 			clearTimeout(tNotice);
+			relaxingNotice = active ? RELAXING_NOTICE : "";
 			if (active) {
 				frames.stopLoop();
 				tNotice = setTimeout(() => {
 					$("#info3d").textContent = "";
-					$("#relaxingNotice").textContent = RELAXING_NOTICE;
+					$("#relaxingNotice").textContent = relaxingNotice;
 				}, RELAXING_NOTICE_MS);
 			} else {
 				$("#relaxingNotice").textContent = "";
 				frames.startLoop();
 			}
+    }
+		function announceAttempt(index, last) {
+			relaxingNotice = attemptNotice(index, last);
+			if ($("#relaxingNotice").textContent) $("#relaxingNotice").textContent = relaxingNotice;
     }
 		function setAutoRotation(active) {
 			V.auto = active;
@@ -49273,11 +50026,19 @@ void main() {
 					notice.finish("");
 					return describeGeometry();
 				}
-				const relaxed = await calculations2.relax({ model: drawn, seed: fast, randomSeed }, (preview) => {
-					if (isReplaced()) return;
-					if (isOutdated()) schedule3D();
-					else setMol3Preview(preview);
-				});
+				const relaxed = await calculations2.relax(
+					{ model: drawn, seed: fast, randomSeed },
+					{
+						onPreview: (preview) => {
+							if (isReplaced()) return;
+							if (isOutdated()) schedule3D();
+							else setMol3Preview(preview);
+						},
+						onAttempt: (index, last) => {
+							if (!isReplaced()) announceAttempt(index, last);
+						}
+					}
+				);
 				if (isReplaced()) return;
 				if (isOutdated()) return schedule3D();
 				setRelaxing(false);
@@ -49901,7 +50662,8 @@ void main() {
 			setAvailable(checkbox, V.shape ? "" : m ? "Só com um único átomo central, como CH₄" : NO_MOLECULE);
 			checkbox.checked = !!V.shape && V.showShapeName;
     }
-		function showAtoms(m) {
+		function showAtoms(m, isProvisional) {
+			V.isProvisional = isProvisional;
 			V.atoms = V.restAtoms = m.atoms;
 			V.bonds = m.bonds;
 			V.bondAngleTriplets = V.showBondAngles ? buildBondAngleTriplets(m.atoms, m.bonds) : [];
@@ -49926,12 +50688,12 @@ void main() {
 				draw3();
 				return;
 			}
-			showAtoms(m);
+			showAtoms(m, V.relaxing);
 			if (V.potentialMode && !V.relaxing) potential.schedule();
     }
 		function setMol3Preview(m) {
 			potential.discard();
-			showAtoms(m);
+			showAtoms(m, true);
     }
 		return Object.freeze({ setMol3, setMol3Preview });
   }
@@ -49969,6 +50731,11 @@ void main() {
   }
 
 	// src/ui/viewer3d/index.js
+	var CLOUD_NOTES = {
+		density: "nuvem: densidade π aproximada (Hückel), não um orbital",
+		scheme: "nuvem: um esquema, não um orbital calculado",
+		mixed: "nuvem: densidade π (Hückel) e, em parte, um esquema; não um orbital"
+  };
 	function createViewer3D({ canvas, model: model2, settings: settings2, calculations: calculations2, potentialWorkerSource: potentialWorkerSource2 }) {
 		const buffer = document.createElement("canvas"), target = {
 			canvas,
@@ -50020,6 +50787,8 @@ void main() {
 			// As cores do mapa que se distinguem também com daltonismo.
 			colorBlindMap: settings2.get("colorBlindMap"),
 			relaxing: false,
+			// Se a geometria mostrada ainda vai mudar com a relaxação, em andamento ou interrompida.
+			isProvisional: false,
 			vibrating: false,
 			stereo: false
     };
@@ -50034,12 +50803,18 @@ void main() {
 			vibrationState: null,
 			vibrationBase: null
     };
+		function describeCloud() {
+			const footer = $("#info3d"), shown = V.isProvisional ? null : shownResonance(V), note = shown ? CLOUD_NOTES[cloudKind(shown)] : "";
+			if ((footer.dataset.note ?? "") === note) return;
+			if (note) footer.dataset.note = note;
+			else delete footer.dataset.note;
+    }
 		function resetView() {
 			V.R = identity3();
 			V.zoom = 1;
 			V.px = V.py = 0;
     }
-		const menu = createVibrationMenu(), frames = createFrames(viewer, (now) => vibrations.updateVibrationFrame(now)), { draw3 } = frames, potential = createPotentialMap(viewer, potentialWorkerSource2, {
+		const menu = createVibrationMenu(), frames = createFrames(viewer, (now) => vibrations.updateVibrationFrame(now), describeCloud), { draw3 } = frames, potential = createPotentialMap(viewer, potentialWorkerSource2, {
 			draw3,
 			describeGeometry: () => geometry.describeGeometry(),
 			onModeChange: () => controls.syncWithPotential()

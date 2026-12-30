@@ -70,7 +70,7 @@ import { readClassWords, readPolycarbonicAcid } from './polycarbonic-acids.js';
 import { readHydroxylamineName, readSuffixedHydroxylamine } from './hydroxylamine.js';
 import { readCommonHydrideName, readMononuclearHydrideName } from './mononuclear.js';
 import { readRetainedName } from './retained-names.js';
-import { expandRetainedYlium } from './render.js';
+import { expandOxamic, expandRetainedYlium } from './render.js';
 import { readAcyliumName } from './acylium.js';
 import { readPolynuclearOxoacid } from './polynuclear-oxoacids.js';
 import { readFunctionalOxide } from './imine-oxides.js';
@@ -491,7 +491,8 @@ function englishEsterWords(source) {
   if (hydrogens > 0) words.splice(-2, 1);
   if (words.length < 2 || !/ate\)?$/i.test(words.at(-1))) return undefined;
   const organyls = words.slice(0, -1);
-  if (!organyls.every(word => /yl[)\]}]*$/i.test(word))) return undefined;
+  const isOxime = word => /ylidene[)\]}]*amino[)\]}]*$/i.test(word) && /carbamate$/i.test(words.at(-1));
+  if (!organyls.every(word => /yl[)\]}]*$/i.test(word) || isOxime(word))) return undefined;
   const anion = normalizeEnglishIUPACName(words.at(-1));
   if (!/ato\)?$/.test(anion ?? '')) return undefined;
   return (
@@ -501,7 +502,8 @@ function englishEsterWords(source) {
     organyls
       .map(word => {
         const [, letters = '', group] = /^((?:Se|Te|O|S)(?:,(?:Se|Te|O|S))*-)?(.*)$/i.exec(word);
-        return letters + organylWord(normalizeEnglishIUPACName(group));
+        const own = normalizeEnglishIUPACName(group);
+        return letters + (isOxime(word) ? own : organylWord(own));
       })
       .join(' e ')
   );
@@ -795,7 +797,7 @@ function parseWholeName(name) {
   if (!s) return null;
   const extracted = extractNitrogenLocatedPrefixes(s, parseIUPACName);
   if (!extracted) return null;
-  s = expandRetainedYlium(extracted.rest);
+  s = expandOxamic(expandRetainedYlium(extracted.rest));
   const nitrogenPrefixes = extracted.nitrogen.map(({ loc, name }) => ({
     loc,
     prefix: requirePrefixTree(name, parseIUPACName)

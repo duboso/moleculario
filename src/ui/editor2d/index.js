@@ -113,11 +113,16 @@ export function createEditor2D({
     while (editor.drag)
       await new Promise(resolve => window.addEventListener('lostpointercapture', resolve, { once: true }));
   }
-  /* Enquadra uma molécula nova, sem o giro da vista anterior. */
-  function showWhole() {
-    view.view.r = 0;
+  /* Enquadra um desenho refeito, com a grade alinhada a ele. */
+  function showRedrawn() {
+    draw.alignGrid();
     view.fitView();
     draw.draw2D();
+  }
+  /* O mesmo para uma molécula nova, sem o giro da vista anterior. */
+  function showWhole() {
+    view.view.r = 0;
+    showRedrawn();
   }
   return Object.freeze({
     view,
@@ -131,6 +136,7 @@ export function createEditor2D({
     highlight,
     holdNotice,
     released,
+    showRedrawn,
     showWhole
   });
 }

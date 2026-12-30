@@ -59,6 +59,28 @@ const ACIDS = Object.freeze([
 ]);
 const MOST_CENTERS = 4,
   HYPO = 'hipo';
+/* P-65.6.3.3.5: whether the hydrogen atoms of a partial ester can be shared with the charges in one way, so
+   that no numbers tell where they are (hidrogenodifosfato de 1,3-dimetila, but 1-hidrogenodifosfato de 1-etila
+   e 3-metila). `places`: for each center, its free oxygen atoms and the text of its organyl groups. */
+function hydrogensImplied(places, hydrogens) {
+  const spread = (k, left) =>
+      k === places.length
+        ? left
+          ? []
+          : [[]]
+        : Array.from({ length: Math.min(places[k].free, left) + 1 }, (_, own) =>
+            spread(k + 1, left - own).map(rest => [own, ...rest])
+          ).flat(),
+    textOf = list => list.map(({ free, groups }) => free + groups.slice().sort().join()).join(';'),
+    turns = textOf(places) === textOf(places.slice().reverse());
+  return (
+    new Set(
+      spread(0, hydrogens).map(own =>
+        turns ? [own.join(), own.slice().reverse().join()].sort()[0] : own.join()
+      )
+    ).size === 1
+  );
+}
 /* The chain of centers of a structure: {acid, centers, groups [{center, oxygen, root, charge}]};
    undefined when two of these acids are not joined, null when they are joined otherwise. */
 function polyacidOf({ atoms, adj, heavy }) {
@@ -161,8 +183,6 @@ export function namePolynuclearOxoacid(view, namer) {
     return charged.length ? anion : 'ácido ' + count + acid.stem;
   }
   if ((!acid.chain || hypo) && organyls.length !== groups.length) return null;
-  // Which atoms have the hydrogen atoms and which the charges is not told by the name.
-  if (charged.length && hydrogens) return null;
   const described = organyls.map(({ oxygen, root }) =>
     atoms[root].el === 'C' && !adj[root].some(edge => edge.o >= 2 && atoms[edge.i].el !== 'C')
       ? describeGroup(root, oxygen, new Set([oxygen]), adj, atoms, namer)
@@ -170,7 +190,20 @@ export function namePolynuclearOxoacid(view, namer) {
   );
   if (!described.every(Boolean)) return null;
   const uniform = described.every(prefix => prefix.text === described[0].text),
-    implied = uniform && (organyls.length === 1 ? organyls[0].end : organyls.length === groups.length);
+    hydrogensTold =
+      !charged.length ||
+      !hydrogens ||
+      hydrogensImplied(
+        centers.map((_, k) => ({
+          free: groups.filter(({ place, root }) => place === k && root === null).length,
+          groups: described.filter((_, i) => organyls[i].place === k).map(({ text }) => text)
+        })),
+        hydrogens
+      ),
+    implied =
+      hydrogensTold &&
+      uniform &&
+      (organyls.length === 1 ? organyls[0].end : organyls.length === groups.length);
   if (!implied && (!acid.chain || hypo)) return null;
   if (implied) {
     const word = citeOrganylGroup(
@@ -180,21 +213,31 @@ export function namePolynuclearOxoacid(view, namer) {
     );
     return word && anion + ' de ' + word;
   }
-  // P-31.1.4: from the end that gives the groups the lowest locants, then the first cited.
+  // P-31.1.4: from the end that gives the groups the lowest locants, then the first cited, then the hydrogen atoms.
   const last = centers.length - 1,
     [cited] = [k => 2 * k + 1, k => 2 * (last - k) + 1]
-      .map(locantOf =>
-        [
+      .map(locantOf => ({
+        hydrogenLocants: hydrogensTold
+          ? []
+          : groups
+              .filter(({ root, charge }) => root === null && !charge)
+              .map(({ place }) => locantOf(place))
+              .sort((a, b) => a - b),
+        words: [
           ...groupPrefixLocants(
             organyls.map(({ place }, k) => ({ prefix: described[k], loc: locantOf(place) }))
           )
         ]
           .sort(([a], [b]) => comparePrefixes(a, b))
           .map(([prefix, locants]) => [prefix, locants.sort((a, b) => a - b)])
-      )
-      .map(words => {
+      }))
+      .map(({ words, hydrogenLocants }) => {
         const locants = words.flatMap(([, own]) => own);
-        return { words, key: [locants.slice().sort((a, b) => a - b), locants] };
+        return {
+          words,
+          hydrogenLocants,
+          key: [locants.slice().sort((a, b) => a - b), locants, hydrogenLocants]
+        };
       })
       .sort((a, b) => compareNumberingKeys(a.key, b.key)),
     words = cited.words.map(([prefix, locants]) => {
@@ -203,17 +246,20 @@ export function namePolynuclearOxoacid(view, namer) {
       const enclosed = locants.length === 1 && (prefix.compound || /\d/.test(word));
       return locants.join(',') + '-' + (enclosed ? enclose(word) : word);
     });
-  return words.every(Boolean) ? anion + ' de ' + words.join(', ').replace(/, (?=[^ ]+$)/, ' e ') : null;
+  const located = cited.hydrogenLocants.length ? cited.hydrogenLocants.join(',') + '-' : '';
+  return words.every(Boolean)
+    ? located + anion + ' de ' + words.join(', ').replace(/, (?=[^ ]+$)/, ' e ')
+    : null;
 }
 const normalized = text => normalizeEnclosingMarks(internalSpelling(norm(text)));
 const NAME = new RegExp(
-  `^(?:(${Object.values(IUPAC_MULTIPLIERS).join('|')})?-?hidrogeno)?-?(hipo)?(di|tri|tetra)(${ACIDS.flatMap(({ stem, anion }) => [stem, anion]).join('|')})$`
+  `^(?:(?:(\\d+(?:,\\d+)*)-)?(${Object.values(IUPAC_MULTIPLIERS).join('|')})?-?hidrogeno)?-?(hipo)?(di|tri|tetra)(${ACIDS.flatMap(({ stem, anion }) => [stem, anion]).join('|')})$`
 );
 /* Name reader of the same names; undefined for another. */
 export function readPolynuclearOxoacid(source, parseName) {
   const [, isAcid, body, organylText] = /^([áa]cido\s+)?(\S+)(\s+de\s+\S.*)?$/i.exec(source.trim()) ?? [];
   if (!body) return undefined;
-  const [, multiplier, hypo, count, word] = NAME.exec(normalized(body)) ?? [];
+  const [, hydrogenLocants, multiplier, hypo, count, word] = NAME.exec(normalized(body)) ?? [];
   if (!word) return undefined;
   const acid = ACIDS.find(entry => entry[isAcid ? 'stem' : 'anion'] === word);
   if (!acid || ((!acid.chain || hypo) && count !== 'di') || (hypo && acid.element === 'S')) return undefined;
@@ -250,15 +296,32 @@ export function readPolynuclearOxoacid(source, parseName) {
   if (located.length && located.length !== organyls.length) return null;
   if (!located.length && organyls.length > 1 && organyls.length !== free.length) return null;
   if (organyls.length + hydrogens > free.length) return null;
-  // Hydrogen atoms and charges left together are placed in one way beside one group or none.
-  if (organyls.length > 1 && hydrogens && organyls.length + hydrogens !== free.length) return null;
+  const places = chain.map((_, k) => ({ free: 0, groups: [], loc: 2 * k + 1 }));
   beginOrganyls(graph);
   for (const { prefix, atom, loc } of organyls) {
     const at = loc === null ? 0 : free.findIndex(place => place.loc === loc);
     if ((atom && atom !== 'O') || at < 0) return null;
-    addPrefix(graph, free.splice(at, 1)[0].oxygen, prefix, parseName);
+    const [{ oxygen, loc: own }] = free.splice(at, 1);
+    places.find(place => place.loc === own).groups.push(prefix.text);
+    addPrefix(graph, oxygen, prefix, parseName);
   }
-  if (!isAcid) for (const { oxygen } of free.slice(hydrogens)) graph.atoms[oxygen].q = -1;
+  for (const { loc } of free) places.find(place => place.loc === loc).free++;
+  const bearers = [];
+  if (hydrogenLocants) {
+    // The hydrogen atoms are told beside the groups they tell from the charges, and the groups have their locants.
+    const locants = hydrogenLocants.split(',').map(Number);
+    if (locants.length !== hydrogens || !located.length) return null;
+    for (const loc of locants) {
+      const at = free.findIndex(place => place.loc === loc);
+      if (at < 0) return null;
+      bearers.push(...free.splice(at, 1));
+    }
+  } else {
+    if (organyls.length && free.length !== hydrogens && hydrogens && !hydrogensImplied(places, hydrogens))
+      return null;
+    bearers.push(...free.splice(0, hydrogens));
+  }
+  if (!isAcid) for (const { oxygen } of free) graph.atoms[oxygen].q = -1;
   return functionalName(completePrefixStereodescriptors(validateNamedGraph(graph)));
 }
 function readCount(multiplier) {

@@ -14,11 +14,11 @@ Enfim, espero que o app seja útil a todos os profs e estudantes de Química. Se
 
 ## Nomenclatura IUPAC em português
 
-O **_moleculário_** tem um algoritmo próprio de nomenclatura. Ele não procura o nome no PubChem nem em outra base: constrói-o a partir do desenho, no seu navegador, pelas recomendações da IUPAC (o _Blue Book_, de 2013, e, na ausência de recomendações nele, o _Red Book_, de 2005). **Até onde sabemos, é o primeiro app brasileiro gratuito com algoritmo próprio de nomenclatura IUPAC em português.**
+O **_moleculário_** tem um algoritmo próprio de nomenclatura. Ele não procura o nome no PubChem nem em outra base: constrói-o a partir do desenho, no seu navegador, pelas recomendações da IUPAC (o _Blue Book_, de 2013, e, na ausência de recomendações nele, o _Red Book_, de 2005). **Até onde sei, é o primeiro app brasileiro gratuito com algoritmo próprio de nomenclatura IUPAC em português.**
 
-Nós tentamos usar a edição PT-BR do Blue Book como referência (o que facilitaria muito o trabalho), mas _não existe_ uma edição brasileira da versão mais recente dele (que é de 2013!) e, considerando o Blue Book atual, a última edição brasileira possui muitas limitações, então estamos nos baseando nas referências originais, em inglês. Por isso, a grafia em português não é oficial (mas estou dando o meu melhor).
+Eu tentei usar a edição PT-BR do _Blue Book_ como referência (o que facilitaria muito o trabalho), mas _não existe_ uma edição brasileira da versão mais recente dele (que é de 2013!) e, considerando o _Blue Book_ atual, a última edição brasileira possui muitas limitações, então estou me baseando nas referências originais, em inglês. Por isso, a grafia em português não é oficial (mas estou dando o meu melhor).
 
-Nós estamos trabalhando juntos para chegar a uma grafia bacana em português, mas isso é trabalhoso e tem levado muito tempo, então não sei quando o app será concluído, mas sei que não é tão cedo (seria simples pedir para alguma IA fazer isso por conta própria, mas eu já peguei várias decisões estranhas e nomes esquisitos gerados por elas, então isso _não é uma opção_). De qualquer forma, a versão atual do app já é bastante usável e confiável.
+A propósito, até onde vai o meu conhecimento, **essa é também a primeira tentativa (pelo menos pública) de uma localização das recomendações mais recentes de nomenclatura orgânica da IUPAC** (que, novamente, são de 2013!). Por conta disso, alguns nomes podem estar diferentes do que você espera, mas na maioria das vezes é porque as normas mudaram. Por exemplo: desde 2013, a cadeia principal em hidrocarbonetos insaturados é a que possui mais átomos de carbono, independentemente de possuir ou não uma insaturação. Enfim, estou (junto das IAs) me esforçando para chegar a uma grafia bacana em português, mas isso é trabalhoso e tem levado muito tempo, então não sei quando o app será concluído, mas sei que não é tão cedo (seria simples pedir para alguma IA fazer isso por conta própria, mas eu já peguei várias decisões estranhas e nomes esquisitos gerados por elas, então isso _não é uma opção_). De qualquer forma, a versão atual do app já é bastante usável e confiável.
 
 **Exemplos de nomes gerados pelo app:**
 
@@ -42,9 +42,16 @@ Passe o mouse sobre um trecho do nome, e os átomos que ele nomeia se acendem no
 ## O que mais ele faz
 
 - **Editor 2D:** todos os elementos, ligações simples, duplas e triplas, cunhas para a estereoquímica, anéis, cadeias, cargas, radicais, pares de elétrons livres e, se quiser, todos os hidrogênios e a deslocalização de elétrons (ressonância), que aparece também no 3D. O desenho pode ser reorganizado automaticamente.
-- **Perspectiva:** gaiolas e outros anéis que não cabem bem no plano são desenhados como vistos em 3D, com linhas mais grossas no que está à frente e interrompidas no que passa atrás. É o caso do octa-heliceno, na imagem do início.
 - **Busca:** digite um nome comum (`cafeína`), um nome IUPAC (`propan-2-ol`), uma fórmula (`H2SO4`) ou um SMILES (`CC(=O)O`), e a estrutura é desenhada.
 - **Legenda:** junto do nome IUPAC, a fórmula molecular, a massa molar e, quando o app o conhece, o nome comum.
+- **Configuração E/Z:** Ao desenhar uma ligação dupla, a configuração (_E_ ou _Z_) já aparece no nome, de acordo com a posição dos átomos no desenho. Se você mover um átomo para o outro lado da ligação, o nome muda junto. Se mover de volta, ele volta também:
+
+<p align="center"><img src="assets/ez-configuration.gif" alt="Animação do editor: um clique na ligação central do butano a transforma em dupla, e o nome passa a (2E)-but-2-eno. O mouse arrasta um CH₃ para o outro lado da dupla, e o nome muda para (2Z)-but-2-eno; arrastado de volta, muda para (2E)-but-2-eno" width="520"></p>
+
+- **Perspectiva:** gaiolas e outros anéis que não cabem bem no plano são desenhados como vistos em 3D, com linhas mais grossas no que está à frente e interrompidas no que passa atrás. Aqui, duas ligações pelo meio do ciclo-hexano fecham a gaiola do biciclo[2.2.1]heptano (se preferir o desenho no plano, desligue a opção **Perspectiva**):
+
+<p align="center"><img src="assets/automatic-perspective.gif" alt="Animação do editor: a partir do ciclo-hexano, o mouse desenha uma ligação do vértice de cima até o centro do anel e outra do centro até o vértice de baixo. Ao fechar a gaiola, o desenho muda para a perspectiva, com linhas mais grossas à frente, e o nome passa a biciclo[2.2.1]heptano" width="520"></p>
+
 - **Visualizador 3D:** modelo em bolas e bastões, bastões, esferas ou fios. Mostra ângulos de ligação, dipolos, pares de elétrons livres, o nome da geometria (VSEPR) em moléculas com um único átomo central, grupo pontual, planos de simetria e vibrações animadas, e tem modo anaglifo para óculos vermelho/ciano. Aqui, os três planos de simetria do ciclo-hexano em cadeira:
 
 <p align="center"><img src="assets/cyclohexane-symmetry.png" alt="Modelo 3D do ciclo-hexano em cadeira com os planos de simetria ativados: três planos verdes translúcidos se cruzam no eixo da molécula" width="420"></p>
@@ -53,13 +60,17 @@ Passe o mouse sobre um trecho do nome, e os átomos que ele nomeia se acendem no
 
 <p align="center"><img src="assets/acetic-acid-potential.png" alt="Mapa de potencial eletrostático do ácido acético no visualizador 3D: uma superfície lisa em volta da molécula, laranja no oxigênio da carbonila, azul no hidrogênio do OH e verde-azulada no CH₃, com a escala de −40 a +40 kcal/mol" width="420"></p>
 
+- **Deslocalização de elétrons:** mostra, em cinza, a nuvem dos elétrons π que se espalham por vários átomos. A forma é aproximada: vem da densidade calculada pelo método de Hückel, e não é um orbital molecular. Em íons como o sulfato, que não têm um plano para essa nuvem, ela é só um esquema. No benzeno, ela fica acima e abaixo do plano do anel:
+
+<p align="center"><img src="assets/benzene-delocalization.png" alt="Modelo 3D do benzeno, inclinado, com a deslocalização de elétrons ativada: uma nuvem cinza translúcida acompanha o anel por cima, e outra, por baixo" width="420"></p>
+
+- **Vibração molecular:** os átomos do modelo 3D oscilam conforme os modos de vibração da molécula, todos juntos ou um de cada vez. Dá para ajustar a amplitude, a velocidade e o quanto as frequências se igualam. Os modos são aproximados: o app trata as ligações e os ângulos como molas. Aqui, a cafeína vibra enquanto dá uma volta, em um GIF exportado pelo próprio app:
+
+<p align="center"><img src="assets/caffeine.gif" alt="GIF exportado pelo app: o modelo 3D de bolas e bastões da cafeína gira uma volta completa enquanto os átomos vibram" width="431"></p>
+
 - **Exportação:** SVG e PNG do desenho 2D, com ou sem legenda; PNG e GIF animado do modelo 3D; cópia do SMILES da estrutura. Este é o PNG com legenda da cafeína:
 
 <p align="center"><img src="assets/caffeine.png" alt="Imagem exportada pelo app: a fórmula estrutural da cafeína e, embaixo, o nome IUPAC 1,3,7-trimetil-3,7-di-hidro-1H-purina-2,6-diona, o nome comum, a fórmula molecular C₈H₁₀N₄O₂ e a massa molar, 194,19 g/mol" width="540"></p>
-
-E este é o GIF, com a molécula vibrando enquanto dá uma volta:
-
-<p align="center"><img src="assets/caffeine.gif" alt="GIF exportado pelo app: o modelo 3D de bolas e bastões da cafeína gira uma volta completa enquanto os átomos vibram" width="431"></p>
 
 ## Acessibilidade
 

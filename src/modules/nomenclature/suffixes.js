@@ -30,7 +30,7 @@ import { ANALOGUE_SUFFIX_FORMS, analogueClassesOf, patternChalcogens } from './s
      retainedChain   retained names of a chain with this suffix that are preferred IUPAC names:
                      [{length, count, name, substitution}], substitution being "all" (acetic
                      acid; prefixes on its one free carbon cite no locant: chloroacetic acid),
-                     "nitrogen" (formamide: N only) or "none" (formic acid: P-65.1.8; oxalic acid).
+                     "nitrogen" (oxamide: N only) or "none" (formic acid: P-65.1.8; oxalic acid).
                      P-65.1.1.1, P-66.1.1.1.2, P-66.5.1.2.1, P-66.6.1.2.1
      attachedForm    for a chainEnd suffix, the attached suffix of the same class
      ionOf, charge   an ionic suffix (P-72.2.2.2, P-73.1.2): the anion of a group that has lost a
@@ -159,7 +159,7 @@ const OXYGEN_SUFFIX_FORMS = {
     ],
     nSubstitutable: true,
     retainedChain: [
-      { length: 1, count: 1, name: 'formamida', substitution: 'nitrogen' },
+      { length: 1, count: 1, name: 'formamida', substitution: 'all', unlocatedAt: null },
       { length: 2, count: 1, name: 'acetamida', substitution: 'all' },
       { length: 2, count: 2, name: 'oxamida', substitution: 'nitrogen' }
     ],
@@ -245,7 +245,8 @@ const OXYGEN_SUFFIX_FORMS = {
     structure: [['N', -1, 3]],
     retainedChain: [
       { length: 1, count: 1, name: 'formonitrila', substitution: 'none' },
-      { length: 2, count: 1, name: 'acetonitrila', substitution: 'all' }
+      { length: 2, count: 1, name: 'acetonitrila', substitution: 'all' },
+      { length: 2, count: 2, name: 'oxalonitrila', substitution: 'none' }
     ],
     attachedForm: 'carbonitrile'
   },
@@ -402,8 +403,9 @@ const OXYGEN_SUFFIX_FORMS = {
       ['O', 0, 1, -1]
     ]
   },
-  // P-72.2.2.2.2: anions of hydroxy compounds, "-ol" → "-olate" (propan-2-olato,
-  // benzeno-1,2-bis(olato)); phenolate is retained.
+  // P-72.2.2.2.2: anions of hydroxy compounds, "-ol" → "-olate" (propan-2-olato, benzeno-1,2-bis(olato)). Methoxide and
+  // phenoxide are retained also with substituents; ethoxide, propoxide and butoxide only without them, as in
+  // P-63.8.3 and P-77.2.2: 3-hydroxypropan-1-olate, 2-hydroxyethan-1-olate.
   olate: {
     class: 'alcohol',
     ionOf: 'alcohol',
@@ -412,7 +414,13 @@ const OXYGEN_SUFFIX_FORMS = {
     suffix: 'olato',
     enclosedMultiple: true,
     structure: [['O', -1, 1, -1]],
-    retainedBenzene: 'fenolato'
+    retainedChain: [
+      { length: 1, count: 1, name: 'metoxido', substitution: 'all' },
+      { length: 2, count: 1, name: 'etoxido', substitution: 'none' },
+      { length: 3, count: 1, name: 'propoxido', substitution: 'none' },
+      { length: 4, count: 1, name: 'butoxido', substitution: 'none' }
+    ],
+    retainedBenzene: 'fenoxido'
   },
   thiolate: {
     class: 'thiol',

@@ -6,8 +6,9 @@ import { mul, orth, rot3 } from '../../modules/math3d.js';
 const MAX_3D_FPS = 60,
   MIN_3D_FRAME_MS = 1000 / MAX_3D_FPS;
 
-/* `updateVibrationFrame(now)`: põe em V os átomos no instante dado; diz se há o que desenhar. */
-export function createFrames(viewer, updateVibrationFrame) {
+/* `updateVibrationFrame(now)`: põe em V os átomos no instante dado; diz se há o que desenhar. `onDraw()`: a tela foi
+   desenhada. */
+export function createFrames(viewer, updateVibrationFrame, onDraw = () => {}) {
   const { V, renderer } = viewer,
     { draw3Now } = renderer;
   let draw3Queued = 0,
@@ -28,6 +29,11 @@ export function createFrames(viewer, updateVibrationFrame) {
       ? now !== last3DScreenFrame
       : !last3DScreenFrame || now - last3DScreenFrame >= MIN_3D_FRAME_MS - 1.5;
   }
+  function drawScreen(now) {
+    last3DScreenFrame = now;
+    draw3Now(false, viewer.target);
+    onDraw();
+  }
   function queueDraw3() {
     if (draw3Queued) return;
     const draw = now => {
@@ -36,8 +42,7 @@ export function createFrames(viewer, updateVibrationFrame) {
         return;
       }
       draw3Queued = 0;
-      last3DScreenFrame = now;
-      draw3Now(false, viewer.target);
+      drawScreen(now);
     };
     draw3Queued = requestAnimationFrame(draw);
   }
@@ -59,8 +64,7 @@ export function createFrames(viewer, updateVibrationFrame) {
       }
       if (vibrating) shouldDraw = updateVibrationFrame(now) || shouldDraw;
       if (shouldDraw) {
-        last3DScreenFrame = now;
-        draw3Now(false, viewer.target);
+        drawScreen(now);
       }
     }
     if ((V.auto && !V.relaxing) || (V.vibrating && viewer.vibrationState)) raf = requestAnimationFrame(loop);

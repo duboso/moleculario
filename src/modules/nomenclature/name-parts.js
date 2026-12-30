@@ -429,9 +429,9 @@ function paintSubstitutive(graph, { description, atoms }, text) {
     name = comparable(ester ? ester.acidName : rendered.name);
   if (name.length !== (ester ? ester.acidName : rendered.name).length) return null;
   const painting = { text: name, owner: blank(name.length), parts: [], acid: -1 },
-    whole = [...parent, ...suffix],
-    retained = rendered.spans.some(({ part }) => part === 'whole');
-  const acid = addPart(painting, retained ? whole : suffix);
+    whole = rendered.spans.find(({ part }) => part === 'whole'),
+    included = whole?.included?.flatMap(prefix => prefixes.get(prefix)?.atoms ?? []) ?? [];
+  const acid = addPart(painting, whole ? [...parent, ...suffix, ...included] : suffix);
   if (rendered.spans.some(({ part }) => part === 'class')) painting.acid = acid;
   for (const { part, prefix, descriptor, start, end } of rendered.spans) {
     if (part === 'prefix') {

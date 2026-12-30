@@ -18,7 +18,7 @@ export function bindPointer({
 }) {
   const { addAtom, reindex, updateRingCenters } = model,
     { clearManualStereoWedgesForAtomMove } = wedges,
-    { draw2D, queueDraw2D, hitTarget } = draw,
+    { draw2D, queueDraw2D, hitTarget, holdGrid } = draw,
     { onToolUp, updateChainDrag, rememberGestureUndo, rollbackDrag } = tools;
   // Pontos de toque ativos; com dois, a pinça move e amplia a vista.
   const touchPointers = new Map();
@@ -163,6 +163,7 @@ export function bindPointer({
       if (!editor.drag.pushed && !isDragged(editor.drag, sx, sy)) return;
       model.revision++;
       if (!editor.drag.pushed) rememberGestureUndo(editor.drag);
+      holdGrid();
       const [mx, my] = toM(sx, sy);
       editor.drag.ha.x = mx + editor.drag.ox;
       editor.drag.ha.y = my + editor.drag.oy;

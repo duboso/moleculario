@@ -137,11 +137,20 @@ export function readEsterWords(source, parseName) {
         letter => letter && letter[0].toUpperCase() + letter.slice(1).toLowerCase()
       );
     for (const letter of bearers) letters.add(letter);
-    const read = readOrganylWord(internalSpelling(norm(protectStereodescriptors(word))), parseName);
+    const text = internalSpelling(norm(protectStereodescriptors(word))),
+      read = readOrganylWord(text, parseName) ?? readOximeWord(match[1], text, parseName);
     if (!read || (cited && bearers.length !== read.length)) return null;
     organyls.push(...read.map((organyl, k) => ({ ...organyl, atom: bearers[k] ?? null })));
   }
   return { acid: acidOfAnion(match[1]), organyls, acidAtom: letters.size === 1 ? [...letters][0] : 'mixed' };
+}
+/* P-68.3.1.1.1.4: the carbamate of an oxime named as an ester, metilcarbamato de (propan-2-ilideno)amino, a
+   form the book rejects and databases use: only read. */
+function readOximeWord(anion, word, parseName) {
+  if (!/carbamato[)\]}]*$/i.test(anion) || !/ilideno[)\]}]*amino[)\]}]*$/.test(word)) return null;
+  const name = recognizedPrefixName(normalizeEnclosingMarks(word).replace(/^\((.*)\)$/, '$1'), parseName),
+    prefix = name && readPrefixTree(name, parseName);
+  return prefix ? [{ loc: null, prefix }] : null;
 }
 /* The organyl groups one word of an ester name cites, [{loc, prefix}]: "1,1-dietila", "bis(2-cloroetila)"; null when
    it cannot be read. */

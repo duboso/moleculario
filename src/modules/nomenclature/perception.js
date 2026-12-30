@@ -10,7 +10,7 @@ import {
   hasEquivalentTetrahedralLigands,
   normalizeNonStereogenicTetrahedralMarks
 } from './cip.js';
-import { isMancudeRing, perceiveRings } from './ring-perception.js';
+import { isMancudeRing, isRingAtom, perceiveRings } from './ring-perception.js';
 /* The edges of an atom to the atoms other than hydrogen. */
 export const heavyEdges = (atom, adj, atoms) => adj[atom].filter(edge => atoms[edge.i].el !== 'H');
 /* P-44.1.2, P-63.1.3, P-62.2.1.3: the acyclic heteroatoms that carry suffix groups as a carbon atom
@@ -218,7 +218,21 @@ export function isNitrogenChalcogenGroup(chalcogen, nitrogen, adj, atoms) {
     ({ i }) =>
       (atoms[i].el === 'C' && !hasHeteroMultipleBond(i, adj, atoms)) ||
       isAminoNitrogen(i, chalcogen, adj, atoms) ||
+      isOximeAcyl(i, chalcogen, nitrogen, adj, atoms) ||
       isPeroxyCarbonGroup(i, chalcogen, adj, atoms)
+  );
+}
+/* The acyl or carbamoyl group of an oxime, C=N-O-CO-: beside a senior class it is a prefix too
+   (N-[(metilcarbamoil)oxi]etanimidotioato de metila). */
+function isOximeAcyl(carbon, oxygen, nitrogen, adj, atoms) {
+  if (atoms[oxygen].el !== 'O' || atoms[carbon].el !== 'C' || atoms[carbon].q) return false;
+  const others = heavyEdges(carbon, adj, atoms).filter(edge => edge.i !== oxygen);
+  return (
+    adj[nitrogen].some(edge => edge.o === 2 && atoms[edge.i].el === 'C') &&
+    others.filter(edge => atoms[edge.i].el === 'O' && isDoubleChalcogen(edge, adj, atoms)).length === 1 &&
+    others.every(edge =>
+      atoms[edge.i].el === 'O' ? edge.o === 2 : edge.o === 1 && ['C', 'N'].includes(atoms[edge.i].el)
+    )
   );
 }
 /* P-63.4.2: the second atom of a peroxy or disulfanyl group with a carbon group on it
@@ -264,6 +278,44 @@ export function isAcylCarbon(i, blocked, adj, atoms) {
   return (
     others.some(edge => isDoubleChalcogen(edge, adj, atoms)) &&
     others.every(edge => atoms[edge.i].el === 'C' || isDoubleChalcogen(edge, adj, atoms))
+  );
+}
+/* P-66.3.5.3, P-66.4.2.3.6, P-68.3.1.3.4: a carbon atom whose bond to the hydrazine nitrogen atom `nitrogen` makes
+   a hydrazide other than those of isAcylCarbon: R-C(=NH)-, H2N-NH-CO- or HN=N-CO-. */
+export function isHydrazideCarbon(carbon, nitrogen, adj, atoms) {
+  if (atoms[carbon].el !== 'C' || atoms[carbon].q || isRingAtom(carbon, adj, atoms)) return false;
+  const others = heavyEdges(carbon, adj, atoms).filter(edge => edge.i !== nitrogen),
+    isPlain = (i, neighbours) => !atoms[i].q && heavyEdges(i, adj, atoms).length === neighbours,
+    imino = others.find(edge => edge.o === 2 && atoms[edge.i].el === 'N');
+  if (imino) return isPlain(imino.i, 1) && others.every(edge => edge === imino || atoms[edge.i].el === 'C');
+  const bearer = others.find(edge => atoms[edge.i].el === 'N');
+  if (others.length !== 2 || !bearer || !others.some(edge => isDoubleChalcogen(edge, adj, atoms)))
+    return false;
+  const second = heavyEdges(bearer.i, adj, atoms).find(edge => edge.i !== carbon);
+  return (
+    isPlain(bearer.i, 2) &&
+    atoms[second.i].el === 'N' &&
+    (second.o === 2
+      ? !atoms[second.i].q && heavyEdges(second.i, adj, atoms).length <= 2
+      : isPlain(second.i, 1))
+  );
+}
+/* P-66.4.2.3.5: the carbon or sulfur atom of a hydrazonamide, R-C(=N-NH2)- or R-S(=N-NH2)-, on the nitrogen atom
+   `nitrogen`. */
+export function isHydrazonoylCenter(carbon, nitrogen, adj, atoms) {
+  if (!['C', 'S'].includes(atoms[carbon].el) || atoms[carbon].q || isRingAtom(carbon, adj, atoms))
+    return false;
+  const others = heavyEdges(carbon, adj, atoms).filter(edge => edge.i !== nitrogen),
+    [imino] = others.filter(edge => edge.o === 2 && atoms[edge.i].el === 'N');
+  if (!imino || atoms[imino.i].q || others.some(edge => edge !== imino && atoms[edge.i].el !== 'C'))
+    return false;
+  const [end, ...more] = heavyEdges(imino.i, adj, atoms).filter(edge => edge.i !== carbon);
+  return (
+    !more.length &&
+    end?.o === 1 &&
+    atoms[end.i].el === 'N' &&
+    !atoms[end.i].q &&
+    heavyEdges(end.i, adj, atoms).length === 1
   );
 }
 /* Every atom of a substituent hanging from blocked atoms through one bond. */

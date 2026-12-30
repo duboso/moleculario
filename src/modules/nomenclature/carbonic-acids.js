@@ -102,10 +102,12 @@ export function nameCarbonicAcid(view, namer, ions = 0) {
   if (!acids.length) return undefined;
   const kind = selectPrincipalCharacteristicGroup(view, groups)?.kind;
   if (!CARBONIC_CLASSES.includes(kind))
-    // P-68.3.1.1.1: hydroxylamine-O-carboxamide, the carbamates of oximes and the like, not provided: nothing
-    // below an amide is their principal group.
-    return acids.some(({ hydroxyls }) =>
-      hydroxyls.some(({ root }) => root !== null && atoms[root].el === 'N')
+    // P-68.3.1.1.1: hydroxylamine-O-carboxamide with groups on its nitrogen atoms and the like, not provided: nothing
+    // below an amide is their principal group. The carbamates of oximes are formamides (carbonyl-groups.js).
+    return acids.some(
+      ({ center, hydroxyls }) =>
+        hydroxyls.some(({ root }) => root !== null && atoms[root].el === 'N') &&
+        !groups.carbonyls.some(group => group.c === center && group.isAmide)
     ) &&
       !(
         IUPAC_FUNCTIONAL_GROUP_SENIORITY.indexOf(kind) < IUPAC_FUNCTIONAL_GROUP_SENIORITY.indexOf('amide') &&

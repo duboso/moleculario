@@ -76,7 +76,10 @@ function carbonylGroup(c, bonds, isHydrazide, view, context) {
       (replacedAcid && !beyondX.length) ||
       (oneGroup && singleO.length === 1 && (acidCharge === 0 || acidCharge === -1) && !atoms[dbO[0].i].q),
     isPeroxyAcid = oneGroup && chalcogen === 'O' && allSingleO.length === 1 && peroxyOxygens.length === 2,
-    isAmide = oneGroup && !allSingleO.length && nSingle.length === 1 && !isHydrazide,
+    isAmide =
+      !isHydrazide &&
+      nSingle.length === 1 &&
+      ((oneGroup && !allSingleO.length) || isOximeCarbamate(c, bonds, view, context)),
     // The double-bonded atom is the whole group.
     alone = dbO.length === 1 && heavyNs.length === carbonCount + 1,
     // P-64.3.2, P-68.3.1.1.1: also a pseudoketone, -CO-O-NH2 or -CO-S-S-R.
@@ -121,6 +124,21 @@ function carbonylGroup(c, bonds, isHydrazide, view, context) {
     isAcidHalide:
       oneGroup && !allSingleO.length && !nSingle.length && halides.length === 1 && carbonCount <= 1
   };
+}
+/* P-65.1.8, P-66.1.1.1.2.2: the carbamate of an oxime, C=N-O-CO-N, is a formamide with a group on its carbon atom,
+   1-{[(propan-2-ilideno)amino]oxi}formamida, and not an ester (P-68.3.1.1.1.4: "not azanyl carbamate"). The book has no such compound; the
+   form is that of the Compendium of Pesticide Common Names (alanwood.net). */
+function isOximeCarbamate(c, { heavyNs, dbO, chalcogen, allSingleO, nSingle }, { atoms, adj }, { inRing }) {
+  if (heavyNs.length !== 3 || dbO.length !== 1 || chalcogen !== 'O') return false;
+  if (allSingleO.length !== 1 || nSingle.length !== 1 || atoms[allSingleO[0].i].q || inRing(c)) return false;
+  const beyond = heavyEdges(allSingleO[0].i, adj, atoms).filter(edge => edge.i !== c);
+  return (
+    beyond.length === 1 &&
+    beyond[0].o === 1 &&
+    atoms[beyond[0].i].el === 'N' &&
+    !atoms[beyond[0].i].q &&
+    adj[beyond[0].i].some(edge => edge.o === 2 && atoms[edge.i].el === 'C')
+  );
 }
 /* The bonds, of `edges`, to the oxygen atom of an ester group on the carbonyl carbon `c`. */
 const esterOxygens = (c, edges, chalcogen, { atoms, adj }, { skeletalHetero }) =>

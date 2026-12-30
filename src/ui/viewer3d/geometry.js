@@ -11,7 +11,9 @@ import { createWaitNotice } from './wait-notice.js';
 const SETTLE_MS = 220,
   // A relaxação que passa deste tempo é anunciada.
   RELAXING_NOTICE_MS = 500,
-  RELAXING_NOTICE = 'Calculando estrutura…';
+  RELAXING_NOTICE = 'Calculando estrutura…',
+  // As partidas extras da relaxação, em que a molécula fica parada na tela até uma delas ser melhor.
+  attemptNotice = (index, last) => `Procurando uma forma melhor… (${index} de ${last})`;
 
 // Grupo pontual da geometria mostrada, em notação de Schoenflies (C₂ᵥ: "C" e o índice "2v").
 function appendPointGroup(target, group) {
@@ -33,7 +35,8 @@ export function createGeometry(
   const { V } = viewer,
     notice = createWaitNotice('Calculando 3D…', 'Modelo 3D pronto.');
   let t3 = 0,
-    tNotice = 0;
+    tNotice = 0,
+    relaxingNotice = '';
   /* O rodapé da geometria mostrada: a sua simetria. */
   function describeGeometry() {
     $('#info3d').textContent = '';
@@ -45,16 +48,22 @@ export function createGeometry(
     V.relaxing = active;
     lockControls(active);
     clearTimeout(tNotice);
+    relaxingNotice = active ? RELAXING_NOTICE : '';
     if (active) {
       frames.stopLoop();
       tNotice = setTimeout(() => {
         $('#info3d').textContent = '';
-        $('#relaxingNotice').textContent = RELAXING_NOTICE;
+        $('#relaxingNotice').textContent = relaxingNotice;
       }, RELAXING_NOTICE_MS);
     } else {
       $('#relaxingNotice').textContent = '';
       frames.startLoop();
     }
+  }
+  /* Troca o texto do aviso, se ele já está na tela ou para quando aparecer. */
+  function announceAttempt(index, last) {
+    relaxingNotice = attemptNotice(index, last);
+    if ($('#relaxingNotice').textContent) $('#relaxingNotice').textContent = relaxingNotice;
   }
   function setAutoRotation(active) {
     V.auto = active;
@@ -110,11 +119,19 @@ export function createGeometry(
         notice.finish('');
         return describeGeometry();
       }
-      const relaxed = await calculations.relax({ model: drawn, seed: fast, randomSeed }, preview => {
-        if (isReplaced()) return;
-        if (isOutdated()) schedule3D();
-        else setMol3Preview(preview);
-      });
+      const relaxed = await calculations.relax(
+        { model: drawn, seed: fast, randomSeed },
+        {
+          onPreview: preview => {
+            if (isReplaced()) return;
+            if (isOutdated()) schedule3D();
+            else setMol3Preview(preview);
+          },
+          onAttempt: (index, last) => {
+            if (!isReplaced()) announceAttempt(index, last);
+          }
+        }
+      );
       if (isReplaced()) return;
       if (isOutdated()) return schedule3D();
       setRelaxing(false);

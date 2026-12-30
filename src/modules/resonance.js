@@ -18,7 +18,24 @@ import { EL } from './elements.js';
 import { findRings } from './graph.js';
 
 // Quantas ligações cada elemento faz sem passar do octeto, com carga 0.
-const OCTET_BONDS = { N: 3, P: 3, As: 3, Sb: 3, O: 2, S: 2, Se: 2, Te: 2, F: 1, Cl: 1, Br: 1, I: 1, Xe: 0 };
+const OCTET_BONDS = {
+  N: 3,
+  P: 3,
+  As: 3,
+  Sb: 3,
+  O: 2,
+  S: 2,
+  Se: 2,
+  Te: 2,
+  F: 1,
+  Cl: 1,
+  Br: 1,
+  I: 1,
+  Xe: 0
+};
+
+// Quantos elétrons tem cada tipo de orbital p (orbitalsOf).
+const ORBITAL_ELECTRONS = { pi: 1, expanded: 1, pair: 2, empty: 0, single: 1 };
 
 /* O grafo por posição: { atoms, ends: [[a, b]…], orders, charges, around: [[{ to, bond }…]…], hydrogens, sums }. */
 function indexed({ atoms, bonds }) {
@@ -32,7 +49,15 @@ function indexed({ atoms, bonds }) {
   });
   const sumAt = i => around[i].reduce((sum, { bond }) => sum + orders[bond], 0),
     hydrogens = atoms.map((atom, i) => hydrogensOf(atom, sumAt(i)));
-  return { atoms, ends, around, hydrogens, orders, charges: atoms.map(({ q }) => q || 0), sumAt };
+  return {
+    atoms,
+    ends,
+    around,
+    hydrogens,
+    orders,
+    charges: atoms.map(({ q }) => q || 0),
+    sumAt
+  };
 }
 /* Um N⁻ terminal de duas duplas acumuladas (N⁻=N⁺=N–R, N⁻=C=O) passa à forma com a tripla (N≡N⁺–N⁻–R, N≡C–O⁻), em que a
    carga está ao lado de uma ligação π. As duas formas contribuem, e o resultado é o mesmo com qualquer uma desenhada. */
@@ -193,7 +218,8 @@ function middleOf({ around }, bonds, carriers) {
      charges   as cargas espalhadas, { kind: 'negative' | 'positive' | 'radical', charge, carriers (ids) } e o lugar delas:
                `ring` (ids do anel que leva mais da metade dos átomos) ou `center` (id do átomo no meio deles);
      carriers  Set dos ids dos átomos que levam alguma dessas cargas;
-     lonePairs Map id → quantos pares livres participam e não aparecem no átomo. */
+     lonePairs Map id → quantos pares livres participam e não aparecem no átomo;
+     electrons Map id → quantos elétrons tem o orbital p com que cada átomo participa. */
 export function resonanceHybrid(molecule) {
   const graph = indexed(molecule),
     { atoms, orders, charges, hydrogens, sumAt } = graph,
@@ -214,7 +240,13 @@ export function resonanceHybrid(molecule) {
       rings: loops.map(ring => ring.atoms.map(idOf)),
       charges: [],
       carriers: new Set(),
-      lonePairs: new Map()
+      lonePairs: new Map(),
+      electrons: new Map(
+        [...new Set([...conjugated].flatMap(bond => graph.ends[bond]))].map(i => [
+          idOf(i),
+          ORBITAL_ELECTRONS[orbitals[i]]
+        ])
+      )
     },
     // No íon azida, os dois pares do N²⁻ participam, um de cada lado da ligação.
     isDoubleDonor = i => orbitals[i] === 'pair' && charges[i] === -2;
@@ -250,12 +282,18 @@ export function resonanceHybrid(molecule) {
    do átomo em que ela foi desenhada (os cinco C do ciclopentadienila; do fenolato, só o O). */
 export function sharedCharges({ atoms, bonds }) {
   if (!atoms.some(({ q }) => q)) return [];
-  return resonanceHybrid({ atoms: atoms.map((atom, id) => ({ ...atom, id })), bonds })
+  return resonanceHybrid({
+    atoms: atoms.map((atom, id) => ({ ...atom, id })),
+    bonds
+  })
     .charges.filter(({ kind }) => kind !== 'radical')
     .map(({ kind, carriers }) => {
       const sign = kind === 'negative' ? -1 : 1,
         drawn = carriers.find(i => Math.sign(atoms[i].q || 0) === sign);
-      return { sign, atoms: carriers.filter(i => atoms[i].el === atoms[drawn]?.el) };
+      return {
+        sign,
+        atoms: carriers.filter(i => atoms[i].el === atoms[drawn]?.el)
+      };
     })
     .filter(group => group.atoms.length > 1);
 }

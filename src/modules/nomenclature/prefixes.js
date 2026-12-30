@@ -609,7 +609,7 @@ const prefixTreeOf = rememberByText((text, parseName) => {
 });
 const CHALCOGEN_ENDINGS = Object.freeze(['oxi', 'sulfanil', 'selanil', 'telanil']);
 /* The groups before "imino" on its nitrogen. */
-const IMINO_GROUP_KINDS = new Set(['alkyl', 'acyl', 'chalcogenyl', ...RING_PREFIX_KINDS]);
+const IMINO_GROUP_KINDS = new Set(['alkyl', 'acyl', 'acyloxy', 'chalcogenyl', ...RING_PREFIX_KINDS]);
 /* The carbon groups cited without locants on the nitrogen of a carbamoyl or sulfamoyl group:
    "ciclo-hexil", "etil(fenil)". */
 function readNitrogenGroups(text, parseName) {
@@ -663,11 +663,16 @@ const COMPOSITE_AMINO_KINDS = new Set([
   'heteroChainyl'
 ]);
 function readCompositeAminoPrefix(text, parseName) {
-  if (!text.endsWith('amino') || text === 'amino') return null;
-  const read = parsePrefixNames(text.slice(0, -'amino'.length), parseName, true);
+  // P-67.1.4.3.2: nitramido, (metilnitramido).
+  const nitro = text.endsWith('nitramido'),
+    body = text.slice(0, -(nitro ? 'nitramido' : 'amino').length);
+  if (nitro && !body) return aminoPrefix([simplePrefix('nitro')]);
+  if ((!nitro && !text.endsWith('amino')) || !body) return null;
+  const read = parsePrefixNames(body, parseName, true);
   if (!read || read.some(entry => !entry.unlocated)) return null;
   const trees = read.map(entry => entry.prefix);
-  return trees.every(isAminoGroup) ? aminoPrefix(trees) : null;
+  if (!trees.every(isAminoGroup)) return null;
+  return aminoPrefix(nitro ? [...trees, simplePrefix('nitro')] : trees);
 }
 const HALOGEN_PREFIXES = ['fluoro', 'cloro', 'bromo', 'iodo'];
 const isAminoGroup = prefix =>

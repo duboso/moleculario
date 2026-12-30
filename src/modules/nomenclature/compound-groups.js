@@ -175,7 +175,8 @@ export function parseAcyloxyPrefixName(name, parseName) {
 export function parseAcylaminoPrefixName(name, parseName) {
   const text = normalizeEnclosingMarks(name);
   if (text.endsWith('hidrazido')) return parseAcylhydrazidoPrefixName(text, parseName);
-  if (!text.endsWith('amido') || text === 'amido') return null;
+  // Nitramido is an amino group (P-67.1.4.3.2).
+  if (!text.endsWith('amido') || text === 'amido' || text.endsWith('nitramido')) return null;
   let graph = null;
   try {
     graph = parseName(text.slice(0, -1) + 'a');
@@ -226,8 +227,7 @@ function parseAcylhydrazidoPrefixName(text, parseName) {
     adj[b.b].push({ i: b.a, o: b.o });
   }
   const isCarbonyl = i =>
-    graph.atoms[i].el === 'C' &&
-    adj[i].some(x => graph.atoms[x.i].el !== 'N' && ACYL_HETEROATOMS.has(graph.atoms[x.i].el) && x.o >= 1.75);
+    graph.atoms[i].el === 'C' && adj[i].some(x => ACYL_HETEROATOMS.has(graph.atoms[x.i].el) && x.o >= 1.75);
   // N′: a neutral nitrogen bonded only to the N of a hydrazide (one bearing an acyl carbon).
   const nitrogens = graph.atoms.flatMap((atom, i) =>
     atom.el === 'N' &&
@@ -235,9 +235,12 @@ function parseAcylhydrazidoPrefixName(text, parseName) {
     adj[i].length === 1 &&
     adj[i][0].o === 1 &&
     graph.atoms[adj[i][0].i].el === 'N' &&
-    adj[adj[i][0].i].some(x => isCarbonyl(x.i))
+    adj[adj[i][0].i].some(x => x.o === 1 && isCarbonyl(x.i))
       ? [i]
       : []
   );
-  return nitrogens.length === 1 ? { graph: readAs(graph, text), nitrogen: nitrogens[0] } : null;
+  // The two of hydrazinecarbohydrazide are equivalent.
+  return nitrogens.length === 1 || text === 'hidrazinacarbohidrazido'
+    ? { graph: readAs(graph, text), nitrogen: nitrogens[0] }
+    : null;
 }

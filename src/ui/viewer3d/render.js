@@ -3,7 +3,7 @@
 //   molecule-surface.js   esferas e ligações
 //   potential-surface.js  superfície do potencial eletrostático
 //   lone-pairs.js         pares livres
-//   resonance.js          linha tracejada da ressonância
+//   resonance.js          nuvem dos elétrons deslocalizados
 //   bond-angles.js        ângulos de ligação
 //   bond-dipoles.js       dipolos das ligações
 //   symmetry-planes.js    planos de simetria
@@ -19,7 +19,7 @@ import { blendLobe, lonePairShapes } from './lone-pairs.js';
 import { moleculeSolids, renderSolids, shadeSolids } from './molecule-surface.js';
 import { drawOverlays } from './overlays.js';
 import { drawPotentialLegend, renderPotentialMesh } from './potential-surface.js';
-import { resonanceShapes, shownResonance, wholeLines } from './resonance.js';
+import { blendCloud, cloudOf, delocalizedElectrons, shownResonance, wholeLines } from './resonance.js';
 import { renderSymmetryPlanes } from './symmetry-planes.js';
 import { backgroundOf, createView, eyesOf } from './view.js';
 
@@ -105,21 +105,21 @@ function createSolidShader({ data }, eyeX, Dc, background, radius) {
   };
 }
 
-/* O que há no quadro: a superfície do potencial ou os sólidos da molécula e os seus pares livres; e as fatias dos ângulos e
-   os planos de simetria, se ligados. */
+/* O que há no quadro: a superfície do potencial ou os sólidos da molécula, os seus pares livres e a nuvem da ressonância; e
+   as fatias dos ângulos e os planos de simetria, se ligados. */
 function describeScene(V, view) {
   const mesh = V.potentialMode && V.potentialData ? V.potentialData.mesh : null,
     resonance = shownResonance(V),
-    lines = resonance ? resonanceShapes(V, view, resonance) : { cylinders: [], spheres: [] },
     { cylinders, spheres } = mesh
       ? { cylinders: [], spheres: [] }
       : moleculeSolids(V, view, (bond, k) => wholeLines(resonance, bond, k)),
     { lobes, electrons } = V.showLonePairs && !mesh ? lonePairShapes(V, view) : { lobes: [], electrons: [] };
   return {
     mesh,
-    cylinders: [...cylinders, ...lines.cylinders],
-    spheres: [...spheres, ...lines.spheres, ...electrons],
+    cylinders,
+    spheres: [...spheres, ...(resonance ? delocalizedElectrons(V, view, resonance) : []), ...electrons],
     lobes,
+    cloud: resonance ? cloudOf(V, resonance) : null,
     sectors: V.showBondAngles ? angleSectors(V, view) : [],
     planes: V.showSymmetryPlanes && V.symmetryPlanes.length > 0
   };
@@ -267,8 +267,7 @@ export function createViewer3DRenderer(V, screen3DTarget, onRendererChange, { te
         rowTo: new Int32Array(rh),
         rayX: new Float32Array(rw),
         rayY: new Float32Array(rh),
-        projectedMesh: null,
-        projectedMeshSource: null
+        projectedMesh: null
       };
     }
     const { img, pixels32, depth, rayX, rayY, rowFrom, rowTo } = target.surface;
@@ -306,6 +305,7 @@ export function createViewer3DRenderer(V, screen3DTarget, onRendererChange, { te
       renderSolids(frame, scene);
       shadeSolids(frame);
       for (const lobe of scene.lobes) blendLobe(frame, lobe);
+      if (scene.cloud) blendCloud(frame, scene.cloud);
     }
     if (scene.sectors.length) renderAngleSectors(V, frame, scene.sectors);
     if (scene.planes) renderSymmetryPlanes(V, frame);

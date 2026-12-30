@@ -74,11 +74,11 @@ const WORDS = `
   formato:formate oxalato:oxalate benzoato:benzoate acetil:acetyl formil:formyl benzoil:benzoyl
   acetila:acetyl benzoila:benzoyl oxalil:oxalyl oxalila:oxalyl acetamida:acetamide formamida:formamide
   benzamida:benzamide formamido acetonitrila:acetonitrile benzonitrila:benzonitrile
-  acetaldeido:acetaldehyde formaldeido:formaldehyde benzaldeido:benzaldehyde oxamida:oxamide
+  acetaldeido:acetaldehyde formaldeido:formaldehyde benzaldeido:benzaldehyde oxamida:oxamide oxamico:oxamic oxamato:oxamate
   carbamato:carbamate carbamico:carbamic carbonico:carbonic carbonato:carbonate ureia:urea
   guanidina:guanidine hidroxilamina:hydroxylamine hidrazina:hydrazine hidrazin:hydrazin
   hidrazinil:hydrazinyl hidrazinilideno:hydrazinylidene hidrazono:hydrazono hidrazinacarb:hydrazinecarb
-  diazeno:diazene diazenil:diazenyl diazen diazonio:diazonium amonia:ammonia agua:water aminio:aminium
+  diazeno:diazene diazenocarb:diazenecarb diazenil:diazenyl diazen diazonio:diazonium amonia:ammonia agua:water aminio:aminium
   iminio:iminium azanio:azanium fosfanio:phosphanium oxidanio:oxidanium sulfanio:sulfanium
   selanio:selanium telanio:tellanium arsanio:arsanium estibanio:stibanium boranio:boranium
   aminioil:aminiumyl iminioil:iminiumyl azanioil:azaniumyl fosfanioil:phosphaniumyl sulfanioil:sulfaniumyl
@@ -96,7 +96,8 @@ const WORDS = `
   talio:thallium chumbo:lead bismuto:bismuth
   magnesio:magnesium calcio:calcium estroncio:strontium bario:barium ciclo:cyclo biciclo:bicyclo
   espiro:spiro bi ter hidro:hydro oxa tia:thia aza selena telura:tellura benzeno:benzene benzen
-  fenil:phenyl fenila:phenyl fenol:phenol fenolato:phenolate anilina:aniline anilino fenileno:phenylene
+  fenil:phenyl fenila:phenyl fenol:phenol fenolato:phenolate metoxido:methoxide etoxido:ethoxide propoxido:propoxide isopropoxido:isopropoxide
+  butoxido:butoxide tercbutoxido:tert-butoxide fenoxido:phenoxide anilina:aniline anilino fenileno:phenylene
   bifenil:biphenyl bifenila:biphenyl terfenil:terphenyl terfenila:terphenyl quaterfenil:quaterphenyl
   quaterfenila:quaterphenyl fenetil:phenethyl benzil:benzyl metileno:methylene metilideno:methylidene
   piridina:pyridine piridin:pyridin piridino:pyrido pirido:pyrido pirazina:pyrazine pirazin:pyrazin
@@ -161,7 +162,7 @@ const WORDS = `
   benzoxadiazina:benzoxadiazine benzoxadisilina:benzoxadisiline benzoxadifosfepina:benzoxadiphosphepine
   tetrafeno:tetraphene pirimido:pyrimido pirazino:pyrazino piridazino:pyridazino
   acetohidrazida:acetohydrazide formohidrazida:formohydrazide acetohidrazido:acetohydrazido
-  formohidrazido:formohydrazido formonitrila:formonitrile tetrol nitrilo:nitrilo
+  formohidrazido:formohydrazido formonitrila:formonitrile oxalonitrila:oxalonitrile tetrol nitrilo:nitrilo
   carbonotioil:carbonothioyl carbotiohidrazida:carbothiohydrazide carboselenaldeido:carboselenaldehyde
   carbonitrilio:carbonitrilium carboxamidio:carboxamidium trinaftileno:trinaphthylene
   isofosfinolina:isophosphinoline isofosfinolin:isophosphinolin isofosfindol:isophosphindole
@@ -188,7 +189,7 @@ const WORDS = `
   isotiocianatido:isothiocyanatido amid imid imido hidrazid:hydrazid hidrazido:hydrazido hidrazon:hydrazon
   hidrazono:hydrazono carbono carbon carbam carbamo carbox carboxi:carboxy ditio:dithio
   tritio:trithio enoico:enoic inoico:ynoic oil:oyl oila:oyl ila:yl peroxo diperoxo tioperoxi:thioperoxy ditioperoxi:dithioperoxy
-  cianamida:cyanamide nitramida:nitramide tiocianato:thiocyanato cianato:cyanato cianeto:cyanide azida:azide
+  cianamida:cyanamide nitramida:nitramide nitramido tiocianato:thiocyanato cianato:cyanato cianeto:cyanide azida:azide
   isocianato:isocyanate isotiocianato:isothiocyanate amonio:ammonium uronio:uronium hidroxido:hydroxide permanganato:permanganate cromato:chromate triazano:triazane
   triaz triazan formazano:formazan guanidinio:guanidinium ueto:uide guanidina:guanidine etenona:ethenone
   trioxidano:trioxidane trioxidan plumbano:plumbane plumban plumbil:plumbyl estibano:stibane estiban:stiban

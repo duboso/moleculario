@@ -559,6 +559,13 @@ const SPELL = {
           'oxi';
   },
   amino: node => {
+    // P-67.1.4.3.2: nitramido, from nitramide (metilnitramido).
+    const nitro = node.substituents.findIndex(prefix => isPrefix(prefix, 'nitro'));
+    if (nitro !== -1) {
+      const others = node.substituents.filter((_, k) => k !== nitro),
+        own = citePrefixGroups(groupPrefixLocants(others.map(prefix => ({ prefix, loc: 'N' }))), true);
+      return own === null ? null : own + 'nitramido';
+    }
     const aniline = anilineRing(node);
     if (aniline) {
       const others = node.substituents.filter((_, k) => k !== node.substituents.indexOf(aniline)),
@@ -761,7 +768,7 @@ const COMPOUND = {
       ? node.group.prefixes.length > 0
       : !isTertButoxy(node) &&
         !(isContractedAlkoxy(node) && node.group.prefixes.length === 0 && node.group.stereo.length === 0),
-  amino: node => SPELL.amino(node) !== 'anilino',
+  amino: node => !['anilino', 'nitramido'].includes(SPELL.amino(node)),
   acyl: node => node.substituted,
   acyloxy: () => true,
   oxycarbonyl: () => true,

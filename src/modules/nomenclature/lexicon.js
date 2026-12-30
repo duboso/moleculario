@@ -632,6 +632,8 @@ const PORTUGUESE_ACCENTED_MORPHEMES = Object.freeze([
   // Inorganic ions in salts: cloreto de amônio, hidróxido de sódio, óxido de cálcio.
   [/amonio\b/g, 'amônio'],
   [/hidroxido\b/g, 'hidróxido'],
+  // P-63.8.1: metóxido de sódio, terc-butóxido de potássio.
+  [/(met|et|prop|but|fen)oxido\b/g, '$1óxido'],
   // Cyanic acid and its analogues (P-65.2.2).
   [/^(ácido (?:tio|seleno|teluro)?)cianico$/, '$1ciânico'],
   [/^((?:di|tri)?)oxido(?= de )/g, '$1óxido'],
@@ -655,6 +657,7 @@ const PORTUGUESE_ACCENTED_MORPHEMES = Object.freeze([
   [/acetico/g, 'acético'],
   [/formico/g, 'fórmico'],
   [/oxalico/g, 'oxálico'],
+  [/oxamico/g, 'oxâmico'],
   [/oila\b/g, 'oíla']
 ]);
 /* The order of the class words. The internal one is that of the English names, "S-ácido etanotioico" and

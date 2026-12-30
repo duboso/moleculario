@@ -49,6 +49,8 @@ import {
   isNitroOrNitroso,
   isNitroGroup,
   isAcylCarbon,
+  isHydrazideCarbon,
+  isHydrazonoylCenter,
   isNitrogenChalcogenGroup,
   collectConnectedAtoms,
   stereodescriptorsOf,
@@ -57,7 +59,12 @@ import {
 } from './perception.js';
 import { REPLACEMENT_CHALCOGENS, oxygenKind, suffixForm, chalcogenOfKind } from './suffixes.js';
 import { extractAcidFragment, extractSubstructure } from './functional-class.js';
-import { acylaminoPrefixFromAmideName, acylhydrazidoPrefixFromHydrazideName } from './acyl-names.js';
+import {
+  acylaminoPrefixFromAmideName,
+  acylhydrazidoPrefixFromHydrazideName,
+  isHydrazonamido,
+  isImidohydrazido
+} from './acyl-names.js';
 /* Names the substituent prefixes attached to the parent of a substitutive name: for each bond from
    a parent atom to a non-parent atom, externalLabel gives the prefix that describes everything on
    that side (P-29, P-6x), or null when it cannot be named. isDetachablePrefix tells whether a
@@ -261,7 +268,8 @@ function nitrogenLabel(labeling, c, e, path) {
       x.o === 1 &&
       (isAcylCarbon(x.i, new Set([e.i]), adj, atoms) ||
         isSulfurAcyl(x.i, e.i, adj, atoms) ||
-        isImidoylCarbon(x.i, new Set([e.i]), adj, atoms))
+        isImidoylCarbon(x.i, new Set([e.i]), adj, atoms) ||
+        isHydrazonoylCenter(x.i, e.i, adj, atoms))
   );
   // P-62.3.1.1, P-66.4.1.2.1.3: (diaminometilideno)amino.
   const ylidene = ns.find(x => x.i !== c && x.o === 2);
@@ -278,7 +286,8 @@ function nitrogenLabel(labeling, c, e, path) {
     return groups.every(Boolean) ? aminoPrefix(groups) : null;
   }
   const amido = acylN && acylamidoLabel(labeling, c, e, path, acylN);
-  if (amido !== undefined) return amido;
+  if (amido !== undefined && (isHydrazonamido(amido) || !isHydrazonoylCenter(acylN.i, e.i, adj, atoms)))
+    return amido;
   if (
     atom.q === 0 &&
     e.o === 1 &&
@@ -424,7 +433,16 @@ function hydrazinylLabel(labeling, c, e, path) {
   // P-66.3.2.3: R-CO-NH-NH- is an acylhydrazido prefix, its hydrazide's name with -hidrazida
   // changed to -hidrazido (ácido 4-acetohidrazidobenzoico); the free valence is on N′, which
   // has no other substituent.
-  const acylated = adj[second].filter(x => x.i !== first && isAcylCarbon(x.i, new Set([second]), adj, atoms));
+  const acylated = adj[second].filter(
+    x =>
+      x.i !== first &&
+      x.o === 1 &&
+      (isAcylCarbon(x.i, new Set([second]), adj, atoms) ||
+        // The nitrogen atoms with other groups make a hydrazinyl group.
+        (unit === 'hidrazin' &&
+          [first, second].every(atom => heavyEdges(atom, adj, atoms).length === 2) &&
+          isHydrazideCarbon(x.i, second, adj, atoms)))
+  );
   if (acylated.length && e.o === 1) {
     if (
       unit !== 'hidrazin' ||
@@ -432,7 +450,8 @@ function hydrazinylLabel(labeling, c, e, path) {
       adj[first].some(x => x.i !== c && x.i !== second && atoms[x.i].el !== 'H')
     )
       return null;
-    return acylhydrazidoLabel(labeling, first, c, path);
+    const label = acylhydrazidoLabel(labeling, first, c, path);
+    if (isImidohydrazido(label) || !isHydrazideCarbon(acylated[0].i, second, adj, atoms)) return label;
   }
   return hydrazinylGroup(labeling, c, e, path, unit, second);
 }

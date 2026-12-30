@@ -121,7 +121,7 @@ export function createGpuRenderer({ onChange, testing = false }) {
     pace = null,
     scene = null,
     layers = null,
-    mesh = null;
+    meshes = {};
 
   function setState(next) {
     if (state === next) return;
@@ -133,7 +133,8 @@ export function createGpuRenderer({ onChange, testing = false }) {
   function turnOff() {
     setState('off');
     gl?.getExtension('WEBGL_lose_context')?.loseContext();
-    gl = programs = scene = layers = mesh = null;
+    gl = programs = scene = layers = null;
+    meshes = {};
     canvas.width = canvas.height = 1;
   }
   function prepare() {
@@ -153,7 +154,8 @@ export function createGpuRenderer({ onChange, testing = false }) {
   function build() {
     if (state === 'off') return;
     state = 'preparing';
-    scene = layers = mesh = null;
+    scene = layers = null;
+    meshes = {};
     const started = startPrograms(gl),
       parallel = gl.getExtension('KHR_parallel_shader_compile'),
       isDone = ({ program }) => gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR);
@@ -237,36 +239,41 @@ export function createGpuRenderer({ onChange, testing = false }) {
     gl.viewport(0, 0, image.columns, image.rows);
   }
 
-  /* A malha do potencial fica na placa; durante o giro, só a rotação muda. */
-  function storeMesh(source) {
-    if (mesh?.source === source) return;
-    if (mesh) {
-      mesh.buffers.forEach(buffer => gl.deleteBuffer(buffer));
-      gl.deleteVertexArray(mesh.array);
-    }
-    const array = gl.createVertexArray(),
-      { program } = programs.surface,
-      buffers = [];
-    gl.bindVertexArray(array);
-    const load = (kind, data) => {
-      const buffer = gl.createBuffer();
-      buffers.push(buffer);
-      gl.bindBuffer(kind, buffer);
-      gl.bufferData(kind, data, gl.STATIC_DRAW);
+  /* As malhas (`surface`, a do potencial, e `cloud`, a da nuvem) ficam na placa; durante o giro, só a rotação muda. De uma malha
+     nova, só vai para lá a lista que não é a mesma: numa vibração, as posições. */
+  function storeMesh(name, source) {
+    const mesh = (meshes[name] ??= { array: gl.createVertexArray(), stored: {} }),
+      { program } = programs[name];
+    gl.bindVertexArray(mesh.array);
+    const load = (kind, key) => {
+      const data = source[key],
+        kept = (mesh.stored[key] ??= { buffer: gl.createBuffer() });
+      if (kept.data === data) return false;
+      kept.data = data;
+      gl.bindBuffer(kind, kept.buffer);
+      gl.bufferData(kind, data, gl.DYNAMIC_DRAW);
+      return true;
     };
-    for (const [attribute, data, count] of [
-      ['position', source.positions, 3],
-      ['normal', source.normals, 3],
-      ['potential', source.potentials, 1]
+    for (const [attribute, key, count] of [
+      ['position', 'positions', 3],
+      ['normal', 'normals', 3],
+      ['potential', 'potentials', 1]
     ]) {
+      if (!source[key] || !load(gl.ARRAY_BUFFER, key)) continue;
       const at = gl.getAttribLocation(program, attribute);
-      load(gl.ARRAY_BUFFER, data);
       gl.enableVertexAttribArray(at);
       gl.vertexAttribPointer(at, count, gl.FLOAT, false, 0, 0);
     }
-    load(gl.ELEMENT_ARRAY_BUFFER, source.indices);
+    load(gl.ELEMENT_ARRAY_BUFFER, 'indices');
     gl.bindVertexArray(null);
-    mesh = { source, array, buffers, count: source.indices.length };
+    mesh.count = source.indices.length;
+  }
+  /* Desenha a malha com o programa dela, já preparado, só com os triângulos voltados para o olho. */
+  function drawMesh(name) {
+    gl.bindVertexArray(meshes[name].array);
+    gl.enable(gl.CULL_FACE);
+    gl.drawElements(gl.TRIANGLES, meshes[name].count, gl.UNSIGNED_INT, 0);
+    gl.disable(gl.CULL_FACE);
   }
 
   /* Desenha a cena (describeScene, em render.js) no alvo, em cada vista: uma ou, no anáglifo, a do olho esquerdo, no
@@ -316,7 +323,8 @@ export function createGpuRenderer({ onChange, testing = false }) {
         )
       )
     };
-    if (content.mesh) storeMesh(content.mesh);
+    if (content.mesh) storeMesh('surface', content.mesh);
+    if (content.cloud) storeMesh('cloud', content.cloud);
 
     bindImage(scene);
     gl.disable(gl.BLEND);
@@ -331,6 +339,7 @@ export function createGpuRenderer({ onChange, testing = false }) {
           haze: [...backgroundOf(V).map(x => x / 255), 1 / view.radius]
         },
         both = views.length === 1,
+        turn = [0, 1, 2].flatMap(k => V.R.map(row => row[k])),
         paintEye = () => gl.colorMask(both || eye === 0, both || eye === 1, both || eye === 1, true);
       paintEye();
       gl.disable(gl.BLEND);
@@ -339,12 +348,11 @@ export function createGpuRenderer({ onChange, testing = false }) {
       gl.clear(gl.DEPTH_BUFFER_BIT);
       if (content.mesh) {
         use('surface', uniforms, {
-          turn: [0, 1, 2].flatMap(k => V.R.map(row => row[k])),
+          turn,
           range: potentialRange(V),
           colors: potentialColors(V).flat()
         });
-        gl.bindVertexArray(mesh.array);
-        gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_INT, 0);
+        drawMesh('surface');
       }
       for (const name of ['cylinder', 'sphere'])
         if (counts[name]) {
@@ -358,6 +366,10 @@ export function createGpuRenderer({ onChange, testing = false }) {
       if (counts.lobe) {
         use('lobe', uniforms);
         drawInstances(counts.lobe);
+      }
+      if (content.cloud) {
+        use('cloud', uniforms, { turn });
+        drawMesh('cloud');
       }
       if (counts.sector) {
         if (sectorsOnTop(V)) gl.disable(gl.DEPTH_TEST);

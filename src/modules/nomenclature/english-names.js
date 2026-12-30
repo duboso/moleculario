@@ -65,6 +65,7 @@ for (const [english, portuguese] of [
     ['lact', 'lact'],
     ['mal', 'mal'],
     ['citr', 'citr'],
+    ['oxam', 'oxam'],
     ['pyruv', 'piruv'],
     ['nicotin', 'nicotin'],
     ['isonicotin', 'isonicotin']
@@ -75,9 +76,12 @@ for (const [english, portuguese] of [
   ['ethylene', 'etileno'],
   ['propylene', 'propileno'],
   ['vinylidene', 'vinilideno'],
-  ['methoxide', 'metanolato'],
-  ['ethoxide', 'etanolato'],
-  ['phenoxide', 'fenolato']
+  ['methoxide', 'metoxido'],
+  ['ethoxide', 'etoxido'],
+  ['propoxide', 'propoxido'],
+  ['isopropoxide', 'isopropoxido'],
+  ['butoxide', 'butoxido'],
+  ['phenoxide', 'fenoxido']
 ])
   PORTUGUESE.set(english, portuguese);
 for (const [english, portuguese] of [...PORTUGUESE]) {
@@ -150,7 +154,6 @@ export function portugueseFromEnglish(name) {
     .replace(/[A-Z](?=[a-z]{2})/g, letter => letter.toLowerCase())
     // The position of a side chain: alpha-chlorotoluene.
     .replace(/(?<=^|[-,])alpha(?=[-,])/gi, 'α')
-    .replace(/tert-butoxide$/, '2-methylpropan-2-olate')
     // N¹,N1′-methylenedi…
     .replace(/N(\d+)(?=′)/g, (_, digits) => 'N' + [...digits].map(digit => '⁰¹²³⁴⁵⁶⁷⁸⁹'[digit]).join(''))
     // The superscripts of a von Baeyer or spiro descriptor: dispiro[4.1.4⁷.2⁵].

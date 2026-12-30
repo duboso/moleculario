@@ -30,7 +30,7 @@ import {
   readAdjective,
   isPeroxy
 } from './oxoacid-names.js';
-import { collectSubstituentAtoms, isDoubleChalcogen, heavyEdges } from './perception.js';
+import { collectSubstituentAtoms, isDoubleChalcogen, isNitroOrNitroso, heavyEdges } from './perception.js';
 import { parsePrefixNames } from './prefixes.js';
 import { seniorSuffixClass } from './principal-group.js';
 import { citeNamePrefixes } from './render.js';
@@ -98,7 +98,9 @@ function oxoacidCenter(center, { atoms, adj }) {
         } else found.groups.push({ key: element, atoms: [i], root, charge, roots: [] });
       } else if (charge) return null;
       else if (element === 'N' && !isRingAtom(i, adj, atoms)) {
-        const [second] = beyond.filter(edge => atoms[edge.i].el === 'N');
+        const [second] = beyond.filter(
+          edge => atoms[edge.i].el === 'N' && !(nitro && isNitroOrNitroso(edge.i, i, adj, atoms))
+        );
         if (second) {
           // Hydrazides with groups on the nitrogen atoms are not provided.
           if (beyond.length > 1 || heavy(second.i).length > 1 || second.o !== 1 || atoms[second.i].q)
@@ -128,9 +130,11 @@ function oxoacidCenter(center, { atoms, adj }) {
   // The amide of an acyl group is senior (N-metil-N-nitrosoureia).
   if (
     (el === 'N' || HALOGENS.includes(el)) &&
-    found.groups.some(({ roots }) =>
-      roots.some(root =>
-        adj[root].some(edge => edge.o >= 2 && atoms[edge.i].el !== 'C' && atoms[edge.i].el !== 'H')
+    found.groups.some(({ atoms: [bearer], roots }) =>
+      roots.some(
+        root =>
+          !isNitroOrNitroso(root, bearer, adj, atoms) &&
+          adj[root].some(edge => edge.o >= 2 && atoms[edge.i].el !== 'C' && atoms[edge.i].el !== 'H')
       )
     )
   )
@@ -194,6 +198,18 @@ export function nameOxoacid(view, namer) {
   if (!candidates.length) return undefined;
   const centers = candidates.map(atom => oxoacidCenter(atom, view)).filter(Boolean);
   if (!centers.length) return undefined;
+  // P-67.1.2.6.3: two nitro groups, or a nitro and a nitroso group, on one nitrogen atom make one amide,
+  // metil(nitro)nitramida.
+  const nitric = centers.find(({ acid }) => acid.stem === 'nitr' && acid.ending === 'ico');
+  if (
+    nitric &&
+    centers.length === 2 &&
+    centers.every(
+      ({ acid, groups }) =>
+        acid.element === 'N' && groups[0]?.key === 'amide' && groups[0].atoms[0] === nitric.groups[0].atoms[0]
+    )
+  )
+    centers.splice(0, 2, nitric);
   // Several centers make multiplicative names, not provided but for esters.js, unless a senior class makes them prefixes
   // or all are plain acids of phosphorus (phosphorus-acids.js). An ion is not looked at.
   if (centers.length > 1) {

@@ -342,6 +342,17 @@ try {
   const other = { x: chain[3].x - 17, y: chain[3].y + 55 };
   await dragMouse(chain[3], other);
   await expectName('átomo arrastado para o outro lado', '(2Z)-but-2-eno');
+  // O primeiro átomo dá a posição da grade, que não o acompanha.
+  const corner2D = () =>
+      evaluate(`(() => {
+        const canvas = document.querySelector('#c2d');
+        return canvas.getContext('2d').getImageData(0, canvas.height - 200, 200, 200).data.join();
+      })()`),
+    still = await corner2D(),
+    lifted = { x: chain[0].x + 6, y: chain[0].y - 18 };
+  await dragMouse(chain[0], lifted);
+  if ((await corner2D()) !== still) problems.push('a grade se mexeu com o átomo arrastado');
+  await dragMouse(lifted, chain[0]);
   await evaluate(`document.querySelector('#c2d').focus()`);
   await dragMouse(other, chain[3], () => press('Delete'));
   await expectName('Delete durante o arrasto', '(2Z)-but-2-eno');
@@ -363,6 +374,10 @@ try {
   })()`);
   await waitFor('o aviso da relaxação', `document.querySelector('#relaxingNotice').textContent`);
   expect('durante a relaxação', await relaxing(), 'Calculando estrutura…||desligados');
+  await waitFor(
+    'a contagem das partidas extras',
+    `/^Procurando uma forma melhor… \\(\\d de 8\\)$/.test(document.querySelector('#relaxingNotice').textContent)`
+  );
   // Um arrasto cancelado no meio dela: o cálculo recomeça.
   await click('[data-tool="chain"]');
   const corner = { x: canvasBox.x - 200, y: canvasBox.y - 150 };

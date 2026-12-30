@@ -1,111 +1,27 @@
-// A ressonância no 3D, quando ela está ligada no editor 2D: a linha tracejada, em pequenos bastões ao lado das ligações, e os
-// elétrons desemparelhados que se espalham. As cargas só aparecem no 2D. A regra vem de resonance.js; os caminhos e as curvas,
-// os mesmos do desenho 2D, de resonance-lines.js.
-import { cross3, dot3, sub3 } from '../../modules/math3d.js';
+// A ressonância no 3D, quando ela está ligada: a nuvem dos elétrons que se espalham, os elétrons desemparelhados entre eles e o
+// que muda nas ligações e nos pares livres. As cargas só aparecem no 2D. A regra vem de modules/resonance.js, e a forma da
+// nuvem, de modules/delocalized-cloud.js.
+import { cloudMesh, delocalizedClouds, liftOf } from '../../modules/delocalized-cloud.js';
+import { cross3, dot3 } from '../../modules/math3d.js';
 import { resonanceHybrid } from '../../modules/resonance.js';
-import { cornerCurve, curvePoints, dashes, delocalizationPaths } from '../resonance-lines.js';
-import { CYLINDER, atomRadius } from './molecule-surface.js';
+import { ELECTRON_CLOUD, LIGHT } from './light.js';
+import { forEachMeshPixel } from './mesh-raster.js';
 
-/* Em Å: raio da linha, tamanho dos traços e distância entre a linha e o eixo da ligação, em cada estilo. */
-const LINES = {
-  bs: { radius: 0.05, dash: 0.17, gap: 0.42 },
-  sticks: { radius: 0.045, dash: 0.16, gap: 0.32 },
-  wire: { radius: 0.022, dash: 0.13, gap: 0.17 }
-};
-const LINE_COLOR = [206, 212, 220];
 const ELECTRON = { radius: 0.11, color: [255, 250, 225] };
-// Quanto o elétron fica além da linha, em Å.
-const ELECTRON_BEYOND_LINE = 0.36;
-// Abaixo disto, o seno do ângulo entre duas ligações não dá um plano.
-const STRAIGHT = 0.15;
+/* Numa vibração, cada ponto da nuvem acompanha os `CARRIERS` átomos mais próximos, com pesos que caem a cada `FADE` Å. */
+const CARRIERS = 3,
+  FADE = 0.35;
 
-const lengthOf = v => Math.hypot(...v),
-  unit = v => v.map(x => x / (lengthOf(v) || 1)),
-  scaled = (v, k) => v.map(x => x * k),
-  plus = (a, b, k = 1) => a.map((x, axis) => x + b[axis] * k),
-  pointOf = ({ x, y, z }) => [x, y, z];
-/* Uma direção perpendicular a `v`. */
-const perpendicularTo = v => unit(cross3(v, Math.abs(v[2]) < 0.9 * lengthOf(v) ? [0, 0, 1] : [1, 0, 0]));
+const pointOf = ({ x, y, z }) => [x, y, z];
 
-/* O plano médio de um conjunto de átomos: { normal, triple }, com três átomos em ângulo que o reencontram numa vibração, ou
-   null se todos estiverem em linha. */
-function planeOf(ids, neighbors, points) {
-  let widest = null;
-  const crosses = [];
-  for (const center of ids)
-    neighbors[center].forEach((from, k) => {
-      for (const to of neighbors[center].slice(k + 1)) {
-        const normal = cross3(
-            unit(sub3(points[from], points[center])),
-            unit(sub3(points[to], points[center]))
-          ),
-          entry = { normal, triple: [from, center, to], size: lengthOf(normal) };
-        crosses.push(entry);
-        if (!widest || entry.size > widest.size + 1e-6) widest = entry;
-      }
-    });
-  if (!widest || widest.size < STRAIGHT) return null;
-  const sum = crosses.reduce(
-    (total, { normal }) => plus(total, normal, dot3(normal, widest.normal) < 0 ? -1 : 1),
-    [0, 0, 0]
-  );
-  return { normal: unit(sum), triple: widest.triple };
-}
-
-/* O híbrido da geometria em repouso e os caminhos das linhas; `null` sem ressonância. Cada caminho leva o plano dos seus
-   átomos em `triple` e, em `turns`, o lado para que cada curva dobra em relação a ele (0 onde as ligações estão em linha). */
+/* O híbrido da geometria em repouso e as nuvens dele; `null` sem ressonância. */
 function describe(atoms, bonds) {
   const hybrid = resonanceHybrid({
     // No 3D, todos os hidrogênios são átomos.
     atoms: atoms.map(({ el, q }, id) => ({ id, el, q, hx: 0 })),
     bonds: bonds.map(({ a, b, o }, id) => ({ id, a, b, o }))
   });
-  if (!hybrid.bonds.size) return null;
-  const points = atoms.map(pointOf),
-    neighbors = atoms.map(() => []),
-    paths = [];
-  for (const { a, b } of bonds) {
-    neighbors[a].push(b);
-    neighbors[b].push(a);
-  }
-  // Os lados são escolhidos como no papel, com os átomos projetados no plano deles.
-  const addPaths = (ids, systems, rings, keep) => {
-    const plane = planeOf(ids, neighbors, points),
-      normal =
-        plane?.normal ??
-        perpendicularTo(sub3(points[ids[0]], points[neighbors[ids[0]].find(id => ids.includes(id))])),
-      u = perpendicularTo(normal),
-      v = cross3(normal, u),
-      flat = delocalizationPaths({
-        ...hybrid,
-        systems,
-        rings,
-        element: id => atoms[id].el,
-        position: id => [dot3(points[id], u), dot3(points[id], v)],
-        neighbors: id => neighbors[id]
-      });
-    for (const path of flat.filter(keep)) {
-      let last = normal;
-      const count = path.atoms.length,
-        turns = path.atoms.map((id, k) => {
-          if (!path.closed && (k === 0 || k === count - 1)) return 0;
-          const [from, to] = [path.atoms[(k + count - 1) % count], path.atoms[(k + 1) % count]],
-            cross = cross3(unit(sub3(points[from], points[id])), unit(sub3(points[to], points[id])));
-          if (lengthOf(cross) < STRAIGHT) return 0;
-          // Entre dois braços iguais, sempre por dentro do ângulo.
-          const turn = path.sector ? -path.side : dot3(cross, last) < 0 ? -1 : 1;
-          last = scaled(unit(cross), turn);
-          return turn;
-        });
-      paths.push({ ...path, turns, triple: plane?.triple ?? null });
-    }
-  };
-  for (const ring of hybrid.rings) addPaths(ring, [], [ring], () => true);
-  for (const system of hybrid.systems) {
-    const ends = system.map(id => [bonds[id].a, bonds[id].b]);
-    addPaths([...new Set(ends.flat())], [ends], hybrid.rings, path => !hybrid.rings.includes(path.atoms));
-  }
-  return { hybrid, paths, neighbors };
+  return hybrid.bonds.size ? { hybrid, ...delocalizedClouds(atoms, bonds, hybrid) } : null;
 }
 
 /* O que mostrar da ressonância na molécula atual, ou null: desligada, sem ressonância, ou num modo sem ligações à mostra. */
@@ -126,130 +42,123 @@ export function withSharedPairs(V, atoms, bonds) {
   for (const [id, pairs] of shown.hybrid.lonePairs)
     orders[bonds.findIndex(({ a, b }, k) => (a === id || b === id) && shown.hybrid.bonds.has(k))] += pairs;
   return {
-    atoms: atoms.map((atom, id) => ({ ...atom, q: (atom.q || 0) + (shown.hybrid.lonePairs.get(id) ?? 0) })),
+    atoms: atoms.map((atom, id) => ({
+      ...atom,
+      q: (atom.q || 0) + (shown.hybrid.lonePairs.get(id) ?? 0)
+    })),
     bonds: bonds.map((bond, k) => ({ ...bond, o: orders[k] }))
   };
 }
 
-/* A curva de um caminho em cada átomo, na vista, ou null numa ponta; e, em `sides`, para que lado de cada ponta a linha passa. */
-function cornersOf({ atoms, side, closed, turns, triple }, points, gapOf, clearance) {
-  const count = atoms.length;
-  let normal = null;
-  if (triple) {
-    const [from, center, to] = triple.map(id => points[id]);
-    normal = unit(cross3(sub3(from, center), sub3(to, center)));
-  }
-  const offset = (direction, about) => {
-      const off = cross3(about, direction);
-      return lengthOf(off) > 1e-3 ? scaled(unit(off), side) : perpendicularTo(direction);
-    },
-    corners = atoms.map((id, k) => {
-      if (!closed && (k === 0 || k === count - 1)) return null;
-      const [previous, next] = [atoms[(k + count - 1) % count], atoms[(k + 1) % count]],
-        center = points[id],
-        [toPrevious, toNext] = [sub3(points[previous], center), sub3(points[next], center)],
-        [before, after] = [unit(toPrevious), unit(toNext)];
-      if (turns[k]) normal = scaled(unit(cross3(before, after)), turns[k]);
-      normal ??= perpendicularTo(after);
-      return cornerCurve({
-        center,
-        before,
-        after,
-        offBefore: offset(scaled(before, -1), normal),
-        offAfter: offset(after, normal),
-        gaps: [gapOf(previous, id), gapOf(id, next)],
-        needed: clearance(id),
-        longest: 0.45 * Math.min(lengthOf(toPrevious), lengthOf(toNext))
-      });
-    });
-  return { corners, offset, normal };
+/* De onde vem a forma das nuvens: a densidade calculada ('density'), um esquema em volta das ligações ('scheme') ou os dois
+   ('mixed'). */
+export function cloudKind({ clouds }) {
+  const hasDensity = clouds.some(({ orbitals }) => orbitals.length),
+    hasScheme = clouds.some(({ tubes }) => tubes.length);
+  if (hasDensity && hasScheme) return 'mixed';
+  return hasDensity ? 'density' : 'scheme';
 }
-function linePoints(path, points, gapOf, clearance, neighbors) {
-  const { atoms, closed } = path,
-    { corners, offset, normal } = cornersOf(path, points, gapOf, clearance),
-    line = atoms.flatMap((id, k) => {
-      if (corners[k]) return curvePoints(corners[k]);
-      const isFirst = k === 0,
-        other = atoms[isFirst ? 1 : k - 1],
-        gap = gapOf(id, other),
-        along = unit(sub3(points[other], points[id])),
-        travel = isFirst ? along : scaled(along, -1),
-        corner = corners[isFirst ? 1 : k - 1],
-        // A linha sai do lado em que a curva seguinte a espera.
-        off = corner
-          ? unit(offAxis(sub3(isFirst ? corner.start : corner.end, points[other]), along))
-          : offset(travel, normal ?? perpendicularTo(along)),
-        // Longe das outras ligações do átomo em que termina.
-        inset = neighbors[id].length > 1 ? 0.7 * gap : 0;
-      return [plus(plus(points[id], along, inset), off, gap)];
-    });
-  if (closed) line.push(line[0]);
-  return { line, corners };
-}
-/* O que `v` tem de perpendicular à direção `axis`. */
-const offAxis = (v, axis) => plus(v, axis, -dot3(v, axis));
 
 /* Quantas linhas inteiras tem cada ligação do híbrido. */
 export const wholeLines = (shown, bond, k) => shown?.hybrid.bonds.get(k) ?? bond.o;
 
-/* A linha tracejada como sólidos, { cylinders, spheres }, com os elétrons desemparelhados, na vista. */
-export function resonanceShapes(V, { P }, shown) {
-  const { hybrid, paths, neighbors } = shown,
-    { radius, dash, gap } = LINES[V.style],
-    points = P.map(pointOf),
-    bondAt = new Map(
-      V.bonds.flatMap(({ a, b }, k) => [
-        [`${a},${b}`, k],
-        [`${b},${a}`, k]
-      ])
-    ),
-    // As linhas inteiras de uma ligação tripla ocupam mais espaço.
-    gapOf = (a, b) => gap * (hybrid.bonds.get(bondAt.get(`${a},${b}`)) === 2 ? 1.2 : 1),
-    clearance = id => atomRadius(P[id].a, V.style) + 2 * radius,
-    cylinders = [],
-    spheres = [],
-    cornersAt = new Map(),
-    // As pontas dos cilindros são abertas: uma esfera fecha cada uma, com a cor deles.
-    tone = LINE_COLOR.map(x => x * CYLINDER.tone),
-    pointFrom = ([x, y, z]) => ({ x, y, z });
-  for (const path of paths) {
-    const { line, corners } = linePoints(path, points, gapOf, clearance, neighbors);
-    for (const points of dashes(line, path.closed, dash)) {
-      const [a, b] = [points[0], points.at(-1)].map(pointFrom);
-      cylinders.push({ a, b, r: radius, ca: LINE_COLOR, cb: LINE_COLOR });
-      for (const p of [a, b]) spheres.push({ p, r: radius, color: tone, specular: CYLINDER.specular });
+/* A malha da nuvem, em coordenadas da molécula; a mesma enquanto os átomos não mudam. Uma geometria provisória não tem nuvem:
+   null. */
+export function cloudOf(V, shown) {
+  if (V.isProvisional) return null;
+  shown.mesh ??= cloudMesh(shown.clouds);
+  if (V.atoms === V.restAtoms) return shown.mesh;
+  if (shown.moved?.atoms !== V.atoms)
+    shown.moved = {
+      atoms: V.atoms,
+      mesh: { ...shown.mesh, positions: carried(V, shown) }
+    };
+  return shown.moved.mesh;
+}
+/* Os pontos da malha levados pelos átomos que saíram do repouso. */
+function carried({ atoms, restAtoms }, shown) {
+  const { positions } = shown.mesh,
+    count = positions.length / 3,
+    moved = Float32Array.from(positions);
+  shown.carriers ??= carriersOf(positions, shown.clouds, restAtoms);
+  const { ids, weights } = shown.carriers,
+    shifts = atoms.map(({ x, y, z }, id) => [x - restAtoms[id].x, y - restAtoms[id].y, z - restAtoms[id].z]);
+  for (let i = 0; i < count; i++)
+    for (let k = 0; k < CARRIERS; k++) {
+      const weight = weights[CARRIERS * i + k];
+      if (!weight) continue;
+      const shift = shifts[ids[CARRIERS * i + k]];
+      for (let axis = 0; axis < 3; axis++) moved[3 * i + axis] += weight * shift[axis];
     }
-    corners.forEach((corner, k) => {
-      const id = path.atoms[k];
-      if (corner) cornersAt.set(id, [...(cornersAt.get(id) ?? []), corner]);
+  return moved;
+}
+function carriersOf(positions, clouds, atoms) {
+  const members = [...new Set(clouds.flatMap(cloud => cloud.atoms))],
+    count = positions.length / 3,
+    ids = new Uint32Array(CARRIERS * count),
+    weights = new Float32Array(CARRIERS * count);
+  for (let i = 0; i < count; i++) {
+    const nearest = [];
+    for (const id of members) {
+      const { x, y, z } = atoms[id],
+        distance = Math.hypot(positions[3 * i] - x, positions[3 * i + 1] - y, positions[3 * i + 2] - z);
+      if (nearest.length === CARRIERS && distance >= nearest[CARRIERS - 1].distance) continue;
+      nearest.push({ id, distance });
+      nearest.sort((a, b) => a.distance - b.distance);
+      nearest.length = Math.min(nearest.length, CARRIERS);
+    }
+    const shares = nearest.map(({ distance }) => Math.exp((nearest[0].distance - distance) / FADE)),
+      total = shares.reduce((sum, share) => sum + share, 0);
+    nearest.forEach(({ id }, k) => {
+      ids[CARRIERS * i + k] = id;
+      weights[CARRIERS * i + k] = shares[k] / total;
     });
   }
-  for (const { kind, ring, center } of hybrid.charges) {
-    if (kind !== 'radical') continue;
-    const place = ring
-      ? scaled(
-          ring.reduce((sum, id) => plus(sum, points[id]), [0, 0, 0]),
-          1 / ring.length
-        )
-      : besideLine(
-          points[center],
-          cornersAt.get(center) ?? [],
-          neighbors[center].map(id => points[id])
-        );
-    spheres.push({ p: pointFrom(place), r: ELECTRON.radius, color: ELECTRON.color, specular: 0.3 });
-  }
-  return { cylinders, spheres };
+  return { ids, weights };
 }
-/* Um lugar além da linha que passa por um átomo, na curva mais longe das ligações dele; sem curva, do lado oposto a elas. */
-function besideLine(center, corners, around) {
-  const directions = around.map(p => unit(sub3(p, center))),
-    crowding = ({ direction }) => Math.max(...directions.map(d => dot3(d, direction)));
-  if (!corners.length) {
-    const away = scaled(directions.reduce(plus, [0, 0, 0]), -1);
-    return plus(center, lengthOf(away) > 0.1 ? unit(away) : perpendicularTo(directions[0]), 0.9);
-  }
-  const { top, direction } = corners.reduce((best, corner) =>
-    crowding(corner) < crowding(best) - 1e-3 ? corner : best
-  );
-  return plus(top, direction, ELECTRON_BEYOND_LINE);
+
+/* Os elétrons desemparelhados que se espalham, como esferas { p, r, color, specular }, na vista: no meio de um anel ou dentro
+   da nuvem, junto do átomo no meio dos que os dividem. */
+export function delocalizedElectrons(V, { P, R }, { hybrid, normals }) {
+  return hybrid.charges
+    .filter(({ kind }) => kind === 'radical')
+    .map(({ ring, center }) => {
+      let p = { x: 0, y: 0, z: 0 };
+      if (ring)
+        for (const id of ring) for (const axis of ['x', 'y', 'z']) p[axis] += P[id][axis] / ring.length;
+      else {
+        const normal = normals.get(center),
+          lift = liftOf(V.atoms[center].el),
+          axis = normal ? R.map(row => dot3(row, normal)) : unit(cross3(pointOf(P[center]), [0.3, 0.5, 0.8]));
+        // Do lado de quem olha.
+        const sign = axis[2] < 0 ? -lift : lift;
+        p = {
+          x: P[center].x + sign * axis[0],
+          y: P[center].y + sign * axis[1],
+          z: P[center].z + sign * axis[2]
+        };
+      }
+      return { p, r: ELECTRON.radius, color: ELECTRON.color, specular: 0.3 };
+    });
+}
+const unit = v => {
+  const length = Math.hypot(...v);
+  return length > 1e-6 ? v.map(x => x / length) : [0, 0, 1];
+};
+
+/* A nuvem, pelo processador, com a aparência dos pares livres, misturada por cima do que está atrás dela no quadro já
+   colorido. As camadas entram na ordem da malha: todas têm a mesma cor. */
+export function blendCloud(frame, mesh) {
+  const { data, rayX, rayY } = frame.surface,
+    { rw, Dc } = frame,
+    { color, opacity, rim, shade } = ELECTRON_CLOUD;
+  forEachMeshPixel(frame, mesh, (idx, _depth, nx, ny, nz) => {
+    const dx = rayX[idx % rw],
+      dy = rayY[(idx / rw) | 0],
+      facing = Math.abs(nx * dx + ny * dy - nz * Dc) / Math.sqrt(dx * dx + dy * dy + Dc * Dc),
+      alpha = opacity + rim * (1 - facing) ** 2,
+      lit = shade + (1 - shade) * Math.max(0, nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2]),
+      j = 4 * idx;
+    for (let c = 0; c < 3; c++) data[j + c] += (color[c] * lit - data[j + c]) * alpha;
+  });
 }

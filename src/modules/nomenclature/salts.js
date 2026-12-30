@@ -17,6 +17,7 @@ import {
 import { composedOf, copyAt } from './name-composition.js';
 import { comparePrefixNames } from './name-tree.js';
 import { norm } from '../constants.js';
+import { preferredWholeName } from './retained-names.js';
 import { resonanceForms } from './resonance-forms.js';
 import { namedGraphsEquivalent } from './verification.js';
 
@@ -359,7 +360,7 @@ export function nameSalt(input, nameIon, parseName) {
     if (!name) {
       // Of the elements that have hydride ions, boranueto de sódio.
       if (graph.atoms.length === 1 && !['B', 'Al'].includes(graph.atoms[0].el)) return undefined;
-      name = nameIon(graph);
+      name = preferredWholeName(nameIon(graph));
       if (!name) return null;
     }
     const known = species.get(name);

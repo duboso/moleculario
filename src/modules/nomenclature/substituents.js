@@ -64,6 +64,8 @@ import {
   collectConnectedAtoms,
   collectSubstituentAtoms,
   isAcylCarbon,
+  isHydrazideCarbon,
+  isHydrazonoylCenter,
   isDoubleChalcogen,
   hasHeteroMultipleBond,
   isOxyNitrogen,
@@ -115,7 +117,9 @@ import {
   acidNameFromAcylPrefix,
   ringCationylName,
   acylaminoPrefixFromAmideName,
-  acylhydrazidoPrefixFromHydrazideName
+  acylhydrazidoPrefixFromHydrazideName,
+  isHydrazonamido,
+  isImidohydrazido
 } from './acyl-names.js';
 /* P-73.6, P-73.1.2.1: a guanidinium group joined by its nitrogen atom `center`, which takes the locant N:
    guanidinioil, N′,N′-dimetilguanidinioil. The groups on the other two take the lowest locants. Undefined
@@ -608,6 +612,19 @@ export function describeNitrogenChainGroup(first, from, order, blocked, adj, ato
   if (atoms[from].el === 'N') return null;
   const named = nitrogenChain(orders, { group: true });
   if (!named || order > (chain.length > 2 || orders[0] === 2 ? 1 : 2)) return null;
+  // P-66.3.5.3, P-66.4.2.3.6: hidrazinacarbohidrazido, metanimidohidrazido.
+  if (
+    chain.length === 2 &&
+    order === 1 &&
+    orders[0] === 1 &&
+    chain.every(nitrogen => heavyEdges(nitrogen, adj, atoms).length === 2) &&
+    heavyEdges(chain[1], adj, atoms).some(
+      edge => edge.i !== first && edge.o === 1 && isHydrazideCarbon(edge.i, chain[1], adj, atoms)
+    )
+  ) {
+    const hydrazido = describeAcylhydrazidoGroup(first, from, atoms, adj, namer);
+    if (isImidohydrazido(hydrazido)) return hydrazido;
+  }
   const inner = new Set([...blocked, from, ...chain]),
     source = stereodescriptorsOf(atoms),
     prefixes = [],
@@ -921,6 +938,16 @@ export function heteroSubstituentPrefix(carbon, edge, blocked, adj, atoms, namer
         ? null
         : describeSubstitutedAcylamino(side, acyl.i, atoms, namer);
     }
+  }
+  // P-66.4.2.3.5: (etanohidrazonamido)metil.
+  const hydrazonoyl = atom.el === 'N' && others.find(x => isHydrazonoylCenter(x.i, edge.i, adj, atoms));
+  if (hydrazonoyl && others.every(x => x.o === 1 && (x === hydrazonoyl || atoms[x.i].el === 'C'))) {
+    const side = new Set(collectConnectedAtoms(edge.i, new Set([carbon]), adj, atoms)),
+      amido =
+        !side.has(carbon) &&
+        ![...side].some(i => blocked.has(i)) &&
+        describeSubstitutedAcylamino(side, hydrazonoyl.i, atoms, namer);
+    if (amido && isHydrazonamido(amido)) return amido;
   }
   // Silyl groups on O, S, Se and N, and boranyl groups on N: (trimetilsilil)amino, sililsulfanil.
   // On oxygen and nitrogen, phosphorus, arsenic, antimony and boron make acids and their amides.

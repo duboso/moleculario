@@ -38,8 +38,9 @@ export function createCalculations(
     layouts.add(request);
     return request.finally(() => layouts.delete(request));
   }
-  /* Relaxa `seed`, a geometria rápida de `model`; `onPreview` recebe as geometrias intermediárias. */
-  async function relax({ model, seed, randomSeed }, onPreview) {
+  /* Relaxa `seed`, a geometria rápida de `model`; `onPreview` recebe as geometrias intermediárias, e
+     `onAttempt`, o número da partida extra em andamento e o da última (relaxedModel). */
+  async function relax({ model, seed, randomSeed }, { onPreview, onAttempt }) {
     cancel('Cálculo substituído por uma operação mais recente.');
     const deadline = performance.now() + RELAX.maxDuration,
       timeLeft = () => deadline - performance.now(),
@@ -51,7 +52,8 @@ export function createCalculations(
         ),
       relaxed = await relaxedModel([client, helper].filter(Boolean).map(startOn), {
         hasTime: () => timeLeft() > 0,
-        onBest: onPreview
+        onBest: onPreview,
+        onAttempt
       });
     // Uma partida que ainda esteja em andamento não é mais necessária.
     cancel('A relaxação terminou.');

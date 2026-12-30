@@ -4,6 +4,7 @@
 //   frames.js         quando redesenhar                 render.js        o desenho, com as suas partes
 //   navigation.js, controls.js   entradas do usuário
 import { identity3 } from '../../modules/math3d.js';
+import { $ } from '../dom.js';
 import { whenIdle } from '../idle.js';
 import { createFrames } from './frames.js';
 import { createGeometry } from './geometry.js';
@@ -11,9 +12,17 @@ import { bindControls } from './controls.js';
 import { bindNavigation } from './navigation.js';
 import { createPotentialMap } from './potential-map.js';
 import { createViewer3DRenderer } from './render.js';
+import { cloudKind, shownResonance } from './resonance.js';
 import { createShownModel } from './shown-model.js';
 import { createVibrationMenu } from './vibration-menu.js';
 import { createVibrations } from './vibrations.js';
+
+/* A nota da nuvem, conforme de onde vem a forma dela (`cloudKind`). */
+const CLOUD_NOTES = {
+  density: 'nuvem: densidade π aproximada (Hückel), não um orbital',
+  scheme: 'nuvem: um esquema, não um orbital calculado',
+  mixed: 'nuvem: densidade π (Hückel) e, em parte, um esquema; não um orbital'
+};
 
 /* `model`: a molécula do editor 2D, de onde sai a geometria; `settings`: as opções guardadas ou
    comuns aos dois painéis (storage.js). */
@@ -71,6 +80,8 @@ export function createViewer3D({ canvas, model, settings, calculations, potentia
     // As cores do mapa que se distinguem também com daltonismo.
     colorBlindMap: settings.get('colorBlindMap'),
     relaxing: false,
+    // Se a geometria mostrada ainda vai mudar com a relaxação, em andamento ou interrompida.
+    isProvisional: false,
     vibrating: false,
     stereo: false
   };
@@ -85,6 +96,15 @@ export function createViewer3D({ canvas, model, settings, calculations, potentia
     vibrationState: null,
     vibrationBase: null
   };
+  /* A nota do rodapé enquanto a nuvem dos elétrons deslocalizados aparece. */
+  function describeCloud() {
+    const footer = $('#info3d'),
+      shown = V.isProvisional ? null : shownResonance(V),
+      note = shown ? CLOUD_NOTES[cloudKind(shown)] : '';
+    if ((footer.dataset.note ?? '') === note) return;
+    if (note) footer.dataset.note = note;
+    else delete footer.dataset.note;
+  }
   function resetView() {
     V.R = identity3();
     V.zoom = 1;
@@ -93,7 +113,7 @@ export function createViewer3D({ canvas, model, settings, calculations, potentia
 
   // As partes dependem umas das outras; as funções entre elas são resolvidas só quando chamadas.
   const menu = createVibrationMenu(),
-    frames = createFrames(viewer, now => vibrations.updateVibrationFrame(now)),
+    frames = createFrames(viewer, now => vibrations.updateVibrationFrame(now), describeCloud),
     { draw3 } = frames,
     potential = createPotentialMap(viewer, potentialWorkerSource, {
       draw3,

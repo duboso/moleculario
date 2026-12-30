@@ -102,6 +102,14 @@ const RETAINED_YLIUM_CATIONS = new Map([
   ['10λ⁴-selenoxanten-10-ilio', 'selenoxantilio'],
   ['10λ⁴-teluroxanten-10-ilio', 'teluroxantilio']
 ]);
+/* P-65.1.1.1: oxamic acid and its anion, by their systematic names. With substituents the names are systematic, as in
+   P-65.1.6.2: anilino(oxo)acetic acid. */
+const OXAMIC_NAMES = new Map([
+  ['amino(oxo)acetico', 'oxamico'],
+  ['amino(oxo)acetato', 'oxamato']
+]);
+/* The name of one of them with its systematic name instead, for the reader. */
+export const expandOxamic = name => [...OXAMIC_NAMES].find(([, retained]) => retained === name)?.[0] ?? name;
 const RETAINED_YLIUM_WORD = new RegExp(
   `-?(${[...RETAINED_YLIUM_CATIONS.values()].sort((a, b) => b.length - a.length).join('|')})$`
 );
@@ -193,6 +201,8 @@ function renderName(
       : null;
   const retainedUsable =
     retained &&
+    // Propoxide is propan-1-olate.
+    (suffixLocs[0] ?? 1) === 1 &&
     (retained.substitution === 'all' ||
       (retained.substitution === 'nitrogen' && parentPositionPrefixes === 0) ||
       prefixCount === 0);
@@ -221,7 +231,7 @@ function renderName(
   // P-62.3.1.4, P-68.4.3.7: no locants when the prefixes can only be on the nitrogen atoms.
   if (nitrogenLocantsImplied)
     for (const { prefix: cited } of nitrogenPrefixes) groups.set(cited, [...(groups.get(cited) ?? []), 1]);
-  const prefix = citeNamePrefixes(
+  let prefix = citeNamePrefixes(
     groups,
     nitrogenLocantsImplied ? [] : nitrogenPrefixes,
     omitPrefixLocants || nitrogenLocantsImplied,
@@ -295,10 +305,17 @@ function renderName(
     body = base.slice(0, -'an'.length) + IUPAC_SUFFIX_BY_KIND.ylium[1];
   else if (RETAINED_YLIUM_CATIONS.has(body)) body = RETAINED_YLIUM_CATIONS.get(body);
   else retainedWord = false;
+  // P-65.1.1.1: oxamic acid, a retained name of the two prefixes and the acid together.
+  let included = [];
+  if (!isotopes && OXAMIC_NAMES.has(prefix + body)) {
+    included = spans?.splice(0).map(span => span.prefix) ?? [];
+    body = OXAMIC_NAMES.get(prefix + body);
+    prefix = '';
+  }
   // A hydride name that begins with locants (1H-pirrol, 1,3-tiazol) is separated by a hyphen.
   const start = prefix.length + (prefix && /^[\dλ]/.test(body) ? 1 : 0),
     end = start + body.length;
-  if (retainedWord) spans?.push({ part: 'whole', start, end });
+  if (retainedWord) spans?.push({ part: 'whole', included, start, end });
   else
     spans?.push(
       { part: 'parent', start, end: start + suffixStart },
@@ -316,7 +333,7 @@ export function renderSubstitutiveName(description) {
 }
 /* The name of a description with the place of its parts: {name, spans: [{part, start, end}]}, part
    being 'prefix' (with the prefix node), 'parent', 'suffix', 'whole' (a retained name of parent
-   and suffix together), 'class' (the word "ácido"), 'oxide' or 'stereo' (with the descriptor). The
+   and suffix together, and of the prefix nodes in `included`), 'class' (the word "ácido"), 'oxide' or 'stereo' (with the descriptor). The
    spans of an ester are those of its acid: `ester` has the name of the acid and the organyl words
    of the ester, {acidName, organyls: [{prefix, start, end}]}. */
 export function renderSubstitutiveNameParts(description) {

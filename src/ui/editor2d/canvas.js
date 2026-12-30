@@ -108,13 +108,27 @@ export function createEditorCanvas({
   // Grade de guia em favo: lado BL e ligações em 30° + k·60°, a rede do layout 2D. Um vértice fica sobre o
   // primeiro átomo e uma aresta segue a primeira ligação dele, para a molécula cair sobre a grade; sem átomos,
   // parte da origem do modelo. Gira com a vista e some quando o lado fica pequeno demais para guiar.
-  function drawHexGrid(W, H) {
-    if (BL * view.s < 12) return;
+  // `heldGrid` é o lugar em que ela fica depois que um átomo é movido, { x, y, rot }, até o desenho ser refeito.
+  let heldGrid = null;
+  function alignedGrid() {
     const anchor = model.mol.atoms[0] || { x: 0, y: 0 },
       edge = model.mol.atoms.length && model.adj.get(anchor.id)?.[0],
       other = edge && model.amap.get(edge.n),
-      bondAngle = other ? Math.atan2(other.y - anchor.y, other.x - anchor.x) : PI / 6,
-      rot = bondAngle - PI / 6,
+      bondAngle = other ? Math.atan2(other.y - anchor.y, other.x - anchor.x) : PI / 6;
+    return { x: anchor.x, y: anchor.y, rot: bondAngle - PI / 6 };
+  }
+  function holdGrid() {
+    heldGrid ??= alignedGrid();
+  }
+  function alignGrid() {
+    heldGrid = null;
+  }
+  function drawHexGrid(W, H) {
+    if (BL * view.s < 12) return;
+    // Sem ligações, a grade parte do átomo, para a primeira delas cair sobre ela.
+    if (!editor.drag && !model.mol.bonds.length) alignGrid();
+    const anchor = heldGrid ?? alignedGrid(),
+      { rot } = anchor,
       c = Math.cos(rot),
       sn = Math.sin(rot),
       r3 = Math.sqrt(3);
@@ -431,5 +445,5 @@ export function createEditorCanvas({
     }
     return best;
   }
-  return Object.freeze({ draw2D, queueDraw2D, hitAtom, hitTarget });
+  return Object.freeze({ draw2D, queueDraw2D, hitAtom, hitTarget, holdGrid, alignGrid });
 }

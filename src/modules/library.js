@@ -46,6 +46,8 @@ export const LIB = Object.freeze([
   ],
   [['azida de hidrogênio'], '[NH-][N+]#N', 'azida de hidrogênio'],
   [['ácido isociânico'], 'N=C=O', 'ácido isociânico', ['isocyanic acid']],
+  // Red Book, tabela IR-8.2.
+  [['ácido isotiociânico'], 'N=C=S', 'ácido isotiociânico', ['isothiocyanic acid']],
   [['bromo'], 'BrBr', 'dibromo', ['bromine', 'Br2']],
   [['cloreto de alumínio'], 'Cl[Al](Cl)Cl', 'tricloreto de alumínio'],
   [['cloro'], 'ClCl', 'dicloro', ['chlorine', 'Cl2']],

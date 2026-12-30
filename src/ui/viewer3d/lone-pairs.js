@@ -1,21 +1,17 @@
 // Pares livres no 3D: uma gota translúcida por par, com os seus dois elétrons, na direção que a VSEPR dá.
 import { cross3, dot3 } from '../../modules/math3d.js';
 import { carryLonePairs, cloudWidths, lonePairDirections } from '../../modules/vsepr.js';
-import { LIGHT } from './light.js';
+import { ELECTRON_CLOUD, LIGHT } from './light.js';
 import { atomRadius } from './molecule-surface.js';
 import { withSharedPairs } from './resonance.js';
 
 /* O lóbulo é uma gota: a superfície r = length · cos²θ, em que r é a distância à ponta e θ, o ângulo com o eixo. A ponta fica
-   `sink` para dentro do átomo. A opacidade cresce em `rim` no contorno, e a cor escurece até `shade` onde a luz não bate.
+   `sink` para dentro do átomo.
    `steps` e `halvings`: em quantas partes se divide o raio para achar a superfície e quantas vezes a parte achada é dividida
    ao meio. */
 export const LOBE = {
   length: 1.15,
   sink: 0.18,
-  color: [170, 184, 200],
-  opacity: 0.22,
-  rim: 0.4,
-  shade: 0.72,
   steps: 20,
   halvings: 8
 };
@@ -79,7 +75,8 @@ export function blendLobe(frame, lobe) {
   const { project, bounds, surface, rw, sc, eyeX, Dc } = frame,
     { depth, rayX, rayY, data } = surface,
     { axis, width } = lobe,
-    { length, color, opacity, rim, shade, steps, halvings } = LOBE,
+    { length, steps, halvings } = LOBE,
+    { color, opacity, rim, shade } = ELECTRON_CLOUD,
     // A esfera que tem a ponta e a outra extremidade nos polos contém a gota: r = length · cos θ. Com outra
     // largura, a esfera cresce até caber a maior das duas dimensões.
     center = length / (2 * width),

@@ -24,11 +24,14 @@ export function createChoice({ measure, tolerance, attempts, gain }) {
       )
         best = start;
     },
-    /* Se, pelo que já foi julgado, a partida de número `index` é necessária. */
-    needs(index) {
+    /* O número da última partida necessária, pelo que já foi julgado: 0 se a primeira basta. */
+    get last() {
       if (best.errors)
-        return index < Math.max(min, Math.min(max, Math.round(workPerAtom / best.result.atoms.length)));
-      return best[measure] > tolerance && index <= attempts;
+        return Math.max(min, Math.min(max, Math.round(workPerAtom / best.result.atoms.length))) - 1;
+      return best[measure] > tolerance ? attempts : 0;
+    },
+    needs(index) {
+      return index <= this.last;
     }
   });
 }
@@ -41,12 +44,14 @@ export const chosenModel = ({ result, errors }) =>
 /* O modelo relaxado. `lanes`: uma ou mais funções que calculam a partida de um número (`relaxationStart`), cada uma com uma
    partida por vez; a primeira faz sozinha a partida 0, e as extras, se ela não basta, são divididas entre todas. O modelo é
    o mesmo com qualquer número delas. `hasTime()`: se ainda dá tempo de começar outra; `onBest(modelo)`: chamada quando uma
-   partida extra passa a ser a melhor. A promessa resolve assim que a escolha está feita, mesmo com partidas em andamento. */
-export async function relaxedModel(lanes, { hasTime = () => true, onBest = null } = {}) {
+   partida extra passa a ser a melhor; `onAttempt(número, última)`: chamada quando a escolha passa a depender da partida extra
+   desse número. A promessa resolve assim que a escolha está feita, mesmo com partidas em andamento. */
+export async function relaxedModel(lanes, { hasTime = () => true, onBest = null, onAttempt = null } = {}) {
   const choice = createChoice(STRAINED),
     finished = new Map();
   let next = 1,
-    judged = 1;
+    judged = 1,
+    announced = 0;
   choice.add(await lanes[0](0));
   /* Julga as partidas prontas que não esperam uma de número menor; diz se a escolha está feita. */
   function judge() {
@@ -55,8 +60,11 @@ export async function relaxedModel(lanes, { hasTime = () => true, onBest = null 
       choice.add(finished.get(judged));
       if (choice.best !== before) onBest?.(choice.best.result);
     }
-    return !choice.needs(judged);
+    if (!choice.needs(judged)) return true;
+    if (announced !== judged) onAttempt?.((announced = judged), choice.last);
+    return false;
   }
+  if (judge()) return chosenModel(choice.best);
   await new Promise((resolve, reject) => {
     const work = async lane => {
       while (choice.needs(next) && hasTime()) {

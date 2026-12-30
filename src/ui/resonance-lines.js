@@ -1,5 +1,5 @@
 // A linha tracejada da ressonância: acompanha de um lado as ligações por onde os elétrons se espalham, sem parar nos átomos,
-// onde faz uma curva. Só geometria: os caminhos e as curvas servem ao desenho 2D, em px da tela, e ao 3D, em Å.
+// onde faz uma curva. Só geometria, em px da tela.
 
 const CURVE_POINTS = 10;
 // Onde a curva começa, a partir do encontro das duas retas, em relação à distância entre a linha e a ligação.

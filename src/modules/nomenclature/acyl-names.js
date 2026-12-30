@@ -15,7 +15,8 @@ export function acidNameFromAcylPrefix(acyl) {
   if (acyl === 'carbonil') return 'ácido carbonico';
   if (/^carbono(?:tio|seleno|teluro)il$/.test(acyl))
     return 'O,O-ácido ' + acyl.slice(0, -'il'.length) + 'ico';
-  if (/carbamoil$/.test(acyl)) return 'ácido ' + acyl.slice(0, -'oil'.length) + 'ico';
+  // P-65.5.1: and that of oxamic acid.
+  if (/carbamoil$|^oxamoil$/.test(acyl)) return 'ácido ' + acyl.slice(0, -'oil'.length) + 'ico';
   if (/carbono(?:fluor|clor|brom|iod|az|cian)idoil$/.test(acyl))
     return 'ácido ' + acyl.slice(0, -'oil'.length) + 'ico';
   // P-65.2.1.4: carbonocianidotioil.
@@ -97,6 +98,8 @@ export function acylGroupFromAcidName(acidName) {
     return { name: body.slice(0, -'ico'.length) + 'oil', count: multiplied(nitrogenSuffix) };
   if (body.endsWith('carboxilico'))
     return { name: body.slice(0, -'carboxilico'.length) + 'carbonil', count: multiplied('carboxilico') };
+  // P-65.5.1: brometo de oxamoíla.
+  if (body === 'oxamico') return { name: 'oxamoil', count: 1 };
   const retained = [1, 2].flatMap(length => [1, 2].map(count => retainedChainParent('acid', length, count)));
   const retainedAcid = retained.find(entry => entry && body.endsWith(entry.name));
   if (retainedAcid) return { name: body.slice(0, -'ico'.length) + 'il', count: retainedAcid.count };
@@ -118,14 +121,14 @@ export function acylPrefixFromAcidName(acidName) {
   const acyl = acylGroupFromAcidName(acidName);
   return acyl?.count === 1 ? acylPrefix(acyl.name, !isSimplePrefixName(acyl.name)) : null;
 }
+/* The ends of an amide or hydrazide name of two parts: (metanosulfonamido), (etanohidrazonamido),
+   (metanimidohidrazido), (hidrazinacarbohidrazido). */
+const COMPOUND_AMIDO = /(?:sulf[io]n|tio|seleno|teluro|hidrazon)amido$|(?:imido|carbo|sulf[io]no)hidrazido$/;
 /* An acylamido or acylhydrazido prefix; it is compound when its amide is substituted, and enclosed
    too on a sulfonamide, whose name has two parts ((metanosulfonamido), P-66.1.1.4.4). */
 export function acylaminoPrefixNamed(name) {
   // So it is with "tio" (P-66.1.4.4: 4-(ethanethioamido)benzamide).
-  return acylaminoPrefix(
-    name,
-    !/^[a-z]+(amido|hidrazido)$/.test(name) || /(?:sulf[io]n|tio|seleno|teluro)amido$/.test(name)
-  );
+  return acylaminoPrefix(name, !/^[a-z]+(amido|hidrazido)$/.test(name) || COMPOUND_AMIDO.test(name));
 }
 /* P-66.1.1.4.4: the acylamido prefix of an amide: -amide → -amido (propanamido); acetamido is
    retained. It is simple when the amide is unsubstituted (no locant or enclosing mark). */
@@ -138,9 +141,13 @@ export function acylaminoPrefixFromAmideName(amideName) {
    N-etilacetohidrazido), simple when the hydrazide is unsubstituted. */
 export function acylhydrazidoPrefixFromHydrazideName(hydrazideName) {
   if (!hydrazideName?.endsWith('hidrazida') || hydrazideName.includes('N′')) return null;
-  const name = hydrazideName.slice(0, -1) + 'o';
-  return acylaminoPrefix(name, !/^[a-z]+hidrazido$/.test(name));
+  return acylaminoPrefixNamed(hydrazideName.slice(0, -1) + 'o');
 }
+/* Whether a prefix is of a hydrazonamide, of an imidohydrazide or of the hydrazide of hydrazine or diazene, not of
+   another amide or hydrazide that the group has. */
+export const isHydrazonamido = prefix => /hidrazonamido$/.test(prefix?.name ?? '');
+export const isImidohydrazido = prefix =>
+  /(?:imido|(?:hidrazina|diazeno)carbo)hidrazido$/.test(prefix?.name ?? '');
 /* The acylamido prefix of an acyl prefix, through its amide (-oyl → -amide, -carbonyl → -carboxamide). */
 /* P-66.1.1.4.4: retained acylamino prefix. */
 /* Acyl groups of the retained acids (formil, acetil, oxalil; P-65.1.7.2.1). */

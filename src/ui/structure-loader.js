@@ -152,8 +152,7 @@ export function createStructureLoader({ model, editor2D, viewer3D, names, entry,
     if (!isWanted(positions)) return keepDrawing();
     if (undoable) model.pushUndo();
     place(members, positions);
-    editor2D.view.fitView();
-    editor2D.draw2D();
+    editor2D.showRedrawn();
   }
   const cleanUp = () => redraw(() => true);
   const isDeep = ({ z }) => z !== undefined;

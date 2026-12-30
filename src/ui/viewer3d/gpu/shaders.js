@@ -1,11 +1,12 @@
 // Os programas da placa de vídeo (GLSL). Cada um repete, no lugar indicado, as contas do desenho pelo processador:
 //   sphere, cylinder   molecule-surface.js      lobe     lone-pairs.js        plane, tint   symmetry-planes.js
-//   surface            potential-surface.js     sector   bond-angles.js       resolve       só a placa: junta as amostras
+//   surface            potential-surface.js     sector   bond-angles.js       cloud         resonance.js
+//   resolve            só a placa: junta as amostras
 // Esferas, cilindros e lóbulos não têm malha: cada um é um retângulo que o cobre na tela, e o raio de cada amostra é
 // calculado contra o sólido (Sigg et al., “GPU-Based Ray-Casting of Quadratic Surfaces”, 2006; referência completa nos
 // créditos). As contas são relativas ao sólido, e não ao olho, porque a placa só tem precisão simples.
 import { SECTOR } from '../bond-angles.js';
-import { LIGHT, SHADE, SOLID_LIGHT } from '../light.js';
+import { ELECTRON_CLOUD, LIGHT, SHADE, SOLID_LIGHT } from '../light.js';
 import { LOBE } from '../lone-pairs.js';
 import { CYLINDER } from '../molecule-surface.js';
 import { MESH_SPECULAR, POTENTIAL_STEPS } from '../potential-surface.js';
@@ -87,6 +88,12 @@ vec4 shadedSolid(vec3 color, vec3 normal, vec3 direction, float specular, float 
     mix(color / 255.0 * lit + gloss, haze.rgb, ${number(SOLID_LIGHT.haze)} * clamp(-z * haze.w, 0.0, 1.0)),
     1.0
   );
+}
+// Um ponto de uma nuvem de elétrons, mais opaca no contorno.
+vec4 translucent(vec3 normal, vec3 direction) {
+  float edge = 1.0 - abs(dot(normal, direction)),
+    lit = ${number(ELECTRON_CLOUD.shade)} + (1.0 - ${number(ELECTRON_CLOUD.shade)}) * max(0.0, dot(normal, ${vector(LIGHT)}));
+  return vec4(${vector(ELECTRON_CLOUD.color)} / 255.0 * lit, ${number(ELECTRON_CLOUD.opacity)} + ${number(ELECTRON_CLOUD.rim)} * edge * edge);
 }
 `;
 
@@ -241,10 +248,8 @@ void main() {
   vec3 across = (hit - raw * pole) / swell;
   float r = length(vec2(along, length(across)));
   vec3 normal = normalize(3.0 * r / swell * across + (3.0 * r - 2.0 * size) * along * swell * pole);
-  float edge = 1.0 - abs(dot(normal, direction)),
-    lit = ${number(LOBE.shade)} + (1.0 - ${number(LOBE.shade)}) * max(0.0, dot(normal, ${vector(LIGHT)}));
   gl_FragDepth = depthAt(middle.z - ${number(LOBE_RADIUS)} / swell * pole.z + hit.z);
-  paint = vec4(${vector(LOBE.color)} / 255.0 * lit, ${number(LOBE.opacity)} + ${number(LOBE.rim)} * edge * edge);
+  paint = translucent(normal, direction);
 }`
 };
 
@@ -312,6 +317,29 @@ void main() {
     normalize(point - eye),
     ${number(MESH_SPECULAR)}
   );
+}`
+};
+
+/* A nuvem da ressonância, com a aparência dos lóbulos. */
+const CLOUD = {
+  attributes: { position: 3, normal: 3 },
+  vertex: `${VERTEX}
+uniform mat3 turn;
+in vec3 position;
+in vec3 normal;
+out vec3 point;
+out vec3 facing;
+void main() {
+  point = turn * position;
+  facing = turn * normal;
+  gl_Position = projection * vec4(point, 1.0);
+}`,
+  fragment: `${FRAGMENT}
+in vec3 point;
+in vec3 facing;
+void main() {
+  vec3 normal = normalize(facing);
+  paint = translucent(normal, normalize(point - eye));
 }`
 };
 
@@ -389,6 +417,7 @@ export const PROGRAMS = {
   lobe: LOBE_PROGRAM,
   sector: SECTOR_PROGRAM,
   surface: SURFACE,
+  cloud: CLOUD,
   plane: PLANE,
   tint: TINT,
   resolve: RESOLVE
