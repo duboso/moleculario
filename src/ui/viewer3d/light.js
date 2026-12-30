@@ -1,0 +1,20 @@
+// A luz do visualizador 3D, a mesma para o desenho pelo processador e pela placa de vídeo.
+
+/* Direção da luz, na vista: quase de frente, um pouco de cima e da esquerda. */
+const TOWARD_LIGHT = [-0.22, 0.32, 0.92];
+export const LIGHT = TOWARD_LIGHT.map(x => x / Math.hypot(...TOWARD_LIGHT));
+/* Quanto da superfície do potencial se vê na sombra, quanto a luz soma e quanto ela passa da linha da sombra (`wrap`, como em
+   SOLID_LIGHT). A sombra é fraca para as cores ficarem próximas das da legenda. */
+export const SHADE = { ambient: 0.5, diffuse: 0.5, wrap: 0.35 };
+/* A luz dos sólidos. `below` e `above`: a luz ambiente numa face voltada para baixo e para cima; `diffuse`: a luz direta, que
+   passa da linha da sombra em `wrap` (Green, 2004; referência completa nos créditos); `sharp` e `broad`: o brilho estreito e o
+   largo. `haze`: quanto da cor do fundo entra num ponto atrás do centro, à distância do raio da vista. */
+export const SOLID_LIGHT = {
+  below: 0.25,
+  above: 0.42,
+  diffuse: 0.66,
+  wrap: 0.35,
+  sharp: 0.9,
+  broad: 0.22,
+  haze: 0.45
+};
