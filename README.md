@@ -1,6 +1,6 @@
 <h1><picture><source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg"><img src="assets/logo.svg" alt="moleculário" height="44"></picture></h1>
 
-**[Abrir o moleculário](https://duboso.github.io/moleculario/)**
+**[Abrir o _moleculário_](https://duboso.github.io/moleculario/)**
 
 ![O **_moleculário_** com o octa-heliceno, oito anéis em hélice: a fórmula estrutural em perspectiva, com linhas mais grossas nas ligações à frente, e o nome IUPAC no editor 2D, à esquerda, e o modelo de bolas e bastões no visualizador 3D, à direita](assets/screenshot.png)
 
