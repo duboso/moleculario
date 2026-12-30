@@ -1,12 +1,12 @@
-<h1><picture><source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg"><img src="assets/logo.svg" alt="Moleculário" height="44"></picture></h1>
+<h1><picture><source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg"><img src="assets/logo.svg" alt="moleculário" height="44"></picture></h1>
 
-**[Abrir o Moleculário](https://duboso.github.io/moleculario/)**
+**[Abrir o moleculário](https://duboso.github.io/moleculario/)**
 
-![O Moleculário com o octa-heliceno, oito anéis em hélice: a fórmula estrutural em perspectiva, com linhas mais grossas nas ligações à frente, e o nome IUPAC no editor 2D, à esquerda, e o modelo de bolas e bastões no visualizador 3D, à direita](assets/screenshot.png)
+![O **_moleculário_** com o octa-heliceno, oito anéis em hélice: a fórmula estrutural em perspectiva, com linhas mais grossas nas ligações à frente, e o nome IUPAC no editor 2D, à esquerda, e o modelo de bolas e bastões no visualizador 3D, à direita](assets/screenshot.png)
 
 ## Sobre o app
 
-Olá, tudo bem? Sou professor de Química e, há muito tempo, sentia falta de um app como o **_Moleculário_**, com toda a sua funcionalidade e, ainda por cima, grátis (sem anúncios!) e de código aberto. Com a chegada das IAs, vi a oportunidade de tirar esse app do papel. Assim nasceu o **_Moleculário_**: um app feito por um professor, para outros professores, pensando no uso em sala de aula e como apoio de forma geral.
+Olá, tudo bem? Sou professor de Química e, há muito tempo, sentia falta de um app como o **_moleculário_**, com toda a sua funcionalidade e, ainda por cima, grátis (sem anúncios!) e de código aberto. Com a chegada das IAs, vi a oportunidade de tirar esse app do papel. Assim nasceu o **_moleculário_**: um app feito por um professor, para outros professores, pensando no uso em sala de aula e como apoio de forma geral.
 
 Esse app está sendo desenvolvido por mim em parceria com algumas IAs. A principal hoje é o Claude (Opus 5.6 e 5.5, e Sonnet 5.5), mas já usei também o GPT (6.2 Sol e 6 Luna), e um pouquinho do Gemini (4 Hydrogen). Falo de desenvolvimento _em parceria_ porque as IAs desempenham um papel extremamente importante aqui (sei apenas o básico de programação e não sou capaz de programar um app como esse).
 
@@ -14,7 +14,7 @@ Enfim, espero que o app seja útil a todos os profs e estudantes de Química. Se
 
 ## Nomenclatura IUPAC em português
 
-O Moleculário tem um algoritmo próprio de nomenclatura. Ele não procura o nome no PubChem nem em outra base: constrói-o a partir do desenho, no seu navegador, pelas recomendações da IUPAC (o _Blue Book_, de 2013, e, na ausência de recomendações nele, o _Red Book_, de 2005). **Até onde sabemos, é o primeiro app brasileiro gratuito com algoritmo próprio de nomenclatura IUPAC em português.**
+O **_moleculário_** tem um algoritmo próprio de nomenclatura. Ele não procura o nome no PubChem nem em outra base: constrói-o a partir do desenho, no seu navegador, pelas recomendações da IUPAC (o _Blue Book_, de 2013, e, na ausência de recomendações nele, o _Red Book_, de 2005). **Até onde sabemos, é o primeiro app brasileiro gratuito com algoritmo próprio de nomenclatura IUPAC em português.**
 
 Nós tentamos usar a edição PT-BR do Blue Book como referência (o que facilitaria muito o trabalho), mas _não existe_ uma edição brasileira da versão mais recente dele (que é de 2013!) e, considerando o Blue Book atual, a última edição brasileira possui muitas limitações, então estamos nos baseando nas referências originais, em inglês. Por isso, a grafia em português não é oficial (mas estou dando o meu melhor).
 
