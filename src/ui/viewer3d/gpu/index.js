@@ -6,7 +6,7 @@ import { potentialColors, potentialRange } from '../potential-surface.js';
 import { planeLook, projectedPlanes } from '../symmetry-planes.js';
 import { backgroundOf } from '../view.js';
 import { createPace } from './pace.js';
-import { PROGRAMS } from './shaders.js';
+import { LOBE_VERTICES, PROGRAMS } from './shaders.js';
 
 const CONTEXT = {
     alpha: false,
@@ -364,8 +364,11 @@ export function createGpuRenderer({ onChange, testing = false }) {
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       if (counts.lobe) {
+        // Só os triângulos voltados para o olho: a gota é convexa, e cada amostra é pintada uma vez.
         use('lobe', uniforms);
-        drawInstances(counts.lobe);
+        gl.enable(gl.CULL_FACE);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, LOBE_VERTICES, counts.lobe);
+        gl.disable(gl.CULL_FACE);
       }
       if (content.cloud) {
         use('cloud', uniforms, { turn });

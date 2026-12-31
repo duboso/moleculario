@@ -64,7 +64,7 @@ Passe o mouse sobre um trecho do nome, e os átomos que ele nomeia se acendem no
 
 <p align="center"><img src="assets/benzene-delocalization.png" alt="Modelo 3D do benzeno, inclinado, com a deslocalização de elétrons ativada: uma nuvem cinza translúcida acompanha o anel por cima, e outra, por baixo" width="420"></p>
 
-- **Vibração molecular:** os átomos do modelo 3D oscilam conforme os modos de vibração da molécula, todos juntos ou um de cada vez. Dá para ajustar a amplitude, a velocidade e o quanto as frequências se igualam. Os modos são aproximados: o app trata as ligações e os ângulos como molas. Aqui, a cafeína vibra enquanto dá uma volta, em um GIF exportado pelo próprio app:
+- **Vibração molecular:** os átomos do modelo 3D oscilam conforme os modos de vibração da molécula, todos juntos ou um de cada vez. Dá para ajustar a amplitude, a velocidade e o quanto as frequências se igualam (para ficar mais fácil de visualizar). Os modos são aproximados: o app trata as ligações e os ângulos como molas. Aqui, a cafeína vibra enquanto dá uma volta, em um GIF exportado pelo próprio app:
 
 <p align="center"><img src="assets/caffeine.gif" alt="GIF exportado pelo app: o modelo 3D de bolas e bastões da cafeína gira uma volta completa enquanto os átomos vibram" width="431"></p>
 

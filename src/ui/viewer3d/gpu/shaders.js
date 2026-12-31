@@ -2,9 +2,9 @@
 //   sphere, cylinder   molecule-surface.js      lobe     lone-pairs.js        plane, tint   symmetry-planes.js
 //   surface            potential-surface.js     sector   bond-angles.js       cloud         resonance.js
 //   resolve            só a placa: junta as amostras
-// Esferas, cilindros e lóbulos não têm malha: cada um é um retângulo que o cobre na tela, e o raio de cada amostra é
-// calculado contra o sólido (Sigg et al., “GPU-Based Ray-Casting of Quadratic Surfaces”, 2006; referência completa nos
-// créditos). As contas são relativas ao sólido, e não ao olho, porque a placa só tem precisão simples.
+// Esferas e cilindros não têm malha: cada um é um retângulo que o cobre na tela, e o raio de cada amostra é calculado contra o
+// sólido (Sigg et al., “GPU-Based Ray-Casting of Quadratic Surfaces”, 2006; referência completa nos créditos). As
+// contas são relativas ao sólido, e não ao olho, porque a placa só tem precisão simples.
 import { SECTOR } from '../bond-angles.js';
 import { ELECTRON_CLOUD, LIGHT, SHADE, SOLID_LIGHT } from '../light.js';
 import { LOBE } from '../lone-pairs.js';
@@ -189,67 +189,41 @@ void main() {
 }`
 };
 
-/* A gota do lóbulo, dentro da esfera que tem as extremidades dela nos polos. */
-const LOBE_RADIUS = LOBE.length / 2;
+/* A gota do lóbulo é uma malha: procurar, em cada amostra, onde o raio entra nela pede um laço que algumas placas de celular
+   interrompem no primeiro passo. A malha é uma só faixa de triângulos, em espiral da extremidade à ponta: `rings` voltas de
+   `around` partes. Os vértices ficam `swell` Å para fora, para o contorno coincidir, em média, com o da gota. */
+const LOBE_MESH = { around: 64, rings: 32, swell: 0.0006 };
+export const LOBE_VERTICES = 2 * (LOBE_MESH.around * (LOBE_MESH.rings + 1) + 1);
 const LOBE_PROGRAM = {
   attributes: { tip: 3, width: 1, axis: 3 },
   vertex: `${VERTEX}
 in vec3 tip;
 in float width;
 in vec3 axis;
-flat out vec3 middle;
-flat out vec3 pole;
-flat out float swell;
+out vec3 point;
+out vec3 facing;
 void main() {
-  middle = tip + ${number(LOBE_RADIUS)} / width * axis;
-  pole = axis;
-  swell = width;
-  float radius = ${number(LOBE_RADIUS)} * max(width, 1.0 / width);
-  gl_Position = vec4(
-    onScreen(middle) + corner() * reach(middle.z + radius, radius) * pixel,
-    0.0,
-    1.0
-  );
+  const float quarter = 1.5707963267948966;
+  int turn = gl_VertexID >> 1;
+  // O ângulo com o eixo, de 0, na extremidade, a um quarto de volta, na ponta; e o ângulo em volta do eixo.
+  float ring = float(turn) / ${number(LOBE_MESH.around)} + float(gl_VertexID & 1) - 1.0,
+    polar = clamp(ring / ${number(LOBE_MESH.rings)}, 0.0, 1.0) * quarter,
+    round = float(turn % ${LOBE_MESH.around}) / ${number(LOBE_MESH.around)} * 4.0 * quarter,
+    c = cos(polar),
+    s = sin(polar);
+  vec3 side = normalize(cross(axis, abs(axis.y) < 0.8 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0))),
+    outward = cos(round) * side + sin(round) * cross(axis, side);
+  point = tip + ${number(LOBE.length)} * c * c * (c / width * axis + s * width * outward);
+  // O gradiente de r³ − length · (x · eixo)², dividido pelo que se anula na ponta.
+  facing = normalize(3.0 * c * s / width * outward + (3.0 * c * c - 2.0) * width * axis);
+  point += ${number(LOBE_MESH.swell)} * facing;
+  gl_Position = projection * vec4(point, 1.0);
 }`,
   fragment: `${FRAGMENT}
-flat in vec3 middle;
-flat in vec3 pole;
-flat in float swell;
-const float size = ${number(LOBE.length)};
-
-// Se um ponto, medido a partir da ponta, está dentro da gota.
-bool isInside(vec3 point) {
-  float raw = dot(point, pole), along = raw * swell, r = length(vec2(along, length(point - raw * pole) / swell));
-  return along > 0.0 && r * r * r < size * along * along;
-}
+in vec3 point;
+in vec3 facing;
 void main() {
-  vec3 direction = rayDirection(), fromMiddle = eye - middle;
-  fromMiddle -= dot(fromMiddle, direction) * direction;
-  float radius = ${number(LOBE_RADIUS)} * max(swell, 1.0 / swell), chord = radius * radius - dot(fromMiddle, fromMiddle);
-  if (chord < 0.0) discard;
-  // O raio, a partir do ponto mais próximo do meio, medido da ponta.
-  vec3 origin = fromMiddle + ${number(LOBE_RADIUS)} / swell * pole;
-  float halfChord = sqrt(chord), stride = 2.0 * halfChord / ${number(LOBE.steps)}, t = -halfChord;
-  bool found = false;
-  for (int k = 1; k < ${LOBE.steps}; k++) {
-    t += stride;
-    if (isInside(origin + t * direction)) {
-      found = true;
-      break;
-    }
-  }
-  if (!found) discard;
-  for (int n = 0; n < ${LOBE.halvings}; n++) {
-    stride *= 0.5;
-    if (isInside(origin + (t - stride) * direction)) t -= stride;
-  }
-  vec3 hit = origin + t * direction;
-  float raw = dot(hit, pole), along = raw * swell;
-  vec3 across = (hit - raw * pole) / swell;
-  float r = length(vec2(along, length(across)));
-  vec3 normal = normalize(3.0 * r / swell * across + (3.0 * r - 2.0 * size) * along * swell * pole);
-  gl_FragDepth = depthAt(middle.z - ${number(LOBE_RADIUS)} / swell * pole.z + hit.z);
-  paint = translucent(normal, direction);
+  paint = translucent(normalize(facing), normalize(point - eye));
 }`
 };
 

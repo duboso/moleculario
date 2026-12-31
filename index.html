@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src data:; script-src 'sha256-0wz5ChUbddCnwTgh2LH1oVCV4vfIs0jeob314v98Grc='; style-src 'unsafe-inline'; img-src data: blob:; worker-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src data:; script-src 'sha256-UkTNqylFAXKDwaCvO2vBHpLDPdcPgDm8PMKKOW0qjIE='; style-src 'unsafe-inline'; img-src data: blob:; worker-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="Editor de moléculas simples, executado no navegador.">
 <meta property="og:type" content="website">
@@ -697,7 +697,7 @@ section.panel-2d{border-right:1px solid var(--rule)}
 </dialog>
 <dialog id="dlgCredits" aria-labelledby="dlgCreditsTitle">
   <div class="dialog-head"><h3 id="dlgCreditsTitle">Sobre o <i>moleculário</i></h3><button class="close">Fechar</button></div>
-  <p><b>Versão:</b> 0.14.1<br><b>Copyright:</b> © 2026 Victor Dubas<br><b>Licença:</b> BSD 3-Clause</p>
+  <p><b>Versão:</b> 0.14.2<br><b>Copyright:</b> © 2026 Victor Dubas<br><b>Licença:</b> BSD 3-Clause</p>
   <p>O app roda no seu navegador. O código é próprio, a não ser onde as referências dizem o contrário.</p>
   <p>O maior orgulho é o algoritmo aberto de nomenclatura IUPAC em português, criado do zero e, até onde sei, <b>o primeiro algoritmo brasileiro desse tipo</b> (os nomes são gerados pelo app diretamente em português, sem busca em outros sites ou programas).</p>
   <p><b>Desenvolvimento:</b> a ideia e o projeto do app são meus. Eu decidi o que ele faz, como aparece na tela e o que mostrar ou simplificar para a sala de aula. Já o código foi escrito pelo Claude (Opus 5.6, Opus 5.5 e Sonnet 5.5) e pelo GPT (6.2 Sol e 6 Luna), com alguns toques do Gemini (4 Hydrogen). Eles também escolheram os algoritmos e sugeriram as fontes dos dados.</p>
@@ -38648,7 +38648,7 @@ Es 252:830
 			const fromCenter = bond.dirFrom === center;
 			const followsPath = center === left ? !fromCenter : fromCenter;
 			return { sub: substituent, sign: (bond.dir === "/" ? 1 : -1) * (followsPath ? 1 : -1) };
-    }
+		}
 		return null;
   }
 	var SMALLEST_STEREO_RING = 8;
@@ -38664,7 +38664,7 @@ Es 252:830
 				seen.add(next);
 				paths.push([...path, next]);
 			}
-    }
+		}
 		return null;
   }
 
@@ -38914,7 +38914,7 @@ Es 252:830
 				const [number2, excess] = item.split(":").map(Number);
 				return [symbol + number2, number2 + excess / 1e4];
 			});
-    })
+		})
   );
 	var atomicMass = (symbol, isotope = 0) => isotope ? ISOTOPE_MASSES.get(symbol + isotope) ?? isotope : EL[symbol].m;
 	function readIsotope(text) {
@@ -38992,7 +38992,7 @@ Es 252:830
 		for (const valence of valences) {
 			if (valence >= bondSum - 1e-6)
 				return !q || element.metal || ChargeModel.supportsFormalState(el, q, valence) ? Math.max(0, Math.round(valence - bondSum)) : 0;
-    }
+		}
 		return 0;
   }
 
@@ -39012,7 +39012,7 @@ Es 252:830
 			};
 			walk([start]);
 			return ends;
-    });
+		});
 		const close = (a, b) => a.length + b.length + 2 <= LARGEST_RIGID_RING && !a.some((atom) => b.includes(atom));
 		return [...first].some(
 			([end, paths]) => paths.some(
@@ -39027,7 +39027,7 @@ Es 252:830
 			super(message);
 			this.name = "NomenclatureError";
 			this.structures = structures;
-    }
+		}
   };
 	function rethrowUnlessRefusal(error) {
 		if (!(error instanceof NomenclatureError)) throw error;
@@ -39047,7 +39047,7 @@ Es 252:830
 						atoms.push(i);
 					}
 			return withCharged && atoms.some((atom) => adj[atom].filter(({ i, bond }) => inside.has(i) && isRingBond(bond)).length < 2) ? collect(start, false) : atoms;
-    };
+		};
 		for (const start of double) {
 			if (seen.has(start)) continue;
 			const atoms = collect(start, true);
@@ -39060,7 +39060,7 @@ Es 252:830
 					(atom, k) => adj[atom].filter(({ i, bond }) => position2.get(i) > k && isRingBond(bond)).map(({ i }) => position2.get(i))
 				)
 			});
-    }
+		}
 		return systems;
   }
 	function ringBondTest(adj) {
@@ -39087,7 +39087,7 @@ Es 252:830
 					}
 				}
 			}
-    }
+		}
 		return (bond) => !bridges.has(bond);
   }
 	function countStructures({ atoms, unpaired, later }, { g }) {
@@ -39096,7 +39096,7 @@ Es 252:830
 			const out = later[k].filter((j) => !(taken & 1n << BigInt(j))).map((j) => ({ taken: taken | 1n << BigInt(j), free, partner: j }));
 			if (free && g.atoms[atoms[k]].el === "C") out.push({ taken, free: free - 1, partner: null });
 			return out;
-    }, key = (taken, free) => `${taken},${free}`, completions = (k, taken, free) => {
+		}, key = (taken, free) => `${taken},${free}`, completions = (k, taken, free) => {
 			if (k === atoms.length) return free ? 0 : 1;
 			const id = key(taken, free), known = states[k].get(id);
 			if (known) return known.count;
@@ -39104,7 +39104,7 @@ Es 252:830
 			for (const choice of choices(k, taken, free)) count += completions(k + 1, choice.taken, choice.free);
 			states[k].set(id, { taken, free, count, reached: 0 });
 			return count;
-    }, total = completions(0, 0n, unpaired), partners = atoms.map(() => new Map());
+		}, total = completions(0, 0n, unpaired), partners = atoms.map(() => new Map());
 		if (!total) return { partners, total };
 		states[0].get(key(0n, unpaired)).reached = 1;
 		states.forEach((level, k) => {
@@ -39118,7 +39118,7 @@ Es 252:830
 					partners[partner].set(k, (partners[partner].get(k) ?? 0) + count);
 				}
 			}
-    });
+		});
 		return { partners, total };
   }
 	var rounded = (value) => Math.round(value * 1e6) / 1e6;
@@ -39137,7 +39137,7 @@ Es 252:830
 				}
 				out.set(system.atoms[k], { z: rounded(z), mass: rounded(mass) });
 			});
-    }
+		}
 		return out;
   }
 
@@ -39168,7 +39168,7 @@ Es 252:830
 			label: null,
 			edgeLabel: null,
 			branches: new Map()
-    };
+		};
   }
 	var isDativeBond = ({ g }, atomIndex, edge) => {
 		const [a, b] = [g.atoms[atomIndex].el, g.atoms[edge.i].el], expanded = (center, other2) => ["P", "S", "Se"].includes(center) && ["O", "N", "S", "Se"].includes(other2);
@@ -39184,17 +39184,17 @@ Es 252:830
 			parent.children.push(node);
 			nodes.push(node);
 			return node;
-    };
+		};
 		const duplicate = (parent, atomIndex, originalDepth, duplicateOf) => {
 			const node = add2(parent, atomIndex, parent.depth + 1);
 			node.duplicateOf = duplicateOf;
 			node.duplicateDepth = originalDepth;
 			return node;
-    };
+		};
 		const onPath = (node, atomIndex) => {
 			for (let k = node; k; k = k.parent) if (k.atom === atomIndex) return k;
 			return null;
-    };
+		};
 		for (let p = 0; p < nodes.length; p++) {
 			const node = nodes[p];
 			if (node.atom === null || node.duplicateOf) continue;
@@ -39215,7 +39215,7 @@ Es 252:830
 			}
 			const atom = context.g.atoms[node.atom], hydrogens = atom.rankedAs ? 0 : cipHydrogenCount(atom, bondSum);
 			for (let k = 0; k < hydrogens; k++) add2(node, null, node.depth + 1);
-    }
+		}
 		return { context, root, nodes, labelled: false, frontier: -1, version: 0, resetAt: 0 };
   }
 	function resetLabels(digraph) {
@@ -39229,7 +39229,7 @@ Es 252:830
 		if (!branch) {
 			branch = { node, from, outward: from === node.parent, sorted: [], compared: [] };
 			node.branches.set(from, branch);
-    }
+		}
 		return branch;
   }
 	var ligandsOf = (node, except = null) => [...node.children, ...node.parent ? [node.parent] : []].filter((other2) => other2 !== except && other2.duplicateOf !== "bond").map((other2) => branchOf(other2, node));
@@ -39263,7 +39263,7 @@ Es 252:830
 			layers.push([left, right]);
 			left = left.flatMap((branch) => beyond(digraph, branch, RULE.constitution));
 			right = right.flatMap((branch) => beyond(digraph, branch, RULE.constitution));
-    }
+		}
 		for (const [l, r] of layers)
 			for (let i = 0; i < l.length; i++) {
 				const [x, y] = [l[i].node.duplicateDepth, r[i].node.duplicateDepth];
@@ -39283,7 +39283,7 @@ Es 252:830
 			}
 			left = left.flatMap(nextOfA);
 			right = right.flatMap(nextOfB);
-    }
+		}
 		return 0;
   }
 	var edgeLabelOf = ({ node, from, outward }) => (outward ? node : from).edgeLabel;
@@ -39320,7 +39320,7 @@ Es 252:830
 					else groups.push([item]);
 				return groups;
 			});
-    }
+		}
 		return [];
   }
 	var pairValue = (reference) => (branch) => branch.node.label === reference ? 1 : 0;
@@ -39334,7 +39334,7 @@ Es 252:830
 					)
 				);
 			return orders.get(branch);
-    };
+		};
 		return next;
   }
 	function compareDescriptorPairs(digraph, a, b) {
@@ -39353,7 +39353,7 @@ Es 252:830
 		for (let k = 0; k < first.length; k++) {
 			const difference = compare(a, first[k], b, second[k]);
 			if (difference) return difference;
-    }
+		}
 		return 0;
   }
 	function rankBranches(digraph, branches, rule = RULE.five) {
@@ -39409,7 +39409,7 @@ Es 252:830
 		const sides = context.adj[center].filter((edge) => edge.i !== opposite && edge.o === 1 && edge.bond.dir).map(({ i, bond }) => {
 			const followsPath = isLeft === (bond.a !== center), side = (bond.dir === "/" ? 1 : -1) * (bond.dirFrom === bond.a ? 1 : -1) * (followsPath ? 1 : -1);
 			return i === ligand ? side : -side;
-    });
+		});
 		return sides.length && sides.every((side) => side === sides[0]) ? sides[0] : null;
   }
 	function doubleBondKind(context, bond, highA, highB) {
@@ -39451,7 +39451,7 @@ Es 252:830
 					changed2 = true;
 				}
 			if (changed2) digraph.version++;
-    }
+		}
 		digraph.frontier = -1;
 		digraph.version++;
   }
@@ -39465,7 +39465,7 @@ Es 252:830
 		for (const b of g.bonds) {
 			adj[b.a].push({ i: b.b, o: b.o, bond: b });
 			adj[b.b].push({ i: b.a, o: b.o, bond: b });
-    }
+		}
 		context = {
 			g,
 			adj,
@@ -39473,7 +39473,7 @@ Es 252:830
 			stereoDescriptors: new Map(),
 			doubleDescriptors: new Map(),
 			idToIndex: new Map(g.atoms.map((a, i) => [a.id === void 0 ? i : a.id, i]))
-    };
+		};
 		GRAPH_CONTEXTS.set(g, context);
 		return context;
   }
@@ -39493,7 +39493,7 @@ Es 252:830
 		if (!context.stereoDescriptors.has(atomIndex)) {
 			const digraph = digraphAt(context, atomIndex);
 			context.stereoDescriptors.set(atomIndex, tetrahedralLabel(digraph, digraph.root, true));
-    }
+		}
 		return context.stereoDescriptors.get(atomIndex);
   }
 	var hasLonePairLigand = ({ g, adj }, atom, bondSum) => hasStereoLonePair(
@@ -39529,7 +39529,7 @@ Es 252:830
 					removed = true;
 					break;
 				}
-    }
+		}
 		return removed;
   }
 	function higherLigands(context, bond) {
@@ -39542,11 +39542,11 @@ Es 252:830
 			for (const edge of context.adj[center]) bondSum += edge.o;
 			const atom = context.g.atoms[center], ligands = context.adj[center].length - 1 + cipHydrogenCount(atom, bondSum);
 			if (ligands !== 2 && !(ligands === 1 && hasLonePairAtDouble(atom))) return null;
-    }
+		}
 		const high = ends.map(([center, opposite]) => {
 			const digraph = digraphAt(context, center), across = digraph.root.children.find((node) => node.atom === opposite && !node.duplicateOf);
 			return higherLigand(digraph, digraph.root, across, true);
-    });
+		});
 		if (high.some((item) => !item)) return null;
 		if (high.some((item) => item.enantiomorphic))
 			throw new NomenclatureError("Os descritores seqCis e seqTrans ainda não são suportados.");
@@ -39555,10 +39555,10 @@ Es 252:830
 	function admitsDoubleBondDescriptor(g, bond) {
 		try {
 			return higherLigands(cipGraphContext(g), bond) !== null;
-    } catch (error) {
+		} catch (error) {
 			rethrowUnlessRefusal(error);
 			return true;
-    }
+		}
   }
 
 	// src/modules/drawn-stereo.js
@@ -39569,7 +39569,7 @@ Es 252:830
 		for (const bond of bonds) {
 			neighbors.get(bond.a)?.push({ id: bond.b, bond });
 			neighbors.get(bond.b)?.push({ id: bond.a, bond });
-    }
+		}
 		return neighbors;
   }
 	var inSmallRing = (neighbors, { a, b }) => smallRingWith(a, b, (id) => neighbors.get(id).map((next) => next.id)) !== null;
@@ -39598,7 +39598,7 @@ Es 252:830
 				dir: bond.dir,
 				dirFrom: index.get(bond.dirFrom)
 			}))
-    };
+		};
 		return new Set(
 			candidates.filter((bond) => admitsDoubleBondDescriptor(indexed2, indexed2.bonds[graph.bonds.indexOf(bond)]))
     );
@@ -39615,7 +39615,7 @@ Es 252:830
 			if (Math.abs(first.side) < IN_LINE) return null;
 			if (second && Math.abs(second.side) >= IN_LINE && second.side * first.side > 0) return null;
 			return first;
-    });
+		});
 		if (chosen.includes(null)) return null;
 		const [l, r] = chosen;
 		return { double, left: l.bond, right: r.bond, opposite: l.side * r.side < 0 };
@@ -39629,7 +39629,7 @@ Es 252:830
 			left: bondTo(left, l.sub),
 			right: bondTo(right, r.sub),
 			opposite: l.sign === r.sign
-    };
+		};
   }
 	function writeMarks({ bonds }, neighbors, relations) {
 		const links = new Map();
@@ -39641,12 +39641,12 @@ Es 252:830
 				if (!links.has(from)) links.set(from, []);
 				links.get(from).push({ to, product });
 			}
-    };
+		};
 		const leaves = (bond, end) => bond.a === end ? 1 : -1;
 		for (const { double, left, right, opposite } of relations) {
 			const [l, r] = [Math.min(double.a, double.b), Math.max(double.a, double.b)];
 			link(left, right, (opposite ? 1 : -1) * -leaves(left, l) * leaves(right, r));
-    }
+		}
 		for (const { double } of relations)
 			for (const end of [double.a, double.b]) {
 				const marked = neighbors.get(end).filter((next) => next.bond !== double && links.has(next.bond));
@@ -39656,7 +39656,7 @@ Es 252:830
 		for (const bond of bonds) {
 			delete bond.dir;
 			delete bond.dirFrom;
-    }
+		}
 		const direction = new Map();
 		for (const start of links.keys()) {
 			if (direction.has(start)) continue;
@@ -39676,7 +39676,7 @@ Es 252:830
 					bond.dir = direction.get(bond) > 0 ? "/" : "\\";
 					bond.dirFrom = bond.a;
 				}
-    }
+		}
   }
 	function createDrawnStereo() {
 		let known = new Map();
@@ -39691,17 +39691,17 @@ Es 252:830
 			const moved = [...before].some(([id, place]) => geometry.has(id) && geometry.get(id) !== place);
 			if (bond.ezUnknown) return moved;
 			return moved || before.size !== geometry.size || [...geometry.keys()].some((id) => !before.has(id));
-    };
+		};
 		const doublesOf = (graph) => graph.bonds.filter((bond) => bond.o === 2);
 		function accept(graph) {
 			const atomOf = new Map(graph.atoms.map((atom) => [atom.id, atom])), neighbors = neighborsOf(graph);
 			known = new Map(doublesOf(graph).map((bond) => [bond.id, geometryOf(atomOf, neighbors, bond)]));
-    }
+		}
 		function load(graph) {
 			const neighbors = neighborsOf(graph), unmarked = doublesOf(graph).filter((bond) => !markedRelation(graph, neighbors, bond));
 			for (const bond of stereogenicDoubles(graph, neighbors, unmarked)) bond.ezUnknown = true;
 			accept(graph);
-    }
+		}
 		function update(graph) {
 			const atomOf = new Map(graph.atoms.map((atom) => [atom.id, atom])), neighbors = neighborsOf(graph), doubles = doublesOf(graph), edited = doubles.filter(
 				(bond) => isEdited(bond, geometryOf(atomOf, neighbors, bond)) || !bond.ezUnknown && !markedRelation(graph, neighbors, bond)
@@ -39731,7 +39731,7 @@ Es 252:830
 				}
 			}
 			accept(graph);
-    }
+		}
 		return Object.freeze({ accept, load, update });
   }
 	function hasTransDoubleInSmallRing(graph) {
@@ -39746,7 +39746,7 @@ Es 252:830
 			if (marks.includes(null)) return false;
 			const ringSide = marks.map(({ sub, sign }, k) => sub === ring.at(k ? -2 : 1) ? sign : -sign);
 			return ringSide[0] === ringSide[1];
-    });
+		});
   }
 
 	// src/modules/geometry3d/parameters.js
@@ -39780,7 +39780,7 @@ Es 252:830
 			needs(index) {
 				return index <= this.last;
 			}
-    });
+		});
   }
 	var chosenModel = ({ result, errors }) => errors ? { ...result, wrongConfiguration: true } : result;
 	async function relaxedModel(lanes, { hasTime = () => true, onBest = null, onAttempt = null } = {}) {
@@ -39796,7 +39796,7 @@ Es 252:830
 			if (!choice.needs(judged)) return true;
 			if (announced !== judged) onAttempt?.(announced = judged, choice.last);
 			return false;
-    }
+		}
 		if (judge()) return chosenModel(choice.best);
 		await new Promise((resolve, reject) => {
 			const work = async (lane) => {
@@ -39807,7 +39807,7 @@ Es 252:830
 				}
 			};
 			Promise.all(lanes.map(work)).then(resolve, reject);
-    });
+		});
 		return chosenModel(choice.best);
   }
 
@@ -39837,7 +39837,7 @@ Es 252:830
 				stop(failureMessage, false);
 			};
 			return worker;
-    }
+		}
 		function request(type, payload, { onProgress = null, transfer = [], timeLimit = 0 } = {}) {
 			return new Promise((resolve, reject) => {
 				const id = ++nextId;
@@ -39860,30 +39860,30 @@ Es 252:830
 					settle(reject)(error);
 				}
 			});
-    }
+		}
 		function abandon(ids, reason, cancelled) {
 			const requests = ids.map((id) => pending.get(id));
 			for (const id of ids) pending.delete(id);
 			for (const request2 of requests) request2.reject(Object.assign(new Error(reason), { cancelled }));
-    }
+		}
 		function cancel(reason, type = null) {
 			const ids = [...pending.keys()].filter((id) => !type || pending.get(id).type === type);
 			for (const id of ids) worker?.postMessage({ id, type: "cancel" });
 			abandon(ids, reason, true);
-    }
+		}
 		function stop(reason, cancelled) {
 			if (worker) worker.terminate();
 			worker = null;
 			abandon([...pending.keys()], reason, cancelled);
-    }
+		}
 		function restart(reason) {
 			stop(reason, true);
-    }
+		}
 		function dispose(reason) {
 			restart(reason);
 			if (url) URL.revokeObjectURL(url);
 			url = null;
-    }
+		}
 		return Object.freeze({ request, cancel, restart, dispose });
   }
 
@@ -39895,19 +39895,19 @@ Es 252:830
 		window.addEventListener("pagehide", () => {
 			client.dispose("A página foi fechada.");
 			helper?.dispose("A página foi fechada.");
-    });
+		});
 		function cancel(reason, kind = null) {
 			if (layouts.size && (!kind || kind === "layout")) client.restart(reason);
 			else client.cancel(reason, kind);
 			helper?.cancel(reason, kind);
-    }
+		}
 		function run(kind, payload, { onProgress = null, isLimited = false } = {}) {
 			cancel("Cálculo substituído por uma operação mais recente.");
 			const request = client.request(kind, payload, { onProgress, timeLimit: isLimited ? timeLimit : 0 });
 			if (kind !== "layout") return request;
 			layouts.add(request);
 			return request.finally(() => layouts.delete(request));
-    }
+		}
 		async function relax({ model: model2, seed, randomSeed }, { onPreview, onAttempt }) {
 			cancel("Cálculo substituído por uma operação mais recente.");
 			const deadline = performance.now() + RELAX.maxDuration, timeLeft = () => deadline - performance.now(), startOn = (worker) => (index) => worker.request(
@@ -39921,7 +39921,7 @@ Es 252:830
 			});
 			cancel("A relaxação terminou.");
 			return relaxed;
-    }
+		}
 		return Object.freeze({ run, relax, cancel });
   }
 
@@ -39954,7 +39954,7 @@ Es 252:830
 		clearTimeout(hideTimer);
 		return () => {
 			if (toastEl.textContent === message) toastEl.style.opacity = 0;
-    };
+		};
   }
 	function setExpanded(button, panel, open) {
 		panel.hidden = !open;
@@ -39968,10 +39968,10 @@ Es 252:830
 			if (!target) return;
 			event.preventDefault();
 			target.focus();
-    };
+		};
 		button.addEventListener("keydown", (event) => {
 			if (event.key === "Tab" && !event.shiftKey && !panel.hidden) moveTo(event, tabStops(panel)[0]);
-    });
+		});
 		panel.addEventListener("keydown", (event) => {
 			if (event.key !== "Tab") return;
 			const inside = tabStops(panel);
@@ -39981,7 +39981,7 @@ Es 252:830
 				const others = tabStops(document).filter((stop) => !panel.contains(stop));
 				moveTo(event, others[others.indexOf(button) + 1]);
 			}
-    });
+		});
 		for (const element of [button, panel])
 			element.addEventListener("focusout", ({ relatedTarget }) => {
 				if (panel.hidden || !relatedTarget) return;
@@ -40007,7 +40007,7 @@ Es 252:830
 		setTimeout(() => {
 			URL.revokeObjectURL(a.href);
 			a.remove();
-    }, 5e3);
+		}, 5e3);
   }
 	function copyTextFallback(text) {
 		const area = document.createElement("textarea");
@@ -40020,9 +40020,9 @@ Es 252:830
 		let ok = false;
 		try {
 			ok = document.execCommand("copy");
-    } finally {
+		} finally {
 			area.remove();
-    }
+		}
 		return ok;
   }
 	function copyText(text, copiedMessage, failureMessage) {
@@ -40038,7 +40038,7 @@ Es 252:830
 			if (e.target !== dialog) return false;
 			const r = dialog.getBoundingClientRect();
 			return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
-    };
+		};
 		$$("dialog").forEach((dialog) => {
 			let pressedOutside = false;
 			dialog.addEventListener("pointerdown", (e) => pressedOutside = outsideDialog(dialog, e));
@@ -40046,7 +40046,7 @@ Es 252:830
 				if (pressedOutside && outsideDialog(dialog, e)) dialog.close();
 				pressedOutside = false;
 			});
-    });
+		});
 		$("#btnCredits").onclick = () => $("#dlgCredits").showModal();
   }
 
@@ -40067,7 +40067,7 @@ Es 252:830
 			ctx.lineWidth = 3;
 			ctx.lineJoin = "round";
 			ctx.strokeText(text, 0, 0);
-    }
+		}
 		ctx.fillStyle = color;
 		ctx.fillText(text, 0, 0);
 		ctx.restore();
@@ -40120,7 +40120,7 @@ Es 252:830
 			for (let t = 0; contrast(c.map(Math.floor), paper) < 4.5 && t < 1; t += 0.05)
 				c = mixc(elRGB(e), toward, t + 0.05);
 			known.set(e, rgb(c));
-    }
+		}
 		return known.get(e);
   }
 
@@ -40177,7 +40177,7 @@ Es 252:830
 		const nz = (v) => {
 			const l = Math.hypot(v[0], v[1], v[2]) || 1;
 			return v.map((x) => x / l);
-    };
+		};
 		const r0 = nz(R[0]);
 		const d = r0[0] * R[1][0] + r0[1] * R[1][1] + r0[2] * R[1][2];
 		const r1 = nz(R[1].map((x, i) => x - d * r0[i]));
@@ -40201,7 +40201,7 @@ Es 252:830
 			start,
 			size: (sorted[i + 1] ?? sorted[0] + 2 * PI2) - start,
 			count: 0
-    }));
+		}));
   }
 	var isolatedDirections = (count) => count === 2 ? [PI2 / 6, 5 * PI2 / 6] : Array.from({ length: count }, (_, i) => (count === 1 ? 0 : -PI2 / 2) + i * 2 * PI2 / count);
 	function projectedDirections(atom, around) {
@@ -40210,7 +40210,7 @@ Es 252:830
 		const units = around.map((other2) => {
 			const v = [other2.x - atom.x, other2.y - atom.y, other2.z - atom.z], length2 = Math.hypot(...v) || 1;
 			return v.map((x) => x / length2);
-    }), back = [0, 1, 2].map((axis) => -units.reduce((sum, v) => sum + v[axis], 0)), size = Math.hypot(...back) || 1, open = back.map((x) => x / size), side = atom._h === 2 ? cross3(units[0], units[1]) : [0, 0, 0], width = Math.hypot(...side) || 1, ends = (atom._h === 2 ? [1, -1] : [0]).map(
+		}), back = [0, 1, 2].map((axis) => -units.reduce((sum, v) => sum + v[axis], 0)), size = Math.hypot(...back) || 1, open = back.map((x) => x / size), side = atom._h === 2 ? cross3(units[0], units[1]) : [0, 0, 0], width = Math.hypot(...side) || 1, ends = (atom._h === 2 ? [1, -1] : [0]).map(
 			(sign) => open.map((x, axis) => x * (sign ? CH2_OPEN : 1) + sign * CH2_SIDE * side[axis] / width)
     );
 		return ends.every(([x, y]) => Math.hypot(x, y) > SHORTEST_PROJECTION) ? ends.map(([x, y]) => Math.atan2(y, x)) : null;
@@ -40221,18 +40221,18 @@ Es 252:830
 			id: atom.id,
 			x: atom.x + reach * Math.cos(angle),
 			y: atom.y + reach * Math.sin(angle)
-    });
+		});
 		const clearance = (atom, angle) => {
 			const { x, y } = tip(atom, angle);
 			let nearest = Infinity;
 			for (const point of points)
 				if (point.id !== atom.id) nearest = Math.min(nearest, Math.hypot(point.x - x, point.y - y));
 			return nearest;
-    };
+		};
 		const settle = (atom, angles) => {
 			directions2.set(atom.id, angles);
 			points.push(...angles.map((angle) => tip(atom, angle)));
-    };
+		};
 		const undecided = [];
 		for (const atom of atoms) {
 			if (!(atom._h > 0)) continue;
@@ -40268,11 +40268,11 @@ Es 252:830
 					(sector) => Array.from({ length: sector.count }, (_, i) => sector.start + (i + 1) * space(sector))
 				)
 			);
-    }
+		}
 		for (const { atom, options } of undecided) {
 			const free = options.map((angle) => clearance(atom, angle));
 			settle(atom, [options[free.indexOf(Math.max(...free))]]);
-    }
+		}
 		return directions2;
   }
 
@@ -40340,7 +40340,7 @@ Es 252:830
 		directions: [0, 180, 90, 270, 30, 150, 210, 330, 60, 120, 240, 300, 45, 135, 225, 315].map((degrees) => {
 			const angle = degrees * Math.PI / 180;
 			return [Math.cos(angle), -Math.sin(angle)];
-    })
+		})
   };
 	var SANDWICH = {
 		tilt: 22 * Math.PI / 180,
@@ -40362,7 +40362,7 @@ Es 252:830
 			substituent: 2,
 			hidden: 120,
 			label: 0.85
-    },
+		},
 		angle: { weight: 2, enough: 40 * Math.PI / 180 },
 		straight: { weight: 2.5, enough: 30 * Math.PI / 180 },
 		flatLook: 3,
@@ -40402,7 +40402,7 @@ Es 252:830
 			const a = indexes.has(bond.a) ? indexes.get(bond.a) : bond.a;
 			const b = indexes.has(bond.b) ? indexes.get(bond.b) : bond.b;
 			return Math.min(a, b) + "-" + Math.max(a, b) + ":" + bond.o;
-    }).sort().join("|");
+		}).sort().join("|");
 		const coordPart = includeCoordinates ? "|" + atoms.map((atom) => Math.round((atom.x || 0) * 1e3) + "," + Math.round((atom.y || 0) * 1e3)).join(";") : "";
 		const source = atomPart + "#" + bondPart + coordPart;
 		let hash = 2166136261;
@@ -40414,7 +40414,7 @@ Es 252:830
 		for (const [a, b] of edges) {
 			neighbors[a].push(b);
 			neighbors[b].push(a);
-    }
+		}
 		const seen = new Set(), out = [];
 		for (const [a, b] of edges) {
 			const previous = new Array(n).fill(-1), distance3 = new Array(n).fill(-1);
@@ -40449,7 +40449,7 @@ Es 252:830
 				seen.add(key);
 				out.push(ring);
 			}
-    }
+		}
 		return out;
   }
 	function moleculeGraphSignature(graph) {
@@ -40468,14 +40468,14 @@ Es 252:830
 				continue;
 			neighbors[bond.a].add(bond.b);
 			neighbors[bond.b].add(bond.a);
-    }
+		}
 		const angles = [];
 		for (let center = 0; center < neighbors.length; center++) {
 			const attached = [...neighbors[center]];
 			for (let i = 0; i < attached.length; i++) {
 				for (let j = i + 1; j < attached.length; j++) angles.push([attached[i], center, attached[j]]);
 			}
-    }
+		}
 		return angles;
   }
 	function validateGraph(graph) {
@@ -40486,7 +40486,7 @@ Es 252:830
 			throw new Error(
 				"A estrutura está limitada a " + MAX_LAYOUT_ATOMS + " átomos e " + MAX_BONDS + " ligações."
 			);
-    }
+		}
 		for (let i = 0; i < graph.atoms.length; i++) {
 			const atom = graph.atoms[i];
 			if (!atom || !EL[atom.el])
@@ -40505,7 +40505,7 @@ Es 252:830
 					throw new Error("Configuração estereoquímica inválida no grafo.");
 				}
 			}
-    }
+		}
 		for (const bond of graph.bonds) {
 			if (!bond || !Number.isInteger(bond.a) || !Number.isInteger(bond.b) || bond.a < 0 || bond.b < 0 || bond.a >= n || bond.b >= n || bond.a === bond.b)
 				throw new Error("Ligação aponta para um átomo inválido");
@@ -40513,7 +40513,7 @@ Es 252:830
 			if (bond.dir && (!["/", "\\"].includes(bond.dir) || bond.o !== 1 || ![bond.a, bond.b].includes(bond.dirFrom))) {
 				throw new Error("Direção de ligação estereoquímica inválida.");
 			}
-    }
+		}
   }
 	function refinedLabels(labels, neighbours) {
 		for (let round = 0; round < 3; round++)
@@ -40546,7 +40546,7 @@ Es 252:830
 		ends.forEach(([a, b], bond) => {
 			around[a].push({ to: b, bond });
 			around[b].push({ to: a, bond });
-    });
+		});
 		const sumAt = (i) => around[i].reduce((sum, { bond }) => sum + orders[bond], 0), hydrogens = atoms.map((atom, i) => hydrogensOf(atom, sumAt(i)));
 		return {
 			atoms,
@@ -40556,7 +40556,7 @@ Es 252:830
 			orders,
 			charges: atoms.map(({ q }) => q || 0),
 			sumAt
-    };
+		};
   }
 	function openCumulated({ atoms, around, orders, charges }) {
 		atoms.forEach(({ el }, end) => {
@@ -40567,13 +40567,13 @@ Es 252:830
 			orders[other2.bond] = 1;
 			charges[end] = 0;
 			charges[other2.to] -= 1;
-    });
+		});
   }
 	function ringsOf({ atoms, ends, around }) {
 		return findRings(atoms.length, ends).map((ring) => ({
 			atoms: ring,
 			bonds: ring.map((atom, k) => around[atom].find(({ to }) => to === ring[(k + 1) % ring.length]).bond)
-    }));
+		}));
   }
 	function orbitalsOf({ atoms, around, orders, charges, hydrogens, sumAt }) {
 		return atoms.map(({ el }, i) => {
@@ -40588,7 +40588,7 @@ Es 252:830
 			if (lonePairCount(el, q, sum, hydrogens[i]) > 0) return "pair";
 			const isEmpty = el === "C" && q === 1 || el === "B" && q === 0;
 			return isEmpty && sum + hydrogens[i] === 3 ? "empty" : null;
-    });
+		});
   }
 	function linksOf({ ends, orders, charges, around }, orbitals, rings) {
 		const inRing = new Set(rings.flatMap(({ bonds }) => bonds)), isFixed = ({ atoms }) => atoms.length % 4 === 0 && atoms.every(
@@ -40600,7 +40600,7 @@ Es 252:830
 			if (one === "expanded") return other2 === "pair" && charges[b] < 0;
 			if (one === "pi") return other2 !== null && other2 !== "expanded";
 			return one === "empty" && other2 === "pair";
-    };
+		};
 		return new Set(
 			ends.flatMap(
 				([a, b], bond) => orders[bond] === 1 && !fixed.has(bond) && (accepts(a, b) || accepts(b, a)) ? [bond] : []
@@ -40623,7 +40623,7 @@ Es 252:830
 					}
 			}
 			systems.push(bonds);
-    }
+		}
 		return systems;
   }
 	function reachedFrom({ around, orders, charges }, orbitals, links, start, takesPairs, avoided = null) {
@@ -40636,7 +40636,7 @@ Es 252:830
 				for (const { to: end, bond: pi } of around[next])
 					if ((orders[pi] === 2 || orders[pi] === 3) && end !== avoided) reached.add(end);
 			}
-    }
+		}
 		return reached;
   }
 	function mobileCharges(graph, orbitals, links) {
@@ -40667,7 +40667,7 @@ Es 252:830
 					};
 				}
 			found.push(merged);
-    });
+		});
 		return found;
   }
 	function middleOf({ around }, bonds, carriers) {
@@ -40678,7 +40678,7 @@ Es 252:830
 				for (const { to, bond } of around[atom])
 					if (bonds.has(bond) && !distance3.has(to)) distance3.set(to, steps + 1);
 			for (const [atom, steps] of distance3) total.set(atom, (total.get(atom) ?? 0) + steps ** 2);
-    }
+		}
 		return [...total].reduce((best, entry2) => entry2[1] < best[1] ? entry2 : best)[0];
   }
 	function resonanceHybrid(molecule) {
@@ -40697,17 +40697,17 @@ Es 252:830
 					ORBITAL_ELECTRONS[orbitals[i]]
 				])
 			)
-    }, isDoubleDonor = (i) => orbitals[i] === "pair" && charges[i] === -2;
+		}, isDoubleDonor = (i) => orbitals[i] === "pair" && charges[i] === -2;
 		for (const bond of conjugated) {
 			const facesDoubleDonor = graph.ends[bond].some(
 				(atom) => graph.around[atom].some(({ to, bond: link }) => links.has(link) && isDoubleDonor(to))
 			);
 			hybrid.bonds.set(bondIdOf(bond), orders[bond] === 3 && !facesDoubleDonor ? 2 : 1);
-    }
+		}
 		atoms.forEach((_, i) => {
 			const shares = orbitals[i] === "pair" && graph.around[i].some(({ bond }) => links.has(bond)), hidden = drawnPairs[i] - pairsAt(i) + (shares ? isDoubleDonor(i) ? 2 : 1 : 0);
 			if (hidden) hybrid.lonePairs.set(idOf(i), hidden);
-    });
+		});
 		const used = new Set();
 		for (const { kind, charge, carriers } of mobileCharges(graph, orbitals, links)) {
 			const ring = loops.find(
@@ -40721,7 +40721,7 @@ Es 252:830
 				carriers: [...carriers].map(idOf),
 				...ring ? { ring: ring.atoms.map(idOf) } : { center: idOf(middleOf(graph, conjugated, carriers)) }
 			});
-    }
+		}
 		return hybrid;
   }
 
@@ -40785,7 +40785,7 @@ Es 252:830
 				out.set(against.b.id, { center: a.id, style: against.style });
 				reserved.add(against.b.id);
 			}
-    }
+		}
 		return out;
   }
 	function isShownByDepth(center, atomOf) {
@@ -40793,7 +40793,7 @@ Es 252:830
 		const points = center.stereo.refs.map((ref) => {
 			const { x, y, z } = (ref === null ? center : atomOf.get(ref)) ?? {};
 			return [x, -y, z];
-    });
+		});
 		const [u, v, w] = points.slice(0, 3).map((point) => sub3(point, points[3]));
 		return dot3(u, cross3(v, w)) * center.stereo.parity > 0;
   }
@@ -40831,7 +40831,7 @@ Es 252:830
 			if (!style) continue;
 			if (edge) bonds.delete(edge.b.id);
 			hydrogens.set(center.id, style);
-    }
+		}
 		return { bonds, hydrogens };
   }
 	function modelWithWedges(mol, wedges) {
@@ -40841,7 +40841,7 @@ Es 252:830
 			if (!stereo) continue;
 			stereo.wedgeRef = bond.a === wedge.center ? bond.b : bond.a;
 			stereo.wedgeSign = wedge.style === "solid" ? 1 : -1;
-    }
+		}
 		return { atoms, bonds: mol.bonds.map((bond) => ({ ...bond })) };
   }
 
@@ -40862,7 +40862,7 @@ Es 252:830
 		const keyOf2 = (a, b) => a < b ? `${a},${b}` : `${b},${a}`, inRings = new Set(rings.flatMap((ring) => ring.map((a, k) => keyOf2(a, ring[(k + 1) % ring.length])))), centers = new Set(charges.map(({ center }) => center)), shareCharge = (ids) => charges.some(({ carriers }) => ids.every((id) => carriers.includes(id))), inside = (atoms) => atoms.reduce((sum, id, k) => {
 			const [x, y] = position2(id), [nx, ny] = position2(atoms[(k + 1) % atoms.length]);
 			return sum + x * ny - nx * y;
-    }, 0) > 0 ? 1 : -1;
+		}, 0) > 0 ? 1 : -1;
 		return [
 			...rings.map((atoms) => ({ atoms, side: inside(atoms), closed: true })),
 			...systems.flatMap((bonds) => linesOf(bonds.filter(([a, b]) => !inRings.has(keyOf2(a, b)))))
@@ -40896,12 +40896,12 @@ Es 252:830
 				for (const [id, arms] of around)
 					for (const arm of arms) if (!drawn.has(keyOf2(id, arm)) && isStart(id, arm)) follow(id, arm);
 			return lines;
-    }
+		}
 		function areEqual(arms) {
 			if (shareCharge(arms)) return true;
 			const isShared = charges.some(({ carriers }) => arms.some((id) => carriers.includes(id)));
 			return !isShared && arms.every((id) => element(id) === element(arms[0]) && neighbors(id).length === 1);
-    }
+		}
 		function joinedArms(id, arms, around) {
 			if (arms.length < 3) return arms.length === 2 ? arms : [];
 			const depth = new Map(arms.map((arm) => [arm, longestFrom(arm, new Set([id, arm]), around)]));
@@ -40913,7 +40913,7 @@ Es 252:830
 				}
 			});
 			return best.pair;
-    }
+		}
 		function longestFrom(id, visited, around) {
 			let longest = 0;
 			if (visited.size < LONGEST_CHAIN) {
@@ -40922,7 +40922,7 @@ Es 252:830
 						longest = Math.max(longest, 1 + longestFrom(next, new Set([...visited, next]), around));
 			}
 			return longest;
-    }
+		}
 		function openSide(atoms) {
 			const cost = (side) => atoms.slice(1, -1).reduce((sum, id, k) => {
 				const [from, to] = [atoms[k], atoms[k + 2]], angle = sectorAngle(position2(from), position2(id), position2(to), side), crossed = neighbors(id).filter(
@@ -40931,13 +40931,13 @@ Es 252:830
 				return sum + 10 * crossed + (centers.has(id) && angle > Math.PI + 1e-6 ? 5 : 0) + 0.01 * angle;
 			}, 0);
 			return cost(1) <= cost(-1) + 1e-9 ? 1 : -1;
-    }
+		}
 		function sectors(center, arms) {
 			return arms.map((arm) => {
 				const angle = (other2) => sectorAngle(position2(arm), position2(center), position2(other2), 1), next = arms.filter((other2) => other2 !== arm).reduce((best, id) => angle(id) < angle(best) ? id : best);
 				return { atoms: [arm, center, next], side: 1, closed: false, sector: true };
 			});
-    }
+		}
   }
 	function sideOfLine(paths, a, b) {
 		for (const { atoms, side, closed } of paths)
@@ -40961,7 +40961,7 @@ Es 252:830
 		if (distance2(center, top) < needed) {
 			top = add(center, direction, needed);
 			control = top.map((x, axis) => 2 * x - (start[axis] + end[axis]) / 2);
-    }
+		}
 		return { start, control, end, top, direction };
   }
 	var curvePoints = ({ start, control, end }) => Array.from({ length: CURVE_POINTS + 1 }, (_, i) => {
@@ -40981,7 +40981,7 @@ Es 252:830
 			gaps: [offset(ids[0], ids[1]), offset(ids[1], ids[2])],
 			needed: clearance(ids[1]),
 			longest: 0.45 * Math.min(distance2(center, from), distance2(center, to))
-    });
+		});
   }
 	function pathPoints(path, geometry) {
 		const { atoms, side, closed } = path, { position: position2, neighbors, offset, trim, margin } = geometry, points = [];
@@ -40996,7 +40996,7 @@ Es 252:830
 				...neighbors(id).filter((next) => next !== other2).map((next) => sectorAngle(position2(next), here, there, turn))
 			), inset = nearest < Math.PI - 1e-6 ? gap / Math.tan(nearest / 2) + margin : 0;
 			points.push(add(add(here, along, Math.max(trim(id), inset)), [-turn * along[1], turn * along[0]], gap));
-    });
+		});
 		if (closed) points.push(points[0]);
 		return points;
   }
@@ -41011,7 +41011,7 @@ Es 252:830
 				(id) => id !== before && id !== after && sectorAngle(position2(before), here, position2(id), side) < angle
 			).length, score = -10 * crossed + Math.min(angle, Math.PI) + 0.05 * (corner.direction[0] - corner.direction[1]);
 			if (!best || score > best.score) best = { score, top: corner.top, direction: corner.direction, angle };
-    }
+		}
 		if (best) return best;
 		const angles = neighbors(center).map((id) => Math.atan2(position2(id)[1] - here[1], position2(id)[0] - here[0])).sort((a, b) => a - b), free = angles.map((start, k) => ({ start, angle: (angles[k + 1] ?? angles[0] + 2 * Math.PI) - start })).reduce((widest, sector) => sector.angle > widest.angle + 1e-6 ? sector : widest), turn = free.start + free.angle / 2;
 		return { top: here, direction: [Math.cos(turn), Math.sin(turn)], angle: free.angle };
@@ -41022,7 +41022,7 @@ Es 252:830
 		const total = reached.at(-1), count = Math.max(2, Math.round((total / size + (closed ? 0 : 1)) / 2)), step = total / (2 * count - (closed ? 0 : 1)), at = (length2, k2) => {
 			const t = (length2 - reached[k2]) / (reached[k2 + 1] - reached[k2] || 1);
 			return add(points[k2], add(points[k2 + 1], points[k2], -1), t);
-    };
+		};
 		let k = 0;
 		return Array.from({ length: count }, (_, i) => {
 			const [from, to] = [2 * i * step, (2 * i + 1) * step];
@@ -41031,7 +41031,7 @@ Es 252:830
 			while (k < points.length - 2 && reached[k + 1] < to) dash.push(points[++k]);
 			dash.push(at(to, k));
 			return dash;
-    });
+		});
   }
 
 	// src/ui/editor2d/depiction.js
@@ -41072,7 +41072,7 @@ Es 252:830
 		const positionOf = (id) => {
 			const { x, y } = model2.amap.get(id);
 			return toS(x, y);
-    };
+		};
 		let depths = { revision: null, byAtom: new Map() };
 		function depthOf({ id }) {
 			if (depths.revision !== model2.revision) {
@@ -41082,7 +41082,7 @@ Es 252:830
 				depths = { revision: model2.revision, byAtom };
 			}
 			return depths.byAtom.get(id);
-    }
+		}
 		const hasDepth = (a) => depthOf(a) !== void 0;
 		let resonance = { revision: null, hybrid: NO_HYBRID };
 		function shownHybrid() {
@@ -41099,7 +41099,7 @@ Es 252:830
 				resonance = { revision: model2.revision, hybrid };
 			}
 			return resonance.hybrid;
-    }
+		}
 		const neighborIds = (id) => model2.adj.get(id).map(({ n }) => n);
 		const shownCharge = (a) => shownHybrid().carriers.has(a.id) ? 0 : a.q;
 		const showsUnpairedElectron = (a) => hasUnpairedElectron(a) && !shownHybrid().carriers.has(a.id);
@@ -41121,7 +41121,7 @@ Es 252:830
 			return free || [...opposite, "up", "down"].reduce(
 				(best, side) => clearance(side) > clearance(best) + 1e-6 ? side : best
 			);
-    }
+		}
 		let hydrogens = { revision: null, directions: new Map() };
 		function shownHydrogenDirections() {
 			if (hydrogens.revision !== model2.revision)
@@ -41134,7 +41134,7 @@ Es 252:830
 					)
 				};
 			return hydrogens.directions;
-    }
+		}
 		const hydrogenAngles = (a) => editor.showHydrogens && a._h ? (shownHydrogenDirections().get(a.id) || []).map((angle) => angle + view.r) : [];
 		function drawnWedges() {
 			const { bonds, hydrogens: hydrogens2 } = editor.showHydrogens ? model2.wedgesShowingHydrogens(shownHydrogenDirections()) : { bonds: model2.wedges(), hydrogens: new Map() }, byHand = new Set(model2.mol.bonds.filter(({ stereoStyle }) => stereoStyle).map(({ id }) => id)), isNeeded = (id) => !isShownByDepth(model2.amap.get(id), model2.amap);
@@ -41142,7 +41142,7 @@ Es 252:830
 				bonds: new Map([...bonds].filter(([id, { center }]) => byHand.has(id) || isNeeded(center))),
 				hydrogens: new Map([...hydrogens2].filter(([id]) => isNeeded(id)))
 			};
-    }
+		}
 		function hydrogenAtoms(a, x, y, fs, style = null) {
 			const reach = BL * HYDROGEN_BOND_LENGTH * view.s, size = fs * 0.85, start = hasLabel(a) ? fs * 0.62 : 0, end = reach - size * 0.6, bonds = [], labels = [];
 			for (const angle of hydrogenAngles(a)) {
@@ -41162,13 +41162,13 @@ Es 252:830
 				});
 			}
 			return { bonds, labels };
-    }
+		}
 		function visibleLonePairs(a) {
 			if (!editor.showLonePairs || a._valenceWarning || EL[a.el].metal) return 0;
 			const bondSum = (model2.adj.get(a.id) || []).reduce((sum, edge) => sum + edge.b.o, 0);
 			const pairs = lonePairCount(a.el, a.q, bondSum, a._h || 0);
 			return Math.max(0, pairs - (shownHybrid().lonePairs.get(a.id) ?? 0));
-    }
+		}
 		function lonePairAngles(a, count) {
 			const [x, y] = toS(a.x, a.y), blocked = [];
 			for (const edge of model2.adj.get(a.id) || []) {
@@ -41196,7 +41196,7 @@ Es 252:830
 			return sectors.flatMap(
 				(sector) => Array.from({ length: sector.pairs }, (_, i) => sector.start + (i + 1) * spacing(sector))
 			);
-    }
+		}
 		function lonePairDots(a, x, y, fs) {
 			const unpaired = showsUnpairedElectron(a), carbene = hasCarbeneElectrons(a), pairs = Math.max(visibleLonePairs(a), carbene ? 1 : 0);
 			if (!pairs && !unpaired) return [];
@@ -41219,24 +41219,24 @@ Es 252:830
 					el
 				}));
 			});
-    }
+		}
 		function isChargeCornerTaken(a) {
 			const { bonds, charges } = shownHybrid(), edges = model2.adj.get(a.id) || [];
 			if (charges.some(({ center }) => center === a.id)) return true;
 			if (a._h > 0 && !editor.showHydrogens || !edges.some(({ b }) => bonds.has(b.id))) return false;
 			return [...bondAngles(a), ...hybridAngles(a)].some((angle) => Math.cos(angle + PI / 4) > CHARGE_CORNER);
-    }
+		}
 		function bondAngles(a) {
 			const [x, y] = toS(a.x, a.y);
 			return (model2.adj.get(a.id) || []).map(({ n }) => {
 				const neighbor = model2.amap.get(n), [nx, ny] = toS(neighbor.x, neighbor.y);
 				return Math.atan2(ny - y, nx - x);
 			});
-    }
+		}
 		function chargeAngle(a, hydrogens2) {
 			const dots = visibleLonePairs(a) + (showsUnpairedElectron(a) ? 1 : 0), taken = [...hydrogens2, ...hybridAngles(a), ...dots ? lonePairAngles(a, dots) : [], ...bondAngles(a)].map((angle) => (angle + 4 * PI) % (2 * PI)).sort((p, q) => p - q), gaps = taken.map((start, i) => ({ start, size: (taken[i + 1] ?? taken[0] + 2 * PI) - start })), widest = Math.max(...gaps.map(({ size }) => size)), preference = (angle) => Math.cos(angle + PI / 4);
 			return gaps.filter(({ size }) => size > widest - 0.1).map(({ start, size }) => start + size / 2).reduce((best, angle) => preference(angle) > preference(best) + 1e-6 ? angle : best);
-    }
+		}
 		function labelLayout(a, x, y, fs) {
 			const mainFont = "600 " + fs + "px system-ui,sans-serif", subFont = "600 " + fs * 0.7 + "px system-ui,sans-serif";
 			const { el } = a, runs = [];
@@ -41311,7 +41311,7 @@ Es 252:830
 				ctx.restore();
 			}
 			return runs;
-    }
+		}
 		function wedgePrimitives(sx, sy, ex, ey, fs, style, strokes = 7) {
 			const dx = ex - sx, dy = ey - sy, l = Math.hypot(dx, dy) || 1, wx = -dy / l, wy = dx / l, width = Math.max(5, fs * 0.34);
 			if (style === "solid")
@@ -41336,7 +41336,7 @@ Es 252:830
 					width: Math.max(1, fs * 0.065)
 				};
 			});
-    }
+		}
 		const bondGap = () => Math.max(4, BL * 0.13 * view.s);
 		function hybridGeometry(fs) {
 			const labeled = (id) => hasLabel(model2.amap.get(id));
@@ -41348,7 +41348,7 @@ Es 252:830
 				clearance: (id) => labeled(id) ? fs * HYBRID_LABEL_CLEARANCE : 0,
 				trim: (id) => labeled(id) ? fs * 0.7 : 0
 			};
-    }
+		}
 		function delocalizationLines(fs) {
 			const width = bondLineWidth(), geometry = hybridGeometry(fs);
 			return shownHybrid().paths.flatMap(
@@ -41356,7 +41356,7 @@ Es 252:830
 					(dash) => dash.slice(1).map(([x2, y2], k) => ({ type: "line", x1: dash[k][0], y1: dash[k][1], x2, y2, width }))
 				)
 			);
-    }
+		}
 		function delocalizedCharges(fs) {
 			const { charges, paths } = shownHybrid(), geometry = hybridGeometry(fs), size = fs * HYBRID_CHARGE_SIZE, width = Math.max(1, bondLineWidth() * 0.6), drawn = { shapes: [], labels: [], dots: [] };
 			for (const { kind, charge, ring, center } of charges) {
@@ -41390,13 +41390,13 @@ Es 252:830
 					});
 			}
 			return drawn;
-    }
+		}
 		function hybridAngles(a) {
 			const { charges, paths } = shownHybrid(), geometry = hybridGeometry(labelFontSize()), directions2 = curveDirections(paths, a.id, geometry);
 			if (charges.some(({ center }) => center === a.id))
 				directions2.push(chargePlace(paths, a.id, geometry).direction);
 			return directions2.map(([dx, dy]) => Math.atan2(dy, dx));
-    }
+		}
 		const depthAlong = (from, to, t) => depthOf(from) + (depthOf(to) - depthOf(from)) * t;
 		function passingInFront(b) {
 			const A = model2.amap.get(b.a), B = model2.amap.get(b.b);
@@ -41412,7 +41412,7 @@ Es 252:830
 				const extra = Math.max(0, widthOfDepth(front) - 1) * bondLineWidth();
 				return [{ ends: [positionOf(C.id), positionOf(D.id)], order: other2.o, extra }];
 			});
-    }
+		}
 		function interrupted(primitives, front) {
 			const margin = BL * CROSSING_MARGIN * view.s;
 			for (const { ends, order, extra } of front) {
@@ -41434,7 +41434,7 @@ Es 252:830
 				});
 			}
 			return primitives;
-    }
+		}
 		function taperedStroke({ x1, y1, x2, y2 }, width1, width2) {
 			const angle = Math.atan2(y2 - y1, x2 - x1), cap = (x, y, width, start) => Array.from({ length: 7 }, (_, k) => {
 				const turn = start + k * PI / 6;
@@ -41444,7 +41444,7 @@ Es 252:830
 				type: "fill",
 				points: [...cap(x1, y1, width1, angle + PI / 2), ...cap(x2, y2, width2, angle - PI / 2)]
 			};
-    }
+		}
 		function tapered(primitives, b) {
 			const A = model2.amap.get(b.a), B = model2.amap.get(b.b);
 			if (!A || !B || !hasDepth(A) || !hasDepth(B)) return primitives;
@@ -41455,11 +41455,11 @@ Es 252:830
 			return primitives.map(
 				(line) => line.type === "line" ? taperedStroke(line, widthAt(line, line.x1, line.y1), widthAt(line, line.x2, line.y2)) : line
 			);
-    }
+		}
 		function bondGeometry(b, fs, wedge = null) {
 			const lines = interrupted(bondLines(b, fs, wedge), passingInFront(b));
 			return wedge ? lines : tapered(lines, b);
-    }
+		}
 		function doubleSide(b, A, B) {
 			const length2 = Math.hypot(B.x - A.x, B.y - A.y) || 1, sideOf2 = ({ x, y }) => ((B.x - A.x) * (y - A.y) - (B.y - A.y) * (x - A.x)) / length2 / BL, around = [A, B].map(
 				({ id }) => (model2.adj.get(id) || []).filter((edge) => edge.b !== b).map((edge) => ({ order: edge.b.o, side: sideOf2(model2.amap.get(edge.n)) }))
@@ -41468,7 +41468,7 @@ Es 252:830
 			if (around.some((list) => !list.length) && all.length > 1) return 0;
 			const balance = all.reduce((sum, other2) => sum + (isAligned(other2) ? 0 : Math.sign(other2.side)), 0);
 			return Math.sign(balance) || (Math.abs(B.x - A.x) > 0.01 * length2 ? Math.sign(B.x - A.x) : Math.sign(A.y - B.y));
-    }
+		}
 		function bondLines(b, fs, wedge) {
 			const A = model2.amap.get(b.a), B = model2.amap.get(b.b);
 			if (!A || !B) return [];
@@ -41538,7 +41538,7 @@ Es 252:830
 				line(x1 - nx * gap / 2, y1 - ny * gap / 2, x2 - nx * gap / 2, y2 - ny * gap / 2);
 			}
 			return primitives;
-    }
+		}
 		return Object.freeze({
 			hasLabel,
 			labelFontSize,
@@ -41551,7 +41551,7 @@ Es 252:830
 			delocalizationLines,
 			delocalizedCharges,
 			bondGeometry
-    });
+		});
   }
 
 	// src/ui/editor2d/palette.js
@@ -41614,13 +41614,13 @@ Es 252:830
 			delocalizationLines,
 			delocalizedCharges,
 			bondGeometry
-    } = depiction, { snapEnd, makeRingPlan } = construction;
+		} = depiction, { snapEnd, makeRingPlan } = construction;
 		let draw2DFrame = 0, colors = sketchColors(false);
 		function drawLabel(a, x, y, fs, hydrogenWedge) {
 			const hydrogens = hydrogenAtoms(a, x, y, fs, hydrogenWedge), runs = [...hasLabel(a) ? labelLayout(a, x, y, fs) : [], ...hydrogens.labels], dots = lonePairDots(a, x, y, fs);
 			paint(hydrogens.bonds);
 			paintText(runs, dots);
-    }
+		}
 		function paintText(runs, dots = []) {
 			const mode = isDark() ? "dark" : "light";
 			ctx.save();
@@ -41645,7 +41645,7 @@ Es 252:830
 				}
 			}
 			ctx.restore();
-    }
+		}
 		function paint(primitives) {
 			if (!primitives.length) return;
 			ctx.save();
@@ -41677,18 +41677,18 @@ Es 252:830
 				}
 			}
 			ctx.restore();
-    }
+		}
 		let heldGrid = null;
 		function alignedGrid() {
 			const anchor = model2.mol.atoms[0] || { x: 0, y: 0 }, edge = model2.mol.atoms.length && model2.adj.get(anchor.id)?.[0], other2 = edge && model2.amap.get(edge.n), bondAngle = other2 ? Math.atan2(other2.y - anchor.y, other2.x - anchor.x) : PI / 6;
 			return { x: anchor.x, y: anchor.y, rot: bondAngle - PI / 6 };
-    }
+		}
 		function holdGrid() {
 			heldGrid ??= alignedGrid();
-    }
+		}
 		function alignGrid() {
 			heldGrid = null;
-    }
+		}
 		function drawHexGrid(W, H) {
 			if (BL * view.s < 12) return;
 			if (!editor.drag && !model2.mol.bonds.length) alignGrid();
@@ -41720,26 +41720,26 @@ Es 252:830
 			}
 			ctx.stroke();
 			ctx.restore();
-    }
+		}
 		function draw2D() {
 			if (draw2DFrame) {
 				cancelAnimationFrame(draw2DFrame);
 				draw2DFrame = 0;
 			}
 			draw2DNow();
-    }
+		}
 		function queueDraw2D() {
 			if (draw2DFrame) return;
 			draw2DFrame = requestAnimationFrame(() => {
 				draw2DFrame = 0;
 				draw2DNow();
 			});
-    }
+		}
 		function drawNameHighlight(fs) {
 			const radius = Math.max(10, fs * 0.72);
 			if (colors.nameMarkEdge) fillNameHighlight(colors.nameMarkEdge, radius + NAME_MARK_EDGE);
 			fillNameHighlight(colors.nameMark, radius);
-    }
+		}
 		function fillNameHighlight(color, radius) {
 			ctx.save();
 			ctx.fillStyle = ctx.strokeStyle = color;
@@ -41763,7 +41763,7 @@ Es 252:830
 				ctx.fill();
 			}
 			ctx.restore();
-    }
+		}
 		function drawRingPreview() {
 			const { tool, ringSel, pointer, drag, notice } = editor;
 			if (tool !== "ring" || !ringSel.n || !pointer || notice) return;
@@ -41785,7 +41785,7 @@ Es 252:830
 			}
 			ctx.stroke();
 			ctx.restore();
-    }
+		}
 		function draw2DNow() {
 			const W = S2.w, H = S2.h;
 			if (!W) return;
@@ -41883,7 +41883,7 @@ Es 252:830
 				if (editor.angleSnapReleased) drawCursorTag(formatScreenAngle(ex - sx, ey - sy), editor.drag.cur, 0);
 			}
 			if (editor.drag && editor.drag.type === "chain" && editor.drag.cur) drawChainCount(editor.drag);
-    }
+		}
 		function drawChainCount(d) {
 			const count = d.chainAtoms.length + (d.rootIsNew ? 1 : 0);
 			if (!count) return;
@@ -41892,11 +41892,11 @@ Es 252:830
 				const [x0, y0] = toS(d.chainStartX, d.chainStartY);
 				drawCursorTag(formatScreenAngle(d.cur[0] - x0, d.cur[1] - y0), d.cur, 1);
 			}
-    }
+		}
 		function formatScreenAngle(dx, dy) {
 			const deg = Math.round(Math.atan2(-dy, dx) * 180 / PI);
 			return (deg % 360 + 360) % 360 + "°";
-    }
+		}
 		function drawCursorTag(text, cur, row) {
 			const x = cur[0] + 14, y = cur[1] + 16 + row * 16;
 			ctx.save();
@@ -41906,7 +41906,7 @@ Es 252:830
 			ctx.fillStyle = colors.focus;
 			ctx.fillText(text, x, y);
 			ctx.restore();
-    }
+		}
 		const atomRadius2 = () => Math.max(12, labelFontSize() * 0.8);
 		function hitAtom(sx, sy) {
 			let best = null, bd = atomRadius2();
@@ -41918,17 +41918,17 @@ Es 252:830
 				}
 			}
 			return best;
-    }
+		}
 		function isNearMiddle(b, sx, sy) {
 			const A = model2.amap.get(b.a), B = model2.amap.get(b.b), [x1, y1] = toS(A.x, A.y), [x2, y2] = toS(B.x, B.y), along = ((sx - x1) * (x2 - x1) + (sy - y1) * (y2 - y1)) / ((x2 - x1) ** 2 + (y2 - y1) ** 2 || 1);
 			return along > 1 / 3 && along < 2 / 3;
-    }
+		}
 		function hitTarget(sx, sy) {
 			const a = hitAtom(sx, sy), b = hitBond(sx, sy);
 			if (!a) return { a, b };
 			const isBondWanted = BOND_TOOLS.has(editor.tool) && b && (b.a === a.id || b.b === a.id) && isNearMiddle(b, sx, sy);
 			return isBondWanted ? { a: null, b } : { a, b: null };
-    }
+		}
 		function hitBond(sx, sy) {
 			let best = null, bd = 8;
 			for (const b of model2.mol.bonds) {
@@ -41944,7 +41944,7 @@ Es 252:830
 				}
 			}
 			return best;
-    }
+		}
 		return Object.freeze({ draw2D, queueDraw2D, hitAtom, hitTarget, holdGrid, alignGrid });
   }
 
@@ -41983,7 +41983,7 @@ Es 252:830
 			Object.assign(nitrogen, { q: 1, qManual: false, qAuto: true });
 			Object.assign(end, { q: -1, qManual: true, qAuto: false });
 			changed2 = true;
-    }
+		}
 		return changed2;
   }
 
@@ -42003,7 +42003,7 @@ Es 252:830
 			// Chamada com { canUndo, canRedo } a cada mudança do histórico.
 			onHistory: () => {
 			}
-    };
+		};
 		let ringTopologySignature = null;
 		function reindex() {
 			model2.amap = new Map();
@@ -42063,7 +42063,7 @@ Es 252:830
 				ringTopologySignature = topologySignature;
 			}
 			updateRingCenters();
-    }
+		}
 		function updateRingCenters() {
 			for (const b of model2.mol.bonds) b._c = null;
 			for (const r of model2.rings) {
@@ -42080,17 +42080,17 @@ Es 252:830
 					if (b && !b._c) b._c = [cx, cy];
 				}
 			}
-    }
+		}
 		function canAddAtoms(count = 1) {
 			if (model2.mol.atoms.length + count <= MAX_LAYOUT_ATOMS) return true;
 			toast("A estrutura está limitada a " + MAX_LAYOUT_ATOMS + " átomos no editor 2D.");
 			return false;
-    }
+		}
 		function canAddBonds(count = 1) {
 			if (model2.mol.bonds.length + count <= MAX_BONDS) return true;
 			toast("A estrutura está limitada a " + MAX_BONDS + " ligações.");
 			return false;
-    }
+		}
 		function addAtom(el, x, y) {
 			if (!canAddAtoms()) return null;
 			const a = { id: model2.mol.nid++, el, x, y, q: 0, qManual: false, qAuto: false };
@@ -42098,21 +42098,21 @@ Es 252:830
 			model2.amap.set(a.id, a);
 			if (!model2.adj.has(a.id)) model2.adj.set(a.id, []);
 			return a;
-    }
+		}
 		function clearDrawBondStyle(bond) {
 			if (!bond) return;
 			const center = model2.amap.get(bond.stereoFrom);
 			if (center) center.stereo = null;
 			delete bond.stereoStyle;
 			delete bond.stereoFrom;
-    }
+		}
 		function clearStereoForAtom(id) {
 			const atom = model2.amap.get(id);
 			if (atom) atom.stereo = null;
-    }
+		}
 		function clearExplicitHydrogen(atom) {
 			if (atom && Number.isInteger(atom.hx)) delete atom.hx;
-    }
+		}
 		function addBond(a, b, o) {
 			if (a === b) return;
 			const ex = model2.mol.bonds.find((t2) => t2.a === a.id && t2.b === b.id || t2.a === b.id && t2.b === a.id);
@@ -42142,7 +42142,7 @@ Es 252:830
 			const t = { id: model2.mol.nid++, a: a.id, b: b.id, o };
 			model2.mol.bonds.push(t);
 			return t;
-    }
+		}
 		function removeAtom(id) {
 			for (const b of model2.mol.bonds)
 				if (b.a === id || b.b === id) clearExplicitHydrogen(model2.amap.get(b.a === id ? b.b : b.a));
@@ -42151,7 +42151,7 @@ Es 252:830
 				if (a.stereo && (a.id === id || a.stereo.refs.includes(id))) a.stereo = null;
 			for (const b of model2.mol.bonds) if (b.stereoFrom === id) clearDrawBondStyle(b);
 			model2.mol.atoms = model2.mol.atoms.filter((a) => a.id !== id);
-    }
+		}
 		function removeBond(b) {
 			clearStereoForAtom(b.a);
 			clearStereoForAtom(b.b);
@@ -42159,7 +42159,7 @@ Es 252:830
 			clearExplicitHydrogen(model2.amap.get(b.a));
 			clearExplicitHydrogen(model2.amap.get(b.b));
 			model2.mol.bonds = model2.mol.bonds.filter((t) => t !== b);
-    }
+		}
 		function cycleBond(b, order) {
 			const old = b.o;
 			b.o = b.o === order ? b.o % 3 + 1 : order;
@@ -42174,7 +42174,7 @@ Es 252:830
 				delete b.dir;
 				delete b.dirFrom;
 			}
-    }
+		}
 		function flippableRingBonds(b) {
 			const r = model2.rings.find((r2) => r2.length === 6 && r2.includes(b.a) && r2.includes(b.b));
 			if (!r) return null;
@@ -42183,7 +42183,7 @@ Es 252:830
 				return null;
 			if (!r.every((id) => model2.adj.get(id).filter((e) => e.b.o === 2).length === 1)) return null;
 			return bs;
-    }
+		}
 		function flipRing(b) {
 			const bs = flippableRingBonds(b);
 			if (!bs) return false;
@@ -42200,7 +42200,7 @@ Es 252:830
 				}
 			});
 			return true;
-    }
+		}
 		const hasUnpairedElectron = (a) => hasUnusualHydrogens(a, a._bonds) && isRadical(a.el, a.q, a._bonds + (a._h || 0));
 		const hasCarbeneElectrons = (a) => isCarbeneCenter(a, a._bonds);
 		const signature = () => moleculeGraphSignature(model2.mol);
@@ -42217,18 +42217,18 @@ Es 252:830
 			if (undoS.length > 100) undoS.shift();
 			redoS.length = 0;
 			reportHistory();
-    }
+		}
 		const restoreStacks = ({ undo: undo2, redo: redo2 }) => {
 			undoS.splice(0, undoS.length, ...undo2);
 			redoS.splice(0, redoS.length, ...redo2);
 			reportHistory();
-    };
+		};
 		function dropUnchangedStep() {
 			if (!beforeStep || undoS.at(-1) !== ser()) return false;
 			restoreStacks(beforeStep);
 			beforeStep = null;
 			return true;
-    }
+		}
 		function travel(from, to) {
 			if (!from.length) return false;
 			beforeStep = null;
@@ -42236,7 +42236,7 @@ Es 252:830
 			model2.mol = JSON.parse(from.pop());
 			reportHistory();
 			return true;
-    }
+		}
 		const undo = () => travel(undoS, redoS), redo = () => travel(redoS, undoS);
 		const snapshot = () => ({ mol: ser(), undo: undoS.slice(), redo: redoS.slice() });
 		function rollback(saved2) {
@@ -42245,7 +42245,7 @@ Es 252:830
 			beforeStep = null;
 			model2.revision++;
 			reindex();
-    }
+		}
 		function open(text) {
 			const mol = JSON.parse(text), index = new Map(mol.atoms.map(({ id }, i) => [id, i])), at = (id) => id === null ? null : index.get(id) ?? -1, ids = [...mol.atoms, ...mol.bonds].map(({ id }) => id);
 			validateGraph({
@@ -42258,11 +42258,11 @@ Es 252:830
 			if (new Set(ids).size < ids.length || !ids.every((id) => Number.isInteger(id) && id < mol.nid))
 				throw new Error("Estrutura molecular inválida");
 			model2.mol = mol;
-    }
+		}
 		function clear() {
 			pushUndo();
 			model2.mol = emptyMolecule();
-    }
+		}
 		function replace(g) {
 			clear();
 			const ids = g.atoms.map((a) => {
@@ -42302,7 +42302,7 @@ Es 252:830
 				}
 				model2.mol.bonds.push(t);
 			}
-    }
+		}
 		return Object.assign(model2, {
 			reindex,
 			updateRingCenters,
@@ -42333,7 +42333,7 @@ Es 252:830
 			open,
 			clear,
 			replace
-    });
+		});
   }
 
 	// src/ui/editor2d/construction.js
@@ -42344,12 +42344,12 @@ Es 252:830
 		function snapDrawAngle(angle) {
 			if (editor.angleSnapReleased) return angle;
 			return Math.round((angle + view.r) / DRAW_ANGLE_STEP) * DRAW_ANGLE_STEP - view.r;
-    }
+		}
 		function snapEnd(st, mx, my) {
 			const sx = Array.isArray(st) ? st[0] : st.x, sy = Array.isArray(st) ? st[1] : st.y;
 			const a = snapDrawAngle(Math.atan2(my - sy, mx - sx));
 			return [sx + BL * Math.cos(a), sy + BL * Math.sin(a)];
-    }
+		}
 		function freeAngle(a, forRing) {
 			const ns = model2.adj.get(a.id).map((e) => ({ o: model2.amap.get(e.n), b: e.b }));
 			if (!ns.length) return forRing ? -PI / 2 : -PI / 6;
@@ -42382,7 +42382,7 @@ Es 252:830
 				}
 			}
 			return bm;
-    }
+		}
 		function makeRingPlan(d, mx, my) {
 			const { n, arom } = editor.ringSel, st = 2 * PI / n, ord = (i, fl) => {
 				if (!arom) return 1;
@@ -42462,7 +42462,7 @@ Es 252:830
 			}
 			const newAtoms = vertices.filter((v) => !v.atom).length, newBonds = edges.filter((e) => !e.existing).length;
 			return { vertices, edges, sharedBond, flipBonds, newAtoms, newBonds };
-    }
+		}
 		function addRing(plan) {
 			if (plan.flipBonds && !flipRing(plan.sharedBond)) return false;
 			const vertices = plan.vertices.map((v) => v.atom || addAtom("C", v.x, v.y));
@@ -42476,7 +42476,7 @@ Es 252:830
 				if (!addBond(a, b, edge.o)) return false;
 			}
 			return true;
-    }
+		}
 		return Object.freeze({ snapDrawAngle, snapEnd, freeAngle, makeRingPlan, addRing });
   }
 
@@ -42492,7 +42492,7 @@ Es 252:830
 			const refs = neighbors.map((e) => e.n).sort((a, b) => a - b);
 			if (hidden) refs.push(null);
 			return refs;
-    }
+		}
 		function recalculateDrawBondStereo(bond, centerId) {
 			const center = model2.amap.get(centerId), otherId = bond.a === centerId ? bond.b : bond.a, refs = stableTetraRefs(centerId);
 			if (!center || !refs || !refs.includes(otherId)) {
@@ -42533,7 +42533,7 @@ Es 252:830
 			const u = sub3(coords[0], coords[3]), v = sub3(coords[1], coords[3]), w = sub3(coords[2], coords[3]), volume = dot3(u, cross3(v, w));
 			center.stereo = Number.isFinite(volume) && Math.abs(volume) > 1e-7 ? { parity: volume > 0 ? 1 : -1, refs } : null;
 			return !!center.stereo;
-    }
+		}
 		function setDrawBondStyle(bond, style, centerId) {
 			if (!bond || bond.o !== 1) {
 				toast("Cunhas e traços só podem ser aplicados a ligações simples.");
@@ -42555,31 +42555,31 @@ Es 252:830
 				}
 			recalculateDrawBondStereo(bond, centerId);
 			return true;
-    }
+		}
 		function refreshManualStereoWedges() {
 			const manual = model2.mol.bonds.filter((b) => b.stereoStyle && Number.isInteger(b.stereoFrom)).sort((a, b) => a.id - b.id);
 			for (const bond of manual)
 				if (bond.stereoStyle && Number.isInteger(bond.stereoFrom))
 					setDrawBondStyle(bond, bond.stereoStyle === "solid" ? "wedge" : "hash", bond.stereoFrom);
-    }
+		}
 		function clearManualStereoWedges(centers = null) {
 			for (const b of model2.mol.bonds)
 				if (b.stereoStyle && Number.isInteger(b.stereoFrom) && (!centers || centers.has(b.stereoFrom))) {
 					delete b.stereoStyle;
 					delete b.stereoFrom;
 				}
-    }
+		}
 		function clearManualStereoWedgesForAtomMove(id) {
 			const centers = new Set([id]);
 			for (const e of model2.adj.get(id) || []) centers.add(e.n);
 			clearManualStereoWedges(centers);
-    }
+		}
 		return Object.freeze({
 			setDrawBondStyle,
 			refreshManualStereoWedges,
 			clearManualStereoWedges,
 			clearManualStereoWedgesForAtomMove
-    });
+		});
   }
 
 	// src/ui/element-names.js
@@ -42645,7 +42645,7 @@ Es 252:830
 				({ n, b }) => model2.amap.get(n).el + (BOND_NOTES[b.o] ?? "")
 			);
 			status.textContent = "Átomo " + atom.el + (atom.isotope ? "-" + atom.isotope : "") + " selecionado, " + (neighbors.length ? `ligado a ${listed(neighbors)}.` : "sem ligações.") + (editor.keyboardBondStartId === atom.id ? " Ponto inicial da nova ligação." : "");
-    }
+		}
 		function selectKeyboardNeighbor(dx, dy) {
 			if (!model2.mol.atoms.length) {
 				announceKeyboardSelection("Editor vazio. Pressione Enter para adicionar um átomo no centro.");
@@ -42677,7 +42677,7 @@ Es 252:830
 			editor.keyboardAtomId = best.id;
 			announceKeyboardSelection();
 			draw2D();
-    }
+		}
 		function activateKeyboardTool() {
 			const atom = model2.amap.get(editor.keyboardAtomId), [sx, sy] = atom ? toS(atom.x, atom.y) : [S2.w / 2, S2.h / 2], before = model2.mol.atoms.length;
 			if (editor.tool === "select" || editor.tool === "rotate") {
@@ -42693,7 +42693,7 @@ Es 252:830
 			else if (!model2.amap.has(editor.keyboardAtomId)) editor.keyboardAtomId = model2.mol.atoms[0]?.id ?? null;
 			announceKeyboardSelection();
 			draw2D();
-    }
+		}
 		function startOrFinishKeyboardBond() {
 			const isErasing = editor.tool === "erase";
 			if (editor.tool !== "draw" && !isErasing) {
@@ -42744,17 +42744,17 @@ Es 252:830
 			finishEdit();
 			announceKeyboardSelection("Ligação criada entre " + start.el + " e " + atom.el + ".");
 			draw2D();
-    }
+		}
 		canvas.addEventListener("focus", () => {
 			if (editor.usesKeyboard && !model2.amap.has(editor.keyboardAtomId))
 				editor.keyboardAtomId = model2.mol.atoms[0]?.id ?? null;
 			announceKeyboardSelection();
 			draw2D();
-    });
+		});
 		canvas.addEventListener("blur", () => {
 			editor.keyboardBondStartId = null;
 			draw2D();
-    });
+		});
 		canvas.addEventListener("keydown", (event) => {
 			if (event.altKey || event.ctrlKey || event.metaKey) return;
 			const directions2 = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
@@ -42811,7 +42811,7 @@ Es 252:830
 				announceKeyboardSelection("Átomo apagado.");
 				draw2D();
 			}
-    });
+		});
 		document.addEventListener("keydown", (e) => {
 			if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || document.querySelector("dialog[open]")) return;
 			const k = e.key.toLowerCase();
@@ -42859,7 +42859,7 @@ Es 252:830
 			canvas.focus({ preventScroll: true });
 			draw2D();
 			refreshUI();
-    });
+		});
   }
 
 	// src/ui/editor2d/pointer.js
@@ -42881,7 +42881,7 @@ Es 252:830
 		function pointerPosition(e) {
 			const r = canvas.getBoundingClientRect();
 			return [e.clientX - r.left, e.clientY - r.top];
-    }
+		}
 		function startTouchPinch() {
 			const ids = [...touchPointers.keys()].slice(0, 2);
 			if (ids.length < 2) return;
@@ -42889,7 +42889,7 @@ Es 252:830
 			const a = touchPointers.get(ids[0]), b = touchPointers.get(ids[1]);
 			const midX = (a.x + b.x) / 2, midY = (a.y + b.y) / 2;
 			pinchGesture = { ids, distance: Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)), midX, midY };
-    }
+		}
 		function updateTouchPinch() {
 			if (!pinchGesture) return;
 			const a = touchPointers.get(pinchGesture.ids[0]), b = touchPointers.get(pinchGesture.ids[1]);
@@ -42898,7 +42898,7 @@ Es 252:830
 			transformViewBetween(pinchGesture.midX, pinchGesture.midY, midX, midY, distance3 / pinchGesture.distance);
 			pinchGesture = { ...pinchGesture, distance: distance3, midX, midY };
 			queueDraw2D();
-    }
+		}
 		canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 		canvas.addEventListener("pointerdown", (e) => {
 			canvas.setPointerCapture(e.pointerId);
@@ -42972,7 +42972,7 @@ Es 252:830
 				editor.drag.oy = ha.y - my;
 				editor.drag.pushed = false;
 			}
-    });
+		});
 		canvas.addEventListener("pointermove", (e) => {
 			editor.angleSnapReleased = e.shiftKey;
 			const [sx, sy] = pointerPosition(e);
@@ -43018,7 +43018,7 @@ Es 252:830
 				if (isDragged(editor.drag, sx, sy)) editor.drag.moved = true;
 				if (editor.drag.moved || editor.tool === "ring") queueDraw2D();
 			}
-    });
+		});
 		canvas.addEventListener("pointerup", (e) => {
 			editor.angleSnapReleased = e.shiftKey;
 			const [sx, sy] = pointerPosition(e);
@@ -43056,7 +43056,7 @@ Es 252:830
 			}
 			editor.hover = null;
 			draw2D();
-    });
+		});
 		const cancel2DPointer = (e) => {
 			if (e && e.pointerType === "touch") touchPointers.delete(e.pointerId);
 			if (pinchGesture) {
@@ -43076,7 +43076,7 @@ Es 252:830
 				changed2({ reindexStructure: false });
 			}
 			draw2D();
-    };
+		};
 		canvas.addEventListener("pointercancel", cancel2DPointer);
 		canvas.addEventListener("lostpointercapture", cancel2DPointer);
 		canvas.addEventListener("pointerleave", () => {
@@ -43085,7 +43085,7 @@ Es 252:830
 				editor.hover = null;
 				draw2D();
 			}
-    });
+		});
 		canvas.addEventListener(
 			"wheel",
 			(e) => {
@@ -43104,13 +43104,13 @@ Es 252:830
 			if (editor.drag.type === "chain" && editor.drag.cur)
 				updateChainDrag(editor.drag, editor.drag.cur[0], editor.drag.cur[1]);
 			else if (editor.drag.type === "tool" && editor.drag.moved) queueDraw2D();
-    }
+		}
 		document.addEventListener("keydown", (e) => {
 			if (e.key === "Shift") setAngleSnapReleased(true);
-    });
+		});
 		document.addEventListener("keyup", (e) => {
 			if (e.key === "Shift") setAngleSnapReleased(false);
-    });
+		});
 		window.addEventListener("blur", () => setAngleSnapReleased(false));
   }
 
@@ -43164,7 +43164,7 @@ Es 252:830
 				{ spans: [[0, anion.length]], atoms: ligands.map(idOf), within: [] },
 				{ spans: [[anion.length + " de ".length, name.length]], atoms: [idOf(center)], within: [] }
 			]
-    };
+		};
   }
 
 	// src/ui/periodic-table.js
@@ -43193,7 +43193,7 @@ Es 252:830
 			button.append(number2, " " + symbol);
 			cells.set(symbol, { button, row, column });
 			grid.append(button);
-    }
+		}
 		for (const [row, range] of [
 			[6, "57–71"],
 			[7, "89–103"]
@@ -43202,22 +43202,22 @@ Es 252:830
 			note.textContent = range;
 			note.style.gridArea = `${row} / 3`;
 			grid.append(note);
-    }
+		}
 		const moveTo = (target) => {
 			for (const { button } of cells.values()) button.tabIndex = button === target ? 0 : -1;
 			target.focus();
-    };
+		};
 		grid.addEventListener("click", (event) => {
 			const button = event.target.closest("[data-element]");
 			if (button) onChoose(button.dataset.element);
-    });
+		});
 		grid.addEventListener("keydown", (event) => {
 			const direction = DIRECTIONS[event.key], from = cells.get(event.target.closest("[data-element]")?.dataset.element);
 			if (!direction || !from) return;
 			event.preventDefault();
 			const [dr, dc] = direction, next = [...cells.values()].map((cell) => ({ cell, down: cell.row - from.row, right: cell.column - from.column })).filter(({ down, right }) => dr ? !right && down * dr > 0 : !down && right * dc > 0).sort((a, b) => Math.abs(a.down + a.right) - Math.abs(b.down + b.right))[0];
 			if (next) moveTo(next.cell.button);
-    });
+		});
 		return function select(symbol) {
 			for (const [other2, { button: button2 }] of cells) {
 				button2.classList.toggle("on", other2 === symbol);
@@ -43226,7 +43226,7 @@ Es 252:830
 			const { button } = cells.get(symbol);
 			moveTo(button);
 			button.scrollIntoView({ block: "nearest", inline: "center" });
-    };
+		};
   }
 
 	// src/ui/editor2d/toolbar.js
@@ -43301,7 +43301,7 @@ Es 252:830
 			showRingInUse(
 				editor.tool === "ring" && !editor.ringSel.arom && (editor.ringSel.custom || editor.ringSel.n !== 6)
 			);
-    }
+		}
 		function showRingInUse(active) {
 			const button = $("#ringMenu"), { n, custom } = editor.ringSel, source = active && !custom ? $(`#ringPanel [data-ring="${n}"]`) : $("#btnCustomRing");
 			button.classList.toggle("on", active);
@@ -43313,19 +43313,19 @@ Es 252:830
 				number2.setAttribute("font-size", n < 10 ? 9 : n < 100 ? 8 : 6.5);
 				number2.setAttribute("y", n < 100 ? 15 : 14.3);
 			}
-    }
+		}
 		function choose(selection) {
 			Object.assign(editor, selection);
 			refreshUI();
 			if (!editor.usesKeyboard) canvas.focus({ preventScroll: true });
-    }
+		}
 		const onEach = (selector, action) => $$(selector).forEach((b) => b.onclick = () => action(b.dataset));
 		onEach("[data-tool]", (data) => {
 			const hadFocus = $("#extrasPanel").contains(document.activeElement);
 			setExtrasPanel(false);
 			if (hadFocus) $("#btnExtras").focus();
 			choose({ tool: data.tool });
-    });
+		});
 		onEach("[data-order]", (data) => choose({ bondOrder: +data.order, bondStyle: "normal", tool: "draw" }));
 		onEach("[data-bond-style]", (data) => choose({ bondStyle: data.bondStyle, bondOrder: 1, tool: "draw" }));
 		onEach("[data-el]", (data) => choose({ curEl: data.el, curIsotope: 0, tool: "atom" }));
@@ -43335,40 +43335,40 @@ Es 252:830
 				ringSel: ring === "b" ? { n: 6, arom: true, custom: false } : { n: +ring, arom: false, custom: false },
 				tool: "ring"
 			});
-    });
+		});
 		function placeRingPanel() {
 			const panel = $("#ringPanel"), area = panel.parentElement.getBoundingClientRect(), anchor = $("#ringMenu").getBoundingClientRect(), margin = 10, centered = anchor.left + anchor.width / 2 - area.left - panel.offsetWidth / 2;
 			panel.style.left = Math.max(margin, Math.min(area.width - panel.offsetWidth - margin, centered)) + "px";
 			panel.style.top = anchor.bottom - area.top + 8 + "px";
-    }
+		}
 		const ringInput = $("#ringAtomCount");
 		let customRingSize = 8, choiceBeforeInput = null;
 		function setRingInput(open) {
 			ringInput.hidden = !open;
 			$("#btnCustomRing").hidden = open;
 			ringInput.removeAttribute("aria-invalid");
-    }
+		}
 		function setRingPanel(open) {
 			setExpanded($("#ringMenu"), $("#ringPanel"), open);
 			setRingInput(false);
 			if (open) placeRingPanel();
-    }
+		}
 		$("#ringMenu").onclick = () => setRingPanel($("#ringPanel").hidden);
 		joinTabOrder($("#ringMenu"), $("#ringPanel"), () => setRingPanel(false));
 		document.addEventListener("pointerdown", (event) => {
 			if (!$("#ringPanel").contains(event.target) && !$("#ringMenu").contains(event.target))
 				setRingPanel(false);
-    });
+		});
 		window.addEventListener("resize", () => {
 			if (!$("#ringPanel").hidden) placeRingPanel();
-    });
+		});
 		function useTypedRing() {
 			const typed = ringInput.valueAsNumber, isValid = Number.isInteger(typed) && typed >= 3 && typed <= MAX_LAYOUT_ATOMS;
 			if (isValid) customRingSize = typed;
 			Object.assign(editor, { ringSel: { n: isValid ? typed : 0, arom: false, custom: true }, tool: "ring" });
 			refreshUI();
 			return isValid;
-    }
+		}
 		$("#btnCustomRing").onclick = () => {
 			choiceBeforeInput = { tool: editor.tool, ringSel: editor.ringSel };
 			ringInput.value = String(customRingSize);
@@ -43376,11 +43376,11 @@ Es 252:830
 			useTypedRing();
 			ringInput.focus();
 			ringInput.select();
-    };
+		};
 		ringInput.oninput = () => {
 			const isValid = useTypedRing();
 			ringInput.setAttribute("aria-invalid", String(!isValid && !["", "1", "2"].includes(ringInput.value)));
-    };
+		};
 		ringInput.onkeydown = (event) => {
 			if (event.key === "Escape") {
 				Object.assign(editor, choiceBeforeInput);
@@ -43397,17 +43397,17 @@ Es 252:830
 				canvas.classList.add("quiet-focus");
 				canvas.focus({ preventScroll: true });
 			}
-    };
+		};
 		for (const event of ["keydown", "blur"])
 			canvas.addEventListener(event, () => canvas.classList.remove("quiet-focus"));
 		const selectInTable = createPeriodicTable($("#periodicTable"), (symbol) => {
 			$("#dlgElements").close();
 			choose({ curEl: symbol, curIsotope: 0, tool: "atom" });
-    });
+		});
 		const chooseIsotope = ({ symbol, isotope }) => {
 			$("#dlgElements").close();
 			choose({ curEl: symbol, curIsotope: isotope, tool: "atom" });
-    };
+		};
 		const isotopeButtons = COMMON_ISOTOPES.map((text) => {
 			const choice = readIsotope(text), button = document.createElement("button"), name = `${EL[choice.symbol].name}-${choice.isotope}`, label = ISOTOPE_NAMES[text] ? `${name}, ${ISOTOPE_NAMES[text]}` : name;
 			button.type = "button";
@@ -43416,7 +43416,7 @@ Es 252:830
 			button.setAttribute("aria-label", label);
 			button.onclick = () => chooseIsotope(choice);
 			return { button, choice };
-    });
+		});
 		$("#isotopeList").append(...isotopeButtons.map(({ button }) => button));
 		$("#isotopeForm").onsubmit = (event) => {
 			event.preventDefault();
@@ -43424,7 +43424,7 @@ Es 252:830
 			if (choice) return chooseIsotope(choice);
 			$("#isotopeError").textContent = "Escreva o número de massa e o símbolo, como 37Cl.";
 			input.focus();
-    };
+		};
 		$("#moreEl").onclick = () => {
 			$("#dlgElements").showModal();
 			$("#isotopeOther").value = $("#isotopeError").textContent = "";
@@ -43434,38 +43434,38 @@ Es 252:830
 				button.setAttribute("aria-pressed", String(chosen));
 			}
 			selectInTable(editor.curEl);
-    };
+		};
 		function showExtrasInUse() {
 			const button = $("#btnExtras"), rotating = editor.tool === "rotate";
 			button.classList.toggle("on", rotating || !$("#extrasPanel").hidden);
 			button.setAttribute("aria-label", rotating ? "Opções extras: girar visualização 2D" : "Opções extras");
-    }
+		}
 		function setExtrasPanel(open) {
 			setExpanded($("#btnExtras"), $("#extrasPanel"), open);
 			showExtrasInUse();
-    }
+		}
 		$("#btnExtras").onclick = () => setExtrasPanel($("#extrasPanel").hidden);
 		document.addEventListener("pointerdown", (event) => {
 			if (!$("#extrasPanel").contains(event.target) && !$("#btnExtras").contains(event.target))
 				setExtrasPanel(false);
-    });
+		});
 		$("#btnUndo").onclick = tools.undo;
 		$("#btnRedo").onclick = tools.redo;
 		model2.onHistory = ({ canUndo, canRedo }) => {
 			$("#btnUndo").setAttribute("aria-disabled", String(!canUndo));
 			$("#btnRedo").setAttribute("aria-disabled", String(!canRedo));
-    };
+		};
 		const warnIfEmpty = () => {
 			if (model2.mol.atoms.length) return false;
 			toast("Desenhe ou busque uma molécula primeiro.");
 			return true;
-    };
+		};
 		const reportFailure = (e) => {
 			if (!e.cancelled) toast("Não foi possível reorganizar o desenho (" + e.message + ")");
-    };
+		};
 		$("#btnClean").onclick = () => {
 			if (!warnIfEmpty()) cleanUp().catch(reportFailure);
-    };
+		};
 		$("#btnIUPAC").onclick = async () => {
 			setExtrasPanel(false);
 			if (warnIfEmpty()) return;
@@ -43483,11 +43483,11 @@ Es 252:830
 				return;
 			}
 			copyText(name, "Nome IUPAC copiado: " + name, "Não foi possível copiar o nome IUPAC.");
-    };
+		};
 		$("#chkHexGrid").onchange = (e) => {
 			editor.showHexGrid = e.target.checked;
 			draw2D();
-    };
+		};
 		for (const [name, id, field] of [
 			["lonePairs", "#chkLonePairs", "showLonePairs"],
 			["resonance", "#chkResonance", "showResonance"]
@@ -43498,18 +43498,18 @@ Es 252:830
 				$(id).checked = editor[field] = shown;
 				draw2D();
 			});
-    }
+		}
 		$("#chkHydrogens").onchange = (e) => {
 			editor.showHydrogens = e.target.checked;
 			draw2D();
-    };
+		};
 		$("#chkPerspective").onchange = (e) => onPerspective(e.target.checked).catch(reportFailure);
 		$("#chkAutoCharge").checked = model2.autoFormalCharges = settings2.get("autoCharges");
 		$("#chkAutoCharge").onchange = (e) => {
 			model2.autoFormalCharges = e.target.checked;
 			settings2.set("autoCharges", model2.autoFormalCharges);
 			changed2();
-    };
+		};
 		$("#btnClear").onclick = () => {
 			if (!model2.mol.atoms.length) return;
 			model2.clear();
@@ -43517,7 +43517,7 @@ Es 252:830
 			view.r = 0;
 			fitView();
 			draw2D();
-    };
+		};
 		return Object.freeze({ refreshUI, setExtrasPanel, setRingPanel });
   }
 
@@ -43549,29 +43549,29 @@ Es 252:830
 			clearExplicitHydrogen,
 			hasUnpairedElectron,
 			hasCarbeneElectrons
-    } = model2, { setDrawBondStyle, clearManualStereoWedges } = wedges, { snapDrawAngle, snapEnd, freeAngle, makeRingPlan, addRing } = construction, { draw2D, queueDraw2D, hitAtom } = draw;
+		} = model2, { setDrawBondStyle, clearManualStereoWedges } = wedges, { snapDrawAngle, snapEnd, freeAngle, makeRingPlan, addRing } = construction, { draw2D, queueDraw2D, hitAtom } = draw;
 		function addDrawBond(a, b, o = editor.bondOrder) {
 			const bond = addBond(a, b, o);
 			if (bond && editor.bondStyle !== "normal" && o === 1) setDrawBondStyle(bond, editor.bondStyle, a.id);
 			return bond;
-    }
+		}
 		function addChosenAtom(x, y) {
 			const atom = addAtom(editor.curEl, x, y);
 			if (atom && editor.curIsotope) atom.isotope = editor.curIsotope;
 			return atom;
-    }
+		}
 		function addSubstituent(a) {
 			if (!canAddAtoms() || !canAddBonds()) return false;
 			const ang = freeAngle(a, false), n = addChosenAtom(a.x + BL * Math.cos(ang), a.y + BL * Math.sin(ang));
 			addDrawBond(a, n, editor.bondOrder);
 			return true;
-    }
+		}
 		function zigzagAngle(end) {
 			const others = (atom, ...known) => model2.adj.get(atom.id).map((edge) => model2.amap.get(edge.n)).filter((other2) => !known.includes(other2)), [previous, ...more] = others(end);
 			if (!previous || more.length || model2.bpair.get(pk(end.id, previous.id)).o === 3) return null;
 			const [before, ...branches] = others(previous, end);
 			return before && !branches.length ? Math.atan2(previous.y - before.y, previous.x - before.x) : null;
-    }
+		}
 		function extendChain(from, x, y) {
 			if (!canAddAtoms() || from && !canAddBonds()) return null;
 			pushUndo();
@@ -43579,7 +43579,7 @@ Es 252:830
 			if (from) addBond(from, added, 1);
 			finishEdit();
 			return added;
-    }
+		}
 		function stepRadical(atom) {
 			const isLastStep = hasCarbeneElectrons(atom) || hasUnpairedElectron(atom) && !(atom._h && isCarbeneCenter({ ...atom, hx: atom._h - 1 }, atom._bonds));
 			if (isLastStep) {
@@ -43598,12 +43598,12 @@ Es 252:830
 			clearStereoForAtom(atom.id);
 			clearManualStereoWedges(new Set([atom.id]));
 			changed2();
-    }
+		}
 		function finishEdit() {
 			if (model2.dropUnchangedStep()) return;
 			changed2();
 			model2.dropUnchangedStep();
-    }
+		}
 		function onToolUp(d, sx, sy) {
 			const [mx, my] = toM(sx, sy);
 			if (editor.tool === "erase") {
@@ -43713,7 +43713,7 @@ Es 252:830
 				}
 				finishEdit();
 			}
-    }
+		}
 		function updateChainDrag(d, sx, sy) {
 			d.cur = [sx, sy];
 			const [mx, my] = toM(sx, sy), dx = mx - d.chainStartX, dy = my - d.chainStartY, distance3 = Math.hypot(dx, dy);
@@ -43750,31 +43750,31 @@ Es 252:830
 			if (topologyChanged) reindex();
 			else updateRingCenters();
 			queueDraw2D();
-    }
+		}
 		function rememberGestureUndo(d) {
 			d.snapshot = model2.snapshot();
 			pushUndo();
 			d.pushed = true;
-    }
+		}
 		function rollbackDrag() {
 			if (editor.drag?.snapshot) model2.rollback(editor.drag.snapshot);
 			editor.drag = null;
 			editor.hover = null;
 			canvas.classList.remove("is-rotating-view");
 			draw2D();
-    }
+		}
 		function undo() {
 			if (!model2.undo()) return;
 			editor.drag = null;
 			changed2({ doubleBonds: "accept" });
 			restored();
-    }
+		}
 		function redo() {
 			if (!model2.redo()) return;
 			editor.drag = null;
 			changed2({ doubleBonds: "accept" });
 			restored();
-    }
+		}
 		return Object.freeze({
 			addDrawBond,
 			finishEdit,
@@ -43785,7 +43785,7 @@ Es 252:830
 			rollbackDrag,
 			undo,
 			redo
-    });
+		});
   }
 
 	// src/ui/editor2d/view.js
@@ -43796,19 +43796,19 @@ Es 252:830
 		const toS = (x, y) => {
 			const sx = x * view.s + view.x, sy = y * view.s + view.y, cx = S2.w / 2, cy = S2.h / 2, c = Math.cos(view.r), s = Math.sin(view.r), dx = sx - cx, dy = sy - cy;
 			return [cx + dx * c - dy * s, cy + dx * s + dy * c];
-    };
+		};
 		const toM = (sx, sy) => {
 			if (!Number.isFinite(view.s) || view.s <= 0) return [0, 0];
 			const cx = S2.w / 2, cy = S2.h / 2, c = Math.cos(view.r), s = Math.sin(view.r), dx = sx - cx, dy = sy - cy;
 			return [(cx + dx * c + dy * s - view.x) / view.s, (cy - dx * s + dy * c - view.y) / view.s];
-    };
+		};
 		function transformViewBetween(prevX, prevY, nextX, nextY, factor) {
 			const [mx, my] = toM(prevX, prevY), nextScale = Math.max(0.2, Math.min(5, view.s * factor));
 			const cx = S2.w / 2, cy = S2.h / 2, c = Math.cos(view.r), s = Math.sin(view.r), dx = nextX - cx, dy = nextY - cy;
 			view.x = cx + dx * c + dy * s - mx * nextScale;
 			view.y = cy - dx * s + dy * c - my * nextScale;
 			view.s = nextScale;
-    }
+		}
 		function canvasOverlayInsets() {
 			const wrap = canvas.parentElement.getBoundingClientRect();
 			if (wrap.height <= 0) return { top: 0, bottom: 0 };
@@ -43826,7 +43826,7 @@ Es 252:830
 				bottom *= k;
 			}
 			return { top, bottom };
-    }
+		}
 		function fitView(force = false, overlays = true) {
 			const rect = canvas.parentElement.getBoundingClientRect();
 			if (S2.w <= 0 || S2.h <= 0 || !force && (rect.width <= 0 || rect.height <= 0)) {
@@ -43859,14 +43859,14 @@ Es 252:830
 			view.y = S2.h / 2 + shift * Math.cos(view.r) - (y0 + y1) / 2 * view.s;
 			remember();
 			if (overlays) fitAwaitsName = isNameKnown() ? null : { ...view };
-    }
+		}
 		function showsWhole() {
 			const { top, bottom } = canvasOverlayInsets();
 			return model2.mol.atoms.every(({ x, y }) => {
 				const [sx, sy] = toS(x, y);
 				return sx >= 0 && sx <= S2.w && sy >= top && sy <= S2.h - bottom;
 			});
-    }
+		}
 		const isView = (saved2) => ["s", "x", "y", "r"].every((key) => view[key] === saved2[key]);
 		function refitForName() {
 			if (!fitAwaitsName) return false;
@@ -43875,10 +43875,10 @@ Es 252:830
 			if (!isView(awaited)) return false;
 			fitView();
 			return true;
-    }
+		}
 		function forgetAwaitedName() {
 			fitAwaitsName = null;
-    }
+		}
 		function adaptToSize() {
 			const { w, h } = S2;
 			if (w <= 0 || h <= 0) return;
@@ -43889,7 +43889,7 @@ Es 252:830
 				view.x += (w - previous.w) / 2;
 				view.y += (h - previous.h) / 2;
 			}
-    }
+		}
 		function withExportView(width, height, draw) {
 			const size = { ...S2 }, saved2 = { ...view }, pending = viewFitPending;
 			Object.assign(S2, { w: width, h: height });
@@ -43901,7 +43901,7 @@ Es 252:830
 				Object.assign(view, saved2);
 				viewFitPending = pending;
 			}
-    }
+		}
 		return Object.freeze({
 			view,
 			S2,
@@ -43914,7 +43914,7 @@ Es 252:830
 			refitForName,
 			forgetAwaitedName,
 			withExportView
-    });
+		});
   }
 
 	// src/ui/editor2d/index.js
@@ -43957,7 +43957,7 @@ Es 252:830
 			nameHighlightAtoms: null,
 			// O aviso no lugar do desenho (holdNotice), ou ''.
 			notice: ""
-    };
+		};
 		const ctx = canvas.getContext("2d", { alpha: false }), view = createEditorView(model2, canvas, () => names2.known() !== void 0), wedges = createDrawnWedges(model2), depiction = createDepiction({ model: model2, editor, view, ctx }), construction = createConstruction({ model: model2, editor, view }), isDark = () => settings2.get("darkMode"), draw = createEditorCanvas({ model: model2, editor, canvas, ctx, view, depiction, construction, isDark }), tools = createTools({ model: model2, editor, view, wedges, construction, draw, canvas, changed: changed2, restored }), toolbar = createToolbar({
 			model: model2,
 			editor,
@@ -43970,7 +43970,7 @@ Es 252:830
 			cleanUp,
 			changed: changed2,
 			onPerspective
-    });
+		});
 		bindKeyboard({ model: model2, editor, canvas, view, draw, tools, toolbar, changed: changed2 });
 		bindPointer({ model: model2, editor, canvas, view, wedges, draw, tools, changed: changed2 });
 		function forgetSelection() {
@@ -43980,11 +43980,11 @@ Es 252:830
 				editor.keyboardAtomId = isDrawingByKeyboard && model2.mol.atoms[0]?.id || null;
 			}
 			if (!model2.amap.has(editor.keyboardBondStartId)) editor.keyboardBondStartId = null;
-    }
+		}
 		function highlight(atoms) {
 			editor.nameHighlightAtoms = atoms;
 			draw.draw2D();
-    }
+		}
 		function holdNotice(message) {
 			const place = $("#drawingNotice");
 			if (!place.offsetParent) return null;
@@ -43995,20 +43995,20 @@ Es 252:830
 			};
 			show(message);
 			return () => show("");
-    }
+		}
 		async function released() {
 			while (editor.drag)
 				await new Promise((resolve) => window.addEventListener("lostpointercapture", resolve, { once: true }));
-    }
+		}
 		function showRedrawn() {
 			draw.alignGrid();
 			view.fitView();
 			draw.draw2D();
-    }
+		}
 		function showWhole() {
 			view.view.r = 0;
 			showRedrawn();
-    }
+		}
 		return Object.freeze({
 			view,
 			wedges,
@@ -44023,7 +44023,7 @@ Es 252:830
 			released,
 			showRedrawn,
 			showWhole
-    });
+		});
   }
 
 	// src/modules/smiles-writer.js
@@ -44044,7 +44044,7 @@ Es 252:830
 				[y, x]
 			])
 				relations.set(from, [...relations.get(from) ?? [], { to, product }]);
-    };
+		};
 		const away = (bond, center) => bond.a === center ? 1 : -1;
 		for (const double of bonds) {
 			if (double.o !== 2) continue;
@@ -44052,14 +44052,14 @@ Es 252:830
 			if (!l || !r) continue;
 			const bondTo = (center, sub) => bondsOf[center].find((bond) => bond.a === sub || bond.b === sub), first = bondTo(left, l.sub), second = bondTo(right, r.sub);
 			relate(first, second, (l.sign === r.sign ? -1 : 1) * away(first, left) * away(second, right));
-    }
+		}
 		for (const double of bonds) {
 			if (double.o !== 2) continue;
 			for (const center of [double.a, double.b]) {
 				const [first, second] = bondsOf[center].filter((bond) => bond !== double && relations.has(bond));
 				if (second) relate(first, second, -away(first, center) * away(second, center));
 			}
-    }
+		}
 		const up = new Map();
 		for (const start of relations.keys()) {
 			if (up.has(start)) continue;
@@ -44071,7 +44071,7 @@ Es 252:830
 						up.set(to, up.get(bond) * product);
 						queue.push(to);
 					}
-    }
+		}
 		return up;
   }
 	function writeSMILES(graph) {
@@ -44080,11 +44080,11 @@ Es 252:830
 			a: index.get(bond.a),
 			b: index.get(bond.b),
 			dirFrom: index.get(bond.dirFrom)
-    })), bondsOf = atoms.map(() => []);
+		})), bondsOf = atoms.map(() => []);
 		for (const bond of bonds) {
 			bondsOf[bond.a].push(bond);
 			bondsOf[bond.b].push(bond);
-    }
+		}
 		const otherEnd = (bond, i) => bond.a === i ? bond.b : bond.a, up = directions(bonds, bondsOf);
 		const children = atoms.map(() => []), closures = atoms.map(() => []), state = new Uint8Array(atoms.length), roots = [], used = new Set();
 		for (let root = 0; root < atoms.length; root++) {
@@ -44110,14 +44110,14 @@ Es 252:830
 					stack.push({ atom: to, next: 0 });
 				}
 			}
-    }
+		}
 		const labels = new Map(), freeLabels = [];
 		let lastLabel = 0;
 		const ringLabel = (n) => n < 10 ? String(n) : n < 100 ? "%" + n : "%(" + n + ")";
 		const symbolOf = (bond, from) => {
 			if (bond.o === 1 && up.has(bond)) return up.get(bond) * (bond.a === from ? 1 : -1) > 0 ? "/" : "\\";
 			return BOND_SYMBOLS[bond.o];
-    };
+		};
 		const atomText = (i, order) => {
 			const atom = atoms[i], sum = bondsOf[i].reduce((total, bond) => total + bond.o, 0), hydrogens = hydrogensOf(atom, sum), q = atom.q || 0;
 			let mark = "";
@@ -44128,7 +44128,7 @@ Es 252:830
 			if (!q && !mark && !atom.isotope && ORGANIC.has(atom.el) && hydrogens === implicitH(atom.el, 0, sum))
 				return atom.el;
 			return "[" + (atom.isotope || "") + atom.el + mark + (hydrogens ? "H" + (hydrogens > 1 ? hydrogens : "") : "") + (q ? (q > 0 ? "+" : "-") + (Math.abs(q) > 1 ? Math.abs(q) : "") : "") + "]";
-    };
+		};
 		const out = [];
 		for (const root of roots) {
 			if (out.length) out.push(".");
@@ -44165,7 +44165,7 @@ Es 252:830
 					else stack.push({ text: ")" }, next, { text: "(" });
 				}
 			}
-    }
+		}
 		return out.join("");
   }
 
@@ -44196,7 +44196,7 @@ Es 252:830
 				stop();
 				isAnnounced = false;
 			}
-    });
+		});
   }
 
 	// src/ui/viewer3d/vibrations.js
@@ -44211,14 +44211,14 @@ Es 252:830
 		modes.forEach((mode, m) => {
 			const factor = shift(m) * mode.reach * reachTimes();
 			if (factor) for (let k = 0; k < sum.length; k++) sum[k] += factor * mode.disp[k];
-    });
+		});
 		return base.atoms.map((a, i) => ({
 			el: a.el,
 			q: a.q || 0,
 			x: a.x + sum[3 * i],
 			y: a.y + sum[3 * i + 1],
 			z: a.z + sum[3 * i + 2]
-    }));
+		}));
   }
 	var atomsInAllModes = ({ base, modes }, elapsed) => displaced(base, modes, (m) => Math.sin(2 * Math.PI * hertz(modes[m]) * elapsed + startPhase(m)));
 	function createVibrations(viewer, { menu, calculations: calculations2, potential, setMol3, describeGeometry, abandonGeometry, frames }) {
@@ -44252,7 +44252,7 @@ Es 252:830
 			}
 			V.bonds = s.base.bonds;
 			return true;
-    }
+		}
 		function stopVibrations(restore = true) {
 			if (!V.vibrating && !viewer.vibrationBase && !viewer.vibrationState) return;
 			const base = viewer.vibrationBase;
@@ -44266,7 +44266,7 @@ Es 252:830
 				setMol3(base);
 				describeGeometry();
 			}
-    }
+		}
 		const computeModes = (model2, onProgress) => calculations2.run("vibrations", { model: model2 }, { onProgress });
 		async function startVibrations() {
 			if (!viewer.model) return;
@@ -44304,7 +44304,7 @@ Es 252:830
 				stopVibrations(true);
 				toast(err.message || "Falha ao calcular os modos vibracionais.");
 			}
-    }
+		}
 		function restartVibrationFrame() {
 			if (!viewer.vibrationState || !V.vibrating) return;
 			Object.assign(viewer.vibrationState, {
@@ -44315,7 +44315,7 @@ Es 252:830
 			});
 			updateVibrationFrame(performance.now());
 			frames.draw3();
-    }
+		}
 		function showSettings() {
 			const reach = reachTimes(), pace = $("#vibPace").value, times = (x) => x.toLocaleString("pt-BR") + "×", show = (id, text) => {
 				$(id + "Value").textContent = text;
@@ -44324,14 +44324,14 @@ Es 252:830
 			show("#vibReach", reach === 1 ? "real" : times(reach));
 			show("#vibPace", pace === "0" ? "razão real" : pace + "% igualadas");
 			show("#vibSpeed", times(speed()));
-    }
+		}
 		for (const id of ["#vibReach", "#vibPace", "#vibSpeed"]) $(id).addEventListener("input", showSettings);
 		showSettings();
 		menu.onChange((mode) => {
 			if (mode === "off") stopVibrations(true);
 			else if (!V.vibrating) startVibrations();
 			else restartVibrationFrame();
-    });
+		});
 		return Object.freeze({ stopVibrations, updateVibrationFrame, computeModes });
   }
 
@@ -44342,15 +44342,15 @@ Es 252:830
 			Object.assign(V, { matte: null, ...look, topNoteBottom: 0 });
 			draw3(true, target);
 			if (V.potentialMode && V.potentialData) renderer.drawPotentialLegend(target);
-    } finally {
+		} finally {
 			Object.assign(V, saved2);
-    }
+		}
   }
 	function frame3DPixels(viewer3D2, target, background) {
 		const { width, height } = target.canvas, pixelsOf = (look) => {
 			drawFrame(viewer3D2, target, look);
 			return target.context.getImageData(0, 0, width, height);
-    };
+		};
 		if (background !== "none") return pixelsOf({ bg: background });
 		const image = pixelsOf({ bg: "light", matte: [255, 255, 255] }), onWhite = image.data, onBlack = pixelsOf({ bg: "light", matte: [0, 0, 0] }).data;
 		for (let i = 0; i < onWhite.length; i += 4) {
@@ -44361,14 +44361,14 @@ Es 252:830
 			const alpha = 255 - seeThrough;
 			for (let k = i; k < i + 3; k++) onWhite[k] = alpha ? (onWhite[k] - seeThrough) * 255 / alpha : 0;
 			onWhite[i + 3] = alpha;
-    }
+		}
 		return image;
   }
 	function frame3DCanvas(viewer3D2, target, background) {
 		if (background !== "none") {
 			drawFrame(viewer3D2, target, { bg: background });
 			return target.canvas;
-    }
+		}
 		const image = frame3DPixels(viewer3D2, target, background), canvas = document.createElement("canvas");
 		canvas.width = image.width;
 		canvas.height = image.height;
@@ -44390,7 +44390,7 @@ Es 252:830
 			const solid = alpha >= SOLID_FROM;
 			for (let k = i; k < i + 3; k++) rgba[k] = solid ? 255 - (255 - rgba[k]) * alpha / 255 : 0;
 			rgba[i + 3] = solid ? 255 : 0;
-    }
+		}
 		return rgba;
   }
 	function createGifExport({ canvas, model: editorModel, viewer3D: viewer3D2, loader: loader2, workerSource }) {
@@ -44569,7 +44569,7 @@ Es 252:830
 				if (sameModel && pendingPotential && V.potentialMode) potential.schedule();
 				frames.startLoop();
 			}
-    }
+		}
 		return exportGif;
   }
 
@@ -44588,7 +44588,7 @@ Es 252:830
 				dy: parent.tagName === "SUB" ? baseSize * 0.2 : parent.tagName === "SUP" ? -baseSize * 0.33 : 0
 			};
 			for (const char of walker.currentNode.data) glyphs.push({ char, style });
-    }
+		}
 		return glyphs;
   }
 	function captionRuns(context, glyphs) {
@@ -44597,11 +44597,11 @@ Es 252:830
 			const run = runs[runs.length - 1];
 			if (run && run.style === style) run.text += char;
 			else runs.push({ text: char, style });
-    }
+		}
 		for (const run of runs) {
 			context.font = run.style.font;
 			run.width = context.measureText(run.text).width;
-    }
+		}
 		return { runs, width: runs.reduce((sum, run) => sum + run.width, 0) };
   }
 	function captionLines(context, glyphs, maxWidth) {
@@ -44616,7 +44616,7 @@ Es 252:830
 			const end = lastBreak || fit;
 			lines.push(captionRuns(context, glyphs.slice(start, end)));
 			start = end;
-    }
+		}
 		return lines;
   }
 	function create2DCaption(maxWidth, background) {
@@ -44627,7 +44627,7 @@ Es 252:830
 			for (const line of captionLines(context, captionGlyphs(name, colors), maxWidth))
 				rows.push({ items: [line], width: line.width, height: size * 1.22 });
 			rows[rows.length - 1].height += 3;
-    }
+		}
 		let metaRow = null;
 		for (const element of info.querySelectorAll(".entry-meta > :not(.entry-warning)")) {
 			for (const line of captionLines(context, captionGlyphs(element, colors), maxWidth)) {
@@ -44636,12 +44636,12 @@ Es 252:830
 					metaRow.width += CAPTION_COLUMN_GAP + line.width;
 				} else rows.push(metaRow = { items: [line], width: line.width, height: 20 });
 			}
-    }
+		}
 		return {
 			rows,
 			width: Math.max(...rows.map((row) => row.width)),
 			height: rows.reduce((sum, row) => sum + row.height, 0)
-    };
+		};
   }
 	function draw2DCaption(context, caption, width, top) {
 		context.textAlign = "left";
@@ -44659,7 +44659,7 @@ Es 252:830
 				x += CAPTION_COLUMN_GAP;
 			}
 			y += row.height;
-    }
+		}
   }
 
 	// src/ui/export/png.js
@@ -44672,10 +44672,10 @@ Es 252:830
 				}
 				downloadFile(name, blob, "image/png");
 			}, "image/png");
-    } catch (error) {
+		} catch (error) {
 			console.error(error);
 			toast("Não foi possível exportar a imagem PNG.");
-    }
+		}
   }
 
 	// src/ui/export/image2d.js
@@ -44695,7 +44695,7 @@ Es 252:830
 		if (paper) {
 			context.fillStyle = paper;
 			context.fillRect(0, 0, canvas.width, canvas.height);
-    }
+		}
 		return { canvas, context };
   }
 	function baselineShift() {
@@ -44704,7 +44704,7 @@ Es 252:830
 		const ascent = (baseline) => {
 			context.textBaseline = baseline;
 			return context.measureText("H").actualBoundingBoxAscent;
-    };
+		};
 		return (ascent("alphabetic") - ascent("middle")) / size;
   }
 	function inkBounds(canvas, paper) {
@@ -44726,7 +44726,7 @@ Es 252:830
 		if (caption) {
 			context.scale(scale, scale);
 			draw2DCaption(context, caption, canvas.width / scale, captionTop / scale);
-    }
+		}
 		return canvas;
   }
 	function createImage2DExport({ model: model2, editor2D: editor2D2, names: names2, entry: entry2 }) {
@@ -44740,7 +44740,7 @@ Es 252:830
 			delocalizationLines,
 			delocalizedCharges,
 			bondGeometry
-    } = depiction;
+		} = depiction;
 		function create2DSvg(background) {
 			if (!model2.mol.atoms.length) throw new Error("Desenhe ou busque uma molécula antes de exportar.");
 			const { tone, paper, ink } = exportColors(background), fs = labelFontSize(), shift = baselineShift(), parts = [];
@@ -44797,15 +44797,15 @@ Es 252:830
 				const box = `x="${svgNumber(x)}" y="${svgNumber(y)}" width="${svgNumber(width)}" height="${svgNumber(height)}"`;
 				return `<svg xmlns="http://www.w3.org/2000/svg" width="${svgNumber(width * scale)}" height="${svgNumber(height * scale)}" viewBox="${[x, y, width, height].map(svgNumber).join(" ")}" role="img" aria-label="Estrutura molecular 2D"><title>Estrutura molecular 2D</title>${paper ? `<rect ${box} fill="${paper}"/>` : ""}${parts.join("")}</svg>`;
 			};
-    }
+		}
 		function export2DSize() {
 			const width = Math.max(320, S2.w || 800), height = Math.max(240, S2.h || 600);
 			return { width, height, scale: Math.max(1, Math.min(2, 4096 / Math.max(width, height))) };
-    }
+		}
 		function create2DSvgForExport(background) {
 			const { width, height } = export2DSize();
 			return view.withExportView(width, height, () => create2DSvg(background));
-    }
+		}
 		async function rasterize2D(renderSvg, paper) {
 			const { width, height, scale } = export2DSize(), svg = renderSvg({ x: 0, y: 0, width, height }, scale), url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" })), image = new Image();
 			try {
@@ -44820,7 +44820,7 @@ Es 252:830
 			} finally {
 				URL.revokeObjectURL(url);
 			}
-    }
+		}
 		async function download2DSvg(background) {
 			try {
 				const renderSvg = create2DSvgForExport(background), { ink, scale } = await rasterize2D(renderSvg, exportColors(background).paper), box = {
@@ -44834,7 +44834,7 @@ Es 252:830
 				console.error(error);
 				toast(error.message || "Não foi possível exportar o SVG 2D.");
 			}
-    }
+		}
 		async function download2DPng(background, { withCaption = false } = {}) {
 			try {
 				const { tone, paper } = exportColors(background);
@@ -44854,7 +44854,7 @@ Es 252:830
 				console.error(error);
 				toast(error.message || "Não foi possível exportar o PNG 2D.");
 			}
-    }
+		}
 		return Object.freeze({ download2DSvg, download2DPng });
   }
 
@@ -44864,7 +44864,7 @@ Es 252:830
 		if (text[0] === "#") {
 			const hex = text.length === 4 ? [...text.slice(1)].map((c) => c + c).join("") : text.slice(1, 7);
 			return [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)).concat(1);
-    }
+		}
 		const parts = (text.match(/[\d.]+/g) || []).map(Number);
 		return [parts[0] || 0, parts[1] || 0, parts[2] || 0, parts.length > 3 ? parts[3] : 1];
   }
@@ -44877,7 +44877,7 @@ Es 252:830
 			styles = red ? [`rgba(0,255,255,${a})`, `rgba(${r},0,0,${a})`] : [`rgba(255,0,0,${a})`, `rgba(0,${g},${b},${a})`];
 			if (eyeStyleCache.size > 256) eyeStyleCache.clear();
 			eyeStyleCache.set(key, styles);
-    }
+		}
 		return styles;
   }
 	function anaglyphEyeContext(ctx, red) {
@@ -44892,7 +44892,7 @@ Es 252:830
 			ctx[property] = add2;
 			draw();
 			ctx.globalCompositeOperation = operation;
-    };
+		};
 		const fills = new Set(["fill", "fillText", "fillRect"]), strokes = new Set(["stroke", "strokeText", "strokeRect"]);
 		return new Proxy(ctx, {
 			get(target, key) {
@@ -44919,7 +44919,7 @@ Es 252:830
 				else target[key] = value;
 				return true;
 			}
-    });
+		});
   }
 
 	// src/ui/viewer3d/molecule-surface.js
@@ -44933,7 +44933,7 @@ Es 252:830
 		if (d < -1e-9 * square) {
 			span.x1 = span.x0 - 1;
 			return;
-    }
+		}
 		const root = Math.sqrt(Math.max(0, d)), { sc, cx, dpr, sx, eyeX } = frame, column = (x) => ((x + eyeX) * sc + cx) * dpr * sx - 0.5, first = Math.floor(column((-b + root) / a)) - 1, last = Math.ceil(column((-b - root) / a)) + 1;
 		if (first > span.x0) span.x0 = first;
 		if (last < span.x1) span.x1 = last;
@@ -44965,7 +44965,7 @@ Es 252:830
 				hit[idx] = t;
 				owner[idx] = id;
 			}
-    }
+		}
   }
 	function renderCapsule(frame, a, b, r, ca, cb) {
 		const { project, bounds, solids, surface, rw, sc, eyeX, Dc } = frame, { depth, rayX, rayY, hit, owner, rowFrom, rowTo } = surface;
@@ -45002,7 +45002,7 @@ Es 252:830
 				hit[idx] = best;
 				owner[idx] = id;
 			}
-    }
+		}
   }
 	function shadeSolids(frame) {
 		const { solids, surface, shadeSolidPixel, rw, rh, eyeX, Dc } = frame, { depth, rayX, rayY, hit, owner, rowFrom, rowTo } = surface;
@@ -45020,7 +45020,7 @@ Es 252:830
 					shadeSolidPixel(idx, hx, hy, hz, dx / n, dy / n, dz / n, ca[0], ca[1], ca[2], solid.specular);
 				}
 			}
-    }
+		}
   }
 	function atomRadius(a, style) {
 		const { rv } = EL[a.el] || { rv: 1.7 };
@@ -45067,7 +45067,7 @@ Es 252:830
 			if (st === "wire") {
 				if (!wireConnected[i]) spheres.push({ p, r: 0.07, color: colors[i], specular: 0.18 });
 			} else spheres.push({ p, r: atomRadius(p.a, st), color: colors[i], specular: 0.3 });
-    });
+		});
 		return { cylinders, spheres };
   }
 	function renderSolids(frame, { cylinders, spheres }) {
@@ -45113,7 +45113,7 @@ Es 252:830
 				degrees,
 				color: BANDS.find(({ upTo }) => degrees <= upTo).color
 			});
-    }
+		}
 		return sectors.sort((a, b) => a.middle[2] - b.middle[2]);
   }
 	var pointOf = ({ center, radius }, direction) => {
@@ -45148,7 +45148,7 @@ Es 252:830
 					data[j + 2] += (blue - data[j + 2]) * opacity;
 				}
 			}
-    }
+		}
   }
 	function drawAngleLabels(ctx, { project, sc }, sectors, background, dpr) {
 		const size = Math.max(13, Math.min(18, sc * 0.2)), light = background === "light", placed = [];
@@ -45167,7 +45167,7 @@ Es 252:830
 			ctx.fillStyle = `rgb(${tone})`;
 			ctx.strokeText(text, x, y);
 			ctx.fillText(text, x, y);
-    }
+		}
   }
 
 	// src/ui/viewer3d/mesh-raster.js
@@ -45185,7 +45185,7 @@ Es 252:830
 			for (let axis = 0; axis < 3; axis++)
 				projected[o + 3 + axis] = R[axis][0] * normals[i3] + R[axis][1] * normals[i3 + 1] + R[axis][2] * normals[i3 + 2];
 			projected[o + 6] = potentials ? potentials[i] : 0;
-    }
+		}
 		const edge = (ax, ay, bx, by, x, y) => (x - ax) * (by - ay) - (y - ay) * (bx - ax);
 		for (let ti = 0; ti < indices.length; ti += 3) {
 			const oa = indices[ti] * 7, ob = indices[ti + 1] * 7, oc = indices[ti + 2] * 7, ax = projected[oa], ay = projected[oa + 1], bx = projected[ob], by = projected[ob + 1], cx0 = projected[oc], cy0 = projected[oc + 1], area = edge(ax, ay, bx, by, cx0, cy0);
@@ -45220,7 +45220,7 @@ Es 252:830
 				rowE1 += e1dy;
 				rowE2 += e2dy;
 			}
-    }
+		}
   }
 
 	// src/modules/vsepr.js
@@ -45253,7 +45253,7 @@ Es 252:830
 		for (const { a, b } of bonds) {
 			degrees[a]++;
 			degrees[b]++;
-    }
+		}
 		const center = degrees.indexOf(atoms.length - 1);
 		if (center < 0) return null;
 		const { el, q = 0 } = atoms[center], bondSum = bonds.reduce((sum, { o }) => sum + o, 0), ligands = atoms.length - 1;
@@ -45278,7 +45278,7 @@ Es 252:830
 			pairs.push([
 				...SPHERE.reduce((best, v) => repulsion(v, others) < repulsion(best, others) - 1e-9 ? v : best)
 			]);
-    }
+		}
 		for (let step = 0; step < 800; step++) {
 			let largest = 0;
 			for (let k = 0; k < count; k++) {
@@ -45292,7 +45292,7 @@ Es 252:830
 				pairs[k] = normalize(pair.map((x, axis) => x + slide[axis]));
 			}
 			if (largest < 1e-5) break;
-    }
+		}
 		return pairs;
   }
 	function terminalPairs(bond, count, reference) {
@@ -45303,14 +45303,14 @@ Es 252:830
 			return bond.map(
 				(x, axis) => Math.cos(polar) * x + Math.sin(polar) * (Math.cos(turn) * u[axis] + Math.sin(turn) * v[axis])
 			);
-    });
+		});
   }
 	function neighborsOf2(atoms, bonds) {
 		const neighbors = atoms.map(() => []);
 		for (const { a, b, o } of bonds) {
 			neighbors[a].push({ n: b, o });
 			neighbors[b].push({ n: a, o });
-    }
+		}
 		return neighbors;
   }
 	var towardIn = (atoms) => (from, to) => normalize(["x", "y", "z"].map((k) => atoms[to][k] - atoms[from][k]));
@@ -45332,7 +45332,7 @@ Es 252:830
 				directions2 = terminalPairs(ligands[0], count, reference ?? perpendicular(ligands[0]));
 			} else directions2 = spreadPairs(ligands, count);
 			return directions2.map((direction) => ({ atom: i, direction }));
-    });
+		});
   }
 	function carryLonePairs(pairs, rest, atoms, bonds) {
 		const neighbors = neighborsOf2(rest, bonds), before = towardIn(rest), after = towardIn(atoms), turns = new Map();
@@ -45354,18 +45354,18 @@ Es 252:830
 				const [a, b, c] = m.map((row, j) => row.map((x, column) => column === k ? sum[j] : x));
 				return dot3(a, cross3(b, c)) / determinant;
 			});
-    };
+		};
 		const carried2 = pairs.map(({ atom, direction }) => {
 			if (!turns.has(atom)) turns.set(atom, turnOf(atom));
 			const push = cross3(turns.get(atom), direction);
 			return { atom, direction: normalize(direction.map((x, k) => x + push[k])) };
-    });
+		});
 		return [...turns.keys()].flatMap((atom) => {
 			const own = carried2.filter((pair) => pair.atom === atom);
 			if (neighbors[atom].length < 2) return own;
 			const ligands = neighbors[atom].map(({ n }) => after(atom, n)), start = own.map(({ direction }) => direction);
 			return spreadPairs(ligands, own.length, start).map((direction) => ({ atom, direction }));
-    });
+		});
   }
 	function cloudWidths(pairs, carried2, rest, atoms, bonds) {
 		const neighbors = neighborsOf2(rest, bonds), lengthIn = (all, i, n) => Math.hypot(...["x", "y", "z"].map((k) => all[n][k] - all[i][k])), crowding = (all, own, k) => {
@@ -45377,7 +45377,7 @@ Es 252:830
 				if (j !== k && pair.atom === atom) sum += closeness(pair.direction);
 			});
 			return sum;
-    };
+		};
 		return carried2.map((_, k) => Math.sqrt(crowding(rest, pairs, k) / crowding(atoms, carried2, k)));
   }
 
@@ -45412,7 +45412,7 @@ Es 252:830
 		const gridCoords = (index) => {
 			const z = Math.floor(index / plane), rem = index - z * plane, y = Math.floor(rem / nx), x = rem - y * nx;
 			return [minX + x * step, minY + y * step, minZ + z * step];
-    };
+		};
 		const gradientAt = (index) => {
 			if (gradientCache.has(index)) return gradientCache.get(index);
 			const z = Math.floor(index / plane), rem = index - z * plane, y = Math.floor(rem / nx), x = rem - y * nx;
@@ -45425,7 +45425,7 @@ Es 252:830
 			const gradient = [gx, gy, gz];
 			gradientCache.set(index, gradient);
 			return gradient;
-    };
+		};
 		const vertexFor = (a, b) => {
 			const lo = Math.min(a, b), hi = Math.max(a, b), key = lo * pointCount + hi, cached = edgeCache.get(key);
 			if (cached !== void 0) return cached;
@@ -45436,16 +45436,16 @@ Es 252:830
 			normals.push(gx / length2, gy / length2, gz / length2);
 			edgeCache.set(key, index);
 			return index;
-    };
+		};
 		const addTriangle = (a, b, c, outward) => {
 			const [i, j, k] = [3 * a, 3 * b, 3 * c], ux = positions[j] - positions[i], uy = positions[j + 1] - positions[i + 1], uz = positions[j + 2] - positions[i + 2], vx = positions[k] - positions[i], vy = positions[k + 1] - positions[i + 1], vz = positions[k + 2] - positions[i + 2], facing = (uy * vz - uz * vy) * outward[0] + (uz * vx - ux * vz) * outward[1] + (ux * vy - uy * vx) * outward[2];
 			if (facing < 0) indices.push(a, c, b);
 			else indices.push(a, b, c);
-    };
+		};
 		const outwardOf = (inside, outside) => {
 			const middle2 = (corners) => corners.map(gridCoords).reduce((sum, point) => sum.map((x, axis) => x + point[axis] / corners.length), [0, 0, 0]), from = middle2(inside);
 			return middle2(outside).map((x, axis) => x - from[axis]);
-    };
+		};
 		const polygonize = (corners, tetra) => {
 			const inside = [], outside = [];
 			for (const corner of tetra) {
@@ -45463,7 +45463,7 @@ Es 252:830
 			}
 			const [alone, others] = inside.length === 1 ? [inside[0], outside] : [outside[0], inside];
 			addTriangle(...others.map((other2) => vertexFor(alone, other2)), outward);
-    };
+		};
 		const stride = Math.max(1, Math.floor((nz - 1) / 20));
 		for (let z = 0; z < nz - 1; z++) {
 			const zOffset = z * plane, nextZ = zOffset + plane;
@@ -45491,12 +45491,12 @@ Es 252:830
 				}
 			}
 			if (z % stride === 0) onProgress(Math.round((z + 1) / (nz - 1) * 100));
-    }
+		}
 		return {
 			positions: Float32Array.from(positions),
 			normals: Float32Array.from(normals),
 			indices: Uint32Array.from(indices)
-    };
+		};
   }
 
 	// src/modules/symmetric-eigen.js
@@ -45524,7 +45524,7 @@ Es 252:830
 					}
 				}
 			if (largest < 1e-10) break;
-    }
+		}
 		return { values: A.map((row, i) => row[i]), vectors: V };
   }
 
@@ -45617,7 +45617,7 @@ Es 252:830
 		const { value, length: length2 } = coupling[[a, b].sort().join("-")] ?? {
 			value: OTHER_COUPLING,
 			length: distance3
-    };
+		};
 		return value * Math.exp(-LENGTH_DECAY * (distance3 - length2));
   }
 	function filled(H, electrons) {
@@ -45632,7 +45632,7 @@ Es 252:830
 					for (let b = 0; b < n; b++) P[a][b] += share * vectors[k][a] * vectors[k][b];
 			left -= share * (end - i);
 			i = end;
-    }
+		}
 		return P;
   }
 	function piPopulations(orbitals, links) {
@@ -45650,7 +45650,7 @@ Es 252:830
 			const change = P.map((row, i) => row[i] - populations[i]);
 			if (Math.max(...change.map(Math.abs)) < 1e-3) break;
 			populations = populations.map((x, i) => x + 0.4 * change[i]);
-    }
+		}
 		return P;
   }
 	var slaterOf = (el) => {
@@ -45659,7 +45659,7 @@ Es 252:830
 			n,
 			exponent,
 			scale: Math.sqrt((2 * exponent) ** (2 * n + 1) / gamma(2 * n + 1)) * Math.sqrt(3 / (4 * Math.PI))
-    };
+		};
   };
 	function gamma(x) {
 		let product = 1;
@@ -45699,7 +45699,7 @@ Es 252:830
 			const out = new Float64Array(n);
 			for (let k = 0; k < n; k++) for (let j = 0; j < n; j++) out[j] += row[k] * B[k][j];
 			return out;
-    });
+		});
 		return times(times(root, P), root);
   }
 	function addPiDensity(values, { low, size, counts }, orbitals, matrix, factor) {
@@ -45734,7 +45734,7 @@ Es 252:830
 			last,
 			values,
 			rowAt: (y, z) => ((z - first[2]) * depth + (y - first[1])) * width - first[0]
-    };
+		};
   }
 
 	// src/modules/delocalized-cloud.js
@@ -45774,7 +45774,7 @@ Es 252:830
 			else if (normal && around.length === 1 && arms.length === 2 && around[0].order === 1)
 				tips.set(id, normal);
 			else if (normal) normals.set(id, normal);
-    }
+		}
 		const linear = linearParts();
 		for (const part of linear) {
 			let source = [...part].flatMap(
@@ -45801,7 +45801,7 @@ Es 252:830
 				for (const { to } of links.get(id)) if (part.has(to)) source.push({ id: to, normal });
 			}
 			if (!part.isRound) for (const [id, normal] of part.normals) normals.set(id, normal);
-    }
+		}
 		const roundOf = (id) => linear.find((part) => part.isRound && part.has(id)), orbitals = [], flat = system.filter((k) => !solid.has(bonds[k].a) && !solid.has(bonds[k].b));
 		for (const id of new Set(flat.flatMap((k) => [bonds[k].a, bonds[k].b]))) {
 			const { el, q } = atoms[id], arms = armsOf(id), orbital = { el, arms: arms.length, at: pointOf2(atoms[id]), atom: id }, round = roundOf(id);
@@ -45812,7 +45812,7 @@ Es 252:830
 			}
 			const first = round.normals.get(id), second = unit2(cross3(arms[0], first)), shared = nonbondingElectrons(el, q || 0, arms.length) - (arms.length === 1 ? 2 : 0);
 			for (const normal of [first, second]) orbitals.push({ ...orbital, normal, electrons: shared / 2 });
-    }
+		}
 		return {
 			orbitals,
 			links: flat.map((k) => [bonds[k].a, bonds[k].b]),
@@ -45822,7 +45822,7 @@ Es 252:830
 			})),
 			atoms: [...links.keys()],
 			normals
-    };
+		};
 		function linearParts() {
 			const seen = new Set(), parts = [];
 			for (const start of links.keys()) {
@@ -45835,19 +45835,19 @@ Es 252:830
 				parts.push(part);
 			}
 			return parts;
-    }
+		}
   }
 	function delocalizedClouds(atoms, bonds, { systems, electrons }) {
 		const around = atoms.map(() => []);
 		for (const { a, b } of bonds) {
 			around[a].push(b);
 			around[b].push(a);
-    }
+		}
 		const armsOf = (id) => around[id].filter((to) => !isMetal(atoms[to].el)).map((to) => unit2(sub3(pointOf2(atoms[to]), pointOf2(atoms[id])))), clouds = systems.map((system) => cloudOfSystem(system, atoms, bonds, electrons, armsOf));
 		return {
 			clouds,
 			normals: new Map(clouds.flatMap(({ normals }) => [...normals]))
-    };
+		};
   }
 	function cloudMesh(clouds) {
 		const meshes = clouds.map((cloud) => systemMesh(cloud)), joined = (key, Type, shift = () => 0) => {
@@ -45858,7 +45858,7 @@ Es 252:830
 				for (const value of mesh[key]) all[at++] = value + by;
 			}
 			return all;
-    };
+		};
 		let vertices = 0;
 		return {
 			positions: joined("positions", Float32Array),
@@ -45868,14 +45868,14 @@ Es 252:830
 				vertices += positions.length / 3;
 				return before;
 			})
-    };
+		};
   }
 	function systemMesh(cloud) {
 		const { orbitals, links, tubes } = cloud, points = [...orbitals.map(({ at }) => at), ...tubes.flatMap(({ from, to }) => [from, to])], low = [0, 1, 2].map((axis) => Math.min(...points.map((p) => p[axis])) - GRID.margin), high = [0, 1, 2].map((axis) => Math.max(...points.map((p) => p[axis])) + GRID.margin), volume = low.reduce((product, x, axis) => product * (high[axis] - x), 1), size = Math.max(GRID.step, Math.cbrt(volume / GRID.points)), counts = low.map((x, axis) => Math.ceil((high[axis] - x) / size) + 1), values = new Float32Array(counts[0] * counts[1] * counts[2]);
 		if (orbitals.length) {
 			cloud.matrix ??= piDensityMatrix(orbitals, links);
 			addPiDensity(values, { low, size, counts }, orbitals, cloud.matrix, 1 / DENSITY);
-    }
+		}
 		for (const tube of tubes) addTube(values, { low, size, counts }, tube);
 		for (let i = 0; i < values.length; i++) values[i] = Math.log(Math.max(values[i], 1e-3));
 		const [minX, minY, minZ] = low, [nx, ny, nz] = counts;
@@ -45903,7 +45903,7 @@ Es 252:830
 			// No 3D, todos os hidrogênios são átomos.
 			atoms: atoms.map(({ el, q }, id) => ({ id, el, q, hx: 0 })),
 			bonds: bonds.map(({ a, b, o }, id) => ({ id, a, b, o }))
-    });
+		});
 		return hybrid.bonds.size ? { hybrid, ...delocalizedClouds(atoms, bonds, hybrid) } : null;
   }
 	function shownResonance(V) {
@@ -45927,7 +45927,7 @@ Es 252:830
 				q: (atom.q || 0) + (shown.hybrid.lonePairs.get(id) ?? 0)
 			})),
 			bonds: bonds.map((bond, k) => ({ ...bond, o: orders[k] }))
-    };
+		};
   }
 	function cloudKind({ clouds }) {
 		const hasDensity = clouds.some(({ orbitals }) => orbitals.length), hasScheme = clouds.some(({ tubes }) => tubes.length);
@@ -45975,7 +45975,7 @@ Es 252:830
 				ids[CARRIERS * i + k] = id;
 				weights[CARRIERS * i + k] = shares[k] / total;
 			});
-    }
+		}
 		return { ids, weights };
   }
 	function delocalizedElectrons(V, { P, R }, { hybrid, normals }) {
@@ -45993,7 +45993,7 @@ Es 252:830
 				};
 			}
 			return { p, r: ELECTRON.radius, color: ELECTRON.color, specular: 0.3 };
-    });
+		});
   }
 	var unit3 = (v) => {
 		const length2 = Math.hypot(...v);
@@ -46004,7 +46004,7 @@ Es 252:830
 		forEachMeshPixel(frame, mesh, (idx, _depth, nx, ny, nz) => {
 			const dx = rayX[idx % rw], dy = rayY[idx / rw | 0], facing = Math.abs(nx * dx + ny * dy - nz * Dc) / Math.sqrt(dx * dx + dy * dy + Dc * Dc), alpha = opacity + rim * (1 - facing) ** 2, lit = shade + (1 - shade) * Math.max(0, nx * LIGHT2[0] + ny * LIGHT2[1] + nz * LIGHT2[2]), j = 4 * idx;
 			for (let c = 0; c < 3; c++) data[j + c] += (color[c] * lit - data[j + c]) * alpha;
-    });
+		});
   }
 
 	// src/ui/viewer3d/lone-pairs.js
@@ -46025,7 +46025,7 @@ Es 252:830
 				resonance: V.showResonance,
 				pairs: lonePairDirections(own.atoms, own.bonds)
 			};
-    }
+		}
 		const { pairs } = V.lonePairs;
 		if (atoms === restAtoms) return pairs;
 		const carried2 = carryLonePairs(pairs, restAtoms, atoms, bonds), widths = cloudWidths(pairs, carried2, restAtoms, atoms, bonds);
@@ -46048,7 +46048,7 @@ Es 252:830
 					specular: 0.3
 				});
 			}
-    }
+		}
 		const middleZ = ({ z, axis, width }) => z + axis[2] * LOBE.length / (2 * width);
 		return { lobes: lobes.sort((a, b) => middleZ(a) - middleZ(b)), electrons };
   }
@@ -46057,7 +46057,7 @@ Es 252:830
 			x: lobe.x + axis[0] * center,
 			y: lobe.y + axis[1] * center,
 			z: lobe.z + axis[2] * center
-    }, pad = sc * radius * Dc / Math.max(0.08, Dc - middle2.z - radius) + 2, at = project(middle2), box = bounds(at.x, at.y, at.x, at.y, pad), m = [eyeX - middle2.x, -middle2.y, Dc - middle2.z], o = [eyeX - lobe.x, -lobe.y, Dc - lobe.z], mm = dot3(m, m), oo = dot3(o, o), oAxis = dot3(o, axis);
+		}, pad = sc * radius * Dc / Math.max(0.08, Dc - middle2.z - radius) + 2, at = project(middle2), box = bounds(at.x, at.y, at.x, at.y, pad), m = [eyeX - middle2.x, -middle2.y, Dc - middle2.z], o = [eyeX - lobe.x, -lobe.y, Dc - lobe.z], mm = dot3(m, m), oo = dot3(o, o), oAxis = dot3(o, axis);
 		for (let py = box.y0; py <= box.y1; py++)
 			for (let px = box.x0; px <= box.x1; px++) {
 				const perUnit = 1 / Math.sqrt(rayX[px] * rayX[px] + rayY[py] * rayY[py] + Dc * Dc), dx = rayX[px] * perUnit, dy = rayY[py] * perUnit, dz = -Dc * perUnit, towards = -(m[0] * dx + m[1] * dy + m[2] * dz), chord = radius * radius - mm + towards * towards;
@@ -46094,10 +46094,10 @@ Es 252:830
 			x: R[0][0] * a.x + R[0][1] * a.y + R[0][2] * a.z,
 			y: R[1][0] * a.x + R[1][1] * a.y + R[1][2] * a.z,
 			z: R[2][0] * a.x + R[2][1] * a.y + R[2][2] * a.z
-    })), visible = (p) => V.showH || p.a.el !== "H", project = (p) => {
+		})), visible = (p) => V.showH || p.a.el !== "H", project = (p) => {
 			const den = Math.max(0.08, Dc - p.z), f = Dc / den;
 			return { x: cx + (eyeX + (p.x - eyeX) * f) * sc, y: cy - p.y * sc * f };
-    };
+		};
 		return { R, P, visible, project, width: w, radius, sc, Dc, cx, cy, eyeX };
   }
 
@@ -46139,7 +46139,7 @@ Es 252:830
 				Math.round(from[2] + (to[2] - from[2]) * f),
 				MESH_SPECULAR
 			);
-    });
+		});
   }
 	var LEGEND = { bottom: 10, barWidth: 140, barHeight: 8, gap: 8, line: 16, halo: 2 };
 	var LEGEND_COLORS = {
@@ -46172,7 +46172,7 @@ Es 252:830
 			ctx.strokeText(label, x, y);
 			ctx.fillStyle = color;
 			ctx.fillText(label, x, y);
-    }
+		}
   }
 
 	// src/ui/viewer3d/symmetry-planes.js
@@ -46185,7 +46185,7 @@ Es 252:830
 				best = size;
 				u = inPlane;
 			}
-    }
+		}
 		if (best < 1e-6) u = Math.abs(n[0]) < 0.9 ? cross3(n, [1, 0, 0]) : cross3(n, [0, 1, 0]);
 		const ul = Math.hypot(...u);
 		u = u.map((x) => x / ul);
@@ -46198,7 +46198,7 @@ Es 252:830
 			u1 = Math.max(u1, pu + pad);
 			v0 = Math.min(v0, pv - pad);
 			v1 = Math.max(v1, pv + pad);
-    }
+		}
 		return { center, n, u, v, u0, u1, v0, v1 };
   }
 	var PLANE_EDGE = 1.4;
@@ -46234,7 +46234,7 @@ Es 252:830
 				return { ax, ay, a0: -(ax * p.x + ay * p.y) };
 			});
 			return [{ c, n: turn(plane.n), corners, screen, sides }];
-    });
+		});
   }
 	function addPlaneLayer(layers, idx, edge) {
 		const layer = layers[idx];
@@ -46282,7 +46282,7 @@ Es 252:830
 			if (front1) addPlaneLayer(layers, idx + 1, false);
 			if (front2) addPlaneLayer(layers, below, false);
 			if (front3) addPlaneLayer(layers, below + 1, false);
-    }
+		}
   }
 	function renderSymmetryPlanes(V, frame) {
 		const { surface, rw, rh, sx, sy, dpr, eyeX, Dc } = frame, { pixels32, depth, rayX, rayY } = surface, { tint, fill: fillAlpha, edge: edgeAlpha } = planeLook(V);
@@ -46290,7 +46290,7 @@ Es 252:830
 		if (!surface.planeLayers || surface.planeLayers.length !== rw * rh) {
 			surface.planeLayers = new Uint8Array(rw * rh);
 			surface.planeBlockLayers = new Uint8Array(blockWidth * Math.ceil(rh / 2));
-    }
+		}
 		const layers = surface.planeLayers, blockLayers = surface.planeBlockLayers, cover = { x0: rw, x1: -1, y0: rh, y1: -1 };
 		const toX = dpr * sx, toY = dpr * sy, edgeWidth = PLANE_EDGE * toX, blockMargin = 1.5;
 		for (const { c, n, screen, sides } of projectedPlanes(V, frame, toX, toY)) {
@@ -46374,12 +46374,12 @@ Es 252:830
 				}
 				if (top && blocks && py + 1 > cover.y1) cover.y1 = py + 1;
 			}
-    }
+		}
 		const weight = new Uint16Array(256);
 		for (let layer = 0; layer < 256; layer++) {
 			const fill = 1 - (1 - fillAlpha) ** (layer & 127);
 			weight[layer] = Math.round(256 * (layer & 128 ? Math.max(edgeAlpha, fill) : fill));
-    }
+		}
 		const [tr, tg, tb] = tint;
 		for (let py = cover.y0; py <= cover.y1; py++) {
 			const blockRow = (py >> 1) * blockWidth;
@@ -46392,7 +46392,7 @@ Es 252:830
 			}
 			if (py % 2 === 1 || py === cover.y1)
 				blockLayers.fill(0, blockRow + (cover.x0 >> 1), blockRow + (cover.x1 >> 1) + 1);
-    }
+		}
   }
 
 	// src/ui/viewer3d/gpu/pace.js
@@ -46412,23 +46412,23 @@ Es 252:830
 			while (fit < SCALES.length - 1 && (width * height * SCALES[fit] ** 2 > MAX_SAMPLES || Math.max(width, height) * SCALES[fit] > largest))
 				fit++;
 			return fit;
-    }
+		}
 		const exportScale = (width, height) => SCALES[fitting(0, width, height)];
 		function scaleFor(width, height, dpr) {
 			shown = fitting(Math.max(level, dpr < 1.25 ? 0 : dpr < 2.5 ? 1 : 2), width, height);
 			return SCALES[shown];
-    }
+		}
 		function lower() {
 			const typical = delays.sort((a, b) => a - b)[delays.length >> 1], affordable = SCALES[shown] ** 2 * FRAME * QUEUE / typical;
 			level = shown + 1;
 			while (level < SCALES.length && SCALES[level] ** 2 > affordable) level++;
 			delays = [];
-    }
+		}
 		function addDelay() {
 			delays.push(delay);
 			const enough = delays.reduce((a, b) => a + b) < HOPELESS ? PATIENCE : FEW;
 			if (!steady && delays.length >= enough) lower();
-    }
+		}
 		function begin() {
 			if (!fence) return;
 			const elapsed = now() - drawnAt;
@@ -46441,17 +46441,17 @@ Es 252:830
 			gl.deleteSync(fence);
 			fence = null;
 			delay = 0;
-    }
+		}
 		function watch() {
 			if (!fence) {
 				fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
 				drawnAt = now();
 			}
 			gl.flush();
-    }
+		}
 		function end(spent) {
 			if (spent > FRAME) delay = Math.max(delay, spent);
-    }
+		}
 		return Object.freeze({ scaleFor, exportScale, begin, watch, end });
   }
 
@@ -46621,66 +46621,38 @@ void main() {
   );
 }`
   };
-	var LOBE_RADIUS = LOBE.length / 2;
+	var LOBE_MESH = { around: 64, rings: 32, swell: 6e-4 };
+	var LOBE_VERTICES = 2 * (LOBE_MESH.around * (LOBE_MESH.rings + 1) + 1);
 	var LOBE_PROGRAM = {
 		attributes: { tip: 3, width: 1, axis: 3 },
 		vertex: `${VERTEX}
 in vec3 tip;
 in float width;
 in vec3 axis;
-flat out vec3 middle;
-flat out vec3 pole;
-flat out float swell;
+out vec3 point;
+out vec3 facing;
 void main() {
-  middle = tip + ${number(LOBE_RADIUS)} / width * axis;
-  pole = axis;
-  swell = width;
-  float radius = ${number(LOBE_RADIUS)} * max(width, 1.0 / width);
-  gl_Position = vec4(
-    onScreen(middle) + corner() * reach(middle.z + radius, radius) * pixel,
-    0.0,
-    1.0
-  );
+  const float quarter = 1.5707963267948966;
+  int turn = gl_VertexID >> 1;
+  // O ângulo com o eixo, de 0, na extremidade, a um quarto de volta, na ponta; e o ângulo em volta do eixo.
+  float ring = float(turn) / ${number(LOBE_MESH.around)} + float(gl_VertexID & 1) - 1.0,
+    polar = clamp(ring / ${number(LOBE_MESH.rings)}, 0.0, 1.0) * quarter,
+    round = float(turn % ${LOBE_MESH.around}) / ${number(LOBE_MESH.around)} * 4.0 * quarter,
+    c = cos(polar),
+    s = sin(polar);
+  vec3 side = normalize(cross(axis, abs(axis.y) < 0.8 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0))),
+    outward = cos(round) * side + sin(round) * cross(axis, side);
+  point = tip + ${number(LOBE.length)} * c * c * (c / width * axis + s * width * outward);
+  // O gradiente de r³ − length · (x · eixo)², dividido pelo que se anula na ponta.
+  facing = normalize(3.0 * c * s / width * outward + (3.0 * c * c - 2.0) * width * axis);
+  point += ${number(LOBE_MESH.swell)} * facing;
+  gl_Position = projection * vec4(point, 1.0);
 }`,
 		fragment: `${FRAGMENT}
-flat in vec3 middle;
-flat in vec3 pole;
-flat in float swell;
-const float size = ${number(LOBE.length)};
-
-// Se um ponto, medido a partir da ponta, está dentro da gota.
-bool isInside(vec3 point) {
-  float raw = dot(point, pole), along = raw * swell, r = length(vec2(along, length(point - raw * pole) / swell));
-  return along > 0.0 && r * r * r < size * along * along;
-}
+in vec3 point;
+in vec3 facing;
 void main() {
-  vec3 direction = rayDirection(), fromMiddle = eye - middle;
-  fromMiddle -= dot(fromMiddle, direction) * direction;
-  float radius = ${number(LOBE_RADIUS)} * max(swell, 1.0 / swell), chord = radius * radius - dot(fromMiddle, fromMiddle);
-  if (chord < 0.0) discard;
-  // O raio, a partir do ponto mais próximo do meio, medido da ponta.
-  vec3 origin = fromMiddle + ${number(LOBE_RADIUS)} / swell * pole;
-  float halfChord = sqrt(chord), stride = 2.0 * halfChord / ${number(LOBE.steps)}, t = -halfChord;
-  bool found = false;
-  for (int k = 1; k < ${LOBE.steps}; k++) {
-    t += stride;
-    if (isInside(origin + t * direction)) {
-      found = true;
-      break;
-    }
-  }
-  if (!found) discard;
-  for (int n = 0; n < ${LOBE.halvings}; n++) {
-    stride *= 0.5;
-    if (isInside(origin + (t - stride) * direction)) t -= stride;
-  }
-  vec3 hit = origin + t * direction;
-  float raw = dot(hit, pole), along = raw * swell;
-  vec3 across = (hit - raw * pole) / swell;
-  float r = length(vec2(along, length(across)));
-  vec3 normal = normalize(3.0 * r / swell * across + (3.0 * r - 2.0 * size) * along * swell * pole);
-  gl_FragDepth = depthAt(middle.z - ${number(LOBE_RADIUS)} / swell * pole.z + hit.z);
-  paint = translucent(normal, direction);
+  paint = translucent(normalize(facing), normalize(point - eye));
 }`
   };
 	var SECTOR_PROGRAM = {
@@ -46868,7 +46840,7 @@ void main() {
 			gl.compileShader(shader);
 			gl.attachShader(program, shader);
 			gl.deleteShader(shader);
-    }
+		}
 		gl.linkProgram(program);
 		return { name, program, attributes };
   });
@@ -46883,11 +46855,11 @@ void main() {
 			[gl.FLOAT_MAT3]: (at, x) => gl.uniformMatrix3fv(at, false, x),
 			[gl.FLOAT_MAT4]: (at, x) => gl.uniformMatrix4fv(at, false, x),
 			[gl.SAMPLER_2D]: (at, x) => gl.uniform1i(at, x)
-    }, uniforms = {};
+		}, uniforms = {};
 		for (let k = 0; k < gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS); k++) {
 			const { name: uniform, type } = gl.getActiveUniform(program, k), at = gl.getUniformLocation(program, uniform);
 			uniforms[uniform.replace("[0]", "")] = (value) => setters[type](at, value);
-    }
+		}
 		const array = gl.createVertexArray(), buffer = gl.createBuffer(), size = Object.values(attributes).reduce((sum, count) => sum + count, 0);
 		let offset = 0;
 		gl.bindVertexArray(array);
@@ -46898,7 +46870,7 @@ void main() {
 			gl.vertexAttribPointer(at, count, gl.FLOAT, false, size * 4, offset * 4);
 			gl.vertexAttribDivisor(at, 1);
 			offset += count;
-    }
+		}
 		gl.bindVertexArray(null);
 		return { program, uniforms, array, buffer, size };
   }
@@ -46918,7 +46890,7 @@ void main() {
 			depths: [1.5, -0.75 * Dc],
 			rays: [stepX / sc, stepY / sc, -cx / sc - eyeX, (cy - tall) / sc],
 			toPage: [stepX, -stepY, 0, tall]
-    };
+		};
   }
 	function createGpuRenderer({ onChange, testing = false }) {
 		const canvas = document.createElement("canvas");
@@ -46928,14 +46900,14 @@ void main() {
 			const usable = state === "ready";
 			state = next;
 			if (usable !== (state === "ready")) onChange();
-    }
+		}
 		function turnOff() {
 			setState("off");
 			gl?.getExtension("WEBGL_lose_context")?.loseContext();
 			gl = programs = scene = layers = null;
 			meshes = {};
 			canvas.width = canvas.height = 1;
-    }
+		}
 		function prepare() {
 			if (state !== "idle") return;
 			state = "preparing";
@@ -46948,7 +46920,7 @@ void main() {
 			gl = canvas.getContext("webgl2", { ...CONTEXT, failIfMajorPerformanceCaveat: !testing });
 			if (!gl || !testing && isSoftware(gl)) turnOff();
 			else build();
-    }
+		}
 		function build() {
 			if (state === "off") return;
 			state = "preparing";
@@ -46973,7 +46945,7 @@ void main() {
 				setState("ready");
 			};
 			setTimeout(finish, parallel ? POLL : BLIND_WAIT);
-    }
+		}
 		function createImage(format, columns, rows, depth) {
 			const texture = gl.createTexture(), framebuffer = gl.createFramebuffer();
 			gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -46991,12 +46963,12 @@ void main() {
 			if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
 				throw new Error("A placa de vídeo recusou a imagem.");
 			return { texture, framebuffer, columns, rows, depth };
-    }
+		}
 		function releaseImage(image) {
 			if (!image) return;
 			gl.deleteFramebuffer(image.framebuffer);
 			gl.deleteTexture(image.texture);
-    }
+		}
 		function prepareImages(columns, rows, withLayers) {
 			if (scene?.columns !== columns || scene?.rows !== rows) {
 				if (scene) gl.deleteRenderbuffer(scene.depth);
@@ -47009,24 +46981,24 @@ void main() {
 				scene = createImage(gl.RGBA8, columns, rows, depth);
 			}
 			if (withLayers) layers ??= createImage(gl.RG8, columns, rows, scene.depth);
-    }
+		}
 		function use(name, ...values) {
 			const { program, array, uniforms } = programs[name];
 			gl.useProgram(program);
 			gl.bindVertexArray(array);
 			for (const [key, value] of values.flatMap((group) => Object.entries(group))) uniforms[key]?.(value);
-    }
+		}
 		function store(name, instances) {
 			if (!instances.length) return 0;
 			gl.bindBuffer(gl.ARRAY_BUFFER, programs[name].buffer);
 			gl.bufferData(gl.ARRAY_BUFFER, Float32Array.from(instances.flat()), gl.STREAM_DRAW);
 			return instances.length;
-    }
+		}
 		const drawInstances = (count) => gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count), drawScreen = () => gl.drawArrays(gl.TRIANGLES, 0, 3);
 		function bindImage(image) {
 			gl.bindFramebuffer(gl.FRAMEBUFFER, image.framebuffer);
 			gl.viewport(0, 0, image.columns, image.rows);
-    }
+		}
 		function storeMesh(name, source) {
 			const mesh = meshes[name] ??= { array: gl.createVertexArray(), stored: {} }, { program } = programs[name];
 			gl.bindVertexArray(mesh.array);
@@ -47051,13 +47023,13 @@ void main() {
 			load(gl.ELEMENT_ARRAY_BUFFER, "indices");
 			gl.bindVertexArray(null);
 			mesh.count = source.indices.length;
-    }
+		}
 		function drawMesh(name) {
 			gl.bindVertexArray(meshes[name].array);
 			gl.enable(gl.CULL_FACE);
 			gl.drawElements(gl.TRIANGLES, meshes[name].count, gl.UNSIGNED_INT, 0);
 			gl.disable(gl.CULL_FACE);
-    }
+		}
 		function draw(V, content, views, { canvas: target, context, dpr }, exporting) {
 			if (state !== "ready" || gl.isContextLost()) return false;
 			const { width, height } = target, size = { width, height, dpr: dpr || 1 }, samples = exporting ? pace.exportScale(width, height) : pace.scaleFor(width, height, size.dpr);
@@ -47133,7 +47105,9 @@ void main() {
 				gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
 				if (counts.lobe) {
 					use("lobe", uniforms);
-					drawInstances(counts.lobe);
+					gl.enable(gl.CULL_FACE);
+					gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, LOBE_VERTICES, counts.lobe);
+					gl.disable(gl.CULL_FACE);
 				}
 				if (content.cloud) {
 					use("cloud", uniforms, { turn });
@@ -47185,14 +47159,14 @@ void main() {
 			context.drawImage(canvas, 0, 0);
 			if (!exporting) pace.end(performance.now() - started);
 			return !gl.isContextLost();
-    }
+		}
 		return Object.freeze({
 			prepare,
 			draw,
 			get ready() {
 				return state === "ready";
 			}
-    });
+		});
   }
 
 	// src/ui/viewer3d/bond-dipoles.js
@@ -47221,7 +47195,7 @@ void main() {
 				project(shifted(middle2, axis, length2 / 2)),
 				Math.max(2.2, sc * 0.045)
 			);
-    }
+		}
   }
 	function drawArrow(ctx, tail, tip, width) {
 		const dx = tip.x - tail.x, dy = tip.y - tail.y, length2 = Math.hypot(dx, dy);
@@ -47249,7 +47223,7 @@ void main() {
 				ctx.lineWidth = outline;
 				ctx.stroke();
 			}
-    }
+		}
   }
 
 	// src/ui/viewer3d/overlays.js
@@ -47276,7 +47250,7 @@ void main() {
 			ctx.font = font;
 			ctx.strokeText(text, x, y + line);
 			ctx.fillText(text, x, y + line);
-    }
+		}
   }
 	function drawAtomSymbols(ctx, { P, project, visible, sc }, dpr) {
 		ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -47291,7 +47265,7 @@ void main() {
 			const q = project(p);
 			ctx.strokeText(p.a.el, q.x, q.y);
 			ctx.fillText(p.a.el, q.x, q.y);
-    }
+		}
   }
 
 	// src/ui/viewer3d/render.js
@@ -47321,7 +47295,7 @@ void main() {
 			data[j + 1] = Math.min(255, bg0 * lit + 255 * shine);
 			data[j + 2] = Math.min(255, bb * lit + 255 * shine);
 			data[j + 3] = 255;
-    };
+		};
   }
 	function createSolidShader({ data }, eyeX, Dc, background, radius) {
 		const [lx, ly, lz] = LIGHT2, { below, above, diffuse, wrap, sharp, broad, haze } = SOLID_LIGHT;
@@ -47331,7 +47305,7 @@ void main() {
 			data[j + 1] = (green * lit + gloss) * (1 - far) + background[1] * far;
 			data[j + 2] = (blue * lit + gloss) * (1 - far) + background[2] * far;
 			data[j + 3] = 255;
-    };
+		};
   }
 	function describeScene(V, view) {
 		const mesh = V.potentialMode && V.potentialData ? V.potentialData.mesh : null, resonance = shownResonance(V), { cylinders, spheres } = mesh ? { cylinders: [], spheres: [] } : moleculeSolids(V, view, (bond, k) => wholeLines(resonance, bond, k)), { lobes, electrons } = V.showLonePairs && !mesh ? lonePairShapes(V, view) : { lobes: [], electrons: [] };
@@ -47343,7 +47317,7 @@ void main() {
 			cloud: resonance ? cloudOf(V, resonance) : null,
 			sectors: V.showBondAngles ? angleSectors(V, view) : [],
 			planes: V.showSymmetryPlanes && V.symmetryPlanes.length > 0
-    };
+		};
   }
 	function createViewer3DRenderer(V, screen3DTarget, onRendererChange, { testing = false } = {}) {
 		const stereoRenderTargets = new WeakMap();
@@ -47357,7 +47331,7 @@ void main() {
 				stereoRenderTargets.set(target, pair);
 			}
 			return pair;
-    }
+		}
 		const gpu = createGpuRenderer({ onChange: () => onRendererChange(), testing });
 		function drawOver(views, { context, dpr }) {
 			if (views.length === 1) {
@@ -47369,7 +47343,7 @@ void main() {
 				drawOverlays(V, anaglyphEyeContext(context, eye === 0), view, dpr || 1);
 				context.restore();
 			});
-    }
+		}
 		function drawByGpu(target, exporting) {
 			if (!gpu.ready || !V.atoms.length || !target.w || !target.h) return false;
 			const views = eyesOf(V).map((eyeX) => createView(V, target, eyeX)), scene = describeScene(V, views[0]);
@@ -47379,7 +47353,7 @@ void main() {
 				target
 			);
 			return true;
-    }
+		}
 		function draw3Now(highQualityExport = false, target = screen3DTarget) {
 			if (drawByGpu(target, highQualityExport)) return;
 			if (!V.stereo) {
@@ -47397,7 +47371,7 @@ void main() {
 				return;
 			}
 			draw3Mono(highQualityExport, target);
-    }
+		}
 		function draw3Mono(highQualityExport = false, target = screen3DTarget, eyeX = 0, rasterOnly = false) {
 			const canvas = target.canvas, ctx = target.context, buffer = target.buffer, bufferContext = target.bufferContext;
 			const W = target.w, H = target.h;
@@ -47488,10 +47462,10 @@ void main() {
 			ctx.setTransform(1, 0, 0, 1, 0, 0);
 			ctx.drawImage(buffer, 0, 0, pw, ph);
 			drawOver([shown], target);
-    }
+		}
 		function releaseStereoTargets(target) {
 			stereoRenderTargets.delete(target);
-    }
+		}
 		return Object.freeze({
 			draw3Now,
 			create3DRenderTarget,
@@ -47501,7 +47475,7 @@ void main() {
 			},
 			drawPotentialLegend: (target) => drawPotentialLegend(V, target),
 			releaseStereoTargets
-    });
+		});
   }
 
 	// src/ui/export/image3d.js
@@ -47510,11 +47484,11 @@ void main() {
 		if (viewer.geometryStatus !== "idle") {
 			toast("Aguarde o cálculo da geometria 3D.");
 			return;
-    }
+		}
 		if (!viewer.model) {
 			toast("Nenhum modelo 3D disponível para exportar.");
 			return;
-    }
+		}
 		let exportCanvas = null, renderError = null;
 		const exportWidth = viewer.target.w || 800, exportHeight = viewer.target.h || 600, exportDpr = viewer.target.dpr || window.devicePixelRatio || 1;
 		const savedWidth = Math.max(1, Math.round(exportWidth * exportDpr)), savedHeight = Math.max(1, Math.round(exportHeight * exportDpr));
@@ -47528,14 +47502,14 @@ void main() {
 				exportDpr * scale
 			);
 			exportCanvas = frame3DCanvas(viewer3D2, target, background);
-    } catch (error) {
+		} catch (error) {
 			renderError = error;
-    }
+		}
 		if (renderError) {
 			console.error(renderError);
 			toast("Não foi possível renderizar o PNG 3D em alta qualidade.");
 			return;
-    }
+		}
 		downloadCanvasPng(exportCanvas, name);
   }
 
@@ -47560,12 +47534,12 @@ void main() {
 			backgroundChoice.querySelector('[data-background="gray"]').hidden = !request.allowGray;
 			request.button.after(backgroundChoice);
 			setExpanded(request.button, backgroundChoice, true);
-    }
+		}
 		function setExportMenu(open) {
 			setExpanded($("#btnExport"), $("#exportMenu"), open);
 			if (!open) askBackground(null);
 			if (open && !$("#expGif").disabled) $("#gifStatus").textContent = "";
-    }
+		}
 		const exportGroups = $$(".export-group");
 		for (const group of exportGroups)
 			group.onclick = () => {
@@ -47577,12 +47551,12 @@ void main() {
 		$("#btnExport").onclick = () => setExportMenu($("#exportMenu").hidden);
 		document.addEventListener("pointerdown", (event) => {
 			if (!$("#exportDropdown").contains(event.target)) setExportMenu(false);
-    });
+		});
 		function hasMolecule() {
 			if (model2.mol.atoms.length) return true;
 			toast("Desenhe ou busque uma molécula antes de exportar.");
 			return false;
-    }
+		}
 		function onImage(selector, action, { allowGray = false, keepOpen = false } = {}) {
 			const button = $(selector);
 			button.onclick = () => {
@@ -47598,7 +47572,7 @@ void main() {
 						}
 					});
 			};
-    }
+		}
 		for (const option of backgroundChoice.querySelectorAll("button"))
 			option.onclick = () => pending?.exportImage(option.dataset.background);
 		onImage("#expPng2", (background) => download2DPng(background));
@@ -47606,20 +47580,20 @@ void main() {
 		onImage("#expSvg2", download2DSvg);
 		onImage("#expPng3", (background) => downloadHighQuality3DPng(viewer3D2, "molecula-3d.png", background), {
 			allowGray: true
-    });
+		});
 		$("#expSmiles").onclick = () => {
 			if (!hasMolecule()) return;
 			const smiles = writeSMILES(model2.mol);
 			copyText(smiles, "SMILES copiado: " + smiles, "Não foi possível copiar o SMILES.");
 			setExportMenu(false);
-    };
+		};
 		const exportGif = createGifExport({
 			canvas: canvas3D2,
 			model: model2,
 			viewer3D: viewer3D2,
 			loader: loader2,
 			workerSource: gifWorkerSource2
-    });
+		});
 		for (const [selector, vibrating] of [
 			["#expGif", false],
 			["#expGifVibrating", true]
@@ -47674,7 +47648,7 @@ void main() {
 		const cyanideOnly = carbons.every((a) => {
 			const heavy = (adj.get(a.id) || []).filter((e) => amap.get(e.n)?.el !== "H");
 			return heavy.length === 1 && amap.get(heavy[0].n)?.el === "N" && heavy[0].b.o >= 2.8;
-    });
+		});
 		if (cyanideOnly) return false;
 		return carbons.some((a) => {
 			if ((a._h || 0) > 0) return true;
@@ -47684,7 +47658,7 @@ void main() {
 				if (other2.el === "N" && e.b.o >= 2.8) return false;
 				return true;
 			});
-    });
+		});
   }
 	function formulaParts(counts, atoms, bonds, amap, adj) {
 		const elements = Object.keys(counts), alpha = (a, b) => a.localeCompare(b), byEN = (a, b) => (EL[a]?.en ?? 3) - (EL[b]?.en ?? 3) || alpha(a, b);
@@ -47692,7 +47666,7 @@ void main() {
 		if (hasOrganicCarbon(atoms, bonds, amap, adj)) {
 			const order = counts.C ? ["C"].concat(counts.H ? ["H"] : [], elements.filter((el) => el !== "C" && el !== "H").sort(alpha)) : elements.sort(alpha);
 			return fromOrder(order);
-    }
+		}
 		const hydroxy = hydroxyHydride(atoms, amap, adj);
 		if (hydroxy) return hydroxy;
 		const chain = pseudohalideChain(atoms, amap, adj);
@@ -47719,7 +47693,7 @@ void main() {
 				})) {
 					acidH += (oxygen._h || 0) + (adj.get(oxygen.id) || []).filter((e) => amap.get(e.n)?.el === "H").length;
 				}
-    }
+		}
 		if (acidH > 0) {
 			const centers = Object.keys(remaining).filter((el) => el !== "H" && el !== "O" && (remaining[el] || 0) > 0).sort(byEN), parts = prefix.slice();
 			const attachedCationH = Math.min(cationHydrogens, remaining.H || 0), availableH = Math.max(0, (remaining.H || 0) - attachedCationH);
@@ -47732,7 +47706,7 @@ void main() {
 			for (const el of side) parts.push([el, remaining[el]]);
 			if (side.length) parts.push(...hydrogenParts);
 			return parts.filter(([, count]) => count > 0);
-    }
+		}
 		if (prefix.length) {
 			const parts = prefix.slice(), h = Math.min(cationHydrogens, remaining.H || 0), positiveO = positive.some((el) => el === "O");
 			if (h && positiveO) parts.unshift(["H", h]);
@@ -47747,7 +47721,7 @@ void main() {
 			for (const el of hydroxide ? ["O", "H"] : rest.sort(byEN))
 				if ((remaining[el] || 0) > 0) parts.push([el, remaining[el]]);
 			return parts.filter(([, count]) => count > 0);
-    }
+		}
 		const nonHydrogen = elements.filter((el) => el !== "H");
 		if (elements.length === 2 && counts.H && nonHydrogen.length === 1 && HYDRIDE_CENTERS.has(nonHydrogen[0]))
 			return fromOrder([nonHydrogen[0], "H"]);
@@ -47766,7 +47740,7 @@ void main() {
 						component.push(amap.get(n));
 					}
 			components.push(component);
-    }
+		}
 		return components;
   }
 	function partsOf(atoms, bonds, amap, adj) {
@@ -47776,7 +47750,7 @@ void main() {
 			if (atom._h) counts.H = (counts.H || 0) + atom._h;
 			if (atom.isotope)
 				(labelled[atom.el] ??= new Map()).set(atom.isotope, (labelled[atom.el].get(atom.isotope) || 0) + 1);
-    }
+		}
 		const inside = bonds.filter((bond) => ids.has(bond.a)), parts = formulaParts(counts, atoms, inside, amap, adj);
 		const isLabelled = Object.keys(labelled).length > 0, flat = parts.flatMap(
 			([unit5, n]) => isLabelled && Array.isArray(unit5) ? unit5.map(([el, m]) => [el, m * n]) : [[unit5, n]]
@@ -47791,7 +47765,7 @@ void main() {
 				n -= taken;
 			}
 			return n ? [[el, n], ...out] : out;
-    });
+		});
   }
 	function tally(list) {
 		const found = new Map();
@@ -47799,7 +47773,7 @@ void main() {
 			const key = JSON.stringify(parts);
 			if (found.has(key)) found.get(key).count++;
 			else found.set(key, { parts, count: 1 });
-    }
+		}
 		return [...found.values()];
   }
 	var firstSymbol = (parts) => Array.isArray(parts[0][0]) ? firstSymbol(parts[0][0]) : parts[0][0];
@@ -47816,7 +47790,7 @@ void main() {
 			if (count === 1) return isGrouped && parts.length > 1 ? [[parts, 1]] : parts;
 			const [[unit5, n, isotope]] = parts;
 			return parts.length === 1 && n === 1 ? [[unit5, count, isotope]] : [[parts, count]];
-    };
+		};
 		return [...cations.flatMap((unit5) => written(unit5)), ...anions.flatMap((unit5, i) => written(unit5, i > 0))];
   }
 	function molecularFormula(atoms, bonds) {
@@ -47824,16 +47798,16 @@ void main() {
 		for (const bond of bonds) {
 			adj.get(bond.a)?.push({ n: bond.b, b: bond });
 			adj.get(bond.b)?.push({ n: bond.a, b: bond });
-    }
+		}
 		let mass = 0, charge = 0;
 		for (const atom of atoms) {
 			mass += atomicMass(atom.el, atom.isotope) + (atom._h || 0) * EL.H.m;
 			charge += atom.q || 0;
-    }
+		}
 		const chargeOf = (component) => component.reduce((sum, atom) => sum + (atom.q || 0), 0), isWater = (component) => {
 			const oxygens = component.filter((atom) => atom.el !== "H");
 			return !chargeOf(component) && oxygens.length === 1 && oxygens[0].el === "O" && hydrogensOn(oxygens[0], amap, adj) === 2;
-    }, components = componentsOf(atoms, amap, adj), waters = components.filter(isWater), others = components.filter((component) => !isWater(component)), rest = others.flat(), terms = [];
+		}, components = componentsOf(atoms, amap, adj), waters = components.filter(isWater), others = components.filter((component) => !isWater(component)), rest = others.flat(), terms = [];
 		if (rest.length && hasOrganicCarbon(rest, bonds, amap, adj))
 			terms.push({ count: 1, parts: partsOf(rest, bonds, amap, adj) });
 		else {
@@ -47846,7 +47820,7 @@ void main() {
 				)
 			);
 			terms.sort((a, b) => a.count - b.count || byFirstSymbol(a, b));
-    }
+		}
 		terms.push(...tally(waters.map((water) => partsOf(water, bonds, amap, adj))));
 		return { terms, charge, mass };
   }
@@ -48349,7 +48323,7 @@ void main() {
 		let prev = -1, po = 0, pendingDir = "", i = 0;
 		const addStereoRef = (center, neighbor) => {
 			if (atoms[center] && atoms[center].stereo) atoms[center].stereo.refs.push(neighbor);
-    };
+		};
 		const addParsedBond = (a, b, o, dir = "", dirFrom = null) => {
 			if (a === b) throw new Error("Uma ligação de anel não pode conectar um átomo a si mesmo.");
 			if (bonds.length >= MAX_BONDS)
@@ -48366,7 +48340,7 @@ void main() {
 			}
 			bonds.push(bond);
 			bondPairs.add(key);
-    };
+		};
 		const addA = (el, q, arom, hx, stereo = 0, isotope = 0) => {
 			if (!EL[el]) throw new Error("Elemento não suportado: " + el);
 			if (atoms.length >= MAX_LAYOUT_ATOMS)
@@ -48386,7 +48360,7 @@ void main() {
 			po = 0;
 			pendingDir = "";
 			prev = k;
-    };
+		};
 		while (i < s.length) {
 			const c = s[i];
 			if (c === "(") {
@@ -48489,7 +48463,7 @@ void main() {
 					i++;
 				} else throw new Error('O caractere "' + c + '" não é um átomo ou operador SMILES reconhecido.');
 			}
-    }
+		}
 		if (!atoms.length || prev < 0) throw new Error("O SMILES termina com um componente vazio.");
 		if (ring.size)
 			throw new Error(
@@ -48533,7 +48507,7 @@ void main() {
 				throw new Error(
 					'A marca "@" ou "@@" exige quatro ligantes distintos, contando um hidrogênio ou, em S, P e análogos, um par de elétrons.'
 				);
-    });
+		});
   }
 	function kekulize(atoms, bonds) {
 		const ab = bonds.filter((b) => b.o === 1.5);
@@ -48542,7 +48516,7 @@ void main() {
 		for (const b of bonds) {
 			nb[b.a].push(b);
 			nb[b.b].push(b);
-    }
+		}
 		const need = atoms.map((a, i) => {
 			if (!nb[i].some((b) => b.o === 1.5)) return false;
 			if (nb[i].some((b) => b.o === 2 || b.o === 3)) return false;
@@ -48567,7 +48541,7 @@ void main() {
 				default:
 					return false;
 			}
-    });
+		});
 		const aromaticNeighbors = atoms.map(() => []);
 		for (const b of ab)
 			if (need[b.a] && need[b.b]) {
@@ -48622,7 +48596,7 @@ void main() {
 			};
 			if (!solve()) throw new Error("O sistema aromático não possui uma estrutura de Kekulé válida.");
 			for (const b of chosen) matchedBonds.add(b);
-    }
+		}
 		for (const b of ab) b.o = matchedBonds.has(b) ? 2 : 1;
   }
 	var isHydronAdduct = ({ el, q }, bonds) => q === 1 && !["N", "O", "F"].includes(el) && nonbondingElectrons(el, 0, bonds - 1) === 0;
@@ -48631,7 +48605,7 @@ void main() {
 		for (const b of bonds) {
 			bondSums[b.a] += b.o;
 			bondSums[b.b] += b.o;
-    }
+		}
 		atoms.forEach((a, i) => {
 			if (!Number.isInteger(a.hx)) return;
 			if (a.el === "H") {
@@ -48642,7 +48616,7 @@ void main() {
 			if (isHydronAdduct(a, bondSums[i] + a.hx)) return;
 			const h = a.hx ? "H" + (a.hx > 1 ? a.hx : "") : "", charge = a.q ? (Math.abs(a.q) > 1 ? Math.abs(a.q) : "") + (a.q > 0 ? "+" : "−") : "";
 			throw new Error("O átomo [" + a.el + h + charge + "] tem mais ligações do que a sua valência permite.");
-    });
+		});
   }
 
 	// src/modules/library-structures.js
@@ -48654,7 +48628,7 @@ void main() {
 			if (a === void 0 || b === void 0) continue;
 			neighbours[a].push([b, bond.o]);
 			neighbours[b].push([a, bond.o]);
-    }
+		}
 		if (!heavy.length) return "H" + atoms.length + ":" + atoms.reduce((sum, atom) => sum + (atom.q || 0), 0);
 		return refinedLabels(
 			heavy.map(({ atom, id }) => atom.el + (atom.q || 0) + (descriptors?.get(id) ?? "")),
@@ -48671,7 +48645,7 @@ void main() {
 				}
 			})),
 			bonds: bonds.map((bond) => ({ a: index.get(bond.a), b: index.get(bond.b), o: bond.o }))
-    });
+		});
 		return new Map([...index].map(([id, i]) => [id, cipTetraDescriptor(context, i)]));
   }
 	function hasRadical({ atoms, bonds }) {
@@ -48693,7 +48667,7 @@ void main() {
 					if (!entriesByKey.has(key)) entriesByKey.set(key, { name: names2[0], iupac: iupac2, configured: configured2 });
 				} catch {
 				}
-    }
+		}
 		const entry2 = entriesByKey.get(structureKey({ atoms, bonds }));
 		if (!entry2) return null;
 		const { name, iupac, configured } = entry2;
@@ -48714,7 +48688,7 @@ void main() {
 			});
 			joinLit();
 			onChange(active >= 0 ? new Set(parts[active].atoms) : null);
-    }
+		}
 		function joinLit() {
 			const isLit = (piece) => piece?.span.classList.contains("on"), joined = inOrder2.map((piece, i) => {
 				const next = inOrder2[i + 1];
@@ -48726,24 +48700,24 @@ void main() {
 				span2.classList.toggle("joins-next", joined[i]);
 				span2.classList.toggle("joins-previous", Boolean(joined[i - 1]));
 			});
-    }
+		}
 		const partOf2 = (target) => {
 			const span2 = target instanceof Element ? target.closest(".name-part") : null;
 			return span2 && container.contains(span2) ? Number(span2.dataset.part) : -1;
-    };
+		};
 		function focusPart(k) {
 			elements.forEach((spans, i) => spans[0].tabIndex = i === k ? 0 : -1);
 			elements[k][0].focus({ preventScroll: true });
-    }
+		}
 		container.addEventListener("pointerover", (event) => {
 			if (event.pointerType === "touch") return;
 			hovered = partOf2(event.target);
 			refresh();
-    });
+		});
 		container.addEventListener("pointerleave", () => {
 			hovered = -1;
 			refresh();
-    });
+		});
 		let focusedBefore = -1;
 		document.addEventListener(
 			"pointerdown",
@@ -48755,21 +48729,21 @@ void main() {
     );
 		container.addEventListener("mousedown", (event) => {
 			if (partOf2(event.target) >= 0) event.preventDefault();
-    });
+		});
 		container.addEventListener("click", (event) => {
 			const k = partOf2(event.target);
 			if (k < 0 || event.pointerType === "mouse") return;
 			if (k === focusedBefore) document.activeElement.blur();
 			else focusPart(k);
-    });
+		});
 		container.addEventListener("focusin", (event) => {
 			focused = partOf2(event.target);
 			refresh();
-    });
+		});
 		container.addEventListener("focusout", () => {
 			focused = -1;
 			refresh();
-    });
+		});
 		container.addEventListener("keydown", (event) => {
 			const k = partOf2(event.target);
 			if (k < 0 || event.ctrlKey || event.metaKey || event.altKey) return;
@@ -48786,7 +48760,7 @@ void main() {
 			else return;
 			event.preventDefault();
 			event.stopPropagation();
-    });
+		});
 		function wrap(root, start, end) {
 			const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), range = document.createRange();
 			let at = 0;
@@ -48804,14 +48778,14 @@ void main() {
 			span2.append(range.extractContents());
 			range.insertNode(span2);
 			return span2;
-    }
+		}
 		function textOf(name, k) {
 			const joined = [];
 			for (const [start, end] of [k, ...parts[k].within].flatMap((part) => parts[part].spans).sort((a, b) => a[0] - b[0]))
 				if (joined.length && joined.at(-1)[1] === start) joined.at(-1)[1] = end;
 				else joined.push([start, end]);
 			return joined.map(([start, end]) => name.slice(start, end)).join(" … ");
-    }
+		}
 		function show(root, nextParts) {
 			const name = root ? root.textContent : "";
 			parts = root && nextParts ? nextParts : [];
@@ -48846,7 +48820,7 @@ void main() {
 			}
 			hovered = focused = -1;
 			refresh();
-    }
+		}
 		return Object.freeze({ show });
   }
 
@@ -48906,7 +48880,7 @@ void main() {
 				{ name: compound, start: 0, count: own },
 				{ name: ending, start: name.length - ending.length, count: water, isEnding: true }
 			];
-    }
+		}
 		const [, listed2 = name, cited] = ADDUCT.exec(name) ?? [];
 		if (!cited && !name.includes("—")) return null;
 		const counts = cited?.split("/").map(Number), components = [];
@@ -48918,7 +48892,7 @@ void main() {
 				count: counts ? counts[components.length] : 1
 			});
 			start = index + dash.length;
-    }
+		}
 		return components.length > 1 && components.length === (counts?.length ?? components.length) && components.every((item) => item.name && item.count) ? components : null;
   }
 	function renameComponents(name, rename) {
@@ -48928,7 +48902,7 @@ void main() {
 		for (const { name: component, start, isEnding } of components) {
 			renamed += name.slice(end, start) + (isEnding ? component : rename(component));
 			end = start + component.length;
-    }
+		}
 		return renamed + name.slice(end);
   }
 	var FEMININE = /^\S*(?:a|ose)[)\]}]*(?= |$)/;
@@ -48996,7 +48970,7 @@ void main() {
 				([unit5, n, isotope]) => (isotope ? "<sup>" + isotope + "</sup>" : "") + (Array.isArray(unit5) ? "(" + markup(unit5) + ")" : escapeMarkup(unit5)) + (n > 1 ? "<sub>" + n + "</sub>" : "")
 			).join(""), f = terms.map(({ count, parts }) => (count > 1 ? count : "") + markup(parts)).join("·") + (q ? "<sup>" + (Math.abs(q) > 1 ? Math.abs(q) : "") + (q > 0 ? "+" : "−") + "</sup>" : "");
 			return { f, mw };
-    }
+		}
 		let announcedName = "", nameAnnounceTimer = 0;
 		function announceName(text) {
 			clearTimeout(nameAnnounceTimer);
@@ -49005,16 +48979,16 @@ void main() {
 				announcedName = text;
 				$("#nameStatus2d").textContent = text;
 			}, NAME_ANNOUNCE_DELAY_MS);
-    }
+		}
 		let nameParts = null;
 		const nameHighlight = createNameHighlight($("#info2d"), {
 			onChange: onHighlight,
 			describe: (ids) => describeAtoms(ids.map((id) => model2.amap.get(id).el))
-    });
+		});
 		function describeEditor() {
 			const entries = $("#info2d").querySelectorAll(".entry-name,.entry-meta > span");
 			$("#infoText2d").textContent = [...entries].map((entry2) => entry2.textContent).filter(Boolean).join(", ") || "Editor vazio";
-    }
+		}
 		function showNameParts(name, signature, ready = null) {
 			const key = name + " " + signature, show = () => nameHighlight.show($("#info2d .entry-name"), nameParts.parts);
 			if (ready) nameParts = { key, parts: ready };
@@ -49032,14 +49006,14 @@ void main() {
 					if (!error.cancelled) console.error(error);
 				}
 			);
-    }
+		}
 		function sizeEntryName() {
 			const name = $("#info2d .entry-name");
 			if (!name) return;
 			name.classList.remove("long");
 			const lines = name.offsetHeight / parseFloat(getComputedStyle(name).lineHeight);
 			name.classList.toggle("long", Math.round(lines) > MAX_NAME_LINES);
-    }
+		}
 		function updateInfo2D() {
 			if (!model2.mol.atoms.length) {
 				$("#info2d").innerHTML = "Editor vazio";
@@ -49072,7 +49046,7 @@ void main() {
 				announceName(
 					[main, second].map((name) => name?.[0]).filter(Boolean).join(", ")
 				);
-    }
+		}
 		return Object.freeze({ updateInfo2D, sizeEntryName });
   }
 
@@ -49106,7 +49080,7 @@ void main() {
 			}
 			if (stack.length > 1) return null;
 			for (const el in stack[0]) total[el] = (total[el] || 0) + stack[0][el] * (times ? Number(times) : 1);
-    }
+		}
 		return total;
   }
 	var keyOf = (counts, charge) => Object.keys(counts).sort().map((el) => el + counts[el]).join("") + ":" + charge;
@@ -49115,10 +49089,10 @@ void main() {
 		const add2 = (atoms, q) => {
 			const counts = countAtoms(atoms);
 			if (counts && Object.values(counts).reduce((sum, n) => sum + n, 0) > 1) readings.push(keyOf(counts, q));
-    };
+		};
 		if (!sign) {
 			if (!mark && !charge) add2(body, 0);
-    } else {
+		} else {
 			const unit5 = sign === "+" ? 1 : -1;
 			if (charge) add2(body, unit5 * Number(plain(charge, superscripts)));
 			else if (body.includes("^")) {
@@ -49129,7 +49103,7 @@ void main() {
 				const last = /^(.*\D\d*)(\d)$/.exec(body);
 				if (last) add2(last[1], unit5 * Number(last[2]));
 			}
-    }
+		}
 		return readings.length ? readings : null;
   }
 
@@ -49148,7 +49122,7 @@ void main() {
 			}
 			if (Math.min(...row) > limit) return Infinity;
 			[older, previous] = [previous, row];
-    }
+		}
 		return previous[b.length];
   }
 	function nearestCommonNames(text) {
@@ -49161,7 +49135,7 @@ void main() {
 		const words = [...text.matchAll(/\S+/g)].map(({ 0: word, index }) => ({
 			start: index,
 			end: index + word.length
-    }));
+		}));
 		for (let count = words.length - 1; count > 0; count--)
 			for (let first = 0; first + count <= words.length; first++) {
 				const { start } = words[first], { end } = words[first + count - 1], name = COMMON_NAMES[norm(text.slice(start, end))];
@@ -49182,7 +49156,7 @@ void main() {
 					field.value = suggestions[k];
 					onChoose(suggestions[k]);
 				};
-    }
+		}
 		field.addEventListener("input", hide);
 		document.addEventListener(
 			"pointerdown",
@@ -49196,7 +49170,7 @@ void main() {
 			event.stopPropagation();
 			hide();
 			field.focus();
-    });
+		});
 		return { show, hide };
   }
 
@@ -49222,7 +49196,7 @@ void main() {
 				continue;
 			}
 			return false;
-    }
+		}
 		return true;
   }
 	var MAX_FORMULA_NAMES = 8;
@@ -49241,7 +49215,7 @@ void main() {
 		const help = createSearchHelp((name) => searchMol(name));
 		const loadOrWarn = (graph, metadata, failure) => loader2.load(graph, metadata).catch((e) => {
 			if (!e.cancelled) toast(failure + " (" + e.message + ")");
-    }), loadNamed = (graph, name, iupac) => loadOrWarn(graph, { name, iupac, source: "parsed-name" }, "Não foi possível interpretar esse nome");
+		}), loadNamed = (graph, name, iupac) => loadOrWarn(graph, { name, iupac, source: "parsed-name" }, "Não foi possível interpretar esse nome");
 		function loadLibraryEntry([entryNames, smiles]) {
 			const name = entryNames[0];
 			loadOrWarn(
@@ -49249,7 +49223,7 @@ void main() {
 				{ name, iupac: NAME_TO_IUPAC[norm(name)] || "" },
 				"Não foi possível carregar a molécula"
 			);
-    }
+		}
 		const readLibraryName = (iupac) => names2.parse(iupac).catch(() => null);
 		async function explain(q, superseded) {
 			const typed = q.trim(), known = commonNameIn(typed), common = known ? [known.name] : nearestCommonNames(typed);
@@ -49273,7 +49247,7 @@ void main() {
 			if (!found || !known && common.length && !/\d/.test(typed))
 				found = { message: "Este nome não foi reconhecido.", suggestions: found?.suggestions ?? [] };
 			help.show({ ...found, typed, suggestions: [...new Set([...common, ...found.suggestions])].slice(0, 4) });
-    }
+		}
 		async function searchFormula(q, superseded) {
 			let graph = null;
 			try {
@@ -49319,7 +49293,7 @@ void main() {
 					message: "Isto é uma fórmula, e o app não conhece um composto com ela. Moléculas diferentes podem ter a mesma fórmula: busque pelo nome ou pelo SMILES."
 				});
 			return true;
-    }
+		}
 		async function searchMol(q) {
 			help.hide();
 			searchedText = q.trim();
@@ -49401,12 +49375,12 @@ void main() {
 			}
 			if (isSmilesTokenSequence(q)) toast("SMILES inválido: " + smilesError.message);
 			else await explain(q, superseded);
-    }
+		}
 		$("#searchForm").onsubmit = (e) => {
 			e.preventDefault();
 			const q = $("#search").value.trim();
 			if (q) searchMol(q);
-    };
+		};
 		function follow({ loaded }) {
 			if (loaded) {
 				loadedSignature = model2.signature();
@@ -49416,7 +49390,7 @@ void main() {
 			loadedSignature = null;
 			help.hide();
 			if ($("#search").value.trim() === searchedText) $("#search").value = "";
-    }
+		}
 		return { follow };
   }
 
@@ -49429,13 +49403,13 @@ void main() {
 			for (let other2 = k + 1; other2 < rings.length; other2++)
 				if (rings[other2].filter((id) => members.has(id)).length > 1)
 					causes.set([keys[k], keys[other2]].sort().join("|"), [...new Set([...ring, ...rings[other2]])]);
-    });
+		});
 		for (const { id, el, q } of mol.atoms) {
 			if (!EL[el].metal || q <= 0 || adj.get(id).length) continue;
 			rings.forEach((ring, k) => {
 				if (ring.some((member) => amap.get(member).q < 0)) causes.set(`${id}:${q}|${keys[k]}`, [id, ...ring]);
 			});
-    }
+		}
 		return causes;
   }
 	function partOf({ adj }, causes, ids) {
@@ -49444,7 +49418,7 @@ void main() {
 			for (const { n } of adj.get(id)) part.add(n);
 			for (const members of causes.values())
 				if (members.includes(id)) members.forEach((member) => part.add(member));
-    }
+		}
 		return part;
   }
 
@@ -49488,11 +49462,11 @@ void main() {
 				release?.();
 				if (id === task) loader2.busy = false;
 			}
-    }
+		}
 		function abandon() {
 			task++;
 			loader2.busy = false;
-    }
+		}
 		async function load(graph, metadata = null) {
 			const positions = await layout(graph.atoms, graph.bonds);
 			if (!positions) return;
@@ -49510,7 +49484,7 @@ void main() {
 			editor2D2.showWhole();
 			const notice = graph.parseWarning || graph.notices?.join(" ");
 			if (notice) toast(notice);
-    }
+		}
 		function reopen({ mol, metadata }) {
 			try {
 				model2.open(mol);
@@ -49521,7 +49495,7 @@ void main() {
 			names2.setMetadata(metadata);
 			entry2.updateInfo2D();
 			editor2D2.showWhole();
-    }
+		}
 		async function arrange(members) {
 			const idx = new Map(members.map((a, i) => [a.id, i]));
 			const atoms = members.map(({ el, q, stereo }) => ({
@@ -49541,7 +49515,7 @@ void main() {
 			});
 			const revision = model2.revision, positions = await layout(atoms, bonds);
 			return revision === model2.revision ? positions : null;
-    }
+		}
 		function place(members, positions) {
 			model2.mol.flattened = !perspective;
 			members.forEach((a, i) => {
@@ -49552,11 +49526,11 @@ void main() {
 			});
 			editor2D2.wedges.clearManualStereoWedges(new Set(members.map(({ id }) => id)));
 			changed2({ reindexStructure: false, doubleBonds: "accept" });
-    }
+		}
 		function keepDrawing() {
 			model2.mol.flattened = !perspective;
 			viewer3D2.schedule3D();
-    }
+		}
 		async function redraw(isWanted, { undoable = true } = {}) {
 			const members = model2.mol.atoms;
 			if (!members.length) return;
@@ -49568,13 +49542,13 @@ void main() {
 			if (undoable) model2.pushUndo();
 			place(members, positions);
 			editor2D2.showRedrawn();
-    }
+		}
 		const cleanUp = () => redraw(() => true);
 		const isDeep = ({ z }) => z !== void 0;
 		const middleOf2 = (points) => ({
 			x: points.reduce((sum, { x }) => sum + x, 0) / points.length,
 			y: points.reduce((sum, { y }) => sum + y, 0) / points.length
-    });
+		});
 		async function deepen() {
 			const part = partOf(model2, causes, awaiting), members = model2.mol.atoms.filter(({ id }) => part.has(id)), revision = model2.revision, positions = await arrange(members);
 			if (!positions) return;
@@ -49590,7 +49564,7 @@ void main() {
 			);
 			if (wasWhole && !editor2D2.view.showsWhole()) editor2D2.view.fitView();
 			editor2D2.draw2D();
-    }
+		}
 		function follow({ edited }) {
 			const known = causes;
 			causes = depthCauses(model2);
@@ -49603,7 +49577,7 @@ void main() {
 				awaiting.clear();
 				console.error(error);
 			});
-    }
+		}
 		async function setPerspective(enabled) {
 			perspective = enabled;
 			const { atoms } = model2.mol;
@@ -49614,7 +49588,7 @@ void main() {
 				return;
 			}
 			if (causes.size) await redraw((positions) => positions.some(isDeep), { undoable: false });
-    }
+		}
 		async function followPerspective() {
 			const { atoms, flattened } = model2.mol;
 			if (!(perspective ? flattened : atoms.some(isDeep))) return;
@@ -49623,7 +49597,7 @@ void main() {
 			} catch (error) {
 				if (!error.cancelled) toast("Não foi possível redesenhar a molécula (" + error.message + ")");
 			}
-    }
+		}
 		return Object.assign(loader2, {
 			load,
 			reopen,
@@ -49632,7 +49606,7 @@ void main() {
 			setPerspective,
 			followPerspective,
 			abandon
-    });
+		});
   }
 
 	// src/ui/idle.js
@@ -49666,7 +49640,7 @@ void main() {
 				interrupted = null;
 				if (resumed && model2.signature() === resumed.signature) resumed.onReady();
 			}
-    }
+		}
 		const parse = (name) => askFirst("parse", name);
 		const formula = (text) => askFirst("formula", text), nameOf = (graph) => askFirst("name", graph);
 		const warmUp = () => parse(WARM_UP_NAME).then((graph) => ask("name", graph)).catch((error) => error.cancelled || console.error(error));
@@ -49679,7 +49653,7 @@ void main() {
 			if (metadata && metadata.iupac && metadata.source !== "parsed-name") return metadata.iupac;
 			if (iupacNameCache && iupacNameCache.signature === signature) return iupacNameCache.name;
 			return void 0;
-    }
+		}
 		function request(signature = model2.signature()) {
 			const name = known(signature);
 			if (name !== void 0) return Promise.resolve(name);
@@ -49718,7 +49692,7 @@ void main() {
 			job.promise.catch(() => {
 			});
 			return job.promise;
-    }
+		}
 		function displayed(signature, onReady) {
 			const name = known(signature);
 			if (name !== void 0)
@@ -49745,7 +49719,7 @@ void main() {
 				return { name: "", pending: false };
 			}
 			return { name: "", pending: !iupacNoticeTimer };
-    }
+		}
 		let general = null;
 		function generalForm(signature, name, onReady) {
 			if (!name || !mayHaveGeneralName(name)) return "";
@@ -49762,10 +49736,10 @@ void main() {
 				}
 			);
 			return "";
-    }
+		}
 		function setMetadata(metadata) {
 			searched = metadata ? { ...metadata, signature: model2.signature() } : null;
-    }
+		}
 		return Object.freeze({
 			parse,
 			formula,
@@ -49778,7 +49752,7 @@ void main() {
 			generalForm,
 			metadataOf,
 			setMetadata
-    });
+		});
   }
 
 	// src/ui/storage.js
@@ -49788,16 +49762,16 @@ void main() {
 	function read(key) {
 		try {
 			return JSON.parse(localStorage.getItem(key));
-    } catch {
+		} catch {
 			return null;
-    }
+		}
   }
 	function write(key, value) {
 		try {
 			if (value === null) localStorage.removeItem(key);
 			else localStorage.setItem(key, JSON.stringify(value));
-    } catch {
-    }
+		} catch {
+		}
   }
 	var KEPT = {
 		lonePairs: true,
@@ -49821,7 +49795,7 @@ void main() {
 				watchers[name]?.forEach((onChange) => onChange(value));
 			},
 			watch: (name, onChange) => (watchers[name] ??= []).push(onChange)
-    });
+		});
   }
 	function isFirstVisit() {
 		if (read(VISITED_KEY)) return false;
@@ -49842,7 +49816,7 @@ void main() {
 		window.addEventListener("pagehide", save);
 		document.addEventListener("visibilitychange", () => {
 			if (document.visibilityState === "hidden") save();
-    });
+		});
   }
 
 	// src/ui/theme.js
@@ -49853,12 +49827,12 @@ void main() {
 			button.title = isDark ? "Mudar para o modo claro" : "Mudar para o modo escuro";
 			button.setAttribute("aria-label", button.title);
 			$('meta[name="theme-color"]').content = isDark ? "#1e242d" : "#ffffff";
-    }
+		}
 		apply(settings2.get("darkMode"));
 		settings2.watch("darkMode", (isDark) => {
 			apply(isDark);
 			onChange();
-    });
+		});
 		button.onclick = () => settings2.set("darkMode", !settings2.get("darkMode"));
   }
 
@@ -49875,15 +49849,15 @@ void main() {
 				return;
 			}
 			draw3Now(highQualityExport, target);
-    }
+		}
 		function screen3DFrameReady(now) {
 			return renderer.usesGpu ? now !== last3DScreenFrame : !last3DScreenFrame || now - last3DScreenFrame >= MIN_3D_FRAME_MS - 1.5;
-    }
+		}
 		function drawScreen(now) {
 			last3DScreenFrame = now;
 			draw3Now(false, viewer.target);
 			onDraw();
-    }
+		}
 		function queueDraw3() {
 			if (draw3Queued) return;
 			const draw = (now) => {
@@ -49895,7 +49869,7 @@ void main() {
 				drawScreen(now);
 			};
 			draw3Queued = requestAnimationFrame(draw);
-    }
+		}
 		function loop(now = performance.now()) {
 			raf = 0;
 			const rotating = V.auto && !V.relaxing, vibrating = V.vibrating && !!viewer.vibrationState;
@@ -49917,25 +49891,25 @@ void main() {
 				}
 			}
 			if (V.auto && !V.relaxing || V.vibrating && viewer.vibrationState) raf = requestAnimationFrame(loop);
-    }
+		}
 		function startLoop() {
 			if (raf) return;
 			lastAutoFrame = 0;
 			loop();
-    }
+		}
 		function stopLoop() {
 			if (raf) cancelAnimationFrame(raf);
 			raf = 0;
 			lastAutoFrame = 0;
-    }
+		}
 		function restartClock() {
 			lastAutoFrame = 0;
-    }
+		}
 		function cancelAll() {
 			stopLoop();
 			if (draw3Queued) cancelAnimationFrame(draw3Queued);
 			draw3Queued = 0;
-    }
+		}
 		return Object.freeze({ draw3, startLoop, stopLoop, restartClock, cancelAll });
   }
 
@@ -49959,7 +49933,7 @@ void main() {
 		function describeGeometry() {
 			$("#info3d").textContent = "";
 			if (V.symmetry) appendPointGroup($("#info3d"), V.symmetry.group);
-    }
+		}
 		function setRelaxing(active) {
 			if (active === V.relaxing) return;
 			V.relaxing = active;
@@ -49976,11 +49950,11 @@ void main() {
 				$("#relaxingNotice").textContent = "";
 				frames.startLoop();
 			}
-    }
+		}
 		function announceAttempt(index, last) {
 			relaxingNotice = attemptNotice(index, last);
 			if ($("#relaxingNotice").textContent) $("#relaxingNotice").textContent = relaxingNotice;
-    }
+		}
 		function setAutoRotation(active) {
 			V.auto = active;
 			if (active) frames.startLoop();
@@ -49988,7 +49962,7 @@ void main() {
 				frames.restartClock();
 				frames.draw3();
 			}
-    }
+		}
 		function abandonGeometry() {
 			setRelaxing(false);
 			clearTimeout(t3);
@@ -49996,7 +49970,7 @@ void main() {
 			notice.stop();
 			viewer.geometryRun++;
 			viewer.geometryStatus = "idle";
-    }
+		}
 		function schedule3D() {
 			calculations2.cancel("Cálculo geométrico substituído.");
 			abandonGeometry();
@@ -50005,7 +49979,7 @@ void main() {
 			$("#info3d").textContent = "Calculando 3D…";
 			notice.start();
 			t3 = setTimeout(run3D, SETTLE_MS);
-    }
+		}
 		async function run3D() {
 			const runId = ++viewer.geometryRun, revision = model2.revision, isReplaced = () => runId !== viewer.geometryRun, isOutdated = () => revision !== model2.revision;
 			viewer.geometryStatus = "running";
@@ -50058,7 +50032,7 @@ void main() {
 			} finally {
 				if (!isReplaced()) viewer.geometryStatus = "idle";
 			}
-    }
+		}
 		return Object.freeze({ setAutoRotation, abandonGeometry, schedule3D, describeGeometry });
   }
 
@@ -50082,24 +50056,24 @@ void main() {
 				if (key === "view" && !active) setStyleOptions(false);
 				if (key === "potential" && !active) setMediumOptions(false);
 			}
-    }
+		}
 		for (const [name, [button, panel]] of Object.entries(MENUS)) {
 			$(button).onclick = () => set3DMenu(name, $(panel).hidden);
 			joinTabOrder($(button), $(panel), () => set3DMenu(name, false));
-    }
+		}
 		document.addEventListener("pointerdown", ({ target }) => {
 			if (!$("#btnStyleMenu").contains(target) && !$("#styleOptions").contains(target)) setStyleOptions(false);
 			if (!$("#btnMediumMenu").contains(target) && !$("#mediumOptions").contains(target))
 				setMediumOptions(false);
 			if (!Object.values(MENUS).flat().some((selector) => $(selector).contains(target)))
 				set3DMenu(null, false);
-    });
+		});
 		function syncStyleMenu() {
 			$("#currentStyle").textContent = STYLE_NAMES[V.style];
 			$$("[data-style-choice]").forEach(
 				(button) => button.setAttribute("aria-pressed", String(button.dataset.styleChoice === V.style))
 			);
-    }
+		}
 		$("#btnStyleMenu").onclick = () => setStyleOptions($("#styleOptions").hidden);
 		$$("[data-style-choice]").forEach(
 			(button) => button.onclick = () => {
@@ -50117,36 +50091,36 @@ void main() {
 			$("#btnStereo").setAttribute("aria-pressed", String(V.stereo));
 			if (!V.stereo) viewer.renderer.releaseStereoTargets(viewer.target);
 			draw3();
-    };
+		};
 		$("#chkH").onchange = (e) => {
 			V.showH = e.target.checked;
 			draw3();
-    };
+		};
 		$("#chkLab").onchange = (e) => {
 			V.labels = e.target.checked;
 			draw3();
-    };
+		};
 		function syncBackgroundButton() {
 			const button = $("#btnCycleBackground"), mode = V.bg, next = BG_MODES[(BG_MODES.indexOf(mode) + 1) % BG_MODES.length];
 			const label = "Fundo " + BG_NAMES[mode] + "; clique para alternar para " + BG_NAMES[next];
 			button.dataset.bg = $("#c3d").dataset.bg = mode;
 			button.title = label;
 			button.setAttribute("aria-label", label);
-    }
+		}
 		$("#btnCycleBackground").onclick = () => {
 			V.bg = BG_MODES[(BG_MODES.indexOf(V.bg) + 1) % BG_MODES.length];
 			settings2.set("background3D", V.bg);
 			set3DMenu(null, false);
 			syncBackgroundButton();
 			draw3();
-    };
+		};
 		if (!BG_MODES.includes(V.bg)) V.bg = BG_MODES[0];
 		syncBackgroundButton();
 		$("#chkAuto").onchange = (e) => geometry.setAutoRotation(e.target.checked);
 		$("#btnReset").onclick = () => {
 			resetView();
 			draw3();
-    };
+		};
 		const HIDDEN_BY_POTENTIAL = [
 			["#chkAngles", "showBondAngles"],
 			["#chkDipoles", "showDipoles"],
@@ -50155,12 +50129,12 @@ void main() {
 		function closePotential() {
 			$("#chkPotential").checked = false;
 			potential.setPotentialMode(false);
-    }
+		}
 		$("#chkPotential").onchange = (e) => {
 			const shown = e.target.checked;
 			if (shown) vibrations.stopVibrations();
 			potential.setPotentialMode(shown);
-    };
+		};
 		for (const [id, option] of HIDDEN_BY_POTENTIAL)
 			$(id).onchange = (e) => {
 				chosen[option] = e.target.checked;
@@ -50170,13 +50144,13 @@ void main() {
 			};
 		function syncLonePairs() {
 			$("#chkLonePairs3D").checked = V.showLonePairs = settings2.get("lonePairs") && !V.potentialMode;
-    }
+		}
 		function measureTopNote() {
 			const note = $("#info3d"), bottom = V.potentialMode && note.offsetHeight ? note.offsetTop + note.offsetHeight : 0;
 			if (bottom === V.topNoteBottom) return;
 			V.topNoteBottom = bottom;
 			draw3();
-    }
+		}
 		new ResizeObserver(measureTopNote).observe($("#info3d"));
 		function syncWithPotential() {
 			$("#potentialControls").disabled = !V.potentialMode;
@@ -50187,39 +50161,39 @@ void main() {
 				$(id).checked = V[option] = chosen[option] && !V.potentialMode;
 			V.bondAngleTriplets = V.showBondAngles ? buildBondAngleTriplets(V.atoms, V.bonds) : [];
 			syncLonePairs();
-    }
+		}
 		$("#chkLonePairs3D").onchange = (e) => {
 			const shown = e.target.checked;
 			if (shown && V.potentialMode) closePotential();
 			settings2.set("lonePairs", shown);
-    };
+		};
 		settings2.watch("lonePairs", () => {
 			syncLonePairs();
 			draw3();
-    });
+		});
 		syncLonePairs();
 		$("#chkResonance3D").checked = V.showResonance;
 		$("#chkResonance3D").onchange = (e) => settings2.set("resonance", e.target.checked);
 		settings2.watch("resonance", (shown) => {
 			$("#chkResonance3D").checked = V.showResonance = shown;
 			draw3();
-    });
+		});
 		$("#chkShapeName").onchange = (e) => {
 			V.showShapeName = e.target.checked;
 			draw3();
-    };
+		};
 		$("#potScale").oninput = (e) => {
 			V.potScale = +e.target.value;
 			potential.updatePotentialColors();
 			draw3();
-    };
+		};
 		$("#chkColorBlindMap").checked = V.colorBlindMap;
 		$("#chkColorBlindMap").onchange = (e) => {
 			V.colorBlindMap = e.target.checked;
 			settings2.set("colorBlindMap", V.colorBlindMap);
 			potential.updatePotentialColors();
 			draw3();
-    };
+		};
 		$("#btnMediumMenu").onclick = () => setMediumOptions($("#mediumOptions").hidden);
 		$$("[data-dielectric]").forEach(
 			(button, i, buttons) => button.onclick = () => {
@@ -50236,7 +50210,7 @@ void main() {
 			if (locked) locks.add(holder);
 			else locks.delete(holder);
 			$(".panel-3d .viewer-controls").inert = locks.size > 0;
-    }
+		}
 		return Object.freeze({ set3DMenu, setLocked, syncWithPotential });
   }
 
@@ -50250,7 +50224,7 @@ void main() {
 			canvas.setPointerCapture(e.pointerId);
 			ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, btn: e.button, sh: e.shiftKey });
 			lastPinch = null;
-    });
+		});
 		canvas.addEventListener("pointermove", (e) => {
 			const p = ptrs.get(e.pointerId);
 			if (!p) return;
@@ -50273,11 +50247,11 @@ void main() {
 				V.py += dy;
 			} else V.R = orth(mul(rot3(dx * 0.01, dy * 0.01), V.R));
 			draw3();
-    });
+		});
 		const endP = (e) => {
 			ptrs.delete(e.pointerId);
 			lastPinch = null;
-    };
+		};
 		canvas.addEventListener("pointerup", endP);
 		canvas.addEventListener("pointercancel", endP);
 		canvas.addEventListener("lostpointercapture", endP);
@@ -50293,7 +50267,7 @@ void main() {
 		canvas.addEventListener("dblclick", () => {
 			resetView();
 			draw3();
-    });
+		});
 		canvas.addEventListener("keydown", (event) => {
 			if (event.altKey || event.ctrlKey || event.metaKey) return;
 			let handled = true;
@@ -50324,11 +50298,11 @@ void main() {
 				event.preventDefault();
 				draw3();
 			}
-    });
+		});
 		function releasePointers() {
 			ptrs.clear();
 			lastPinch = null;
-    }
+		}
 		return Object.freeze({ releasePointers });
   }
 
@@ -50339,34 +50313,34 @@ void main() {
 		function cancel() {
 			notice.stop();
 			client.restart("Cálculo do potencial abandonado.");
-    }
+		}
 		const showLegend = (visible) => $("#potentialLegend").hidden = !visible;
 		function discard() {
 			cancel();
 			V.potentialData = null;
 			if (V.potentialMode) showLegend(false);
-    }
+		}
 		function turnOff() {
 			V.potentialData = null;
 			V.potentialMode = false;
 			onModeChange();
 			$("#chkPotential").checked = false;
 			showLegend(false);
-    }
+		}
 		function fail(message) {
 			turnOff();
 			notice.fail();
 			$("#info3d").textContent = message;
 			toast(message);
 			draw3();
-    }
+		}
 		function updatePotentialColors() {
 			$("#potentialLegend .pot-bar").style.background = potentialGradient(V);
 			if (!V.potentialData) return;
 			$("#potMin").textContent = "−" + V.potScale;
 			$("#potMax").textContent = "+" + V.potScale;
 			$("#potScaleValue").textContent = "±" + V.potScale;
-    }
+		}
 		async function schedule() {
 			cancel();
 			const model2 = viewer.model;
@@ -50391,7 +50365,7 @@ void main() {
 			notice.finish(`Mapa de potencial pronto${warning}`);
 			showLegend(true);
 			draw3();
-    }
+		}
 		function setPotentialMode(enabled) {
 			V.potentialMode = !!enabled;
 			onModeChange();
@@ -50406,7 +50380,7 @@ void main() {
 				if (viewer.model && viewer.geometryStatus === "idle" && !V.vibrating) describeGeometry();
 			}
 			draw3();
-    }
+		}
 		return Object.freeze({ schedule, cancel, discard, turnOff, setPotentialMode, updatePotentialColors });
   }
 
@@ -50473,7 +50447,7 @@ void main() {
 					V[k][q] = s * vkp + c * vkq;
 				}
 			}
-    }
+		}
 		return [0, 1, 2].map((i) => ({ value: A[i][i], vector: [V[0][i], V[1][i], V[2][i]] })).sort((a, b) => a.value - b.value);
   }
 	function directionSet(minimumAngle) {
@@ -50487,7 +50461,7 @@ void main() {
 				if (list.some((w) => Math.abs(dot3(u, w)) > parallel)) return;
 				list.push(u);
 			}
-    };
+		};
   }
 	function symmetryOf(atoms, { tolerance: requested = null } = {}) {
 		if (!atoms || !atoms.length) return null;
@@ -50499,7 +50473,7 @@ void main() {
 			center[0] += masses[i] * a.x / total;
 			center[1] += masses[i] * a.y / total;
 			center[2] += masses[i] * a.z / total;
-    });
+		});
 		const P = atoms.map((a) => [a.x - center[0], a.y - center[1], a.z - center[2]]);
 		const kinds = atoms.map((a) => a.el + (a.isotope || ""));
 		const radii = P.map(length);
@@ -50509,7 +50483,7 @@ void main() {
 			const k = key(Math.floor(p[0] / cell), Math.floor(p[1] / cell), Math.floor(p[2] / cell));
 			if (!grid.has(k)) grid.set(k, []);
 			grid.get(k).push(idx);
-    });
+		});
 		function nearest(q, kind) {
 			let best = Infinity;
 			const ci = Math.floor(q[0] / cell), cj = Math.floor(q[1] / cell), ck = Math.floor(q[2] / cell);
@@ -50526,7 +50500,7 @@ void main() {
 						}
 					}
 			return best;
-    }
+		}
 		function symmetryError(M) {
 			let worst = 0;
 			for (let idx = 0; idx < P.length; idx++) {
@@ -50535,7 +50509,7 @@ void main() {
 				worst = Math.max(worst, d);
 			}
 			return worst;
-    }
+		}
 		const isSymmetry = (M) => symmetryError(M) < Infinity;
 		const hasImproper = (u, n) => isSymmetry(multiply(reflection(u), rotation(u, 2 * Math.PI / n)));
 		const inversion = isSymmetry(INVERSION);
@@ -50547,7 +50521,7 @@ void main() {
 		P.forEach((p, idx) => {
 			const m = masses[idx], r2 = dot3(p, p);
 			for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) I[i][j] += m * ((i === j ? r2 : 0) - p[i] * p[j]);
-    });
+		});
 		const principal = eigenSymmetric(I), maxMoment = Math.max(principal[2].value, 1e-9), same = (a, b) => Math.abs(a - b) / maxMoment < INERTIA_DEGENERACY;
 		const linearAxis = principal[0].vector;
 		if (P.every((p) => length(cross3(p, linearAxis)) < tolerance))
@@ -50557,7 +50531,7 @@ void main() {
     );
 		principal.forEach((e, i) => {
 			if (principal.every((o, j) => j === i || !same(o.value, e.value))) candidates.add(e.vector);
-    });
+		});
 		if (P.every((p) => Math.abs(dot3(p, principal[2].vector)) < tolerance)) candidates.add(principal[2].vector);
 		const asymmetric = !same(principal[0].value, principal[1].value) && !same(principal[1].value, principal[2].value);
 		if (!asymmetric) {
@@ -50591,7 +50565,7 @@ void main() {
 							);
 						}
 				}
-    }
+		}
 		const axes = [], planes = [];
 		for (const u of candidates.list) {
 			for (let n = MAX_AXIS_ORDER; n >= 2; n--) {
@@ -50602,7 +50576,7 @@ void main() {
 			}
 			const error = symmetryError(reflection(u));
 			if (error < Infinity) keepElement(planes, { u, n: 1, error });
-    }
+		}
 		const mirrors = planes.map(({ u }) => u);
 		const group = (() => {
 			if (axes.filter((a) => a.n >= 3).length >= 2) {
@@ -50619,12 +50593,12 @@ void main() {
 			if (vertical) return "C" + n + "v";
 			if (hasImproper(main, 2 * n)) return "S" + 2 * n;
 			return "C" + n;
-    })();
+		})();
 		return {
 			group,
 			center,
 			mirrors: planes.sort((a, b) => a.error - b.error).slice(0, mirrorCount(group)).map(({ u }) => u)
-    };
+		};
   }
 	function keepElement(found, element) {
 		const k = found.findIndex(({ u }) => Math.abs(dot3(u, element.u)) > SAME_ELEMENT);
@@ -50655,13 +50629,13 @@ void main() {
 				checkbox,
 				count ? "" : !m ? NO_MOLECULE : V.symmetry?.group.includes("∞") ? "A molécula tem infinitos planos" : "A molécula não tem nenhum"
 			);
-    }
+		}
 		function updateShape(m) {
 			V.shape = m && molecularShape(m.atoms, m.bonds);
 			const checkbox = $("#chkShapeName");
 			setAvailable(checkbox, V.shape ? "" : m ? "Só com um único átomo central, como CH₄" : NO_MOLECULE);
 			checkbox.checked = !!V.shape && V.showShapeName;
-    }
+		}
 		function showAtoms(m, isProvisional) {
 			V.isProvisional = isProvisional;
 			V.atoms = V.restAtoms = m.atoms;
@@ -50671,7 +50645,7 @@ void main() {
 			for (const a of m.atoms) r = Math.max(r, Math.hypot(a.x, a.y, a.z) + (EL[a.el] || { rv: 1.7 }).rv);
 			V.rad = Math.max(r, 2.5);
 			draw3();
-    }
+		}
 		function setMol3(m) {
 			if (V.vibrating) stopVibrations();
 			potential.cancel();
@@ -50690,11 +50664,11 @@ void main() {
 			}
 			showAtoms(m, V.relaxing);
 			if (V.potentialMode && !V.relaxing) potential.schedule();
-    }
+		}
 		function setMol3Preview(m) {
 			potential.discard();
 			showAtoms(m, true);
-    }
+		}
 		return Object.freeze({ setMol3, setMol3Preview });
   }
 
@@ -50709,22 +50683,22 @@ void main() {
 			setShown,
 			setDisabled,
 			onChange
-    };
+		};
 		function setShown(on) {
 			shown.checked = on;
 			$("#vibrationControls").disabled = !on;
-    }
+		}
 		function setDisabled(disabled) {
 			shown.disabled = disabled;
 			shown.closest("label").classList.toggle("unavailable", disabled);
-    }
+		}
 		function onChange(action) {
 			shown.onchange = () => {
 				setShown(shown.checked);
 				action(menu.mode);
 			};
 			single.onchange = () => action(menu.mode);
-    }
+		}
 		setShown(false);
 		setDisabled(true);
 		return menu;
@@ -50746,7 +50720,7 @@ void main() {
 			w: 0,
 			h: 0,
 			dpr: 1
-    };
+		};
 		const V = {
 			atoms: [],
 			bonds: [],
@@ -50791,7 +50765,7 @@ void main() {
 			isProvisional: false,
 			vibrating: false,
 			stereo: false
-    };
+		};
 		const viewer = {
 			V,
 			target,
@@ -50802,28 +50776,28 @@ void main() {
 			geometryRun: 0,
 			vibrationState: null,
 			vibrationBase: null
-    };
+		};
 		function describeCloud() {
 			const footer = $("#info3d"), shown = V.isProvisional ? null : shownResonance(V), note = shown ? CLOUD_NOTES[cloudKind(shown)] : "";
 			if ((footer.dataset.note ?? "") === note) return;
 			if (note) footer.dataset.note = note;
 			else delete footer.dataset.note;
-    }
+		}
 		function resetView() {
 			V.R = identity3();
 			V.zoom = 1;
 			V.px = V.py = 0;
-    }
+		}
 		const menu = createVibrationMenu(), frames = createFrames(viewer, (now) => vibrations.updateVibrationFrame(now), describeCloud), { draw3 } = frames, potential = createPotentialMap(viewer, potentialWorkerSource2, {
 			draw3,
 			describeGeometry: () => geometry.describeGeometry(),
 			onModeChange: () => controls.syncWithPotential()
-    }), { setMol3, setMol3Preview } = createShownModel(viewer, {
+		}), { setMol3, setMol3Preview } = createShownModel(viewer, {
 			potential,
 			draw3,
 			stopVibrations: () => vibrations.stopVibrations(false),
 			setVibrationsDisabled: menu.setDisabled
-    }), geometry = createGeometry(viewer, {
+		}), geometry = createGeometry(viewer, {
 			model: model2,
 			calculations: calculations2,
 			frames,
@@ -50831,7 +50805,7 @@ void main() {
 			setMol3,
 			setMol3Preview,
 			lockControls: (locked) => controls.setLocked("geometry", locked)
-    }), vibrations = createVibrations(viewer, {
+		}), vibrations = createVibrations(viewer, {
 			menu,
 			calculations: calculations2,
 			potential,
@@ -50839,13 +50813,13 @@ void main() {
 			describeGeometry: geometry.describeGeometry,
 			abandonGeometry: geometry.abandonGeometry,
 			frames
-    }), controls = bindControls(viewer, { settings: settings2, potential, geometry, vibrations, draw3, resetView }), navigation = bindNavigation(viewer, { canvas, draw3, resetView });
+		}), controls = bindControls(viewer, { settings: settings2, potential, geometry, vibrations, draw3, resetView }), navigation = bindNavigation(viewer, { canvas, draw3, resetView });
 		whenIdle(viewer.renderer.prepareGpu);
 		function interrupt() {
 			if (V.vibrating) vibrations.stopVibrations();
 			calculations2.cancel("A estrutura foi alterada.");
 			geometry.abandonGeometry();
-    }
+		}
 		return Object.freeze({
 			viewer,
 			frames,
@@ -50859,7 +50833,7 @@ void main() {
 			schedule3D: geometry.schedule3D,
 			set3DMenu: controls.set3DMenu,
 			setControlsLocked: controls.setLocked
-    });
+		});
   }
 
 	// src/app.js
@@ -50889,7 +50863,7 @@ void main() {
 		// O nome pode cobrir parte do desenho: a molécula recém-enquadrada é enquadrada de novo.
 		onNameKnown: () => {
 			if (editor2D.view.refitForName()) editor2D.draw2D();
-    }
+		}
   });
 	var loader = createStructureLoader({ model, editor2D, viewer3D, names, entry, calculations, changed });
 	var exports = bindExportMenu({ canvas3D, model, editor2D, viewer3D, names, entry, loader, gifWorkerSource });
@@ -50930,7 +50904,7 @@ void main() {
 			close();
 			if (hadFocus) $("#" + buttonId).focus();
 			event.preventDefault();
-    }
+		}
   });
 	function resizeAll() {
 		for (const [cv, S] of [
@@ -50943,7 +50917,7 @@ void main() {
 			S.h = r.height;
 			cv.width = Math.max(1, Math.round(r.width * S.dpr));
 			cv.height = Math.max(1, Math.round(r.height * S.dpr));
-    }
+		}
 		entry.sizeEntryName();
 		editor2D.view.adaptToSize();
 		editor2D.draw2D();
@@ -50955,7 +50929,7 @@ void main() {
 		resizeFrame = requestAnimationFrame(() => {
 			resizeFrame = 0;
 			resizeAll();
-    });
+		});
   };
 	var dprMediaQuery = null;
 	var watchDevicePixelRatio = () => {
@@ -50964,7 +50938,7 @@ void main() {
 			if (dprMediaQuery.removeEventListener)
 				dprMediaQuery.removeEventListener("change", handleDevicePixelRatioChange);
 			else if (dprMediaQuery.removeListener) dprMediaQuery.removeListener(handleDevicePixelRatioChange);
-    }
+		}
 		dprMediaQuery = window.matchMedia("(resolution: " + (window.devicePixelRatio || 1) + "dppx)");
 		if (dprMediaQuery.addEventListener) dprMediaQuery.addEventListener("change", handleDevicePixelRatioChange);
 		else if (dprMediaQuery.addListener) dprMediaQuery.addListener(handleDevicePixelRatioChange);
@@ -50986,7 +50960,7 @@ void main() {
 			event.preventDefault();
 			document.body.classList.toggle("mobile-show-3d", link.getAttribute("href") === "#panel3d");
 			scheduleCanvasResize();
-    })
+		})
   );
 	editor2D.refreshUI();
 	resizeAll();
@@ -51001,7 +50975,7 @@ void main() {
 	else if (firstVisit)
 		loader.load(readSMILES(FIRST_MOLECULE)).catch((error) => {
 			if (!error.cancelled) console.error(error);
-    });
+		});
 	keepMolecule({ model, names });
 })();
 

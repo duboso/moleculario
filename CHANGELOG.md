@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.14.2
+
+### Visualizador 3D
+
+- As gotas dos pares de elétrons livres aparecem também nos celulares em que sumiam ou se reduziam a um pequeno disco.
+
 ## 0.14.1
 
 ### Visualizador 3D
