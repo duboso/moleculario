@@ -1,4 +1,5 @@
 // Informação do grafo molecular usada por todo o layout 2D, calculada uma vez.
+import { nonbondingElectrons } from '../chemistry.js';
 import { doubleBondMarkAt } from '../bond-stereo.js';
 
 // Ciclos candidatos de menor comprimento por ligação. O percurso inclui macrociclos
@@ -64,7 +65,7 @@ export function markedSide(markedDoubles, a, b, c, d) {
 }
 
 // Vizinhança, distâncias topológicas, componentes conexos, ciclos e átomos lineares
-// (sp: ligação tripla ou duas duplas acumuladas).
+// (sp: ligação tripla ou duas duplas acumuladas; com elétrons livres, como no S do SO₂ e no N do NO₂, o átomo é angular).
 export function analyzeMolecule(atoms, bonds, perspective = true, isOrdered = false) {
   const n = atoms.length;
   const neighbors = atoms.map(() => []);
@@ -98,7 +99,10 @@ export function analyzeMolecule(atoms, bonds, perspective = true, isOrdered = fa
     components.push(queue);
   }
   const linear = neighbors.map(
-    list => list.length === 2 && (list.some(e => e.o === 3) || list.every(e => e.o === 2))
+    (list, i) =>
+      list.length === 2 &&
+      (list.some(e => e.o === 3) ||
+        (list.every(e => e.o === 2) && !(nonbondingElectrons(atoms[i].el, atoms[i].q || 0, 4) > 0)))
   );
   return {
     atoms,

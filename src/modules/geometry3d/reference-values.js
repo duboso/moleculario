@@ -101,6 +101,8 @@ export const AZIDE = { inner: 1.237, terminal: 1.133 };
 export const SULFINYL = 1.48;
 // N–O equivalentes por ressonância (nitro, nitrato).
 export const NITRO = 1.22;
+// N–O do NO₂.
+export const NITROGEN_DIOXIDE = 1.193;
 
 // Centros com cinco direções: as ligações do eixo são mais longas que as do equador, com par isolado (SF₄, ClF₃) e sem
 // (PF₅).
@@ -151,6 +153,9 @@ export const BENT = {
   S: { hydrogen: 97, other: 98 }
 };
 export const SULFUR_DIOXIDE = 119.5;
+// Centros sp² com dois ligantes e um elétron sozinho no plano: o N do NO₂ e, * de cálculos B3LYP/6-31G*, o C dos radicais acila
+// (o ligante com a dupla é O) e vinila.
+export const UNPAIRED = { N: 134.1, acyl: 126, vinyl: 138 };
 // Centros com quatro ligantes: H e átomos pesados, e os oxigênios de sulfonas, sulfatos e fosfatos.
 export const TETRAHEDRAL = {
   hydrogens: 107.8,

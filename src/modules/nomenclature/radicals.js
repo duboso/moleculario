@@ -10,7 +10,7 @@ import { norm } from '../constants.js';
 import { internalSpelling, organylGroupName, organylWord, protectStereodescriptors } from './lexicon.js';
 import { asOrganylWord, composedOf, copyAt, piecesOf } from './name-composition.js';
 import { reapplyStereodescriptors } from './cip.js';
-import { buildCentralGroup, nameHydrideGroup } from './multiplicative.js';
+import { readPolyvalentGroup, nameHydrideGroup } from './multiplicative.js';
 import { createMoleculeView, fragmentStereodescriptors } from './perception.js';
 import { readPrefixTree } from './prefixes.js';
 import { describeGroup, describeNitrogenSubstituent } from './substituents.js';
@@ -193,7 +193,7 @@ export function readRadicalName(source, parseName, suffixNitrogen) {
   }
   // P-71.2.3: etano-1,2-di-ila.
   if (/-(?:di|tri|tetra)ila$/.test(text)) {
-    const read = buildCentralGroup(organylGroupName(text), parseName);
+    const read = readPolyvalentGroup(organylGroupName(text), parseName);
     if (!read) return undefined;
     return validRadical(
       copyOf(read.graph),

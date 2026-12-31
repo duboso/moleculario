@@ -1,5 +1,6 @@
 import { heavyEdges } from './perception.js';
-import { CHALCOGENS } from '../elements.js';
+import { CHALCOGENS, EL } from '../elements.js';
+import { implicitH } from '../chemistry.js';
 import { addNameAtom, addNameBond, addPrefix, parentAtomAt, validateNamedGraph } from './graph-builder.js';
 import {
   IUPAC_COMPLEX_MULTIPLIERS,
@@ -14,6 +15,8 @@ import {
 } from './lexicon.js';
 import { NomenclatureError } from './errors.js';
 import { bareHydrideOf, composedOf, copyAt, readAs } from './name-composition.js';
+import { samePrefix } from './implied-locants.js';
+import { unitIsFilled } from './locant-omission.js';
 import { enclose, citeInComposite } from './name-tree.js';
 import { readPrefixTree } from './prefixes.js';
 import { ringAssemblyName } from './ring-assemblies.js';
@@ -41,8 +44,8 @@ import { IUPAC_N_SUBSTITUTABLE_SUFFIX_KINDS, suffixForm } from './suffixes.js';
 
    Provided: a central group that is one of the groups of MULTIPLYING_GROUPS (oxy, methylene,
    carbonyl…), or a hydrocarbon chain or monocycle (ethene-1,2-diyl, propane-2,2-diyl,
-   1,4-phenylene). Not provided: central groups with their own substituents or made of
-   several parts (ethane-1,2-diylbis(oxy)), units with N-locants, and stereodescriptors. */
+   1,4-phenylene), with its own substituents or made of several parts (ethane-1,2-diylbis(oxy)).
+   Not provided: arms with units on different atoms, and the stereodescriptors of the arms. */
 
 /* Mononuclear and small multiplying groups (P-15.3.1.2, P-29.6, P-63.6), by structure: atoms
    (element, exocyclic oxo count), bonds between them and the atom of each free valence. */
@@ -119,6 +122,18 @@ const MULTIPLYING_GROUPS = Object.freeze([
     valences: [0, 1],
     order: 2
   },
+  // P-29.3.2.1, P-15.3.1.2.2.2: 1,1′-etanodi-ilidenobis(2-fenil-hidrazina), metanodi-ilidenobis(azanililideno…).
+  { name: 'metanodiilideno', atoms: [['C', 0]], bonds: [], valences: [0, 0], order: 2 },
+  {
+    name: 'etanodiilideno',
+    atoms: [
+      ['C', 0],
+      ['C', 0]
+    ],
+    bonds: [[0, 1, 1]],
+    valences: [0, 1],
+    order: 2
+  },
   // P-68.3.2.3.2.2: 4,4′-diarsenodi-ildifenol.
   ...[
     ['P', 'difosfenodiil'],
@@ -160,8 +175,31 @@ const MULTIPLYING_GROUPS = Object.freeze([
       valences: Array(count).fill(0)
     }))
   ),
+  {
+    name: 'oxalil',
+    atoms: [
+      ['C', 1],
+      ['C', 1]
+    ],
+    bonds: [[0, 1, 1]],
+    valences: [0, 1]
+  },
   { name: 'fosforil', atoms: [['P', 1]], bonds: [], valences: [0, 0, 0] },
   { name: 'arsoril', atoms: [['As', 1]], bonds: [], valences: [0, 0, 0] },
+  // P-63.3.3: 1,1′-trioxidanodi-ildi(etan-1-ona).
+  {
+    name: 'trioxidanodiil',
+    atoms: [
+      ['O', 0],
+      ['O', 0],
+      ['O', 0]
+    ],
+    bonds: [
+      [0, 1, 1],
+      [1, 2, 1]
+    ],
+    valences: [0, 2]
+  },
   // P-68.4.1: chains of two to four sulfur, selenium or tellurium atoms (dissulfanodi-il,
   // trisselanodi-il).
   ...[
@@ -326,9 +364,10 @@ function matchMultiplyingGroup(central, units, view) {
    phenylene (etano-1,2-di-il, 2,2-dimetilpropano-1,3-di-il, 2-cloro-1,4-fenileno,
    furano-2,5-di-il, piperazina-1,4-di-il). Where the numbering leaves a choice, the first valence
    takes the lower locant. The locants are cited in ascending order, or in the order `citation`
-   gives (indices into `valences`). A partially hydrogenated ring is not provided here. {name,
-   substituted}, or null. */
-export function nameHydrideGroup(group, valences, view, namer, citation = null) {
+   gives (indices into `valences`). With double free valences (`order` 2), di-ilideno (ciclo-hexano-1,4-di-ilideno); `suffix` takes
+   the place of that ending. A partially hydrogenated ring is not provided here. {name, substituted},
+   or null. */
+export function nameHydrideGroup(group, valences, view, namer, citation = null, order = 1, suffix = null) {
   const { atoms } = view;
   if (valences.some(i => (atoms[i].q || 0) !== 0)) return null;
   // P-29.1: the parent hydride bears the free valences, whatever rings it carries (fenilmetileno).
@@ -349,8 +388,24 @@ export function nameHydrideGroup(group, valences, view, namer, citation = null) 
       : renderSubstitutiveName(description),
     substituted = description.prefixes.length > 0;
   if (!hydride) return null;
+  if (suffix)
+    return {
+      name: hydride + '-' + locants.map(citeLocant).join(',') + '-' + suffix,
+      substituted,
+      cyclic: Boolean(description.parent.cyclic)
+    };
+  if (order === 2) {
+    // Not provided: naftaleno-1,4-di-ilideno, whose hydrogen atoms the parent has as hydro prefixes here.
+    if (new Set(valences).size !== 2 || description.parent.fused?.hydro?.length) return null;
+    return { name: hydride + '-' + locants.map(citeLocant).join(',') + '-diilideno', substituted };
+  }
   // P-29.6.2.3: methanediyl is methylene, substituted or not (clorometileno).
-  if (description.parent.length === 1 && !description.parent.cyclic && valences.length === 2)
+  if (
+    description.parent.length === 1 &&
+    !description.parent.cyclic &&
+    !description.parent.mononuclear &&
+    valences.length === 2
+  )
     return { name: hydride.slice(0, -'metano'.length) + 'metileno', substituted };
   if (description.parent.aromatic && description.parent.length === 6 && valences.length === 2) {
     const prefixes = hydride.slice(0, -'benzeno'.length);
@@ -363,6 +418,9 @@ export function nameHydrideGroup(group, valences, view, namer, citation = null) 
   if (valences.length === 1)
     return { name: hydride.replace(/[ao]$/, '') + '-' + citeLocant(locants[0]) + '-il', substituted };
   const ending = VALENCE_ENDINGS[valences.length];
+  // P-14.3.4.2 (a): metoximetanotri-il.
+  if (ending && description.parent.length === 1 && !description.parent.cyclic)
+    return { name: hydride + ending, substituted };
   return ending
     ? { name: hydride + '-' + locants.map(citeLocant).join(',') + '-' + ending, substituted }
     : null;
@@ -425,7 +483,7 @@ function nameCompositeCentral(central, units, view, namer) {
         const arm = partBeyond(atom, edge.i, centralSet, view);
         if (!arm || !arm.has(from)) continue;
         if (froms.some(other => other !== from && arm.has(other))) continue;
-        arms.push({ arm, inner: atom, core: edge.i, key: armKey(arm, from, atom, view) });
+        arms.push({ arm, inner: atom, core: edge.i, order: edge.o, key: armKey(arm, from, atom, view) });
       }
     return arms.sort((a, b) => a.arm.size - b.arm.size);
   };
@@ -448,11 +506,16 @@ function nameCompositeCentral(central, units, view, namer) {
     if (armNames.some(name => !name || name.name !== armNames[0].name)) continue;
     const coreGroup = describeSimpleCentral(
       core,
-      chosen.map(arm => ({ from: arm.core })),
+      chosen.map(arm => ({ from: arm.core, order: arm.order })),
       view,
       namer
     );
     if (!coreGroup) continue;
+    // P-66.1.1.4.3: 4,4′-butanodiamidodibenzoico; not of oxamide (P-66.1.1.4.5.2: oxalilbis(azanodi-il)).
+    if (coreGroup.diacyl && coreGroup.diacyl !== 'oxalil' && armNames[0].name === 'azanodiil') {
+      const amido = coreGroup.diacyl.replace(/dioil$/, 'diamido').replace(/dicarbonil$/, 'dicarboxamido');
+      return coreGroup.name === coreGroup.diacyl ? amido : enclose(amido);
+    }
     // An arm of several groups is a compound group, multiplied by bis, tris… (P-16.9.2).
     return enclose(
       // P-45.1.2: a substituted central part is enclosed, "(fenilmetileno)bis(sulfanodi-ilmetileno)".
@@ -547,8 +610,12 @@ const CHAIN_FORMING_GROUPS = new Set([
   'sulfinil',
   'sulfonil'
 ]);
+// Also bis(arsanotri-il), since diarsano is a hydride of its own, and bis(butanodioil).
+const CHAIN_LIKE_GROUP =
+  /^(?:fosfan|arsan|estiban|bismutan|boran|silan|german|estanan|plumban)o(?:di|tri)il$|dioil$/;
 function multipliedGroupName(name, count, substituted) {
-  if (substituted || CHAIN_FORMING_GROUPS.has(name)) return IUPAC_COMPLEX_MULTIPLIERS[count] + enclose(name);
+  if (substituted || CHAIN_FORMING_GROUPS.has(name) || CHAIN_LIKE_GROUP.test(name))
+    return IUPAC_COMPLEX_MULTIPLIERS[count] + enclose(name);
   return IUPAC_MULTIPLIERS[count] + (/[\d()[\]{}]/.test(name) ? enclose(name) : name);
 }
 /* P-62.2.5.1, P-66.1.1.4.4, P-67.1.4.1.1.5: an atom that joins two units and bears another group:
@@ -583,19 +650,66 @@ function nameSubstitutedCenter(central, units, view, namer) {
         : describeGroup(own[0].i, center, new Set([center, ...outside]), adj, atoms, namer);
   return prefix && citeInComposite(prefix) + ending;
 }
+/* P-65.1.7.2.1, P-65.1.7.3.1, P-65.1.7.4.1: the two acyl groups of a diacid as one group, each with a unit:
+   butanodioil, but-2-enodioil, benzeno-1,4-dicarbonil. {name, substituted}, or null. */
+function nameDiacyl(central, units, view, namer) {
+  const { atoms, adj } = view,
+    ends = units.map(unit => unit.from);
+  if (ends.length !== 2 || ends[0] === ends[1] || units.some(unit => (unit.order ?? 1) !== 1)) return null;
+  const inside = new Set(central),
+    bondsOf = ends.map(end => (atoms[end].el === 'C' ? heavyEdges(end, adj, atoms) : [])),
+    oxygens = bondsOf.map(edges => edges.find(edge => edge.o === 2 && atoms[edge.i].el === 'O')?.i),
+    inner = bondsOf.map(
+      (edges, k) => edges.find(edge => edge.o === 1 && inside.has(edge.i) && edge.i !== oxygens[k])?.i
+    );
+  if (bondsOf.some(edges => edges.length !== 3) || [...oxygens, ...inner].includes(undefined)) return null;
+  if (inner[0] === ends[1]) return null;
+  const description = describeFragment(central, ends, view, namer, { asSubstituent: true, containing: ends });
+  if (description && !description.suffix.kind && !description.parent.cyclic) {
+    const { parent, parentLocants, prefixes } = description,
+      { length } = parent,
+      own = prefixes.filter(({ loc, prefix }) => !(prefix.text === 'oxo' && [1, length].includes(loc)));
+    if (prefixes.length - own.length !== 2) return null;
+    if (ends.some(end => ![1, length].includes(parentLocants.get(end)))) return null;
+    const hydride = renderSubstitutiveName({ ...description, prefixes: own });
+    return hydride && { name: hydride + 'dioil', substituted: own.length > 0 };
+  }
+  const acyl = new Set([...ends, ...oxygens]),
+    ring = nameHydrideGroup(
+      central.filter(i => !acyl.has(i)),
+      inner,
+      view,
+      namer,
+      null,
+      1,
+      'dicarbonil'
+    );
+  return ring?.cyclic ? ring : null;
+}
 const nameSimpleCentral = (central, units, view, namer) =>
   describeSimpleCentral(central, units, view, namer)?.name;
 /* {name, substituted}, or null. */
 function describeSimpleCentral(central, units, view, namer) {
   const simple = matchMultiplyingGroup(central, units, view)?.name;
   if (simple) return { name: /\d/.test(simple) ? enclose(simple) : simple, substituted: false };
-  const center = nameSubstitutedCenter(central, units, view, namer);
+  const order = units[0].order ?? 1;
+  if (units.some(unit => (unit.order ?? 1) !== order) || order > 2) return null;
+  const diacyl = nameDiacyl(central, units, view, namer);
+  if (diacyl)
+    return {
+      ...diacyl,
+      name: /[\d()[\]{}]/.test(diacyl.name) || diacyl.substituted ? enclose(diacyl.name) : diacyl.name,
+      diacyl: diacyl.name
+    };
+  const center = order === 1 && nameSubstitutedCenter(central, units, view, namer);
   if (center) return { name: enclose(center), substituted: true };
   const group = nameHydrideGroup(
     central,
     units.map(unit => unit.from),
     view,
-    namer
+    namer,
+    null,
+    order
   );
   return group && { name: enclose(group.name), substituted: group.substituted };
 }
@@ -672,7 +786,7 @@ function multiplicativeStereodescriptors(view, named, central, units, namer) {
         units.map(unit => unit.from),
         view,
         namer,
-        { asSubstituent: true }
+        { asSubstituent: true, containing: units.map(unit => unit.from) }
       )?.parentLocants ??
       // A group of the table that is no fragment of its own: [(1E)-triaz-1-eno-1,3-di-il].
       new Map(matchMultiplyingGroup(central, units, view)?.order.map((atom, k) => [atom, k + 1]));
@@ -700,20 +814,14 @@ function multiplicativeStereodescriptors(view, named, central, units, namer) {
     const loc = Math.min(place.locants.get(bond.a), place.locants.get(bond.b));
     place.list.push({ loc, primes: place.primes, kind });
   }
-  // P-31.1.4.3.4: the units are taken in the order that cites R before S and Z before E first.
-  const rank = { R: 0, r: 1, S: 2, s: 3, Z: 0, E: 1 },
-    unitKey = k =>
-      stereo.units
-        .filter(d => d.primes === k)
-        .sort((a, b) => a.loc - b.loc)
-        .flatMap(d => [d.loc, rank[d.kind]]),
-    compareKeys = (a, b) => {
-      for (let i = 0; i < Math.max(a.length, b.length); i++)
-        if ((a[i] ?? -1) !== (b[i] ?? -1)) return (a[i] ?? -1) - (b[i] ?? -1);
-      return 0;
-    },
-    order = named.map((_, k) => k).sort((a, b) => compareKeys(unitKey(a), unitKey(b)));
-  for (const d of stereo.units) d.primes = order.indexOf(d.primes);
+  // P-45.6.2: units of different configurations are named by substitutive nomenclature.
+  const configurationOf = k =>
+    stereo.units
+      .filter(({ primes }) => primes === k)
+      .map(({ loc, kind }) => loc + kind)
+      .sort()
+      .join();
+  if (named.some((_, k) => configurationOf(k) !== configurationOf(0))) return null;
   for (const list of [stereo.units, stereo.central])
     list.sort((a, b) => a.loc - b.loc || a.primes - b.primes);
   return stereo;
@@ -721,10 +829,37 @@ function multiplicativeStereodescriptors(view, named, central, units, namer) {
 function citeDescriptors(list) {
   return list.length ? '(' + list.map(d => primed(d.loc, d.primes) + d.kind).join(',') + ')-' : '';
 }
-function describeUnit(unit, view, namer) {
-  const description = describeFragment([...unit.side], [unit.root], view, namer);
+const FIRST_LOCANTS = new RegExp(`^${LOCANT_PATTERN}(?:,${LOCANT_PATTERN})*-`);
+/* The name of a unit whose prefixes have no locants because they fill it (P-14.3.4.5), with the locants they
+   have when its free valence is at `locant`: pentafluorobenzeno → 2,3,4,5,6-pentafluorobenzeno; null for any
+   other name. */
+function locatedUnitName(text, locant, parseName) {
+  const count = Object.keys(IUPAC_MULTIPLIERS)
+    .filter(number => text.startsWith(IUPAC_MULTIPLIERS[number]) && number > 1)
+    .sort((a, b) => IUPAC_MULTIPLIERS[b].length - IUPAC_MULTIPLIERS[a].length)[0];
+  if (!count) return null;
+  const rest = text.slice(IUPAC_MULTIPLIERS[count].length);
+  for (let cut = 1; cut < rest.length; cut++) {
+    if (!readPrefixTree(unenclose(rest.slice(0, cut)), parseName)) continue;
+    const parent = parseName(rest.slice(cut));
+    if (!parent) continue;
+    const places = [];
+    for (let loc = 1, at; (at = parentAtomAt(parent, loc)) >= 0; loc++) {
+      const { el, q = 0 } = parent.atoms[at],
+        bonds = parent.bonds.reduce((sum, { a, b, o }) => sum + (a === at || b === at ? o : 0), 0);
+      places.push(...Array(Math.max(0, implicitH(el, q, bonds) - (loc === locant ? 1 : 0))).fill(loc));
+    }
+    if (places.length === +count) return places.join(',') + '-' + text;
+  }
+  return null;
+}
+function describeUnit(unit, view, namer, ketone) {
+  const description = describeFragment([...unit.side], [unit.root], view, namer, { ketone });
   if (!description) return null;
-  const name = renderSubstitutiveName(description);
+  // Not read: di(butano-1,3-diona).
+  if (ketone && description.suffix.locants?.length > 1 && isCarbonyl(unit.root, view)) return null;
+  const located = renderSubstitutiveName(description),
+    name = located && unitIsFilled(description, samePrefix) ? located.replace(FIRST_LOCANTS, '') : located;
   // Units named by functional class (esters) are not provided.
   if (!name || /\s/.test(name.replace(/^ácido /, ''))) return null;
   return { description, name, locant: description.attachmentLocants[0] };
@@ -753,6 +888,10 @@ function nitrogensPerUnit(locant, kind) {
   if (!nitrogen || nitrogen.at) return 1;
   return Math.max(1, (suffixForm(kind)?.structure ?? []).filter(([element]) => element === 'N').length);
 }
+const isOxideOfMetal = (atom, { adj, atoms }) =>
+  CHALCOGENS.includes(atoms[atom].el) && adj[atom].some(edge => EL[atoms[edge.i].el]?.metal);
+const isCarbonyl = (atom, { adj, atoms }) =>
+  atoms[atom].el === 'C' && adj[atom].some(edge => edge.o === 2 && CHALCOGENS.includes(atoms[edge.i].el));
 export function nameMultiplicative(view, namer) {
   const partitions = multiplicativePartitions(view);
   if (!partitions.length) return null;
@@ -775,7 +914,7 @@ export function nameMultiplicative(view, namer) {
     if (!parents) return null;
     const parentAtoms = parents.find(path => units.some(unit => path.every(atom => unit.side.has(atom))));
     if (!parentAtoms) continue;
-    const named = units.map(unit => describeUnit(unit, view, namer));
+    const named = units.map(unit => describeUnit(unit, view, namer, suffixClass(kind) === 'ketone'));
 
     if (named.some(unit => !unit)) continue;
     const [first] = named;
@@ -790,9 +929,15 @@ export function nameMultiplicative(view, namer) {
       continue;
     if (named.some(unit => unit.name !== first.name || unit.locant !== first.locant)) continue;
     // P-15.3.4.2: acyclic hydrocarbons are not multiplied; the units carry the principal group.
-    // Mononuclear heteroatom parents are (propano-1,2-di-ilbis(trimetilsilano), P-15.3.2.1).
+    // Parents of one heteroatom or of a chain of them are (propano-1,2-di-ilbis(trimetilsilano),
+    // 1,1′-metilenobis(dissilano), P-15.3.2.1).
     if (suffixClass(first.description.suffix.kind) !== suffixClass(kind)) continue;
-    if (!kind && !first.description.parent.cyclic && !first.description.parent.mononuclear) continue;
+    const { cyclic, mononuclear, heteroChain } = first.description.parent;
+    if (!kind && !cyclic && !mononuclear && !heteroChain) continue;
+    // A carboxylate of a metal is no ketone.
+    if (isCarbonyl(units[0].root, view) && units.some(({ from }) => isOxideOfMetal(from, view))) continue;
+    // P-68.3.1.3.6: bis(diazenil)metanona, a ketone.
+    if (heteroChain && units.every(({ from }) => from === units[0].from && isCarbonyl(from, view))) continue;
     const centralName = nameCentralGroup(central, units, view, namer);
     if (!centralName) continue;
     const stereo = multiplicativeStereodescriptors(view, named, central, units, namer);
@@ -810,7 +955,7 @@ export function nameMultiplicative(view, namer) {
         ? ''
         : units.map((_, k) => citeLocant(first.locant) + '′'.repeat(k * step)).join(',') + '-';
     const citedCentral = stereo.central.length
-      ? enclose(citeDescriptors(stereo.central) + centralName.replace(/^\((.*)\)$/, '$1'))
+      ? enclose(citeDescriptors(stereo.central) + centralName.replace(/^[([{](.*)[)\]}]$/, '$1'))
       : centralName;
     return (
       (acid ? 'ácido ' : '') +
@@ -824,7 +969,9 @@ export function nameMultiplicative(view, namer) {
           first.description.suffix.nitrogenPrefixes.length > 0 ||
           // P-16.9.4: "dissilano" and "ácido difosfônico" name other compounds (Si2H6 and the
           // P-O-P acid); a mononuclear unit is enclosed: bis(silano), bis(fosfônico).
-          Boolean(parent.mononuclear)
+          Boolean(parent.mononuclear) ||
+          // P-16.3.6: 1,1′-metilenobis(dissilano).
+          Boolean(heteroChain && /^(?:di|tri|tetra)/.test(unitName))
       )
     );
   }
@@ -854,7 +1001,7 @@ function readEnclosed(text) {
 }
 /* The structure of a central group's name, its free valences (graph atom per valence) and `atomAt`, the atom at a locant
    of the group, or −1. */
-export function buildCentralGroup(text, parseName) {
+function buildCentralGroup(text, parseName) {
   const group = MULTIPLYING_GROUPS.find(entry => entry.name === text);
   if (group) {
     const g = { atoms: [], bonds: [] },
@@ -874,6 +1021,8 @@ export function buildCentralGroup(text, parseName) {
   }
   const enclosed = readEnclosed(text);
   if (enclosed && !enclosed.rest) return buildCentralGroup(enclosed.inner, parseName);
+  const diacyl = readDiacyl(text, parseName);
+  if (diacyl) return diacyl;
   const composite = readCompositeCentral(text, parseName);
   if (composite !== undefined) return composite;
   // P-62.2.5.1, P-66.1.1.4.4: a substituted azanediyl (acetilazanodiil), phosphoryl…
@@ -901,6 +1050,18 @@ export function buildCentralGroup(text, parseName) {
       ? { graph: readAs(graph, text), atomAt: loc => parentAtomAt(graph, loc), valences: [0, 0] }
       : null;
   }
+  // P-14.3.4.2 (a): the free valences of a parent of one atom take no locants (metoximetanotriil).
+  const [, oneAtom, times] = /^(.+an[oa])(di|tri|tetra)il$/.exec(text) ?? [],
+    // A group with two free valences is an arm of a composite group, not a prefix (oxidimetanotriil).
+    substituted = oneAtom && !/(?:di|tri|tetra)-?il[)\]}]/.test(oneAtom) ? parseName(oneAtom) : null;
+  // A hydride of one atom without substituents has no locants (silano).
+  const center = substituted?.atoms.length === 1 ? 0 : substituted ? parentAtomAt(substituted, 1) : -1;
+  if (center >= 0 && parentAtomAt(substituted, 2) < 0)
+    return {
+      graph: readAs(substituted, text),
+      atomAt: loc => (loc === 1 ? center : -1),
+      valences: Array({ di: 2, tri: 3, tetra: 4 }[times]).fill(center)
+    };
   const phenylene = /^(.*?)-?(\d+),(\d+)-fenileno$/.exec(text);
   const hydride = phenylene
     ? { name: phenylene[1] + 'benzeno', locants: [+phenylene[2], +phenylene[3]] }
@@ -909,7 +1070,7 @@ export function buildCentralGroup(text, parseName) {
         if (!match) return null;
         const locants = match[2].split(',').map(readLocant),
           count = { di: 2, tri: 3, tetra: 4, penta: 5, hexa: 6 }[match[3]];
-        return locants.length === count ? { name: match[1], locants } : null;
+        return locants.length === count ? { name: match[1], locants, order: match[4] ? 2 : 1 } : null;
       })();
   if (!hydride) return null;
   const name = unbracketedAssembly(hydride.name),
@@ -918,11 +1079,61 @@ export function buildCentralGroup(text, parseName) {
     atomAt = loc => parentAtomAt(graph, assemblyCount ? assemblyReadLocant(assemblyCount, loc) : loc),
     valences = graph && hydride.locants.map(atomAt);
   if (!valences || valences.includes(-1)) return null;
-  return { graph: readAs(graph, text), atomAt, valences, locants: hydride.locants };
+  return {
+    graph: readAs(graph, text),
+    atomAt,
+    valences,
+    locants: hydride.locants,
+    ...(hydride.order === 2 && { order: 2 })
+  };
 }
-// "<hydride>-<locants>-di-il" (naftaleno-2,6-di-il, naftaleno-1,4a-di-il).
+/* The group of nameDiacyl, or that of a diamide with a free valence on each nitrogen atom (butanodiamido,
+   benzeno-1,4-dicarboxamido); null for any other text. */
+function readDiacyl(text, parseName) {
+  const [, chain, ending] = /^(.+[ao])di(oil|amido)$/.exec(text) ?? [],
+    [, ring, first, second, group] =
+      (!chain &&
+        new RegExp(`^(.+)-(${LOCANT_PATTERN}),(${LOCANT_PATTERN})-di(carbonil|carboxamido)$`).exec(text)) ||
+      [];
+  if (!chain && !ring) return null;
+  const graph = parseName(chain ?? ring);
+  if (!graph) return null;
+  let ends;
+  if (chain) {
+    let length = 1;
+    while (parentAtomAt(graph, length + 1) >= 0) length++;
+    // The parent is a chain of carbon atoms.
+    if (length < 3 || !/(?:an|en|in)o$/.test(chain) || /ciclo[a-z]*$/.test(chain)) return null;
+    ends = [parentAtomAt(graph, 1), parentAtomAt(graph, length)];
+    if (ends.some(end => graph.atoms[end].el !== 'C')) return null;
+  } else {
+    const places = [first, second].map(loc => parentAtomAt(graph, readLocant(loc)));
+    if (places.includes(-1)) return null;
+    ends = places.map(place => {
+      const carbon = addNameAtom(graph, 'C');
+      addNameBond(graph, place, carbon);
+      return carbon;
+    });
+  }
+  for (const end of ends) addNameBond(graph, end, addNameAtom(graph, 'O'), 2);
+  const amide = (ending ?? group).endsWith('amido'),
+    valences = !amide
+      ? ends
+      : ends.map(end => {
+          const nitrogen = addNameAtom(graph, 'N');
+          addNameBond(graph, end, nitrogen);
+          return nitrogen;
+        });
+  return { graph: readAs(graph, text), atomAt: loc => parentAtomAt(graph, loc), valences };
+}
+/* The same for a group whose free valences are all single bonds, that of an ester or an ion. */
+export function readPolyvalentGroup(text, parseName) {
+  const group = buildCentralGroup(text, parseName);
+  return group && !group.ylidene && (group.order ?? 1) === 1 ? group : null;
+}
+// "<hydride>-<locants>-di-il" (naftaleno-2,6-di-il, naftaleno-1,4a-di-il), or "-di-ilideno".
 const VALENCE_GROUP = new RegExp(
-  `^(.+)-(${LOCANT_PATTERN}(?:,${LOCANT_PATTERN})*)-(di|tri|tetra|penta|hexa)il$`
+  `^(.+)-(${LOCANT_PATTERN}(?:,${LOCANT_PATTERN})*)-(di|tri|tetra|penta|hexa)il(ideno)?$`
 );
 /* P-15.3.1.2: a composite central group, "<central part><bis|di…>(<arm>)": the central part with
    one arm on each free valence, joined through the arm's first locant; the arms' other locants are
@@ -948,13 +1159,13 @@ function readCompositeCentral(text, parseName) {
           // P-15.3.1.2: metanodi-ilidenobis(azanililidenometanililideno).
           buildArm(armText, parseName, core.order ?? 1);
       if (!arm) continue;
-      const graph = { atoms: [...core.graph.atoms], bonds: [...core.graph.bonds] },
+      const graph = { atoms: core.graph.atoms.map(atom => ({ ...atom })), bonds: [...core.graph.bonds] },
         valences = [],
         copies = [];
       for (const coreValence of core.valences) {
         const offset = appendGraph(graph, arm.graph);
         copies.push(copyAt(arm.graph, offset));
-        graph.bonds.push({ a: coreValence, b: offset + arm.valences[0], o: core.order ?? 1 });
+        joinAtoms(graph, coreValence, offset + arm.valences[0], core.order ?? 1);
         valences.push(...arm.valences.slice(1).map(atom => offset + atom));
       }
       composedOf(graph, [
@@ -1013,6 +1224,17 @@ export function appendGraph(graph, part) {
   );
   graph.bonds.push(...part.bonds.map(bond => ({ ...bond, a: bond.a + offset, b: bond.b + offset })));
   return offset;
+}
+/* The piece of a name (name-composition.js) that is a stereodescriptor, tied to its atoms as applyIUPACStereo takes
+   it. */
+export const descriptorPiece = (locant, kind, { center, bond }) => ({
+  text: locant + kind,
+  atoms: bond ?? [center]
+});
+/* Bonds two parts of a name: the bond takes the place of hydrogen atoms a parent hydride counts (estanano). */
+export function joinAtoms(graph, a, b, o) {
+  for (const i of [a, b]) if (graph.atoms[i].hx >= o) graph.atoms[i].hx -= o;
+  graph.bonds.push({ a, b, o });
 }
 /* The nitrogen of a unit's suffix group that carries a free valence: the one bonded to the
    parent atom with locant `at` (the parent atoms come first, in locant order), or, without a
@@ -1088,12 +1310,13 @@ export function readMultiplicativeName({ s, stereo }, parseName) {
     const described = readStereodescriptorList(centralText);
     if (described) [centralStereo, centralText] = [described.stereo, described.rest];
   } else {
-    const group = MULTIPLYING_GROUPS.filter(entry => rest.startsWith(entry.name)).sort(
-      (a, b) => b.name.length - a.name.length
-    )[0];
+    const group =
+      MULTIPLYING_GROUPS.filter(entry => rest.startsWith(entry.name)).sort(
+        (a, b) => b.name.length - a.name.length
+      )[0]?.name ?? /^[a-z]+?anodi(?:oil|amido)/.exec(rest)?.[0];
     if (!group) return undefined;
-    centralText = group.name;
-    rest = rest.slice(group.name.length);
+    centralText = group;
+    rest = rest.slice(group.length);
   }
   // The central group with the locants before it, for the parts of the name.
   const centralWord = s.slice(0, s.length - rest.length);
@@ -1121,15 +1344,30 @@ export function readMultiplicativeName({ s, stereo }, parseName) {
     offsets = [],
     copies = [];
   appendGraph(graph, central.graph);
+  const locatedUnit = (locant && locatedUnitName(unitText, locant, parseName)) || unitText,
+    // P-64.3.1: 1,1′-(1,4-fenileno)di(etan-1-ona), 1,4-fenilenobis(fenilmetanona), whose carbonyl group is one
+    // only with the central group; read from the alcohol.
+    alcohol = /(?:an-1-|metan)ona$/.test(unitText) ? unitText.replace(/ona$/, 'ol') : null,
+    readUnit = () => {
+      const unit = parseName(alcohol ?? locatedUnit);
+      if (!alcohol || !unit) return unit;
+      const carbon = parentAtomAt(unit, 1),
+        [bond, ...others] = unit.bonds.filter(
+          ({ a, b }) => (a === carbon || b === carbon) && unit.atoms[a === carbon ? b : a].el === 'O'
+        );
+      if (!bond || others.length) return null;
+      bond.o = 2;
+      return unit;
+    };
   for (let k = 0; k < count; k++) {
-    const unit = parseName(unitText);
+    const unit = readUnit();
     if (!unit) return null;
     const attachment = nitrogen ? unitNitrogen(unit) : unitAtomAt(unit, locant);
     if (attachment === null || attachment < 0) return null;
     const offset = appendGraph(graph, unit);
     offsets.push(offset);
     copies.push(copyAt(unit, offset));
-    graph.bonds.push({ a: central.valences[k], b: offset + attachment, o: central.order ?? 1 });
+    joinAtoms(graph, central.valences[k], offset + attachment, central.order ?? 1);
   }
   const pieces = [
     {
@@ -1137,7 +1375,7 @@ export function readMultiplicativeName({ s, stereo }, parseName) {
       atoms: central.graph.atoms.map((_, i) => i),
       inside: { text: centralText, copies: [copyAt(central.graph, 0)] }
     },
-    { text: unitText, copies }
+    { text: unitText, copies, ...(alcohol && { form: alcohol }) }
   ];
   validateNamedGraph(graph);
   if (!stereo.length && !centralStereo.length) return composedOf(graph, pieces);
@@ -1158,6 +1396,11 @@ export function readMultiplicativeName({ s, stereo }, parseName) {
     if (descriptor.loc === null || unit >= count) return null;
     items.push(located(at => unitAtomAt(copies[unit].graph, at), offsets[unit], descriptor));
   }
+  pieces.unshift(
+    ...stereo.map(({ loc, kind, primes = 0 }, k) =>
+      descriptorPiece(primed(citeLocant(loc), primes), kind, items[k])
+    )
+  );
   for (const descriptor of centralStereo) items.push(located(central.atomAt, 0, descriptor));
   const numbered = {
     atoms: graph.atoms.map((atom, id) => ({ ...atom, id })),

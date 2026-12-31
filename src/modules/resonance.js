@@ -8,6 +8,11 @@
 //   - um átomo com um orbital vazio (carbocátion, boro) ou com um elétron desemparelhado.
 // Pelo menos um dos dois vizinhos tem ligação π ou orbital vazio: dois pares livres lado a lado não se espalham.
 //
+// Também se espalham os elétrons em volta de um átomo que só tem ligações duplas, todas com átomos de ponta com pares livres
+// (CO₂, SO₂, SO₃): o orbital p dele é um só para mais de uma delas ou, numa molécula linear, cada um fica paralelo a um par
+// livre do átomo do outro lado. Um centro tetraédrico ou piramidal (XeO₃, XeO₄) não tem esse orbital. O Si e o Ge ficam de
+// fora: SiO₂ e GeO₂ são redes de ligações simples, e não moléculas com ligações duplas.
+//
 // Duas exceções:
 //   - um centro com mais ligações do que o octeto permite (S de um sulfato, P de um fosfato, Cl de um perclorato) só
 //     espalha a carga entre os átomos ligados a ele, e só quando há um com carga negativa;
@@ -121,6 +126,32 @@ function linksOf({ ends, orders, charges, around }, orbitals, rings) {
     )
   );
 }
+/* Os átomos que só têm ligações duplas com átomos de ponta com pares livres: Map átomo → { bonds, isLinear, electrons }, com os
+   elétrons que ele dá aos orbitais p. */
+function hubsOf({ atoms, around, orders, charges, hydrogens, sumAt }) {
+  const hubs = new Map(),
+    formsNetwork = el => el === 'Si' || el === 'Ge',
+    isMain = i => !EL[atoms[i].el]?.metal && !hydrogens[i],
+    isEnd = ({ to, bond }) =>
+      orders[bond] === 2 &&
+      around[to].length === 1 &&
+      isMain(to) &&
+      lonePairCount(atoms[to].el, charges[to], 2, 0) > 0;
+  atoms.forEach(({ el }, i) => {
+    const bonds = around[i].map(({ bond }) => bond);
+    if (bonds.length < 2 || !isMain(i) || formsNetwork(el) || !around[i].every(isEnd)) return;
+    const others = nonbondingElectrons(el, charges[i], sumAt(i)) ?? 0,
+      // Um elétron sozinho fica no plano das ligações (NO₂); com um par no plano, ele fica no orbital p (ClO₂).
+      inPlane = others === 3 ? 1 : Math.ceil(others / 2);
+    if (bonds.length + inPlane <= 3)
+      hubs.set(i, {
+        bonds,
+        isLinear: bonds.length + inPlane === 2,
+        electrons: bonds.length + (others === 3 ? 1 : 0)
+      });
+  });
+  return hubs;
+}
 /* Os sistemas conjugados, cada um com as suas ligações. As duas ligações π de um átomo com duas duplas acumuladas são
    perpendiculares e ficam em sistemas separados; as de um centro com octeto expandido ficam juntas. */
 function systemsOf({ around, ends, orders }, orbitals, links) {
@@ -231,7 +262,8 @@ export function resonanceHybrid(molecule) {
   const rings = ringsOf(graph),
     orbitals = orbitalsOf(graph),
     links = linksOf(graph, orbitals, rings),
-    systems = systemsOf(graph, orbitals, links),
+    hubs = hubsOf(graph),
+    systems = [...systemsOf(graph, orbitals, links), ...[...hubs.values()].map(({ bonds }) => bonds)],
     conjugated = new Set(systems.flat()),
     loops = rings.filter(({ bonds }) => bonds.every(bond => conjugated.has(bond))),
     hybrid = {
@@ -261,6 +293,11 @@ export function resonanceHybrid(molecule) {
       hidden = drawnPairs[i] - pairsAt(i) + (shares ? (isDoubleDonor(i) ? 2 : 1) : 0);
     if (hidden) hybrid.lonePairs.set(idOf(i), hidden);
   });
+  for (const [i, { isLinear, electrons }] of hubs) {
+    hybrid.electrons.set(idOf(i), electrons);
+    // Um par de cada ponta de uma molécula linear está no plano da ligação π do outro lado.
+    if (isLinear) for (const { to } of graph.around[i]) hybrid.lonePairs.set(idOf(to), 1);
+  }
   const used = new Set();
   for (const { kind, charge, carriers } of mobileCharges(graph, orbitals, links)) {
     const ring = loops.find(

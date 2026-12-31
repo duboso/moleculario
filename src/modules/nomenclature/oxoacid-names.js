@@ -38,11 +38,13 @@ export const ACIDS = Object.freeze(
       [el, stem, 'ico', 2, 2, 0],
       [el, stem, 'oso', 1, 2, 0]
     ]),
-    // P-67.1.2.2: these are modified by prefixes, provided for the hypohalous acids with sulfur,
-    // selenium or tellurium (tio-hipocloroso).
+    // P-67.1.2.2: these are modified by prefixes, provided for sulfur, selenium or tellurium in place of the oxygen
+    // atoms of -OH, but in the acids of the halogens other than the hypohalous ones (tio-hipocloroso, tionitroso).
     ['Si', 'silic', 'ico', 0, 4, 0, true],
     ['N', 'nitr', 'ico', 2, 1, 0, true],
     ['N', 'nitr', 'oso', 1, 1, 0, true],
+    // P-67.1.6: the acids of the aci-nitro compounds, provided with an -ylidene group (ácido etilidenoazínico).
+    ['N', 'azin', 'ico', 1, 1, 2, true],
     ...[
       ['F', 'fluor'],
       ['Cl', 'clor'],
@@ -76,17 +78,33 @@ const INFIXES = Object.freeze({
   ...{ F: 'fluorido', Cl: 'clorido', Br: 'bromido', I: 'iodido', azide: 'azido', cyanide: 'cianido' },
   ...{ isocyanide: 'isocianido', isocyanate: 'isocianatido', isothiocyanate: 'isotiocianatido' },
   ...{ isoselenocyanate: 'isoselenocianatido', isotellurocyanate: 'isotelurocianatido' },
+  cyanate: 'cianatido',
   ...{ amide: 'amido', hydrazide: 'hidrazido', imide: 'imido', hydrazone: 'hidrazono' },
   peroxy: 'peroxo',
   ...Object.fromEntries(Object.entries(REPLACEMENT_CHALCOGENS).map(([el, { infix }]) => [el, infix]))
 });
 const INFIX_KEYS = Object.keys(INFIXES);
 
+/* P-67.1.2.2: the acids whose oxygen atoms are replaced by prefixes: tio-hipocloroso, tionitroso, tritiossilícico. */
+export const takesPrefixes = stem => stem.startsWith('hipo') || stem === 'nitr' || stem === 'silic';
+function replacementPrefix(keys) {
+  const counts = new Map();
+  for (const infix of keys.map(key => INFIXES[key]).sort()) counts.set(infix, (counts.get(infix) ?? 0) + 1);
+  return [...counts].map(([infix, count]) => (count > 1 ? IUPAC_MULTIPLIERS[count] : '') + infix).join('');
+}
+/* The replacement prefixes at the end of a text, one element: {keys, length}. */
+function readReplacementPrefix(text) {
+  const [, word, infix] = /((?:di|tri|tetra)?(tio|seleno|teluro))$/.exec(text) ?? [];
+  if (!word) return null;
+  const key = ['S', 'Se', 'Te'].find(el => INFIXES[el] === infix),
+    count = { di: 2, tri: 3, tetra: 4 }[word.slice(0, -infix.length)] ?? 1;
+  return { keys: Array(count).fill(key), length: word.length };
+}
 /* P-67.1.2.3.5: the adjective of an acid: its infixes in alphabetical order before the ending, an "o"
    before those that begin with a consonant, and their final "o" elided but for tio, seleno,
    teluro and peroxo. */
 export function acidAdjective(stem, keys, ending) {
-  if (stem.startsWith('hipo') && keys.length === 1) return INFIXES[keys[0]] + stem + ending;
+  if (takesPrefixes(stem)) return replacementPrefix(keys) + stem + ending;
   const counts = new Map();
   for (const infix of keys.map(key => INFIXES[key]).sort()) counts.set(infix, (counts.get(infix) ?? 0) + 1);
   const words = [...counts].map(([infix, count]) => (count > 1 ? IUPAC_MULTIPLIERS[count] : '') + infix);
@@ -110,11 +128,8 @@ export function readAdjective(text) {
     for (let at = body.lastIndexOf(acid.stem); at >= 0; at = at ? body.lastIndexOf(acid.stem, at - 1) : -1) {
       const infixes = readInfixes(body.slice(at + acid.stem.length));
       if (!infixes || (acid.plain && infixes.length)) continue;
-      const replaced =
-        acid.stem.startsWith('hipo') &&
-        ['S', 'Se', 'Te'].find(key => body.slice(0, at).endsWith(INFIXES[key]));
-      if (replaced)
-        return { acid, prefixText: body.slice(0, at - INFIXES[replaced].length), infixes: [replaced] };
+      const replaced = takesPrefixes(acid.stem) && readReplacementPrefix(body.slice(0, at));
+      if (replaced) return { acid, prefixText: body.slice(0, at - replaced.length), infixes: replaced.keys };
       // The name is written back so that only one spelling is read.
       if (acidAdjective(acid.stem, infixes, acid.ending) !== text.slice(at)) continue;
       return { acid, prefixText: body.slice(0, at), infixes: acid.amido ? [...infixes, 'amide'] : infixes };

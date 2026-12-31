@@ -11,7 +11,7 @@ import { nonbondingElectrons } from './chemistry.js';
 import { EL } from './elements.js';
 import { isosurfaceMesh } from './isosurface.js';
 import { cross3, dot3, sub3 } from './math3d.js';
-import { addPiDensity, piDensityMatrix } from './pi-electrons.js';
+import { addPiDensity, piDensityMatrix, piDensityProbe } from './pi-electrons.js';
 
 /* A densidade na superfície, em elétrons por bohr³: a que deixa a do benzeno a 1,08 Å do plano, acima de cada C. */
 const DENSITY = 0.0213;
@@ -220,7 +220,125 @@ function systemMesh(cloud) {
   for (let i = 0; i < values.length; i++) values[i] = Math.log(Math.max(values[i], 1e-3));
   const [minX, minY, minZ] = low,
     [nx, ny, nz] = counts;
-  return isosurfaceMesh({ minX, minY, minZ, step: size, nx, ny, nz, values });
+  return refined(
+    isosurfaceMesh({ minX, minY, minZ, step: size, nx, ny, nz, values }),
+    surfaceProbe(cloud),
+    size
+  );
+}
+/* O ajuste da malha à superfície exata. Entre os pontos da grade o valor não é uma reta, e numa parte fina da nuvem, como a da
+   ligação C–Cl, de dois ou três pontos de espessura, o erro aparece.
+     steps, within   os passos de cada vértice, até a densidade dele ficar a menos de `within` da superfície;
+     passes          quantas vezes as arestas em que a superfície dobra muito são divididas ao meio;
+     bend, shortest  o cosseno entre as normais das pontas de uma delas e o menor comprimento, em Å. */
+const REFINE = { steps: 3, within: 0.01, passes: 2, bend: Math.cos((20 * Math.PI) / 180), shortest: 0.03 };
+/* Uma função que põe em `sample` a soma num ponto, 1 na superfície, e o gradiente dela, e dá o tamanho do gradiente. */
+function surfaceProbe({ orbitals, tubes, matrix }) {
+  const density = orbitals.length ? piDensityProbe(orbitals, matrix, 1 / DENSITY) : null;
+  return (point, sample) => {
+    if (density) density(point, sample);
+    else sample.fill(0);
+    for (const tube of tubes) probeTube(sample, point, tube);
+    return Math.hypot(sample[1], sample[2], sample[3]);
+  };
+}
+function refined(mesh, probe, size) {
+  const positions = Array.from(mesh.positions),
+    normals = Array.from(mesh.normals),
+    sample = new Float64Array(4),
+    point = [0, 0, 0];
+  let indices = mesh.indices;
+  // Leva um vértice à superfície, com a normal dela.
+  const settle = i => {
+    for (let axis = 0; axis < 3; axis++) point[axis] = positions[i + axis];
+    let slope = probe(point, sample);
+    for (let k = 0; k < REFINE.steps && slope > 0 && Math.abs(sample[0] - 1) > REFINE.within; k++) {
+      // O logaritmo da soma é quase uma reta; o passo não sai do cubo da grade.
+      const move = (-Math.log(sample[0]) * sample[0]) / slope,
+        by = Math.max(-size / 2, Math.min(size / 2, move)) / slope;
+      for (let axis = 0; axis < 3; axis++) point[axis] += by * sample[1 + axis];
+      slope = probe(point, sample);
+    }
+    if (!(slope > 0)) return;
+    for (let axis = 0; axis < 3; axis++) {
+      positions[i + axis] = point[axis];
+      normals[i + axis] = -sample[1 + axis] / slope;
+    }
+  };
+  for (let i = 0; i < positions.length; i += 3) settle(i);
+  for (let pass = 0; pass < REFINE.passes; pass++) {
+    const count = positions.length / 3,
+      middles = new Map();
+    // O vértice no meio de uma aresta que dobra, o mesmo nos dois triângulos dela; -1 nas outras e nas que ligam lados
+    // opostos da nuvem, cujo meio fica dentro dela.
+    const middleOf = (a, b) => {
+      const key = Math.min(a, b) * count + Math.max(a, b);
+      let middle = middles.get(key);
+      if (middle !== undefined) return middle;
+      middle = -1;
+      const [i, j] = [3 * a, 3 * b],
+        turn = normals[i] * normals[j] + normals[i + 1] * normals[j + 1] + normals[i + 2] * normals[j + 2];
+      if (
+        turn > 0 &&
+        turn < REFINE.bend &&
+        Math.hypot(
+          positions[i] - positions[j],
+          positions[i + 1] - positions[j + 1],
+          positions[i + 2] - positions[j + 2]
+        ) > REFINE.shortest
+      ) {
+        middle = positions.length / 3;
+        for (let axis = 0; axis < 3; axis++) {
+          positions.push((positions[i + axis] + positions[j + axis]) / 2);
+          normals.push((normals[i + axis] + normals[j + axis]) / 2);
+        }
+        settle(3 * middle);
+      }
+      middles.set(key, middle);
+      return middle;
+    };
+    const next = [];
+    for (let k = 0; k < indices.length; k += 3)
+      divide(next, indices[k], indices[k + 1], indices[k + 2], middleOf);
+    indices = next;
+  }
+  return {
+    positions: Float32Array.from(positions),
+    normals: Float32Array.from(normals),
+    indices: Uint32Array.from(indices)
+  };
+}
+/* Põe em `next` as partes de um triângulo com algumas arestas divididas, no mesmo sentido dele. */
+function divide(next, a, b, c, middleOf) {
+  const corners = [a, b, c],
+    middles = [middleOf(a, b), middleOf(b, c), middleOf(c, a)],
+    split = middles.filter(middle => middle >= 0).length;
+  if (!split) {
+    next.push(a, b, c);
+    return;
+  }
+  if (split === 3) {
+    const [ab, bc, ca] = middles;
+    next.push(a, ab, ca, ab, b, bc, ca, bc, c, ab, bc, ca);
+    return;
+  }
+  // Gira o triângulo: com uma aresta dividida, ela vem primeiro; com duas, a inteira vem por último.
+  const first = split === 1 ? middles.findIndex(middle => middle >= 0) : (middles.indexOf(-1) + 1) % 3,
+    [p, q, r] = [0, 1, 2].map(k => corners[(first + k) % 3]),
+    [pq, qr] = [0, 1].map(k => middles[(first + k) % 3]);
+  if (split === 1) next.push(p, pq, r, pq, q, r);
+  else next.push(pq, q, qr, p, pq, qr, p, qr, r);
+}
+/* Soma a `sample`, o valor e o gradiente num ponto, os de um tubo. */
+function probeTube(sample, point, { from, to }) {
+  const along = sub3(to, from),
+    apart = sub3(point, from),
+    t = Math.max(0, Math.min(1, dot3(apart, along) / (dot3(along, along) || 1))),
+    away = sub3(apart, scaled(along, t)),
+    distance = Math.hypot(...away) || 1e-6,
+    value = Math.exp((TUBE.radius - distance) / TUBE.blend);
+  sample[0] += value;
+  for (let axis = 0; axis < 3; axis++) sample[1 + axis] -= (value * away[axis]) / distance / TUBE.blend;
 }
 /* Um tubo de pontas redondas em volta de uma ligação. */
 function addTube(values, { low, size, counts }, { from, to }) {

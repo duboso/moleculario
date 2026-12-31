@@ -17,7 +17,7 @@ import { ringAssemblyName } from './ring-assemblies.js';
 import { phaneName } from './phanes.js';
 import { oxoacylAcid, oxoacylName, singleInfixes } from './oxoacid-names.js';
 import { comparePrefixLocants } from './locants.js';
-import { chainGroupPrefixLocantsImplied, samePrefix } from './implied-locants.js';
+import { groupPrefixLocantsImplied, samePrefix } from './implied-locants.js';
 /* Substituent prefixes as a tree (P-29, P-16).
 
    A prefix is described by what it is made of, not by its spelling: an alkyl group by its length,
@@ -208,7 +208,13 @@ export function citeOrganylGroup(prefix, locants, citeLocants = true) {
   const word = prefix.text + 'a',
     count = locants.length;
   let body;
-  if (count === 1) body = word;
+  // As a prefix with a locant before it: 1-(2-cloroetila), 4-(propan-2-ila).
+  if (count === 1)
+    body =
+      citeLocants &&
+      (multiplicationNeedsComplexPrefix(prefix) || multipliedSimplePrefixNeedsEnclosure(prefix.text))
+        ? enclose(word)
+        : word;
   else if (multiplicationNeedsComplexPrefix(prefix))
     body = IUPAC_COMPLEX_MULTIPLIERS[count] && IUPAC_COMPLEX_MULTIPLIERS[count] + enclose(word);
   else
@@ -238,9 +244,10 @@ function citeStereodescriptors(stereo, unlocated = false) {
     ? '(' + stereo.map(({ loc, kind }) => (unlocated ? '' : citeLocant(loc)) + kind).join(',') + ')-'
     : '';
 }
-/* Stereodescriptors do not take part in the alphanumerical order (P-14.5). */
+/* Stereodescriptors do not take part in the alphanumerical order (P-14.5). In a prefix read inside a name, their
+   letters are those of protectStereodescriptors. */
 const STEREODESCRIPTOR_LIST = new RegExp(
-  `\\((?:${LOCANT_PATTERN}′*)?[RSEZrsez](?:,${LOCANT_PATTERN}′*[RSEZrsez])*\\)-`,
+  `\\((?:${LOCANT_PATTERN}′*)?[RSEZrsez\uE020-\uE025](?:,${LOCANT_PATTERN}′*[RSEZrsez\uE020-\uE025])*\\)-`,
   'g'
 );
 const ISOTOPES = /\([^()]*[⁰¹²³⁴⁵⁶⁷⁸⁹]+[A-Z][a-z]?[₀₁₂₃₄₅₆₇₈₉]*(?:,[^()]*)?\)/g;
@@ -254,6 +261,8 @@ function prefixAlphaKey(name) {
       .replace(/terc-?(?=but)/g, '')
       // Italic element locants (N,N-dimetil…, N′-, O-) are locants, not letters (P-14.5.2).
       .replace(/(?<![A-Za-z])(?:N|O|S|P|As|Se|Te)[′\d⁰¹²³⁴⁵⁶⁷⁸⁹ᵃᵇᶜᵈᵉᶠᵍʰⁱ]*(?=[,:-])/g, '')
+      // The same in a prefix read inside a name, in lower case (n-benzilbenzenossulfonamido).
+      .replace(/(?<=^|[([,-])[no][′\d⁰¹²³⁴⁵⁶⁷⁸⁹ᵃᵇᶜᵈᵉᶠᵍʰⁱ]*(?=[,-])/g, '')
       .normalize('NFD')
       .replace(/[̀-ͯ]/g, '')
       .toLowerCase()
@@ -277,6 +286,10 @@ export function comparePrefixNames(a, b) {
   }
   return String(a).localeCompare(String(b), 'pt');
 }
+/* A name without its stereodescriptors: the constitution decides before the configuration (P-45.5,
+   P-45.6), so that a structure and its mirror image have the same parent. */
+export const withoutDescriptors = name =>
+  name.replace(/\((?:[\d′]*[a-i]?[¹²³⁴⁵⁶⁷⁸⁹⁰]*′*[RSrsEZ],?)+\)-?/g, '');
 /* Two lists of prefix names, each in order of citation. */
 export function comparePrefixNameLists(left, right) {
   for (let k = 0; k < Math.max(left.length, right.length); k++) {
@@ -372,6 +385,15 @@ function anilineRing(node) {
 function citeOwnPrefixes(prefixes, length) {
   return prefixes.length ? citePrefixGroups(groupPrefixLocants(prefixes), length === 1) : '';
 }
+/* P-14.3.4.5: those of an alkyl or carbocyclic group, without locants where the substitution implies them
+   (pentafluorofenil, pentafluoroetoxi). */
+const citeGroupPrefixes = ({ prefixes, ...group }) =>
+  citeOwnPrefixes(
+    prefixes,
+    group.length === 1 || (prefixes.length && groupPrefixLocantsImplied({ prefixes, ...group }, samePrefix))
+      ? 1
+      : 0
+  );
 const IUPAC_RING_PREFIX_ENDINGS = Object.freeze({ aromatic6: 'fenil' });
 /* The ending of a ring group named from its hydride: "-il", or "-ilideno" for a double free
    valence (P-29.2: piperidin-4-ilideno). */
@@ -421,7 +443,7 @@ const SPELL = {
     // (pentafluoroetil, cloroetinil, tricloroetenil; locant-omission.js); a substituted ethenyl
     // or ethynyl group then needs no free-valence locant either (P-14.3.4.4).
     const ownUnlocated =
-        node.length === 1 || (node.prefixes.length > 0 && chainGroupPrefixLocantsImplied(node, samePrefix)),
+        node.length === 1 || (node.prefixes.length > 0 && groupPrefixLocantsImplied(node, samePrefix)),
       base = alkylPrefixName(
         node.length,
         node.attachment,
@@ -442,7 +464,7 @@ const SPELL = {
   },
   ring: node => {
     const base = ringPrefixBase(node),
-      own = base && citeOwnPrefixes(node.prefixes, node.size);
+      own = base && citeGroupPrefixes(node);
     if (!base || own === null || (node.aromatic && node.bond === 2)) return null;
     return citeStereodescriptors(node.stereo) + own + base + (node.bond === 2 ? 'ideno' : '');
   },
@@ -543,13 +565,13 @@ const SPELL = {
   chalcogenyl: node => {
     // P-63.2.2.2: phenoxy is contracted like the short alkoxy groups (4-chlorophenoxy).
     if (isPhenoxy(node)) {
-      const own = citeOwnPrefixes(node.group.prefixes, node.group.size);
+      const own = citeGroupPrefixes(node.group);
       return own === null ? null : own + groupIsotopes(node) + 'fenoxi';
     }
     // P-63.2.2.2: terc-butoxi.
     if (isTertButoxy(node)) return 'tercbutoxi';
     if (!isContractedAlkoxy(node)) return citeInComposite(node.group) + node.ending;
-    const own = citeOwnPrefixes(node.group.prefixes, node.group.length);
+    const own = citeGroupPrefixes(node.group);
     return own === null
       ? null
       : citeStereodescriptors(node.group.stereo) +
@@ -751,6 +773,7 @@ export const IMIDIC_PREFIXES = Object.freeze({
 const COMPOUND_SIMPLE_PREFIXES = new Set([
   'hidrazinacarbonil',
   'ditiocarboxi',
+  'hidroxi(oxo)-λ⁵-azanilideno',
   ...Object.values(IMIDIC_PREFIXES).filter(name => name !== 'carbamohidrazonoil')
 ]);
 const COMPOUND = {

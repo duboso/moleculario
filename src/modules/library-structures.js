@@ -52,7 +52,7 @@ function descriptorsOf({ atoms, bonds }) {
   return new Map([...index].map(([id, i]) => [id, cipTetraDescriptor(context, i)]));
 }
 
-/* Se algum átomo tem hidrogênios a menos ou a mais. Os radicais da biblioteca (NO) só têm nome pela busca. */
+/* Se algum átomo tem hidrogênios a menos ou a mais. Os radicais da biblioteca (NO) têm o nome de composição (binary-names.js). */
 function hasRadical({ atoms, bonds }) {
   const bondSums = new Map();
   for (const { a, b, o } of bonds) for (const id of [a, b]) bondSums.set(id, (bondSums.get(id) || 0) + o);

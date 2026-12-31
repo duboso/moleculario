@@ -1,6 +1,19 @@
+import { groupBy } from '../constants.js';
 import { rethrowUnlessRefusal } from './errors.js';
-import { cipDoubleDescriptor, cipGraphContext, cipTetraDescriptor, doubleBondsLeaving } from './cip.js';
-import { RING_PREFIX_KINDS, comparePrefixes, prefixBondOrder } from './name-tree.js';
+import {
+  cipDoubleDescriptor,
+  cipGraphContext,
+  cipTetraDescriptor,
+  doubleBondsLeaving,
+  ringSystemDoubleDescriptor
+} from './cip.js';
+import {
+  RING_PREFIX_KINDS,
+  comparePrefixNames,
+  comparePrefixes,
+  prefixBondOrder,
+  withoutDescriptors
+} from './name-tree.js';
 import { hydroDescriptions, hydrogenationSplits } from './heteromonocycles.js';
 import { fusedDoubleBonds, lacksSuffixRoom } from './fused-rings.js';
 import {
@@ -9,13 +22,14 @@ import {
   componentDoubleBonds,
   fewestIndicated
 } from './ring-assemblies.js';
-import { ringSystemBondLocant } from './lexicon.js';
+import { COMPOSITE_LOCANT_BASE, ringSystemBondLocant } from './lexicon.js';
 import { oxygenKind, suffixForm } from './suffixes.js';
 import { compareLocantLists, compareNumberingKeys } from './locants.js';
 import {
   hydrideBondLocant,
   hydrideBonds,
   hydrideLocant,
+  namesSmallRingDoubles,
   parentHydride,
   parentNumberings
 } from './parent-hydride.js';
@@ -225,9 +239,10 @@ export function canOmitSuffixLocantForSymmetry(n, cyclic, doubles, triples, loca
    (P-15.3.2.1: 4,4′-oxydi(butan-2-one), 2,2′-oxydi(ethan-1-ol)). */
 export function createOrientationScorer(view, principal, parent, labeler, attachments = []) {
   const { atoms, adj, cipGraph } = view;
-  const describedDouble = bond => {
+  const describedDouble = (bond, system = null) => {
     try {
-      return cipDoubleDescriptor(cipGraphContext(cipGraph), bond);
+      const context = cipGraphContext(cipGraph);
+      return system ? ringSystemDoubleDescriptor(context, bond, system) : cipDoubleDescriptor(context, bond);
     } catch (error) {
       rethrowUnlessRefusal(error);
       return null; // rejected after parent selection
@@ -254,7 +269,10 @@ export function createOrientationScorer(view, principal, parent, labeler, attach
           ((edge.a === path[k] && edge.b === path[j]) || (edge.b === path[k] && edge.a === path[j]))
       );
       if (!bond) continue;
-      const kind = describedDouble(bond);
+      const kind = describedDouble(
+        bond,
+        hydride.type === 'system' && namesSmallRingDoubles(hydride, k, j) ? path : null
+      );
       if (kind) descriptors.push({ loc: hydrideLocant(hydride, k), kind });
     }
     for (const { from, bond } of doubleBondsLeaving(cipGraph, path)) {
@@ -294,9 +312,9 @@ export function createOrientationScorer(view, principal, parent, labeler, attach
     uns.sort(byValue);
     doubleUns.sort(byValue);
     // Prefix locants: numerals on the parent, and the superscripts of the nitrogen locants of the
-    // suffix groups (N1, N3). P-14.3.5: letter locants are lower than numerals; as all numberings
-    // cite the same number of N locants, the numerals decide first, then the superscripts
-    // (N4,2-dimethylpentane-2,4-diamine; N1-ethyl-N3-methylpropane-1,3-diamine).
+    // suffix groups (N1, N3). P-14.3.5: letter locants are lower than numerals (P-45.2.2: 'N,2' is lower than
+    // '2,5'); between numberings of one parent, with as many N locants, the numerals decide, then the
+    // superscripts (N4,2-dimethylpentane-2,4-diamine; N1-ethyl-N3-methylpropane-1,3-diamine).
     const groups = new Map(),
       add = (label, kind, loc) => {
         if (!groups.has(label)) groups.set(label, { numerals: [], nitrogen: [] });
@@ -321,20 +339,37 @@ export function createOrientationScorer(view, principal, parent, labeler, attach
           }
           if (label) add(label, 'numerals', locant(k));
         }
-    const names = [...groups.keys()].sort(comparePrefixes),
-      locantsOf = (kind, labels) => labels.flatMap(label => groups.get(label)[kind]).sort(byValue),
-      allLocants = locantsOf('numerals', names),
-      allNitrogenLocants = locantsOf('nitrogen', names),
-      // P-31.1.4.3.4, P-45.2.3: the locants in the order the prefixes are cited (an N locant,
-      // lower than any numeral, as -1), then the superscripts of the N locants in that order
-      // ('N,2' is lower than '2,N').
-      citationOrder = [
-        ...names.flatMap(label => [
-          ...groups.get(label).nitrogen.map(() => -1),
-          ...groups.get(label).numerals.slice().sort(byValue)
-        ]),
-        ...names.flatMap(label => groups.get(label).nitrogen.slice().sort(byValue))
-      ];
+    const cite = names => ({
+        names,
+        locantsOf: kind => names.flatMap(({ [kind]: locants }) => locants).sort(byValue),
+        // P-31.1.4.3.4, P-45.2.3: the locants in the order the prefixes are cited (an N locant,
+        // lower than any numeral, as -1), then the superscripts of the N locants in that order
+        // ('N,2' is lower than '2,N').
+        order: [
+          ...names.flatMap(({ nitrogen, numerals }) => [
+            ...nitrogen.map(() => -1),
+            ...numerals.slice().sort(byValue)
+          ]),
+          ...names.flatMap(({ nitrogen }) => nitrogen.slice().sort(byValue))
+        ]
+      }),
+      byName = (a, b) => comparePrefixNames(a.name, b.name),
+      spelled = cite([...groups].map(([{ text }, own]) => ({ name: text, ...own })).sort(byName)),
+      // Prefixes that differ only in their descriptors are alike until the configuration is compared (P-45.6).
+      constitution = cite(
+        Array.from(
+          groupBy(spelled.names, ({ name }) => withoutDescriptors(name)),
+          ([name, alike]) => ({
+            name,
+            numerals: alike.flatMap(({ numerals }) => numerals),
+            nitrogen: alike.flatMap(({ nitrogen }) => nitrogen)
+          })
+        ).sort(byName)
+      ),
+      allNitrogenLocants = constitution.locantsOf('nitrogen'),
+      allLocants = [...allNitrogenLocants.map(() => -1), ...constitution.locantsOf('numerals')],
+      namesOf = ({ names }) =>
+        names.flatMap(({ name, numerals, nitrogen }) => Array(numerals.length + nitrogen.length).fill(name));
     const stereoScore = stereochemicalDescriptorScore(pathStereoDescriptors(path));
     // A free valence on a suffix nitrogen counts at the parent atom that bears the nitrogen; one
     // on a carbon atom must be on the parent.
@@ -362,12 +397,7 @@ export function createOrientationScorer(view, principal, parent, labeler, attach
       valenceOrder = onPath.map(i => locant(path.indexOf(i)));
     // The prefixes in order of citation, for chains whose locants are all the same (P-45.5).
     const withNames = key =>
-      Object.assign(key, {
-        prefixNames: names.flatMap(label => {
-          const { numerals, nitrogen } = groups.get(label);
-          return Array(numerals.length + nitrogen.length).fill(label.text);
-        })
-      });
+      Object.assign(key, { prefixNames: namesOf(constitution), spelledNames: namesOf(spelled) });
     if (!namesHydrogenation(parent))
       return withNames([
         ...principalAndValences,
@@ -376,8 +406,9 @@ export function createOrientationScorer(view, principal, parent, labeler, attach
         doubleUns,
         allLocants,
         allNitrogenLocants,
-        citationOrder,
+        constitution.order,
         stereoScore,
+        spelled.order,
         valenceOrder
       ]);
     // P-14.4 (b)–(e) for a partially hydrogenated ring, a fused system or a hydrogenated ring
@@ -389,23 +420,30 @@ export function createOrientationScorer(view, principal, parent, labeler, attach
       hydrogenation.indicated,
       ...principalAndValences,
       hydrogenation.added,
-      hydrogenation.hydro,
-      ...(parent.phane ? [[compound], uns, doubleUns] : []),
+      ...(parent.phane
+        ? [[compound], ranked([...hydrogenation.hydro, ...uns]), hydrogenation.hydro, ranked(doubleUns)]
+        : [hydrogenation.hydro]),
       allLocants,
       allNitrogenLocants,
-      citationOrder,
+      constitution.order,
       stereoScore,
+      spelled.order,
       valenceOrder
     ]);
   }
   /* The part of the key that belongs to the parent hydride and its suffix (P-44.4.1), before the
-     prefixes: all but the last five members. */
+     prefixes: all but the last members, those of the prefixes and the stereodescriptors. */
   orientationScore.ofHydride = path => {
     const key = orientationScore(path);
-    return key.length > 5 ? key.slice(0, -5) : key;
+    return key.length > 6 ? key.slice(0, -6) : key;
   };
   return orientationScore;
 }
+/* P-26.4.3.3: composite locants compared by their primary locants first, then whole. */
+const ranked = locants => {
+  const whole = locants.slice().sort((a, b) => a - b);
+  return [...whole.map(loc => Math.floor(loc / COMPOSITE_LOCANT_BASE)), ...whole];
+};
 /* Whether the parent names its hydrogenation from a mancude parent: a partially hydrogenated
    heteromonocycle, a fused system, a hydrogenated ring assembly (P-31.2). */
 export function namesHydrogenation(parent) {

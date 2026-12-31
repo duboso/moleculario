@@ -20,6 +20,7 @@ import { ringSystemBondLocant } from './lexicon.js';
 import { compareNumberingKeys, constitutionKey } from './locants.js';
 import { comparePrefixNameLists } from './name-tree.js';
 import {
+  isDiazoGroup,
   chargeSeparatedPrefixAtoms,
   collectSubstituentAtoms,
   hydrazineAttachment,
@@ -176,7 +177,12 @@ const containsAll = (path, wanted) => wanted === null || wanted.every(atom => pa
    hydride bears its free valences, P-29.1). Returns
    null when the senior candidate is a hydride not provided here (fused, bridged or spiro systems,
    ring assemblies of more than two rings). */
-export function selectParentSkeleton(view, groups, principal, { tieIndex = 0, containing = null } = {}) {
+export function selectParentSkeleton(
+  view,
+  groups,
+  principal,
+  { tieIndex = 0, containing = null, beforePrefixes = false } = {}
+) {
   const { atoms, adj } = view,
     allCs = [...view.carbons, ...skeletalRingHeteroatoms(view)],
     { nitriles, hydrazides } = groups,
@@ -361,7 +367,9 @@ export function selectParentSkeleton(view, groups, principal, { tieIndex = 0, co
     };
   }
   if (!candidates.length) return null;
-  const ties = candidates.filter(candidate => !compareKeys(candidate.key, candidates[0].key)),
+  // The prefixes are the last criterion of a ring or a chain, not of a linear phane.
+  const criteria = ({ key, phane }) => (beforePrefixes && !phane ? key.slice(0, -1) : key),
+    ties = candidates.filter(candidate => !compareKeys(criteria(candidate), criteria(candidates[0]))),
     pick = ties[tieIndex];
   if (!pick || pick.unsupported || pick.system === null) return null;
   if (pick.phane) {
@@ -1230,14 +1238,16 @@ export function selectParentChain(parent, principal, orientationScore, containin
     );
   };
   // P-45.2, P-45.5: the locants of the prefixes, then the prefixes in alphanumerical order, and only
-  // then the stereodescriptors (the last two members of the score).
+  // then the stereodescriptors (the last members of the score).
   const comparePrefixesOf = (a, b) => {
     const [x, y] = [pathScore(a), pathScore(b)];
     return (
       compareNumberingKeys(constitutionKey(x), constitutionKey(y)) ||
       compareNumberingKeys(lambdaPrefixKey(x.prefixNames ?? []), lambdaPrefixKey(y.prefixNames ?? [])) ||
       comparePrefixNameLists(x.prefixNames ?? [], y.prefixNames ?? []) ||
-      compareNumberingKeys(x, y)
+      compareNumberingKeys(x, y) ||
+      // P-45.6.3: R before S in the prefixes.
+      comparePrefixNameLists(x.spelledNames ?? [], y.spelledNames ?? [])
     );
   };
   candidates.sort((a, b) => compareHydrides(a, b) || comparePrefixesOf(a, b));
@@ -1658,7 +1668,14 @@ function standardSeniorAtom(view, groups, atom, senior, inChain = new Set()) {
     adj[atom].some(
       edge =>
         atoms[edge.i].el === 'C' &&
-        adj[edge.i].some(next => next.i !== atom && next.o === 2 && !['C', 'H'].includes(atoms[next.i].el))
+        adj[edge.i].some(
+          next =>
+            next.i !== atom &&
+            next.o === 2 &&
+            !['C', 'H'].includes(atoms[next.i].el) &&
+            // P-61.4: a diazo group is a prefix (diazometil)tri(metil)silano.
+            !isDiazoGroup(next.i, edge.i, adj, atoms)
+        )
     )
   );
 }
@@ -1752,6 +1769,22 @@ export function hydrideLocant(hydride, k) {
     size = units[0].size;
   return assemblyLocant(units.length, Math.floor(k / size), units[0].locantOf(k % size));
 }
+/* Whether a double bond between positions k and j may need a descriptor in a ring of fewer than eight members: one of a von
+   Baeyer or spiro system (P-93.5.2.3, P-93.5.3.3), or of a hydrogenated ring of a cyclophane of more than seven
+   nodes (P-93.5.5.3). */
+const MOST_NODES_WITHOUT_DESCRIPTORS = 7;
+export function namesSmallRingDoubles(hydride, k, j) {
+  if (hydride.type === 'system') return Math.abs(j - k) === 1;
+  return (
+    hydride.type === 'phane' &&
+    hydride.phane.skeleton.type !== 'linear' &&
+    hydride.phane.places.length > MOST_NODES_WITHOUT_DESCRIPTORS &&
+    Math.abs(j - k) === 1 &&
+    phaneAmplificantAt(hydride.phane, k, j)?.saturated.length > 0
+  );
+}
+const phaneAmplificantAt = ({ places }, k, j) =>
+  places.find(({ start, size }) => [k, j].every(at => at >= start && at < start + size))?.unit;
 /* The locant of the skeletal bond between positions k and j (0-based): that of its first
    position (a ring's closing bond n–1 has locant n), or a compound locant in a ring system
    (P-31.1.4.2.4: 1(8)). */

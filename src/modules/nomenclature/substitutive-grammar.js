@@ -49,6 +49,7 @@ import {
   MONONUCLEAR_STEMS,
   readStemMark,
   PRIMED_LOCANT_OFFSET,
+  isCyclicCumulene,
   readBondLocant,
   readLocant,
   hydrogenPrefix
@@ -216,6 +217,14 @@ function readUnsaturation(text, hydride) {
   // P-31.1.4.2.4: locants are implied for one multiple bond in ethene, propene, ethyne, propyne
   // and a monocycle, and for buta-1,3-diene; never on a parent whose positions differ.
   let locants = null;
+  // P-31.1.3.3: cicloundecaundecaeno.
+  if (unlocated[2] === 'en' && isCyclicCumulene(cyclic ? 'ciclo' : '', count, length) && !hydride.fused)
+    return {
+      doubles: Array.from({ length }, (_, k) => k + 1),
+      triples: [],
+      rest: text.slice(unlocated[0].length),
+      implied: true
+    };
   if (hydride.positionsEquivalent === false) return null;
   if (count === 1 && (cyclic || length <= 3)) locants = [1];
   else if (count === 2 && !cyclic && length === 4 && unlocated[2] === 'en') locants = [1, 3];
@@ -245,7 +254,7 @@ function impliedSuffixLocants(kind, count, hydride, doubles, triples) {
   if (oxygenKind(kind) === 'ketone' && !cyclic && (length === 3 || length === 4))
     return count === 1 ? [2] : null;
   if (oxygenKind(kind) === 'ketone' && !cyclic && length === 2 && count === 2) return [1, 2];
-  if (suffixFillsRing(count, hydride)) return Array.from({ length }, (_, k) => k + 1);
+  if (suffixFillsRing(count, hydride, triples)) return Array.from({ length }, (_, k) => k + 1);
   if (count === 1 && equivalent) return [1];
   const lone =
     count === 1 && !suffixDoubleBonded(kind) ? loneSuffixLocant({ ...hydride, doubles, triples }) : null;

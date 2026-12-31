@@ -1,6 +1,6 @@
 // A vista de um quadro do visualizador 3D: a molécula girada e a projeção na tela, as mesmas para o desenho pelo processador
 // e pela placa de vídeo. A câmera fica em (eyeX, 0, Dc) e olha para −z; eyeX só difere de zero no anáglifo.
-import { LONE_PAIR_REACH } from './lone-pairs.js';
+import { lonePairReach } from './lone-pairs.js';
 
 /* Cor do fundo em cada modo. */
 const BACKGROUNDS = { dark: [20, 24, 31], light: [255, 255, 255], gray: [124, 131, 140] };
@@ -13,7 +13,7 @@ export const backgroundOf = V => V.matte || paperOf(V);
 const viewRadius = V =>
   V.potentialMode && V.potentialData
     ? Math.max(V.rad, V.potentialData.radius)
-    : V.rad + (V.potentialMode ? 1.5 : 0) + (V.showLonePairs && V.style === 'sf' ? LONE_PAIR_REACH : 0);
+    : V.rad + (V.potentialMode ? 1.5 : 0) + (V.style === 'sf' ? lonePairReach(V) : 0);
 
 /* As posições dos olhos: um só ou, no anáglifo, o esquerdo e o direito. */
 export function eyesOf(V) {

@@ -1,7 +1,14 @@
 /* The carbon atoms with a double-bonded nitrogen atom and another heteroatom, and those of urea and its
    analogues (P-65.1.3, P-66.1.6.1.1, P-66.4.1): imidic acids, amidines, guanidines and the like. */
 import { CHALCOGENS, HALOGENS } from '../elements.js';
-import { hydrazineAttachment, isDoubleChalcogen, isNitroOrNitroso, heavyEdges } from './perception.js';
+import {
+  hydrazineAttachment,
+  isAciNitroGroup,
+  isDiazoGroup,
+  isDoubleChalcogen,
+  isNitroOrNitroso,
+  heavyEdges
+} from './perception.js';
 import { analogueKind } from './suffixes.js';
 import { analogueKindOfPattern } from './suffix-analogues.js';
 import { acidEnd, nitrogenUnit } from './suffix-groups.js';
@@ -27,12 +34,14 @@ export function findNitrogenAnalogues(view, context) {
     // A hydrazine that is the parent hydride (hidrazinacarboximidamida).
     const attachment = hydrazineAttachment(view, hydrazine, c),
       heavyNs = adj[c].filter(e => atoms[e.i].el !== 'H' && e.i !== attachment),
-      // P-68.3.1.1.3: a nitro or nitroso group is a prefix (N-hidroxi-1-nitroetan-1-imina).
+      // P-68.3.1.1.3, P-61.4: a nitro, nitroso, diazo or aci-nitro group is a prefix (N-hidroxi-1-nitroetan-1-imina).
       hetero = heavyNs.filter(
         e =>
           atoms[e.i].el !== 'C' &&
           !(skeletalHetero.has(e.i) && e.o === 1) &&
-          !isNitroOrNitroso(e.i, c, adj, atoms)
+          !isNitroOrNitroso(e.i, c, adj, atoms) &&
+          !isDiazoGroup(e.i, c, adj, atoms) &&
+          !isAciNitroGroup(e.i, c, adj, atoms)
       ),
       double = hetero.filter(e => e.o === 2),
       single = hetero.filter(e => e.o === 1);

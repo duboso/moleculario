@@ -12,9 +12,11 @@ export function compareLocantLists(a, b) {
 }
 /* A numbering key is the list of the criteria of a rule, in order of precedence, each a locant list
    (or a list of descriptor ranks); the first criterion that differs decides (P-31.1.4). */
-/* A numbering key without its last two members, those of the stereodescriptors (numbering.js); a key
+/* A numbering key without its last members, those of the stereodescriptors (numbering.js), and these members; a key
    of one member marks a numbering that is not possible. */
-export const constitutionKey = key => (key.length > 2 ? key.slice(0, -2) : key);
+const STEREO_MEMBERS = 3;
+export const constitutionKey = key => (key.length > STEREO_MEMBERS ? key.slice(0, -STEREO_MEMBERS) : key),
+  configurationKey = key => key.slice(-STEREO_MEMBERS);
 export function compareNumberingKeys(a, b) {
   for (let i = 0; i < Math.max(a.length, b.length); i++) {
     const d = compareLocantLists(a[i] ?? [], b[i] ?? []);

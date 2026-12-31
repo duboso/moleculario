@@ -608,7 +608,8 @@ export function isDiazoGroup(first, from, adj, atoms) {
   );
 }
 /* The atoms of the groups whose charges cancel within the group and that are named as neutral
-   prefixes: nitro, -N⁺(=O)O⁻ (P-61.3), azido and diazo (P-61.4) and isocyano, -N⁺≡C⁻ (P-61.9). */
+   prefixes: nitro, -N⁺(=O)O⁻ (P-61.3), azido and diazo (P-61.4), isocyano, -N⁺≡C⁻ (P-61.9) and aci-nitro
+   (P-67.1.6). */
 export function chargeSeparatedPrefixAtoms(view) {
   if (!CHARGE_SEPARATED.has(view)) CHARGE_SEPARATED.set(view, findChargeSeparatedPrefixAtoms(view));
   return CHARGE_SEPARATED.get(view);
@@ -619,7 +620,10 @@ function findChargeSeparatedPrefixAtoms(view) {
     found = azidoAtoms(view);
   for (const nitrogen of heavy.filter(atom => atoms[atom].el === 'N'))
     for (const edge of adj[nitrogen])
-      if (atoms[edge.i].el !== 'H' && isNitroGroup(nitrogen, edge.i, adj, atoms)) {
+      if (
+        atoms[edge.i].el !== 'H' &&
+        (isNitroGroup(nitrogen, edge.i, adj, atoms) || isAciNitroGroup(nitrogen, edge.i, adj, atoms))
+      ) {
         found.add(nitrogen);
         for (const x of adj[nitrogen]) if (atoms[x.i].el === 'O') found.add(x.i);
       } else if (isDiazoGroup(nitrogen, edge.i, adj, atoms)) {
@@ -636,11 +640,7 @@ function findChargeSeparatedPrefixAtoms(view) {
 export function hydrazineParentAtoms(view) {
   const { atoms, adj, heavy } = view,
     { ringAtoms } = perceiveRings(new Set(heavy), adj),
-    pairs = [];
-  const azido = chargeSeparatedPrefixAtoms(view);
-  for (const a of heavy)
-    if (atoms[a].el === 'N' && !azido.has(a))
-      for (const edge of adj[a]) if (edge.i > a && atoms[edge.i].el === 'N') pairs.push([a, edge.i, edge.o]);
+    pairs = nitrogenPairs(view);
   const chosen = pairs.length > 1 ? joinedPair(pairs, view) : (pairs[0] ?? null);
   if (!chosen || chosen[2] > 2) return null;
   const pair = Object.assign(chosen.slice(0, 2), { ringAtoms, order: chosen[2] });
@@ -663,8 +663,31 @@ export function hydrazineParentAtoms(view) {
 /* P-66.3.5.1, P-66.4.3.4, P-68.3.1.3.5: of the N-N pairs around one carbon atom
    (hidrazinacarbohidrazida, hidrazinacarbohidrazonohidrazida, diazenocarbohidrazida), the one that
    is the parent: diazene, or else the hydrazine with substituents; the others are in the suffix.
-   Of two with substituents, the one with more of them; null when that does not tell. */
-function joinedPair(pairs, { atoms, adj }) {
+   Of two with substituents, the one with more of them; null when that does not tell, unless the view has the
+   one to take (`hydrazinePair`, of those tiedHydrazinePairs gives). */
+function joinedPair(pairs, view) {
+  const { found, tied } = joinedPairs(pairs, view);
+  return (
+    found ?? tied.find(([a, b]) => view.hydrazinePair?.includes(a) && view.hydrazinePair.includes(b)) ?? null
+  );
+}
+/* The pairs of a structure with as many groups, of different kinds, any of which can be the parent. */
+export function tiedHydrazinePairs(view) {
+  const pairs = nitrogenPairs(view);
+  return pairs.length > 1 ? joinedPairs(pairs, view).tied : [];
+}
+/* The bonds between two nitrogen atoms outside azido groups, [atom, atom, order]. */
+function nitrogenPairs(view) {
+  const { atoms, adj, heavy } = view,
+    azido = chargeSeparatedPrefixAtoms(view);
+  return heavy.flatMap(a =>
+    atoms[a].el === 'N' && !azido.has(a)
+      ? adj[a].flatMap(edge => (edge.i > a && atoms[edge.i].el === 'N' ? [[a, edge.i, edge.o]] : []))
+      : []
+  );
+}
+function joinedPairs(pairs, { atoms, adj }) {
+  const only = found => ({ found: found ?? null, tied: [] });
   // What is attached to a pair, as far as six bonds: the same text for the same groups.
   const branch = (atom, from, depth) =>
     atoms[atom].el +
@@ -684,9 +707,9 @@ function joinedPair(pairs, { atoms, adj }) {
       )
     ),
     shared = around[0].find(edge => around.every(edges => edges.some(({ i }) => i === edge.i)))?.i;
-  if (shared === undefined || atoms[shared].el !== 'C') return null;
+  if (shared === undefined || atoms[shared].el !== 'C') return only(null);
   const diazenes = pairs.filter(pair => pair[2] === 2);
-  if (diazenes.length) return diazenes.length === 1 ? diazenes[0] : null;
+  if (diazenes.length) return only(diazenes.length === 1 ? diazenes[0] : null);
   const single = pairs.filter((_, k) => around[k].some(edge => edge.i === shared && edge.o === 1)),
     substituted = single.filter(pair => around[pairs.indexOf(pair)].length > 1);
   if (substituted.length > 1) {
@@ -698,9 +721,11 @@ function joinedPair(pairs, { atoms, adj }) {
         ),
       most = Math.max(...substituted.map(pair => groups(pair).length)),
       best = substituted.filter(pair => groups(pair).length === most);
-    return new Set(best.map(pair => groups(pair).sort().join())).size === 1 ? best[0] : null;
+    return new Set(best.map(pair => groups(pair).sort().join())).size === 1
+      ? only(best[0])
+      : { found: null, tied: best };
   }
-  return substituted[0] ?? single[0] ?? null;
+  return only(substituted[0] ?? single[0]);
 }
 /* The hydrazine atom that a carbonyl carbon is attached to as to a parent atom, or null
    (P-65.2.1.2, P-68.3.1.2.4: ácido hidrazinacarboxílico, hidrazinacarboxamida, not
@@ -791,4 +816,17 @@ export function fragmentStereodescriptors(atoms, original) {
     double: (a, b) => source.double(original(a), original(b)),
     leaving: (atom, members) => source.leaving(original(atom), [...members].map(original))
   });
+}
+/* P-67.1.6: the group =N⁺(OH)-O⁻ of the aci-nitro compounds, on the carbon atom `from`. */
+export function isAciNitroGroup(nitrogen, from, adj, atoms) {
+  const o = adj[nitrogen].find(edge => edge.i === from)?.o;
+  if (o !== 2 || atoms[nitrogen].el !== 'N' || atoms[nitrogen].q !== 1) return false;
+  const others = heavyEdges(nitrogen, adj, atoms).filter(edge => edge.i !== from);
+  return (
+    others.length === 2 &&
+    others.every(
+      edge => atoms[edge.i].el === 'O' && edge.o === 1 && heavyEdges(edge.i, adj, atoms).length === 1
+    ) &&
+    others.filter(edge => atoms[edge.i].q === -1).length === 1
+  );
 }

@@ -1,4 +1,4 @@
-import { CHALCOGENS } from '../elements.js';
+import { CHALCOGENS, EL } from '../elements.js';
 import { ACYL_HALIDE_CLASSES } from './acyl-halide-groups.js';
 import { CARBONIC_CLASSES } from './carbonic-centers.js';
 import { bondingSymbol, lambdaPrefixKey } from './bonding-numbers.js';
@@ -6,13 +6,19 @@ import { mononuclearParentStem } from './lexicon.js';
 import { rethrowUnlessRefusal } from './errors.js';
 import {
   cipDoubleDescriptor,
+  ringSystemDoubleDescriptor,
   cipGraphContext,
   cipTetraDescriptor,
   doubleBondsLeaving,
   hasEquivalentTetrahedralLigands
 } from './cip.js';
 import { IUPAC_MAX_NAMED_ATOMS, IUPAC_MAX_STEM_LENGTH, NITROGEN_POSITION_PATTERN } from './lexicon.js';
-import { comparePrefixNames, containsPrefixKind, withYlideneDescriptor } from './name-tree.js';
+import {
+  comparePrefixNames,
+  containsPrefixKind,
+  withYlideneDescriptor,
+  withoutDescriptors
+} from './name-tree.js';
 import {
   chooseParentNumbering,
   createOrientationScorer,
@@ -21,11 +27,12 @@ import {
 } from './numbering.js';
 import { citedMultipleBonds, describeParent } from './parent-description.js';
 import { createNameAccount, describeSuffix, markPrincipalGroups } from './suffix-description.js';
-import { compareNumberingKeys, constitutionKey } from './locants.js';
+import { compareNumberingKeys, configurationKey, constitutionKey } from './locants.js';
 import {
   hydrideBonds,
   hydrideLocant,
   hydrideNumberingKey,
+  namesSmallRingDoubles,
   parentHydride,
   selectParentChain,
   replacementChainParents,
@@ -358,9 +365,6 @@ function organylSeniorityKey(prefix) {
    locants in order of citation. */
 const CITED_LOCANT = `(?:N${NITROGEN_POSITION_PATTERN}|\\d+′*)`,
   LOCANT_SET = new RegExp(`${CITED_LOCANT}(?:,${CITED_LOCANT})*-`, 'g');
-/* A name without its stereodescriptors: the constitution decides before the configuration (P-45.5,
-   P-45.6), so that a structure and its mirror image have the same parent. */
-const withoutDescriptors = name => name.replace(/\((?:[\d′]*[a-i]?[¹²³⁴⁵⁶⁷⁸⁹⁰]*′*[RSrsEZ],?)+\)-?/g, '');
 function compareNamesAlphanumerically(left, right) {
   const letters = name => name.replace(LOCANT_SET, '');
   return comparePrefixNames(letters(left), letters(right)) || comparePrefixNames(left, right);
@@ -391,14 +395,14 @@ function selectNumberedParents(view, groups, principal, namer, attachments = [],
     // The limit on the length of a stem does not apply to a fused system, named by its template.
     if (!parent.fused && parent.parentPath.length > IUPAC_MAX_STEM_LENGTH) continue;
     chooseParentNumbering(parent, orientationScore);
-    // The last two members of the score, of the stereodescriptors, are compared after the names.
+    // The last members of the score, of the stereodescriptors, are compared after the names.
     const score = orientationScore(parent.parentPath),
       key = [
         ...hydrideNumberingKey(parentHydride(parent)),
         ...constitutionKey(score),
         ...lambdaPrefixKey(score.prefixNames ?? [])
       ],
-      candidate = { parent, labeler, attempt, key, stereoKey: score.slice(-2) },
+      candidate = { parent, labeler, attempt, key, stereoKey: configurationKey(score) },
       comparison = best.length ? compareNumberingKeys(key, best[0].key) : -1;
     if (comparison < 0) best = [candidate];
     else if (comparison === 0) best.push(candidate);
@@ -413,7 +417,7 @@ export function substitutiveParentAtoms(view, { groups, principal }, namer) {
     ties = 1;
   for (let tieIndex = 0; tieIndex < ties; tieIndex++) {
     const attempt = { ...principal },
-      parent = selectParentSkeleton(view, groups, attempt, { tieIndex });
+      parent = selectParentSkeleton(view, groups, attempt, { tieIndex, beforePrefixes: true });
     if (!parent) continue;
     ties = parent.ties ?? 1;
     const labeler = createPrefixLabeler(view, groups, attempt, parent, namer),
@@ -475,7 +479,7 @@ function describeSubstitutiveName(view, groups, principal, parent, labeler, name
   if (!markPrincipalGroups(account, groups)) return null;
   const prefixes = describeSubstituents(account, parentPath, labeler);
   if (!prefixes || !account.isComplete()) return null;
-  const stereo = parentStereodescriptors(account, parentPath, bondPairs, tetrahedral);
+  const stereo = parentStereodescriptors(account, hydride, parentPath, bondPairs, tetrahedral);
   if (!stereo) return null;
   return {
     parent: describeParent(parent, multipleBonds, locant, hydrogenation, atoms),
@@ -556,17 +560,33 @@ function describeSubstituents(account, parentPath, labeler) {
 }
 /* The stereodescriptors cited on the parent, [{loc, kind}]: those of its centers and of the double bonds in it and
    leaving it. Those of the groups on the suffix nitrogen atoms go into the groups; null when one cannot. */
-function parentStereodescriptors(account, parentPath, bondPairs, tetrahedral) {
+function parentStereodescriptors(account, hydride, parentPath, bondPairs, tetrahedral) {
   const { positions, nitrogenGroups, groupCarbons } = account,
     { cipGraph } = account.view,
     locant = k => positions.get(parentPath[k]);
-  const stereo = [...tetrahedral];
+  const stereo = [...tetrahedral],
+    doubleAt = (a, b) =>
+      cipGraph.bonds.find(e => e.o === 2 && ((e.a === a && e.b === b) || (e.a === b && e.b === a))),
+    doubles = bondPairs.flatMap(([k, next]) => {
+      const bond = doubleAt(parentPath[k], parentPath[next]);
+      return bond ? [{ bond, inSystem: namesSmallRingDoubles(hydride, k, next) }] : [];
+    }),
+    // One with a compound locant, 11(18), is not provided: those of small rings are cited all or none. Those of a
+    // cyclophane only beside another that needs its descriptor (P-31.2.3.3.4, P-93.5.5.3).
+    citesAll =
+      hydride.type === 'system'
+        ? doubles.every(({ inSystem }) => inSystem)
+        : doubles.some(({ bond }) => cipDoubleDescriptor(cipGraphContext(cipGraph), bond));
   for (const [k, next] of bondPairs) {
     const a = parentPath[k],
       b = parentPath[next],
-      bond = cipGraph.bonds.find(e => e.o === 2 && ((e.a === a && e.b === b) || (e.a === b && e.b === a)));
+      bond = doubleAt(a, b);
     if (!bond) continue;
-    const descriptor = cipDoubleDescriptor(cipGraphContext(cipGraph), bond);
+    const context = cipGraphContext(cipGraph),
+      descriptor =
+        citesAll && namesSmallRingDoubles(hydride, k, next)
+          ? ringSystemDoubleDescriptor(context, bond, parentPath)
+          : cipDoubleDescriptor(context, bond);
     if (descriptor) stereo.push({ loc: locant(k), kind: descriptor });
   }
   // P-93.5.1.4.2.1 (a), P-93.4.2.1.3: a double bond that leaves the parent (ylidene groups, imines)
@@ -601,7 +621,7 @@ function parentStereodescriptors(account, parentPath, bondPairs, tetrahedral) {
 /* A structure of some atoms of the molecule, with the bonds among them; the hydrogen of each
    cut bond is implied. map: molecule index → fragment index. */
 function fragmentOf(atomIndices, view) {
-  const { atoms, adj } = view,
+  const { atoms, adj, hydrogenCount } = view,
     map = new Map(atomIndices.map((old, i) => [old, i])),
     fragment = {
       atoms: atomIndices.map((old, i) => ({
@@ -614,22 +634,31 @@ function fragmentOf(atomIndices, view) {
       })),
       bonds: []
     };
-  for (const old of atomIndices)
+  for (const old of atomIndices) {
     for (const edge of adj[old])
       if (map.has(edge.i) && old < edge.i)
         fragment.bonds.push({ a: map.get(old), b: map.get(edge.i), o: edge.o });
+    // The hydrogen atoms of a metal are counted, not implied (trimetilestanano): one for each free valence.
+    if (hydrogenCount && EL[atoms[old].el]?.metal && !atoms[old].q) {
+      const hydrogens =
+        hydrogenCount(old) +
+        adj[old].reduce((sum, edge) => sum + (atoms[edge.i].el !== 'H' && !map.has(edge.i) ? edge.o : 0), 0);
+      if (hydrogens) fragment.atoms[map.get(old)].hx = hydrogens;
+    }
+  }
   return { fragment, map };
 }
 /* The substitutive description of a fragment with free valences at `valences` (molecule indices). */
 /* asSubstituent: the fragment is a substituent group, whose characteristic groups are all
    prefixes (no suffix); containing: the atoms the parent hydride must contain (P-29.1:
-   a substituent group is derived from the parent hydride that bears its free valences). */
+   a substituent group is derived from the parent hydride that bears its free valences); ketone: a carbonyl
+   group at a free valence is a ketone. */
 export function describeFragment(
   atomIndices,
   valences,
   view,
   namer,
-  { asSubstituent = false, containing = null } = {}
+  { asSubstituent = false, containing = null, ketone = false } = {}
 ) {
   const { fragment, map } = fragmentOf(atomIndices, view),
     // The groups of the fragment keep the stereodescriptors they have in the whole molecule.
@@ -638,6 +667,7 @@ export function describeFragment(
     });
   if (!fragmentView) return null;
   fragmentView.freeValences = new Set(valences.map(atom => map.get(atom)));
+  if (ketone) fragmentView.ketoneValences = fragmentView.freeValences;
   const analysis = analyzeCharacteristicGroups(fragmentView);
   if (!analysis) return null;
   const principal = asSubstituent

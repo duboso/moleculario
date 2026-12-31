@@ -66,8 +66,9 @@ export function replacementTerms(text) {
 }
 /* The readings of the "a" prefixes that end `before` (the text before a descriptor), longest
    first down to none: [{text, atoms: [[locant, element]]}]. A locant may be primed (that of a
-   spiro component, P-24.5.2), or composite (that of a ring assembly, 2⁵, P-28.4). */
-const REPLACEMENT_LOCANT = `\\d+(?:′*|[⁰¹²³⁴⁵⁶⁷⁸⁹]+)${LAMBDA_PATTERN}?`;
+   spiro component, P-24.5.2), composite (that of a ring assembly, 2⁵, P-28.4), or that of a fusion or
+   interior atom (3a¹, P-25.5.1). */
+const REPLACEMENT_LOCANT = `\\d+[a-z]?(?:′*|[⁰¹²³⁴⁵⁶⁷⁸⁹]+)${LAMBDA_PATTERN}?`;
 const REPLACEMENT_RUN = new RegExp(
   `((?:${REPLACEMENT_LOCANT}(?:,${REPLACEMENT_LOCANT})*-[a-z]*?(?:${HANTZSCH_ELEMENTS.map(
     el => HANTZSCH_PREFIXES[el]

@@ -71,6 +71,11 @@ export const nonbondingElectrons = (el, q, bonds) =>
 export const isRadical = (el, q, bonds) =>
   !EL[el]?.metal && Math.abs(nonbondingElectrons(el, q, bonds) % 2) === 1;
 
+/* Se o elétron sozinho de um átomo com dois ligantes fica no plano das ligações, e não num orbital p: o átomo já tem uma ligação
+   dupla e nenhum par livre (N do NO₂, C de um radical acila ou vinila). A molécula é angular ali. */
+export const hasElectronInPlane = (el, q, bonds, ligands) =>
+  ligands === 2 && bonds > ligands && nonbondingElectrons(el, q, bonds) === 1;
+
 /* Se o átomo é o de um carbeno ou nitreno: dois H a menos que a valência usual, sem carga. */
 export const isCarbeneCenter = (atom, bondSum) =>
   !atom.q &&

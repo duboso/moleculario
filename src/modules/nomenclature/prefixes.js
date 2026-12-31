@@ -79,7 +79,7 @@ import { assemblyHasLocants } from './graph-builder.js';
 import { phaneReadLocant } from './phanes.js';
 import { readNamedRingSystems } from './ring-system-hydrides.js';
 import { rememberByText } from './remember.js';
-import { impliedChainGroupPrefixLocants, samePrefix } from './implied-locants.js';
+import { impliedGroupPrefixLocants, samePrefix } from './implied-locants.js';
 import {
   IUPAC_SULFUR_ACYL_SUBSTITUENTS,
   IUPAC_SIMPLE_PREFIX_STRUCTURES,
@@ -169,7 +169,7 @@ function parseAlkoxyPrefixName(name, parseName) {
     // Contracted forms; longer chains are also read in this form (pentoxi) though not generated.
     if (!text.endsWith(stem + 'oxi')) continue;
     const rawPrefixes = text.slice(0, -(stem.length + 3)),
-      prefixes = rawPrefixes ? parsePrefixNames(rawPrefixes, parseName, length === 1) : [];
+      prefixes = readGroupPrefixes(rawPrefixes, { length, attachment: 1 }, parseName);
     if (prefixes && prefixes.every(prefix => prefix.loc <= length))
       return { length, attachment: 1, prefixes };
   }
@@ -216,7 +216,7 @@ function parseRingPrefixName(name, parseName) {
       break;
     }
   if (raw === null) return null;
-  const prefixes = raw ? parsePrefixNames(raw, parseName, false) : [];
+  const prefixes = readGroupPrefixes(raw, { size, aromatic, doubles, triples }, parseName);
   return prefixes && prefixes.every(prefix => prefix.loc >= (aromatic ? 2 : 1) && prefix.loc <= size)
     ? { size, aromatic, prefixes, doubles, triples }
     : null;
@@ -313,17 +313,8 @@ function parseAlkylPrefixName(name, parseName, bond = 1) {
   if (direct)
     return { length: direct.length, attachment: direct.attachment, prefixes: [], doubles: [], triples: [] };
   for (const { prefixText, length, attachment, doubles, triples } of readChainSubstituents(canonical)) {
-    let prefixes = prefixText ? parsePrefixNames(prefixText, parseName, true) : [];
+    const prefixes = readGroupPrefixes(prefixText, { length, attachment, doubles, triples, bond }, parseName);
     if (!prefixes) continue;
-    // P-14.3.4: own prefixes without locants on a one-carbon group, or where the substitution of
-    // the group implies them (pentafluoroetil; locant-omission.js).
-    if (prefixes.hasUnlocated && length > 1) {
-      const group = { length, attachment, doubles, triples, prefixes, bond },
-        implied =
-          prefixes.every(entry => entry.unlocated) && impliedChainGroupPrefixLocants(group, samePrefix);
-      if (!implied) continue;
-      prefixes = prefixes.map((entry, k) => ({ prefix: entry.prefix, loc: implied[k] }));
-    }
     if (prefixes.some(prefix => prefix.loc > length)) continue;
     // P-29.2: the alkyl chain takes in every contiguous carbon from the free valence, so a
     // one-carbon group never carries an alkyl prefix ("ethylmethyl" is not a substituent name).
@@ -333,6 +324,15 @@ function parseAlkylPrefixName(name, parseName, bond = 1) {
   return null;
 }
 
+/* The own prefixes of an alkyl or carbocyclic group. P-14.3.4: they have no locants on a one-carbon group, or
+   where the substitution of the group implies them (pentafluoroetil; implied-locants.js). */
+function readGroupPrefixes(text, group, parseName) {
+  const prefixes = text ? parsePrefixNames(text, parseName, true) : [];
+  if (!prefixes?.hasUnlocated || group.length === 1) return prefixes;
+  const implied =
+    prefixes.every(entry => entry.unlocated) && impliedGroupPrefixLocants({ ...group, prefixes }, samePrefix);
+  return implied ? prefixes.map((entry, k) => ({ prefix: entry.prefix, loc: implied[k] })) : null;
+}
 function alkylTree(parsed) {
   return alkylPrefix(parsed.length, parsed.attachment, parsed.prefixes, parsed.doubles, parsed.triples);
 }
@@ -485,13 +485,20 @@ const prefixTreeOf = rememberByText((text, parseName) => {
   }
   // P-65.5.4, P-65.6.3.2.3: "clorossulfonil", "metoxissulfonil", "(2-cloroetoxi)sulfinil".
   for (const ending of ['sulfonil', 'sulfinil']) {
-    if (!text.endsWith(ending) || !/(?:oxi|fluoro|cloro|bromo|iodo)\)?$/.test(text.slice(0, -ending.length)))
+    if (
+      !text.endsWith(ending) ||
+      !/(?:oxi|fluoro|cloro|bromo|iodo|ciano|azido|isocianato|isotiocianato)\)?$/.test(
+        text.slice(0, -ending.length)
+      )
+    )
       continue;
     const group = readPrefixTree(unenclose(text.slice(0, -ending.length)), parseName);
     if (
       group?.ending === 'oxi' ||
       group?.kind === 'acyloxy' ||
-      ['fluoro', 'cloro', 'bromo', 'iodo'].some(name => isPrefix(group, name))
+      ['fluoro', 'cloro', 'bromo', 'iodo', 'ciano', 'azido', 'isocianato', 'isotiocianato'].some(name =>
+        isPrefix(group, name)
+      )
     )
       return chalcogenylPrefix(group, ending);
   }

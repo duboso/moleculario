@@ -118,10 +118,12 @@ function describeChain({ carbons, links, ends }, kind, view, namer) {
       words[0][1].length === links.length,
     single =
       words.length === 1 && words[0][1].length === 1 && isAcid && ends.some(end => end.kind !== 'hydroxy'),
+    // P-14.3.4.5: ácido pentatiodicarbônico; its amides cite them (diamida 1,2,3-tritiodicarbônica).
+    everyOxygen = isAcid && words.length === 1 && words[0][1].length === oxygenPlaces(carbons.length).length,
     cited = words
       .map(([word, at]) => {
         const text = (at.length > 1 ? IUPAC_MULTIPLIERS[at.length] : '') + word;
-        return linksOnly || single ? text : at.join(',') + '-' + text;
+        return linksOnly || single || everyOxygen ? text : at.join(',') + '-' + text;
       })
       .join('-'),
     prefixes = citeNamePrefixes(
@@ -181,6 +183,8 @@ function describeChain({ carbons, links, ends }, kind, view, namer) {
 
 /* ---------------------------------------------------------------- name → structure */
 
+/* The locants of the oxygen atoms of an acid of `count` carbon atoms: 1,1,2,3,3 in dicarbonic acid. */
+const oxygenPlaces = count => [1, ...Array.from({ length: 2 * count - 1 }, (_, k) => k + 1), 2 * count - 1];
 const COUNTS = Object.freeze({ di: 2, tri: 3, tetra: 4 });
 const REPLACEMENTS = [
   'ditioperoxi',
@@ -241,7 +245,9 @@ export function readPolycarbonicAcid(
           ? [1]
           : word === 'imido' && ending !== 'carbonico' && number === count - 1
             ? chain.links.map((_, k) => 2 * k + 2)
-            : null;
+            : !classWords && number === oxygenPlaces(count).length
+              ? oxygenPlaces(count)
+              : null;
     if (!at || at.length !== number) return null;
     for (const locant of at) if (!replace(word, locant, isEnd)) return null;
   }

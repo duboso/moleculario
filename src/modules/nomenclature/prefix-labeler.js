@@ -46,6 +46,7 @@ import {
   isDiazoGroup,
   isNitrosoGroup,
   isocyanatePrefixName,
+  isAciNitroGroup,
   isNitroOrNitroso,
   isNitroGroup,
   isAcylCarbon,
@@ -250,6 +251,7 @@ function nitrogenLabel(labeling, c, e, path) {
   // P-61.4, P-61.7: azido, -N=N⁺=N⁻ (or -N⁻-N⁺≡N), and nitroso, -N=O.
   if (e.o === 1 && isAzidoGroup(e.i, c, adj, atoms)) return simplePrefix('azido');
   if (isDiazoGroup(e.i, c, adj, atoms)) return simplePrefix('diazo');
+  if (isAciNitroGroup(e.i, c, adj, atoms)) return simplePrefix('hidroxi(oxo)-λ⁵-azanilideno');
   if (e.o === 1 && isNitrosoGroup(e.i, c, adj, atoms)) return simplePrefix('nitroso');
   // P-61.8: isocianato, isotiocianato, isosselenocianato.
   const isocyanate = e.o === 1 && isocyanatePrefixName(e.i, c, adj, atoms);

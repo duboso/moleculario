@@ -625,15 +625,19 @@ function paintReadName(graph, text) {
   return painted ?? paintWhole(graph, text);
 }
 /* An ester whose organyl words cite the acid groups they are on (P-65.6.3.3.2.2: …de 1,1-dietila e 3-metila),
-   or the O of a thioic acid, described as that with its hydrogen on the other atom (pentanotioato de O-etila). */
+   or an atom of a thioic acid other than the one its description has the hydrogen on (pentanotioato de O-etila,
+   metanossulfonotioato de S-metila). */
 function paintLocatedEster(graph, { description, atoms }, text) {
   const { suffix } = description;
   if (!suffix.esterOrganyls?.length) return null;
   const located = { atoms, description: { ...description, suffix: { ...suffix, esterLocants: true } } },
     [cited, own] = [suffix.acidAtom, acidAtomOfKind(suffix.kind)].map(letter => letter?.toLowerCase()),
     words = text.indexOf(' de ');
-  if (cited !== 'o' || own === 'o' || words < 0) return paintSubstitutive(graph, located, text);
-  const at = [...text.matchAll(/(?<=[ ,])o(?=[,-])/g)].map(({ index }) => index).filter(k => k > words),
+  if (!'os'.includes(cited ?? '-') || own === cited || words < 0)
+    return paintSubstitutive(graph, located, text);
+  const at = [...text.matchAll(/(?<=[ ,])[os](?=[,-])/g)]
+      .filter(({ index, 0: letter }) => letter === cited && index > words)
+      .map(({ index }) => index),
     // The letter of each place of the text in the other spelling, whose letter may be longer (Se).
     places = Array.from(text).flatMap((_, k) => new Array(at.includes(k) ? own.length : 1).fill(k)),
     spelled = Array.from(text, (letter, k) => (at.includes(k) ? own : letter)).join(''),

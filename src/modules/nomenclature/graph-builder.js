@@ -22,6 +22,7 @@ import { HALOGENYL_GROUPS } from './name-tree.js';
 import { patternChalcogens } from './suffix-analogues.js';
 import {
   COMPOSITE_LOCANT_BASE,
+  nitrogenLocant,
   readNitrogenLocant,
   ringSystemBondLocant,
   writtenNitrogenLocant
@@ -470,7 +471,12 @@ export function acidHydroxyls(graph) {
   }
   const isAcid = atom =>
       ['C', 'S', 'Se', 'Te'].includes(graph.atoms[atom].el) &&
-      adj[atom].some(edge => ['O', 'S', 'Se', 'Te', 'N'].includes(graph.atoms[edge.i].el) && edge.o === 2),
+      // N≡C-OH is cyanic acid (P-65.2.2).
+      adj[atom].some(
+        edge =>
+          (['O', 'S', 'Se', 'Te', 'N'].includes(graph.atoms[edge.i].el) && edge.o === 2) ||
+          (graph.atoms[edge.i].el === 'N' && edge.o === 3)
+      ),
     found = graph.atoms.flatMap((atom, i) =>
       CHALCOGENS.includes(atom.el) &&
       !atom.q &&
@@ -621,7 +627,7 @@ export function validateNamedGraph(g) {
       // An anion has one bond more: alumanueto.
       !(
         (charge === 0 || (charge === -1 && METAL_BONDS[atom.el] === 3)) &&
-        METAL_BONDS[atom.el] - charge === sums[i] + (atom.hx ?? 0)
+        (METAL_BONDS[atom.el] ?? STANDARD_BONDING_NUMBERS[atom.el]) - charge === sums[i] + (atom.hx ?? 0)
       ) &&
       !ChargeModel.supportsFormalState(atom.el, charge, sums[i] + hydrogens)
     )
@@ -793,6 +799,26 @@ function locatedNitrogens(g, kind, members) {
   const { nitrogens } = IUPAC_SUFFIX_FORMS[kind] ?? {};
   return nitrogens ? nitrogens.map(k => members[k]) : members.filter(atom => g.atoms[atom].el === 'N');
 }
+/* The nitrogen atoms of the suffix groups of a structure with their locants, [{loc: 'N', 'N′', 'N1'…, atom}],
+   as completeNamedStructure reads them (`oneAtom`: the parent has one atom, and they no superscript); null when a
+   locant has no single atom. */
+export function suffixNitrogenPositions(g, suffix, oneAtom) {
+  const groups = suffixGroupsOf(g);
+  if (groups.length < 2 || oneAtom)
+    return unlocatedNitrogenTargets(g, suffix).flatMap((atom, k) =>
+      g.atoms[atom] ? [{ loc: nitrogenLocant(null, k), atom }] : []
+    );
+  const nextAt = new Map(),
+    positions = [];
+  for (const { loc, atoms } of groups) {
+    const own = locatedNitrogens(g, suffix.kind, atoms),
+      first = nextAt.get(loc) ?? 0;
+    if (first && own.length > 1) return null;
+    own.forEach((atom, k) => positions.push({ loc: nitrogenLocant(loc, first + k), atom }));
+    nextAt.set(loc, first + own.length);
+  }
+  return positions;
+}
 /* The nitrogens named by N, N′… without superscript, in this order. N is the one nitrogen of the
    suffix (amine, imine, amide) or the proximal nitrogen of a hydrazide, N′ its terminal one. */
 function unlocatedNitrogenTargets(g, suffix) {
@@ -890,15 +916,19 @@ function addPrefixStereodescriptors(g, items) {
   PREFIX_STEREODESCRIPTORS.get(g).push(...items);
 }
 /* The descriptors of a ring system, at the atoms `atomAt(locant)` (P-93.5): R/S, and E/Z of the
-   double bond that leaves the ring there (P-93.5.1.4.2.1); cip.js refuses E/Z within a ring. */
+   double bond of the ring between that locant and the next (P-93.5.1.4.1) or of the one that leaves the ring
+   there (P-93.5.1.4.2.1). */
 function addRingStereodescriptors(g, stereo, atomAt) {
   if (stereo.some(({ loc }) => !(atomAt(loc) >= 0)))
     throw new NomenclatureError('Locante estereoquímico fora do sistema de anéis.');
+  const inRing = pair => g.bonds.some(({ a, b, o }) => o === 2 && pair.includes(a) && pair.includes(b));
   addPrefixStereodescriptors(
     g,
-    stereo.map(({ loc, kind }) =>
-      'RSrs'.includes(kind) ? { kind, center: atomAt(loc) } : { kind, doubleFrom: atomAt(loc) }
-    )
+    stereo.map(({ loc, kind }) => {
+      const [atom, next] = [atomAt(loc), atomAt(loc + 1)];
+      if ('RSrs'.includes(kind)) return { kind, center: atom };
+      return inRing([atom, next]) ? { kind, bond: [atom, next] } : { kind, doubleFrom: atom };
+    })
   );
 }
 function takePrefixStereodescriptors(g) {
@@ -1323,6 +1353,12 @@ function addPhaneAtoms(g, phane, { doubles = [], triples = [], exo = [] } = {}) 
           allowed?.length === ownIndicated.length && componentDoubleBonds(ring, saturated, junctionCounts);
       if (!pairs) throw invalid('O hidrogênio indicado não corresponde ao fano.');
       doubled = new Set(pairs.map(([a, b]) => Math.min(a, b) + ',' + Math.max(a, b)));
+      // P-93.5.5.3: those left in a hydrogenated ring have descriptors ((1²Z)-1¹,1⁴,1⁵,1⁶-tetra-hidro…).
+      if (hydrogenated.some(own))
+        for (const pair of pairs) {
+          const [low, high] = pair.slice().sort((a, b) => a - b);
+          if (high === low + 1) doubleBonds.push([atomsOf[low], atomsOf[high]]);
+        }
     } else if ([...indicated, ...hydrogenated].some(own))
       throw invalid('Hidrogênio indicado num componente saturado.');
     for (const [a, b] of component.bonds)

@@ -1,7 +1,7 @@
 // Estrutura de partida da geometria 3D: átomos e ligações indexados, hibridização,
 // hidrogênios implícitos tornados explícitos e coordenadas iniciais (o desenho 2D com
 // profundidade aleatória, ou uma geometria anterior compatível usada como semente).
-import { lonePairCount } from '../chemistry.js';
+import { hasElectronInPlane, lonePairCount } from '../chemistry.js';
 import { BL, MAX_3D_ATOMS, PI } from '../constants.js';
 import { EL } from '../elements.js';
 import { findRings } from '../graph.js';
@@ -13,13 +13,18 @@ import { DISTORTED_OCTAHEDRON, SEESAW } from './reference-values.js';
 
 const DEG = PI / 180;
 
-// Número estérico de cada átomo do modelo (VSEPR): ligantes mais pares isolados; null
-// para os átomos cujos elétrons não se contam (metais de transição).
+// Número estérico de cada átomo do modelo (VSEPR): ligantes mais pares isolados, ou o elétron sozinho que
+// ocupa um lugar no plano, como o do N no NO₂; null para os átomos cujos elétrons não se contam (metais de transição).
 function stericNumbers(el, formalQ, hc, nbh) {
   return el.map((e, i) => {
     if (EL[e]?.ve === undefined) return null;
     const bondOrder = nbh[i].reduce((sum, edge) => sum + edge.o, 0);
-    return nbh[i].length + hc[i] + lonePairCount(e, formalQ[i], bondOrder, hc[i]);
+    return (
+      nbh[i].length +
+      hc[i] +
+      lonePairCount(e, formalQ[i], bondOrder, hc[i]) +
+      hasElectronInPlane(e, formalQ[i], bondOrder + hc[i], nbh[i].length + hc[i])
+    );
   });
 }
 

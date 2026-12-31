@@ -118,9 +118,14 @@ function carbonylGroup(c, bonds, isHydrazide, view, context) {
     isHydrazide,
     // A formyl carbon keeps its hydrogen; a C=O carbon double-bonded to its one carbon (a
     // ketene, H2C=C=O) is a ketone (ethenone, P-64.1.2).
-    isAldehyde: alone && carbonCount <= 1 && hydrogenCount(c) > 0,
+    isAldehyde: alone && carbonCount <= 1 && hydrogenCount(c) > 0 && !view.ketoneValences?.has(c),
     // P-64.2.2.4: the carbon atom of a ketene (etenona) has one neighbor.
-    isKetone: (alone || isPseudoketone) && (carbonCount >= 2 || (carbonCount === 1 && !hydrogenCount(c))),
+    // One with a free valence in a unit of a multiplicative name is a ketone too (di(etan-1-ona)).
+    isKetone:
+      (alone || isPseudoketone) &&
+      (carbonCount >= 2 ||
+        (carbonCount === 1 && !hydrogenCount(c)) ||
+        Boolean(carbonCount && view.ketoneValences?.has(c))),
     isAcidHalide:
       oneGroup && !allSingleO.length && !nSingle.length && halides.length === 1 && carbonCount <= 1
   };

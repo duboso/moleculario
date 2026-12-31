@@ -25,8 +25,9 @@ export const POTENTIAL_STEPS = RAINBOW.length;
 export const potentialColors = V => (V.colorBlindMap ? COLOR_BLIND : RAINBOW);
 export const potentialGradient = V => `linear-gradient(90deg, ${potentialColors(V).map(rgb).join(', ')})`;
 export const MESH_SPECULAR = 0.045;
-/* O potencial, em kcal·mol⁻¹·e⁻¹, que recebe a cor do extremo. */
-export const potentialRange = V => Math.max(0.01, V.potScale * V.potDielectric);
+const KJ_PER_KCAL = 4.184;
+/* O potencial, em kcal·mol⁻¹·e⁻¹, que recebe a cor do extremo; `potScale` e a legenda são em kJ·mol⁻¹·e⁻¹. */
+export const potentialRange = V => Math.max(0.01, (V.potScale / KJ_PER_KCAL) * V.potDielectric);
 
 export function renderPotentialMesh(V, mesh, frame) {
   const { surface, shadePixel, eyeX, Dc } = frame,
@@ -61,22 +62,37 @@ export function renderPotentialMesh(V, mesh, frame) {
 }
 
 /* A legenda da escala, na imagem exportada: embaixo e no meio, os valores dos extremos dos lados da barra de cores e a unidade
-   embaixo dela. Na tela, ela é um elemento da página (#potentialLegend, em index.template.html), com as mesmas medidas. */
-const LEGEND = { bottom: 10, barWidth: 140, barHeight: 8, gap: 8, line: 16, halo: 2 },
+   embaixo dela. Na tela, ela é um elemento da página (#potentialLegend, em index.template.html), com estas medidas, em px. Numa
+   imagem de lado menor maior que `side`, todas crescem na mesma proporção, para a legenda se ler também na imagem reduzida. */
+const LEGEND = {
+    bottom: 10,
+    barWidth: 140,
+    barHeight: 8,
+    gap: 8,
+    line: 16,
+    halo: 2,
+    text: 12,
+    unitText: 11,
+    side: 440
+  },
   LEGEND_COLORS = {
     dark: { text: '#f0f3f5', unit: '#b4bec9' },
     light: { text: '#222', unit: '#5c5c5c' },
     gray: { text: '#111', unit: '#111' }
   };
 export function drawPotentialLegend(V, target) {
-  const { context: ctx, dpr = 1, w: width, h: height } = target,
-    { bottom, barWidth, barHeight, gap, line, halo } = LEGEND,
+  const { context: ctx, dpr = 1 } = target,
+    { bottom, barWidth, barHeight, gap, line, halo, text: textSize, unitText } = LEGEND,
+    scale = Math.max(1, Math.min(target.w, target.h) / LEGEND.side),
+    // Daqui em diante, tudo é medido na escala da legenda.
+    width = target.w / scale,
+    height = target.h / scale,
     { text, unit } = LEGEND_COLORS[V.bg] || LEGEND_COLORS.dark,
     middle = width / 2,
     left = middle - barWidth / 2,
     right = middle + barWidth / 2,
     barMiddle = height - bottom - 1.5 * line;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.setTransform(dpr * scale, 0, 0, dpr * scale, 0, 0);
   const gradient = ctx.createLinearGradient(left, 0, right, 0);
   potentialColors(V).forEach((color, k) => gradient.addColorStop(k / (POTENTIAL_STEPS - 1), rgb(color)));
   // O contorno da cor do fundo separa a barra e as letras da molécula, se ela passar por trás.
@@ -91,9 +107,9 @@ export function drawPotentialLegend(V, target) {
   ctx.lineWidth = halo;
   ctx.textBaseline = 'middle';
   for (const [label, x, y, align, size, color] of [
-    ['−' + V.potScale, left - gap, barMiddle, 'right', 12, text],
-    ['+' + V.potScale, right + gap, barMiddle, 'left', 12, text],
-    ['kcal·mol⁻¹·e⁻¹', middle, barMiddle + line, 'center', 11, unit]
+    ['−' + V.potScale, left - gap, barMiddle, 'right', textSize, text],
+    ['+' + V.potScale, right + gap, barMiddle, 'left', textSize, text],
+    ['kJ·mol⁻¹·e⁻¹', middle, barMiddle + line, 'center', unitText, unit]
   ]) {
     ctx.font = `${size}px system-ui`;
     ctx.textAlign = align;

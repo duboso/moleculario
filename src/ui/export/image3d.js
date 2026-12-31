@@ -4,8 +4,10 @@ import { MAX_3D_EXPORT_RASTER } from '../viewer3d/render.js';
 import { frame3DCanvas } from './frame3d.js';
 import { downloadCanvasPng } from './png.js';
 
-export function downloadHighQuality3DPng(viewer3D, name, background) {
+export async function downloadHighQuality3DPng(viewer3D, name, background) {
   const { viewer } = viewer3D;
+  // A nuvem dos elétrons deslocalizados, se ainda está sendo calculada, também sai na imagem.
+  await viewer3D.cloud.update();
   if (viewer.geometryStatus !== 'idle') {
     toast('Aguarde o cálculo da geometria 3D.');
     return;

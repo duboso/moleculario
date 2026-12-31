@@ -1,11 +1,13 @@
 // O visualizador 3D: junta o estado, o desenho, o cálculo da geometria e os controles do painel.
 //   geometry.js       cálculo e relaxação               shown-model.js   a geometria mostrada e a simetria
+//   cloud.js          nuvem dos elétrons deslocalizados
 //   potential-map.js  potencial eletrostático           vibrations.js, vibration-menu.js   modos vibracionais
 //   frames.js         quando redesenhar                 render.js        o desenho, com as suas partes
 //   navigation.js, controls.js   entradas do usuário
 import { identity3 } from '../../modules/math3d.js';
 import { $ } from '../dom.js';
 import { whenIdle } from '../idle.js';
+import { createCloud } from './cloud.js';
 import { createFrames } from './frames.js';
 import { createGeometry } from './geometry.js';
 import { bindControls } from './controls.js';
@@ -26,7 +28,14 @@ const CLOUD_NOTES = {
 
 /* `model`: a molécula do editor 2D, de onde sai a geometria; `settings`: as opções guardadas ou
    comuns aos dois painéis (storage.js). */
-export function createViewer3D({ canvas, model, settings, calculations, potentialWorkerSource }) {
+export function createViewer3D({
+  canvas,
+  model,
+  settings,
+  calculations,
+  potentialWorkerSource,
+  cloudWorkerSource
+}) {
   const buffer = document.createElement('canvas'),
     // O canvas da tela, com o tamanho em px da página; as exportações usam outros alvos.
     target = {
@@ -75,7 +84,7 @@ export function createViewer3D({ canvas, model, settings, calculations, potentia
     // Até onde vai, em px, o texto que fica no alto com o mapa de potencial.
     topNoteBottom: 0,
     potentialData: null,
-    potScale: 40,
+    potScale: 160,
     potDielectric: 1,
     // As cores do mapa que se distinguem também com daltonismo.
     colorBlindMap: settings.get('colorBlindMap'),
@@ -100,7 +109,7 @@ export function createViewer3D({ canvas, model, settings, calculations, potentia
   function describeCloud() {
     const footer = $('#info3d'),
       shown = V.isProvisional ? null : shownResonance(V),
-      note = shown ? CLOUD_NOTES[cloudKind(shown)] : '';
+      note = shown?.mesh ? CLOUD_NOTES[cloudKind(shown)] : '';
     if ((footer.dataset.note ?? '') === note) return;
     if (note) footer.dataset.note = note;
     else delete footer.dataset.note;
@@ -113,8 +122,16 @@ export function createViewer3D({ canvas, model, settings, calculations, potentia
 
   // As partes dependem umas das outras; as funções entre elas são resolvidas só quando chamadas.
   const menu = createVibrationMenu(),
-    frames = createFrames(viewer, now => vibrations.updateVibrationFrame(now), describeCloud),
+    frames = createFrames(
+      viewer,
+      now => vibrations.updateVibrationFrame(now),
+      () => {
+        cloud.update();
+        describeCloud();
+      }
+    ),
     { draw3 } = frames,
+    cloud = createCloud(viewer, cloudWorkerSource, { draw3 }),
     potential = createPotentialMap(viewer, potentialWorkerSource, {
       draw3,
       describeGeometry: () => geometry.describeGeometry(),
@@ -158,13 +175,17 @@ export function createViewer3D({ canvas, model, settings, calculations, potentia
     viewer,
     frames,
     potential,
+    cloud,
     navigation,
     draw3,
     resetView,
     interrupt,
     computeModes: vibrations.computeModes,
     abandonGeometry: geometry.abandonGeometry,
-    schedule3D: geometry.schedule3D,
+    schedule3D() {
+      geometry.schedule3D();
+      cloud.update();
+    },
     set3DMenu: controls.set3DMenu,
     setControlsLocked: controls.setLocked
   });

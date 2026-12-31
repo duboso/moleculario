@@ -232,17 +232,22 @@ export function createDepiction({ model, editor, view: { view, toS }, ctx }) {
     if (!blocked.length) return Array.from({ length: count }, (_, i) => -PI / 2 + (i * 2 * PI) / count);
     for (const block of blocked) block.angle = (block.angle + 2 * PI) % (2 * PI);
     blocked.sort((p, q) => p.angle - q.angle);
+    const lines = hybridAngles(a);
     const sectors = blocked.map((block, i) => {
       const next = blocked[i + 1] || { ...blocked[0], angle: blocked[0].angle + 2 * PI },
-        start = block.angle + block.half;
-      return { start, size: Math.max(0, next.angle - next.half - start), pairs: 0 };
+        start = block.angle + block.half,
+        size = Math.max(0, next.angle - next.half - start),
+        // A linha tracejada passa por aqui.
+        hasLine = lines.some(angle => (((angle - start) % (2 * PI)) + 2 * PI) % (2 * PI) < size);
+      return { start, size, hasLine, pairs: 0 };
     });
     const spacing = sector => sector.size / (sector.pairs + 1),
-      height = sector => -Math.sin(sector.start + sector.size / 2);
+      // Entre lugares iguais, o que a linha tracejada deixa livre e, depois, o mais alto.
+      preference = sector => -Math.sin(sector.start + sector.size / 2) - (sector.hasLine ? 3 : 0);
     for (let i = 0; i < count; i++)
       sectors.reduce((best, sector) => {
         const gain = spacing(sector) - spacing(best);
-        return gain > 1e-3 || (gain > -1e-3 && height(sector) > height(best) + 1e-3) ? sector : best;
+        return gain > 1e-3 || (gain > -1e-3 && preference(sector) > preference(best) + 1e-3) ? sector : best;
       }).pairs++;
     return sectors.flatMap(sector =>
       Array.from({ length: sector.pairs }, (_, i) => sector.start + (i + 1) * spacing(sector))

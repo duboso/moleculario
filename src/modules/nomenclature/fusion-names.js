@@ -4,6 +4,7 @@ import {
   componentNumberings,
   HANTZSCH_ELEMENTS,
   heteromonocycleComponentName,
+  heteromonocycleStemRings,
   isHeteromonocycleStem,
   readHeteromonocycleComponent
 } from './heteromonocycles.js';
@@ -67,9 +68,9 @@ export const bracket = locants => (locants ? '[' + locants.join(',') + ']' : '')
 // P-25.3.1.3 (a), (f): seniority of ring heteroatoms for the base component.
 export const BASE_SENIORITY = Object.freeze(['N', ...HANTZSCH_ELEMENTS.filter(element => element !== 'N')]);
 /* Ring sizes provided: two rings of five or more members (smaller ones take von Baeyer names,
-   P-52.2.4.3), up to the ten-membered Hantzsch–Widman rings. */
+   P-52.2.4.3), up to those whose sides have a letter of their own. */
 const MIN_RING = 5,
-  MAX_RING = 10;
+  MAX_RING = LETTERS.length;
 /* Whether an ortho-fused bicycle with rings of `ringSizes` and atoms of `elements` is within what
    these names provide; outside it, a system without a name here may have one. */
 export const inBicyclicFusionScope = (ringSizes, elements) =>
@@ -190,7 +191,7 @@ function numberingKey(positions, fusion, elementOf) {
 /* The fusion name of a bicyclic ring system (atoms, `neighbors(atom)` its ring neighbors,
    `elementOf(atom)`): {name, periphery, fusion} with the periphery and fusion bond written as in
    fused-rings.js, or null when the system is not an ortho-fused bicycle of two monocycles of five
-   to ten members, with a heteroatom, named here. */
+   or more members named here. */
 export function bicyclicFusionName(atoms, neighbors, elementOf) {
   if (atoms.some(atom => !FUSION_ELEMENTS.includes(elementOf(atom)))) return null;
   const system = bicyclicRings(atoms, neighbors);
@@ -365,21 +366,17 @@ function* fusionNameGraphs(text) {
   const benzo = /^(\d+(?:,\d+)*)-benz([a-z]+)$/.exec(text);
   if (benzo) {
     const locants = readList(benzo[1]);
-    for (const stem of [benzo[2], benzo[2].replace(/^o/, '')].filter(isHeteromonocycleStem)) {
-      for (let size = MIN_RING; size <= MAX_RING; size++) {
+    for (const stem of [benzo[2], benzo[2].replace(/^o/, '')].filter(isHeteromonocycleStem))
+      for (const { size, heteroElements } of heteromonocycleStemRings(stem)) {
         // The heterocycle numbered 1 to size − 2 before the first fusion atom; its heteroatoms
         // in the order the name cites them.
-        const counted = readHeteromonocycleComponent(stem, null) ?? readAnyComponent(stem, size);
-        if (!counted || counted.length !== size) continue;
-        const heteroElements = HANTZSCH_ELEMENTS.flatMap(el => counted.filter(e => e === el));
-        if (heteroElements.length !== locants.length || locants.some(loc => loc < 1 || loc > size - 2))
-          continue;
+        if (size < MIN_RING || size > MAX_RING || heteroElements.length !== locants.length) continue;
+        if (locants.some(loc => loc < 1 || loc > size - 2)) continue;
         const ring = Array(size).fill('C');
         locants.forEach((loc, k) => (ring[loc - 1] = heteroElements[k]));
         // Ring order: 1 … size − 2, then the two fusion atoms.
         yield fuseRings(ring, Array(6).fill('C'), [size - 2, size - 1], [0, 1]);
       }
-    }
     return;
   }
   const fused =
@@ -402,22 +399,4 @@ function* fusionNameGraphs(text) {
     const prefix = readHeteromonocycleComponent(stem, readList(prefixLocants));
     if (prefix) yield fuseRings(base, prefix, at, [+p1 - 1, +p2 - 1]);
   }
-}
-/* The elements of a Hantzsch–Widman stem whose heteroatom locants are cited (the benzo name cites
-   those of the fused system instead): one arrangement of its heteroatoms. */
-function readAnyComponent(stem, size) {
-  const heteroCount = Math.min(size, 4);
-  for (let count = 1; count <= heteroCount; count++)
-    for (const locants of combinations(size, count)) {
-      const elements = readHeteromonocycleComponent(stem, locants);
-      if (elements) return elements;
-    }
-  return null;
-}
-function combinations(size, count, from = 1) {
-  if (!count) return [[]];
-  const result = [];
-  for (let first = from; first <= size - count + 1; first++)
-    for (const rest of combinations(size, count - 1, first + 1)) result.push([first, ...rest]);
-  return result;
 }

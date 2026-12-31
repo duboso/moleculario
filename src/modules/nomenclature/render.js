@@ -12,6 +12,7 @@ import { fusedHydrideSpelling } from './fused-rings.js';
 import { ringAssemblyName } from './ring-assemblies.js';
 import { phaneName } from './phanes.js';
 import {
+  fullySubstituted,
   iminesFillParent,
   loneSuffixLocant,
   prefixLocantsImplied,
@@ -353,6 +354,15 @@ function renderDescription(description, spans = null, ester = null) {
   if (ester) ester.acidName = name;
   return renderEsterName(name, esterOrganyls, esterLocants, acidHydrogens, ester?.organyls);
 }
+/* Whether a name has locants outside its enclosing marks. */
+function hasOwnLocants(name) {
+  let depth = 0;
+  return Array.from(name).some(letter => {
+    if ('([{'.includes(letter)) depth++;
+    else if (')]}'.includes(letter)) depth--;
+    return !depth && /[\dN]/.test(letter);
+  });
+}
 /* P-14.3.4.4: on a chain of heteroatoms with two equivalent positions the prefix locants are left
    out when no other isomer has these prefixes (fenilhidrazina, metildissiloxano); on a longer one,
    when every hydrogen is replaced by the same prefix (P-14.3.4.5: octametiltrissiloxano). */
@@ -429,7 +439,13 @@ function renderSubstitutiveBody(
   // A structure with free valences (a unit or the central group of a multiplicative name) is
   // substituted at them: its positions are no longer equivalent (2,2′-oxydi(ethan-1-ol),
   // prop-1-ene-1,3-diyl).
-  const freeValences = Boolean(attachmentLocants?.length);
+  const freeValences = Boolean(attachmentLocants?.length),
+    // P-14.3.4.5: one prefix in every place, those of a suffix nitrogen included.
+    full =
+      Boolean(kind) &&
+      !freeValences &&
+      !stereo.length &&
+      fullySubstituted({ parent, suffix, prefixes, attachmentLocants, isotopes }, samePrefix);
   // P-14.3.4.2 (d): the locant of a lone multiple bond is omitted in any dinuclear chain, also
   // substituted (chloroethene, ethenol, ethene-1,2-diyl), and in unsubstituted propene and
   // propyne; P-31.1.3.1: and in an unsubstituted monocycle, where it is 1 (cyclohexene, but
@@ -498,12 +514,26 @@ function renderSubstitutiveBody(
         isotopes,
         vowel: chain.vowel,
         positionsEquivalent: Boolean(kind) && !freeValences,
-        // P-14.3.4.6, P-68.3.1.3: each atom of diazene has one place (fenildiazenocarbonitrila).
-        suffixPlacesImplied: Boolean(kind) && chain.bond === 2,
+        // P-14.3.4.6, P-68.3.1.3: each atom of diazene has one place (fenildiazenocarbonitrila). P-14.3.4.3,
+        // P-14.3.4.5: a lone suffix on one of two equivalent atoms, without other groups on them (ácido
+        // dissiloxanocarboxílico) or with the same one in every place (pentametil-hidrazínio).
+        suffixPlacesImplied:
+          Boolean(kind) &&
+          (chain.bond === 2 ||
+            (suffix.locants.length === 1 &&
+              !freeValences &&
+              !stereo.length &&
+              // P-82.6.1.1: one cited locant makes the others cited.
+              !/\d-/.test(isotopes?.parent ?? '') &&
+              chainEndPair(chain) !== null &&
+              (full || !prefixes.length))),
+        nitrogenLocantsImplied: full && IUPAC_N_SUBSTITUTABLE_SUFFIX_KINDS.includes(kind),
+        // P-68.4.3.2: beside several suffixes they are cited (1,2-dimetil-1λ⁴,2λ⁴-dissulfano-1,2-diona).
         prefixLocantsImplied: freeValences
           ? false
           : kind
-            ? chain.bond === 2 && !IUPAC_N_SUBSTITUTABLE_SUFFIX_KINDS.includes(kind)
+            ? (full && suffix.locants.length === 1) ||
+              (chain.bond === 2 && !IUPAC_N_SUBSTITUTABLE_SUFFIX_KINDS.includes(kind))
             : chainPrefixLocantsImplied(chain, { parent, suffix, prefixes, attachmentLocants })
       }
     );
@@ -590,6 +620,7 @@ function renderSubstitutiveBody(
       nitrogenLocantsImplied:
         !freeValences &&
         (iminesFillParent(parent, suffix) ||
+          (full && IUPAC_N_SUBSTITUTABLE_SUFFIX_KINDS.includes(kind)) ||
           (!stereo.length &&
             !isotopes &&
             Boolean(ureaPrefixLocants(kind, suffix.nitrogenPrefixes ?? [], samePrefix)))),
@@ -602,9 +633,13 @@ function renderSubstitutiveBody(
         !hydrogenation?.added?.length &&
         !/\d-/.test(isotopes?.parent ?? '') &&
         (suffixFillsPair(kind, suffix.locants, parent) ||
+          // P-14.3.4.5: pentafluoroetanol, pentafluorobenzenotiol.
+          (full &&
+            !named &&
+            canOmitSuffixLocantForSymmetry(length, cyclic, doubles, triples, suffix.locants)) ||
           (!prefixes.length &&
             !suffix.nitrogenPrefixes?.length &&
-            (suffixFillsRing(suffix.locants.length, parent) ||
+            (suffixFillsRing(suffix.locants.length, parent, triples) ||
               (suffix.locants.length === 1 &&
                 !suffixDoubleBonded(kind) &&
                 loneSuffixLocant(parent) !== null)))),
@@ -622,7 +657,10 @@ function renderSubstitutiveBody(
   const oneAtom = length === 1 && !cyclic && !IUPAC_N_SUBSTITUTABLE_SUFFIX_KINDS.includes(kind),
     // P-93.5.1.4.1: (E)-cicloocteno, as the locant of its only double bond.
     onlyRingDouble = cyclic && stereo.length === 1 && 'EZ'.includes(stereo[0].kind) && !/\d/.test(name),
-    unlocated = oneAtom || onlyRingDouble;
+    // P-93.4.1.1: without other locants in the name, the center takes none ((S)-ciclopropil(hidroxi)acetaldeído).
+    onlyCenter =
+      length === 2 && !cyclic && stereo.length === 1 && 'RS'.includes(stereo[0].kind) && !hasOwnLocants(name),
+    unlocated = oneAtom || onlyRingDouble || onlyCenter;
   return withLeadingWords(
     name,
     IUPAC_ACID_SUFFIX_KINDS.includes(kind) ? acidClassWord(kind, suffix.locants.length) : '',

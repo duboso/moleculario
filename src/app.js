@@ -3,6 +3,7 @@
 import {
   calculationWorkerSource,
   potentialWorkerSource,
+  cloudWorkerSource,
   gifWorkerSource,
   namingWorkerSource
 } from 'virtual:worker-sources';
@@ -44,7 +45,14 @@ const editor2D = createEditor2D({
     cleanUp: () => loader.cleanUp(),
     onPerspective: enabled => loader.setPerspective(enabled)
   }),
-  viewer3D = createViewer3D({ canvas: canvas3D, model, settings, calculations, potentialWorkerSource }),
+  viewer3D = createViewer3D({
+    canvas: canvas3D,
+    model,
+    settings,
+    calculations,
+    potentialWorkerSource,
+    cloudWorkerSource
+  }),
   entry = createNameEntry({
     model,
     names,

@@ -2,14 +2,15 @@ import { refinedLabels } from '../graph.js';
 import { normalizeSpellings } from '../spellings.js';
 import { rethrowUnlessRefusal } from './errors.js';
 import { nameAcidAnhydride } from './anhydrides.js';
-import { nameCyanamide, nameCyanate, nameCyanicAcid } from './cyanates.js';
+import { nameCyanamide, nameCyanate, nameCyanicAcid, nameCyanicDerivative } from './cyanates.js';
 import { nameAcylHalide } from './acyl-halides.js';
 import { localizePortugueseSpelling } from './lexicon.js';
 import { parseIUPACName } from './parser.js';
 import { nameMultipliedCarbamicAcid } from './carbamic-units.js';
-import { nameMultiplicativeEster, namePolyolEster } from './esters.js';
+import { nameBridgedEster, nameMultiplicativeEster, namePolyolEster } from './esters.js';
 import { nameMultiplicative } from './multiplicative.js';
-import { createMoleculeView, stereodescriptorsOf } from './perception.js';
+import { createMoleculeView, stereodescriptorsOf, tiedHydrazinePairs } from './perception.js';
+import { lowestName } from './equal-names.js';
 import { nameHeteroatomCenter } from './heteroatom-centers.js';
 import { enclose } from './name-tree.js';
 import { nameIsotopic } from './isotopes.js';
@@ -26,7 +27,7 @@ import { nameMononuclearHydride } from './mononuclear.js';
 import { nameAcylium } from './acylium.js';
 import { nameAmidinium } from './amidinium.js';
 import { nameImineOxide } from './imine-oxides.js';
-import { resonanceForms, withJoiningCations } from './resonance-forms.js';
+import { resonanceForms, ringCationForms, withJoiningCations } from './resonance-forms.js';
 import { nameChalcogenChain } from './chalcogen-chains.js';
 import { nameMultipliedIon } from './multiplied-ions.js';
 import { nameUronium } from './uronium.js';
@@ -72,6 +73,8 @@ export function nameStructureIUPACInternal(input) {
     null
   );
 }
+// The name without units multiplied by a central group or a polyol, of substitutive nomenclature or functional class.
+const nameWithoutMultiplying = input => readBack(input, () => nameByOperations(input, { multiplied: false }));
 /* The name `makeName` gives, if it reads back to the structure; undefined when it makes none. */
 function readBack(input, makeName) {
   try {
@@ -87,8 +90,16 @@ function readBack(input, makeName) {
   }
 }
 export function nameStructureIUPAC(input) {
-  return localizePortugueseSpelling(preferredWholeName(nameStructureIUPACInternal(input)));
+  return localizePortugueseSpelling(preferredWholeName(nameConnectedStructure(input)));
 }
+/* P-31.1.4: an ion of a ring system whose charge may be on several atoms is named by the drawing with the lowest locants,
+   1-etil-3-metil-1H-imidazol-3-io. */
+const nameConnectedStructure = input => {
+  const forms = ringCationForms(input);
+  return forms.length > 1
+    ? lowestName(forms.map(nameStructureIUPACInternal))
+    : nameStructureIUPACInternal(input);
+};
 /* Names of substructures (amide fragments of acylamino prefixes, P-66.1.1.4.4), memoized by
    structure: the tied parents of P-45 each name the fragments on their side, and nested fragments
    (a peptide's residues) would otherwise be named again at every level. A cached name is reused
@@ -170,6 +181,15 @@ export function nameStructureIUPACCandidate(input) {
   // P-73.2: etanaminílio, not one of the ammonium ions; metoxílio, when no other rule names the cation.
   return nameYlium(input, nameRadicalOf, ['N']) || nameByOperations(input) || nameYlium(input, nameRadicalOf);
 }
+/* P-45.2: two hydrazines with different groups joined to one carbon atom: the parent that gives the lowest locants. */
+function nameWithChosenHydrazine(input, view) {
+  const pairs = tiedHydrazinePairs(view);
+  return pairs.length > 1
+    ? lowestName(
+        pairs.map(hydrazinePair => nameSubstitutive({ ...createMoleculeView(input), hydrazinePair }, NAMER))
+      )
+    : nameSubstitutive(view, NAMER);
+}
 const nameRadicalOf = input =>
   nameRadical(
     input,
@@ -179,12 +199,16 @@ const nameRadicalOf = input =>
     },
     NAMER
   );
-function nameByOperations(input) {
+function nameByOperations(input, { multiplied = true } = {}) {
   // P-14.8: sulfato de cobre(2+)—água (1/5).
   const adduct = nameAdduct(input, NAMER);
   if (adduct !== undefined) return adduct;
   // P-82: (2-²H₁)etan-1-ol.
-  const isotopicName = nameIsotopic(input, nameStructureIUPACInternal, parseIUPACName);
+  const isotopicName = nameIsotopic(
+    input,
+    [nameStructureIUPACInternal, nameWithoutMultiplying],
+    parseIUPACName
+  );
   if (isotopicName !== undefined) return isotopicName;
   // P-69: metil-lítio, brometo de metilmagnésio, ferroceno.
   const organometallicName = nameOrganometallic(input, NAMER);
@@ -193,7 +217,7 @@ function nameByOperations(input) {
   const lambdaIonName = nameLambdaIon(input, NAMER);
   if (lambdaIonName !== undefined) return lambdaIonName;
   // P-72.2.2.3, P-77.1: a structure of several ions is a salt, named by its ions.
-  const saltName = nameSalt(input, nameStructureIUPACInternal, parseIUPACName);
+  const saltName = nameSalt(input, nameConnectedStructure, parseIUPACName);
   if (saltName !== undefined) return saltName;
   // Hidrogenocarbonato, amônio.
   const inorganicIon = input.atoms.some(atom => atom.q) && nameInorganicIon(input);
@@ -256,7 +280,11 @@ function nameByOperations(input) {
   const chalcogenName = nameChalcogenChain(view, NAMER);
   if (chalcogenName !== undefined) return chalcogenName;
   // P-65.2.2: tiocianato de benzila.
-  const cyanateName = nameCyanicAcid(view) ?? nameCyanate(view, NAMER) ?? nameCyanamide(view, NAMER);
+  const cyanateName =
+    nameCyanicAcid(view) ??
+    nameCyanicDerivative(input, view) ??
+    nameCyanate(view, NAMER) ??
+    nameCyanamide(view, NAMER);
   if (cyanateName) return cyanateName;
   const acylHalideName = nameAcylHalide(view, NAMER);
   if (acylHalideName) return acylHalideName;
@@ -276,18 +304,22 @@ function nameByOperations(input) {
   if (carbonicName !== undefined)
     return (
       carbonicName ||
-      nameMultipliedCarbamicAcid(view, NAMER) ||
-      namePolyolEster(view, NAMER) ||
-      nameMultiplicativeEster(view, NAMER)
+      (multiplied &&
+        (nameMultipliedCarbamicAcid(view, NAMER) ||
+          namePolyolEster(view, NAMER) ||
+          nameMultiplicativeEster(view, NAMER))) ||
+      null
     );
   // P-51.1.3, P-51.1.4: skeletal replacement in a chain is preferred to both.
   const replacementName = nameReplacementChain(view, NAMER);
   if (replacementName !== undefined) return replacementName;
   // P-51.3: a multiplicative name is preferred to a substitutive one when its criteria are met.
   const name =
-    namePolyolEster(view, NAMER) ||
-    nameMultiplicativeEster(view, NAMER) ||
-    nameMultiplicative(view, NAMER) ||
-    nameSubstitutive(view, NAMER);
+    (multiplied &&
+      (namePolyolEster(view, NAMER) ||
+        nameBridgedEster(view, NAMER) ||
+        nameMultiplicativeEster(view, NAMER) ||
+        nameMultiplicative(view, NAMER))) ||
+    nameWithChosenHydrazine(input, view);
   return name && !omitsReplacementChain(view, name) ? name : null;
 }

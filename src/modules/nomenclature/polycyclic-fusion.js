@@ -42,12 +42,14 @@ import { numberFusedSystem } from './fusion-numbering.js';
 const MIN_RING = 3,
   MIN_FUSION_RINGS = 2,
   MIN_FUSION_RING = 5,
-  MAX_RING = 8;
+  // With a larger ring only the systems fusion-numbering.js can orient are named.
+  MAX_SMALL_RING = 8,
+  MAX_RING = LETTERS.length;
 /* Whether a system of three or more fused rings of `ringSizes` with atoms of `elements` is within
    what these names provide; outside it, a system without a name here may have one. */
 export const inPolycyclicFusionScope = (ringSizes, elements) =>
   elements.every(element => FUSION_ELEMENTS.includes(element)) &&
-  ringSizes.every(size => size >= MIN_RING && size <= MAX_RING) &&
+  ringSizes.every(size => size >= MIN_RING && size <= MAX_SMALL_RING) &&
   ringSizes.filter(size => size >= MIN_FUSION_RING).length >= MIN_FUSION_RINGS;
 // P-25.3.2.2.3: prefixes of retained polycyclic components; others change a final "a" to "o" or
 // add "o" after "ol" (quinolino, indolo, carbazolo), and keep a final "eno" (indeno, azuleno).
@@ -167,12 +169,13 @@ function systemComponents(rings, adjacent, neighbors, elementOf, retained) {
         rings[a].filter(atom => elementOf(atom) !== 'C').length -
         rings[b].filter(atom => elementOf(atom) !== 'C').length
     );
-    const isBenzene = r => rings[r].length === 6 && rings[r].every(atom => elementOf(atom) === 'C'),
-      asBase =
-        adjacent(heterocycle).filter(isBenzene).length <= 1 &&
-        !components.some(
-          c => c.kind === 'retained' && c.rings.includes(benzene) && !c.rings.includes(heterocycle)
-        );
+    // An isolated benzene ring: in no component with a name of its own apart from the heterocycle.
+    const isBenzo = r =>
+        rings[r].length === 6 &&
+        rings[r].every(atom => elementOf(atom) === 'C') &&
+        !components.some(c => c.kind === 'retained' && c.rings.includes(r) && !c.rings.includes(heterocycle)),
+      isolated = isBenzo(benzene),
+      asBase = isolated && adjacent(heterocycle).filter(isBenzo).length === 1;
     const template = retained.templateOf(named);
     components.push({
       rings: members,
@@ -182,6 +185,9 @@ function systemComponents(rings, adjacent, neighbors, elementOf, retained) {
         .isomorphisms(template, atoms, subNeighbors, elementOf)
         .map(image => image.map((atom, k) => ({ atom, locant: template.locants[k] }))),
       baseName: asBase ? benzoBase(named.benzo) : null,
+      // One of several identical parents may have its heterocycle between two benzo rings
+      // (benzo[1,2-b:4,5-b′]bis([1]benzotiofeno)).
+      parentName: isolated ? benzoBase(named.benzo) : null,
       prefixName: benzoPrefix(named.benzo),
       rowLength: 2,
       peripheral: template.peripheralCount
@@ -567,12 +573,23 @@ const alphabetic = prefix => prefix.replace(/\[[^\]]*\]/g, '');
    letters of the parents as low as possible, then the interparent locants, the letters of the
    second parent primed, of the third double primed. A parent may be peri-fused, its sides cited
    together and the fusion carbons of the interparent left out as in any peri-fusion (P-25.3.8.4:
-   antra[2,1,9-def:6,5,10-d′e′f′]di-isoquinolina). Benzo names are not base components here
-   (P-25.3.5: benzo[1,2-b:4,5-c′]difurano). {name, key} or null. */
-function multiparentName(components, system) {
+   antra[2,1,9-def:6,5,10-d′e′f′]di-isoquinolina). Benzo names are base components when the system has two
+   of them ([1,3]diazeto[1,2-a:3,4-a′]bis([1,3]benzimidazol)), and otherwise give way to their
+   heterocycle (P-25.3.5.3: benzo[1,2-b:4,5-c′]difurano). {name, key} or null. */
+const multiparentName = (components, system) =>
+  multiparentOf(
+    components.flatMap(c => (c.parentName ? { ...c, baseName: c.parentName } : c.baseName ? c : [])),
+    components,
+    system
+  ) ??
+  multiparentOf(
+    components.filter(c => c.baseName && c.kind !== 'benzo'),
+    components,
+    system
+  );
+function multiparentOf(parents, components, system) {
   const { rings, elementOf } = system,
-    bases = components
-      .filter(c => c.baseName && c.kind !== 'benzo')
+    bases = parents
       .map(c => ({ component: c, key: baseKey(c, rings, elementOf) }))
       .sort((x, y) => compareNumberingKeys(x.key, y.key));
   if (!bases.length) return null;
@@ -590,7 +607,7 @@ function multiparentName(components, system) {
   // The most parents that do not overlap, the rest of the rings one component (that may be
   // identical to them: furo[3,2-b:4,5-b′]difurano, P-25.3.7.1); then the lowest descriptor.
   let best = null;
-  for (const set of disjointSets(candidates)) {
+  for (const set of disjointSets(candidates, system.ringBonds)) {
     const rest = rings.map((_, r) => r).filter(r => !set.some(p => p.rings.includes(r))),
       inter = components.find(c => c.rings.length === rest.length && rest.every(r => c.rings.includes(r))),
       named = inter && multiparentWith(set, inter, system);
@@ -601,20 +618,25 @@ function multiparentName(components, system) {
 /* A multiparent base: difurano, di[7]anuleno; bis([1,2,5]oxadiazol) for a name that begins with
    locants (P-25.3.7.1). */
 const multipliedName = (name, count) =>
-  /^\[\d+(?:,\d+)*\][a-z]/.test(name)
+  /^\[\d+(?:,\d+)*\](?!anuleno)/.test(name)
     ? COMPOUND_MULTIPLIERS[count] + '(' + name + ')'
     : MULTIPLIERS[count] + name;
-/* The sets of two to four of `components` that share no atom: the parents of a multiparent name
-   are fused to the interparent component, not to one another (P-25.3.7.1). */
-function disjointSets(components) {
+/* The sets of two to four of `components` that share no bond: the parents of a multiparent name
+   are fused to the interparent component, not to one another (P-25.3.7.1); they may meet at an atom of
+   it (ciclopenta[1,2-b:5,1-b′]difurano). */
+function disjointSets(components, ringBonds) {
   const sets = [];
   (function grow(set, from) {
     if (set.length >= 2) sets.push(set);
     if (set.length === 4) return;
     for (let k = from; k < components.length; k++)
-      if (!set.some(c => [...c.atoms].some(atom => components[k].atoms.has(atom))))
-        grow([...set, components[k]], k + 1);
+      if (!set.some(c => sharesBond(c, components[k]))) grow([...set, components[k]], k + 1);
   })([], 0);
+  function sharesBond(a, b) {
+    return a.rings.some(r =>
+      b.rings.some(o => r === o || [...ringBonds[r]].some(bond => ringBonds[o].has(bond)))
+    );
+  }
   return sets;
 }
 /* The multiparent name of the `parents` fused to `inter`: {name, key}, the key beginning with the
@@ -993,7 +1015,8 @@ function graphOf({ elements, bonds }) {
   };
 }
 
-const PREFIX_ITEM = /(di|tri|tetra)?(?:\[(\d+(?:,\d+)*)\])?([a-z]+?)\[([^\]]+)\]/y,
+// Not the "di[7]" of di[7]anuleno.
+const PREFIX_ITEM = /(di|tri|tetra)?(?:\[(\d+(?:,\d+)*)\])?([a-z]+?)\[([^\]]+)\](?!anuleno)/y,
   COMPOUND_ITEM = /(bis|tris|tetrakis)\(((?:[^()])+)\)\[([^\]]+)\]/y;
 /* P-25.3.6.3: bis(X)[descriptor], X a component with the components attached to it, as the
    prefix matches it stands for: X's attached prefixes and its component once per descriptor set,

@@ -1,9 +1,10 @@
 // Pares livres no 3D: uma gota translúcida por par, com os seus dois elétrons, na direção que a VSEPR dá.
+// Um elétron sozinho tem a sua gota, ou uma de cada lado do plano se está num orbital p, e aparece sempre, como no 2D.
 import { cross3, dot3 } from '../../modules/math3d.js';
-import { carryLonePairs, cloudWidths, lonePairDirections } from '../../modules/vsepr.js';
+import { carryLonePairs, cloudWidths, lonePairDirections, unpairedElectrons } from '../../modules/vsepr.js';
 import { ELECTRON_CLOUD, LIGHT } from './light.js';
 import { atomRadius } from './molecule-surface.js';
-import { withSharedPairs } from './resonance.js';
+import { isInCloud, shownResonance, withSharedPairs, withoutSpreadElectrons } from './resonance.js';
 
 /* O lóbulo é uma gota: a superfície r = length · cos²θ, em que r é a distância à ponta e θ, o ângulo com o eixo. A ponta fica
    `sink` para dentro do átomo.
@@ -15,42 +16,62 @@ export const LOBE = {
   steps: 20,
   halvings: 8
 };
-const ELECTRON = { radius: 0.075, spread: 0.13, distance: 0.52, color: [255, 250, 225] };
-/* Quanto os lóbulos passam da superfície dos átomos. */
-export const LONE_PAIR_REACH = LOBE.length - LOBE.sink;
-
-/* As direções na geometria em repouso, calculadas uma vez; numa vibração, elas acompanham as ligações, e a
+const ELECTRON = { radius: 0.075, spread: 0.13, distance: 0.52, color: [255, 250, 225] },
+  // Sozinho, o elétron precisa ser maior para não se perder.
+  SINGLE_RADIUS = 0.11;
+/* Os pares e os elétrons sozinhos à mostra. As direções são as da geometria em repouso, calculadas uma vez; numa vibração, elas acompanham as ligações, e a
    nuvem muda de largura (`width`, 1 em repouso). */
 function currentPairs(V) {
   const { atoms, bonds, restAtoms } = V;
-  if (V.lonePairs?.atoms !== restAtoms || V.lonePairs.resonance !== V.showResonance) {
+  const mode = `${V.showResonance} ${Boolean(shownResonance(V))}`;
+  if (V.lonePairs?.atoms !== restAtoms || V.lonePairs.mode !== mode) {
     const own = withSharedPairs(V, restAtoms, bonds);
     V.lonePairs = {
       atoms: restAtoms,
-      resonance: V.showResonance,
-      pairs: lonePairDirections(own.atoms, own.bonds)
+      mode,
+      pairs: lonePairDirections(
+        own.atoms,
+        own.bonds,
+        withoutSpreadElectrons(V, unpairedElectrons(restAtoms, bonds))
+      )
     };
   }
-  const { pairs } = V.lonePairs;
-  if (atoms === restAtoms) return pairs;
+  const { pairs } = V.lonePairs,
+    shown = pair => V.showLonePairs || pair.isSingle;
+  if (!pairs.some(shown)) return [];
+  if (atoms === restAtoms) return pairs.filter(shown);
   const carried = carryLonePairs(pairs, restAtoms, atoms, bonds),
     widths = cloudWidths(pairs, carried, restAtoms, atoms, bonds);
-  return carried.map((pair, k) => ({ ...pair, width: widths[k] }));
+  return carried.map((pair, k) => ({ ...pair, width: widths[k] })).filter(shown);
 }
 
-/* Os pares livres na vista: os lóbulos { x, y, z, axis, width }, com o lugar da ponta, e os elétrons, como esferas
-   { p, r, color, specular }. Um lóbulo `width` vezes mais largo é `width` vezes mais curto. */
+/* Quanto os lóbulos à mostra passam da superfície dos átomos. */
+export const lonePairReach = V => (currentPairs(V).length ? LOBE.length - LOBE.sink : 0);
+
+/* Os pares livres e os elétrons sozinhos na vista: os lóbulos { x, y, z, axis, width }, com o lugar da ponta, e os elétrons,
+   como esferas { p, r, color, specular }. Um lóbulo `width` vezes mais largo é `width` vezes mais curto. */
 export function lonePairShapes(V, { P, R }) {
   const electrons = [],
     lobes = [];
-  for (const { atom, direction, width = 1 } of currentPairs(V)) {
-    const axis = R.map(row => dot3(row, direction)),
-      p = P[atom],
+  for (const { atom, direction, isSingle, isP, width = 1 } of currentPairs(V)) {
+    let axis = R.map(row => dot3(row, direction));
+    // Num orbital p, o elétron fica do lado de quem olha.
+    if (isP && axis[2] < 0) axis = axis.map(x => -x);
+    const p = P[atom],
       surface = atomRadius(p.a, V.style),
       along = distance => [p.x, p.y, p.z].map((v, k) => v + axis[k] * distance),
-      [x, y, z] = along(Math.max(0, surface - LOBE.sink)),
+      start = Math.max(0, surface - LOBE.sink),
       middle = along(surface + ELECTRON.distance / width);
-    lobes.push({ x, y, z, axis, width });
+    const sides = isP ? [1, -1] : [1];
+    for (const side of isP && isInCloud(V, atom) ? [] : sides) {
+      const [x, y, z] = along(side * start);
+      lobes.push({ x, y, z, axis: axis.map(v => side * v), width });
+    }
+    if (isSingle) {
+      const [x, y, z] = middle;
+      electrons.push({ p: { x, y, z }, r: SINGLE_RADIUS, color: ELECTRON.color, specular: 0.3 });
+      continue;
+    }
     // Os dois elétrons ficam lado a lado, de frente para quem olha.
     let side = cross3(axis, [0, 0, 1]);
     const length = Math.hypot(...side);

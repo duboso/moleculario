@@ -325,8 +325,8 @@ function orientationKeys(oriented, fusedPairs) {
     });
 }
 
-/* The peripheral numbering of one orientation: [{atom, locant}] in locant order. */
-function orientationNumbering({ cells, rotations, directions, orders }, fusion, neighbors, elementOf) {
+/* The peripheral atoms of one orientation in the order they are numbered. */
+function peripheralSequence({ cells, rotations, directions, orders }, fusion, neighbors) {
   const rings = orders
     .map((_, r) => r)
     .sort((a, b) => cells[b][1] - cells[a][1] || cells[b][0] - cells[a][0]);
@@ -366,6 +366,14 @@ function orientationNumbering({ cells, rotations, directions, orders }, fusion, 
     previous = current;
     current = next;
   }
+  return sequence;
+  function isFusionBond(a, b) {
+    return orders.filter(order => order.includes(a) && order.includes(b)).length > 1;
+  }
+}
+/* The peripheral atoms in order with their locants, a fusion carbon atom taking the locant before it
+   with a letter (P-25.3.3.1.1). */
+function peripheralLocants(sequence, fusion, elementOf) {
   let number = 0,
     letter = 0;
   return sequence.map(atom => {
@@ -374,20 +382,40 @@ function orientationNumbering({ cells, rotations, directions, orders }, fusion, 
     letter = 0;
     return { atom, locant: ++number };
   });
-  function isFusionBond(a, b) {
-    return orders.filter(order => order.includes(a) && order.includes(b)).length > 1;
-  }
 }
-/* P-25.3.3.1.2 (a)–(d): lowest locants for the heteroatoms together, then in the order O, S, N,
-   then for fusion carbon atoms, then for fusion heteroatoms. */
-function fusedNumberingKey(positions, fusion, elementOf) {
-  const locants = test => positions.filter(test).map(item => item.locant);
+/* P-25.3.3.1.2 (a)–(e): lowest locants for the heteroatoms together, then in the order O, S, N,
+   then for fusion carbon atoms, then for fusion heteroatoms; then the interior heteroatoms nearest to
+   the lowest-numbered peripheral fusion atom (`neighbors` is needed only with an interior one). */
+function fusedNumberingKey(
+  positions,
+  fusion,
+  elementOf,
+  neighbors,
+  peripheral = new Set(positions.map(item => item.atom))
+) {
+  const locants = test => positions.filter(test).map(item => item.locant),
+    interior = positions.filter(item => !peripheral.has(item.atom)),
+    lowest = interior.length
+      ? positions
+          .filter(item => peripheral.has(item.atom) && fusion.has(item.atom))
+          .reduce((one, item) => (item.locant < one.locant ? item : one)).atom
+      : null;
   return [
     locants(item => elementOf(item.atom) !== 'C'),
     HANTZSCH_ELEMENTS.flatMap(el => locants(item => elementOf(item.atom) === el)),
     locants(item => fusion.has(item.atom) && elementOf(item.atom) === 'C'),
-    locants(item => fusion.has(item.atom) && elementOf(item.atom) !== 'C')
+    locants(item => fusion.has(item.atom) && elementOf(item.atom) !== 'C'),
+    interior.map(item => bondsBetween(item.atom, lowest, neighbors)).sort((a, b) => a - b)
   ];
+}
+/* The number of bonds in the shortest path between two atoms of the system. */
+function bondsBetween(from, to, neighbors) {
+  const steps = new Map([[from, 0]]);
+  for (const [atom, count] of steps) {
+    if (atom === to) return count;
+    for (const next of neighbors(atom)) if (!steps.has(next)) steps.set(next, count + 1);
+  }
+  return Infinity;
 }
 
 /* The numbering of an ortho-fused system: {rings (ccw atom orders), positions: [{atom, locant}],
@@ -416,10 +444,15 @@ export function numberFusedSystem(atoms, neighbors, elementOf, { peri = false } 
       fusedPairs.set(owners[0] + ',' + owners[1], key);
       fusedPairs.set(owners[1] + ',' + owners[0], key);
     }
+  const large = rings.filter(ring => ring.length > MAX_DRAWN_RING),
+    shortened = large.length === 1 ? shortenedTerminalRing(large[0], fusionBonds) : null;
+  if (large.length && !shortened) return numberMacrocycleSystem(atoms, rings, fusion, fusionBonds, elementOf);
+  const drawn = shortened ? rings.map(ring => (ring === large[0] ? shortened.ring : ring)) : rings,
+    drawnNeighbors = shortened ? shortened.neighbors(neighbors) : neighbors;
   let bestOrientation = null,
     candidates = [];
   for (const mirror of [false, true])
-    for (const placement of placements(rings, mirror))
+    for (const placement of placements(drawn, mirror))
       for (let turn = 0; turn < 6; turn++) {
         const oriented = turned(placement, turn);
         for (const key of orientationKeys(oriented, fusedPairs)) {
@@ -434,7 +467,9 @@ export function numberFusedSystem(atoms, neighbors, elementOf, { peri = false } 
   let best = null,
     bestKey = null;
   for (const oriented of candidates) {
-    const periphery = orientationNumbering(oriented, fusion, neighbors, elementOf),
+    const sequence = peripheralSequence(oriented, fusion, drawnNeighbors),
+      periphery =
+        sequence && peripheralLocants(shortened ? shortened.restore(sequence) : sequence, fusion, elementOf),
       interior = periphery && interiorPositions(atoms, periphery, neighbors, elementOf);
     if (!interior) continue;
     const positions = [...periphery, ...interior],
@@ -442,7 +477,9 @@ export function numberFusedSystem(atoms, neighbors, elementOf, { peri = false } 
         ...fusedNumberingKey(
           [...periphery, ...interior.filter(item => elementOf(item.atom) !== 'C')],
           fusion,
-          elementOf
+          elementOf,
+          neighbors,
+          new Set(sequence)
         ),
         interior.map(item => item.locant).sort((a, b) => a - b)
       ];
@@ -452,6 +489,121 @@ export function numberFusedSystem(atoms, neighbors, elementOf, { peri = false } 
     }
   }
   return best && { rings, ...best, fusionBonds, rowLength: -bestOrientation[0][0] };
+}
+/* A ring larger than those P-25.3.2.3.1 draws, at an end of the system (fused by one bond): its size
+   changes neither the orientation nor where the numbering starts, so it is placed as a hexagon, without
+   the atoms in its middle. {ring (without them), neighbors(of the whole system) → those of the drawn one,
+   restore(peripheral atoms in order) → with them in place}, or null when it is fused by more bonds. */
+function shortenedTerminalRing(ring, fusionBonds) {
+  const shared = fusionBonds.filter(pair => pair.every(atom => ring.includes(atom)));
+  if (shared.length !== 1 || fusionBonds.flat().filter(atom => ring.includes(atom)).length !== 2) return null;
+  const n = ring.length,
+    [a, b] = shared[0],
+    from = ring.indexOf(a),
+    step = ring[(from + 1) % n] === b ? n - 1 : 1,
+    path = Array.from({ length: n }, (_, k) => ring[(from + k * step) % n]),
+    middle = path.slice(3, n - 3),
+    [before, after] = [path[2], path[n - 3]];
+  return {
+    ring: [...path.slice(0, 3), ...path.slice(n - 3)],
+    neighbors: whole => atom =>
+      atom === before || atom === after
+        ? whole(atom).map(other => (middle.includes(other) ? (atom === before ? after : before) : other))
+        : whole(atom),
+    restore: sequence =>
+      sequence.flatMap((atom, k) => {
+        const next = sequence[(k + 1) % sequence.length];
+        if (atom === before && next === after) return [atom, ...middle];
+        return atom === after && next === before ? [atom, ...[...middle].reverse()] : [atom];
+      })
+  };
+}
+/* P-25.3.3.1 for a ring larger than those P-25.3.2.3.1 draws, with every other ring ortho-fused to it
+   alone: the numbering starts in one of these and runs round the periphery. With two of them on opposite
+   sides of the large ring, the three make a row, and any start and sense is allowed; otherwise one is in
+   the row with the large ring and the other, where the numbering starts, in the upper right quadrant,
+   and the sense depends on how far apart they lie: the longer way round first when they are well apart.
+   With three or more evenly spaced, any start and sense gives the same orientation.
+   Where the orientation leaves the choice open, the numbering is given only when it comes out the same. */
+export const MAX_DRAWN_RING = 8;
+const WELL_APART = 1 / 4;
+function numberMacrocycleSystem(atoms, rings, fusion, fusionBonds, elementOf) {
+  const large = rings.filter(ring => ring.length > MAX_DRAWN_RING),
+    [macrocycle] = large,
+    small = rings.filter(ring => ring !== macrocycle);
+  if (large.length !== 1 || fusionBonds.length !== small.length || fusion.size !== 2 * small.length)
+    return null;
+  // The peripheral cycle, each fusion bond replaced by the rest of its small ring.
+  const size = macrocycle.length,
+    smallAt = (a, b) => small.find(ring => ring.includes(a) && ring.includes(b)),
+    fusedSides = [],
+    cycle = [];
+  for (let k = 0; k < size; k++) {
+    const [a, b] = [macrocycle[k], macrocycle[(k + 1) % size]],
+      ring = smallAt(a, b);
+    cycle.push(a);
+    if (!ring) continue;
+    const from = ring.indexOf(a),
+      step = ring[(from + 1) % ring.length] === b ? ring.length - 1 : 1;
+    fusedSides.push({ side: k, start: cycle.length });
+    for (let j = 1; j < ring.length - 1; j++) cycle.push(ring[(from + j * step) % ring.length]);
+  }
+  if (fusedSides.length !== small.length || cycle.length !== atoms.length) return null;
+  // Each start: the first atom of a small ring after the large one, with the sides of the large ring
+  // up to the next small one.
+  const candidates = [];
+  fusedSides.forEach(({ side, start }, k) => {
+    const count = fusedSides.length,
+      after = fusedSides[(k + 1) % count].side,
+      before = fusedSides[(k + count - 1) % count].side,
+      ringSize = smallAt(macrocycle[side], macrocycle[(side + 1) % size]).length,
+      n = cycle.length,
+      way = (first, step, sides) =>
+        candidates.push({
+          sides,
+          sequence: Array.from({ length: n }, (_, j) => cycle[(first + step * j + n * n) % n])
+        });
+    way(start, 1, (after - side - 1 + size) % size);
+    way(start + ringSize - 3, -1, (side - before - 1 + size) % size);
+  });
+  const lowest = list => {
+      let best = null;
+      for (const { sequence } of list) {
+        const positions = peripheralLocants(sequence, fusion, elementOf),
+          key = fusedNumberingKey(positions, fusion, elementOf);
+        if (!best || compareNumberingKeys(key, best.key) < 0) best = { positions, key };
+      }
+      return best;
+    },
+    best = lowest(candidates);
+  let opposite = false;
+  if (small.length === 2) {
+    const short = Math.min(...candidates.map(item => item.sides)),
+      long = Math.max(...candidates.map(item => item.sides)),
+      longFirst = candidates.filter(item => item.sides === long),
+      shortFirst = candidates.filter(item => item.sides === short);
+    opposite = long - short <= 1;
+    if (!opposite) {
+      const preferred = lowest(longFirst);
+      if (
+        (short + 1) / size < WELL_APART &&
+        compareNumberingKeys(preferred.key, lowest(shortFirst).key) !== 0
+      )
+        return null;
+      best.positions = preferred.positions;
+    }
+  } else if (
+    candidates.some(item => item.sides !== candidates[0].sides) &&
+    candidates.some(item => compareNumberingKeys(lowest([item]).key, best.key) !== 0)
+  )
+    return null;
+  return {
+    rings,
+    positions: best.positions,
+    peripheralCount: cycle.length,
+    fusionBonds,
+    rowLength: opposite ? 3 : 2
+  };
 }
 export const numberOrthoFusedSystem = (atoms, neighbors, elementOf) =>
   numberFusedSystem(atoms, neighbors, elementOf);

@@ -1,5 +1,11 @@
+import { applyIUPACStereo } from './cip.js';
 import { readHeteroatomCenter } from './heteroatom-centers.js';
-import { iminesFillParent, impliedPrefixLocants, ureaPrefixLocants } from './locant-omission.js';
+import {
+  iminesFillParent,
+  impliedOnNitrogen,
+  impliedPrefixLocants,
+  ureaPrefixLocants
+} from './locant-omission.js';
 import { MAX_SEARCH_CHARS, norm } from '../constants.js';
 import { NomenclatureError, rethrowUnlessRefusal } from './errors.js';
 import { readMultipliedCarbamicAcid } from './carbamic-units.js';
@@ -36,6 +42,7 @@ import {
   organylGroupName,
   organylWord,
   protectStereodescriptors,
+  readStereodescriptorList,
   readLocant,
   restoreStereodescriptors,
   SUPERSCRIPT_DIGITS
@@ -52,7 +59,10 @@ import { LAMBDA_PATTERN, markedElement } from './bonding-numbers.js';
 import { HANTZSCH_ELEMENTS, HANTZSCH_PREFIXES } from './heteromonocycles.js';
 import { nameSimpleCyclicReplacement } from './replacement.js';
 import {
-  buildCentralGroup,
+  appendGraph,
+  readPolyvalentGroup,
+  descriptorPiece,
+  joinAtoms,
   letteredNitrogen,
   readMultiplicativeName,
   suffixNitrogen
@@ -74,7 +84,7 @@ import { expandOxamic, expandRetainedYlium } from './render.js';
 import { readAcyliumName } from './acylium.js';
 import { readPolynuclearOxoacid } from './polynuclear-oxoacids.js';
 import { readFunctionalOxide } from './imine-oxides.js';
-import { readCyanamide, readCyanate, readCyanicAcid } from './cyanates.js';
+import { readCyanamide, readCyanate, readCyanicAcid, readCyanicDerivative } from './cyanates.js';
 import { readThioateAnion } from './thioate-anions.js';
 import { readAmidiniumName } from './amidinium.js';
 import { fusedTemplateNamed } from './fused-rings.js';
@@ -90,7 +100,12 @@ import { readGeneralName } from './general-names.js';
 import { portugueseFromEnglish } from './english-names.js';
 import { bareHydride, composedOf, copyAt } from './name-composition.js';
 import { samePrefix } from './implied-locants.js';
-import { readEsterWords, extractNitrogenLocatedPrefixes, readOrganylWord } from './located-prefixes.js';
+import {
+  isHalideWord,
+  readEsterWords,
+  extractNitrogenLocatedPrefixes,
+  readOrganylWord
+} from './located-prefixes.js';
 // The primes of a stereodescriptor's locant say which unit of a multiplicative name it is on, or
 // which component of a spiro system; they follow the number (6′aR, P-14.3.5) or the locant (6a′R).
 const STEREODESCRIPTOR_PART = new RegExp(
@@ -288,6 +303,15 @@ function readSubstitutiveName(name) {
       );
       if (prefixes.some(entry => Number.isNaN(entry.loc))) continue;
     }
+    // P-14.3.4.5: octafluoropropanimidamida, dimetilformamida.
+    if (prefixes.length && !nitrogenPrefixes.length && prefixes.every(entry => entry.unlocated)) {
+      const placed = impliedOnNitrogen(describe(hydride, parent, prefixes), samePrefix);
+      if (placed) {
+        const description = describe(hydride, parent, placed.prefixes);
+        description.suffix.nitrogenPrefixes = placed.nitrogenPrefixes;
+        return buildSubstitutiveStructure(description, parseIUPACName);
+      }
+    }
     // A retained chain parent admits the substitution its entry allows (suffixes.js); on acetic
     // acid and the like, a prefix without locant is on the one free carbon (chloroacetic acid).
     if (retained) {
@@ -322,6 +346,21 @@ function readSubstitutiveName(name) {
     // isomer only (fenilhidrazina, di(propan-2-ilideno)hidrazina).
     const chain = hydride.heteroChain && heteroChainNamed(hydride.heteroChain),
       endPair = chain && chainEndPair(chain);
+    const filled =
+      prefixes.hasUnlocated &&
+      chain &&
+      parent.kind &&
+      parent.locants.length === 1 &&
+      prefixes.length > 1 &&
+      prefixes.every(entry => entry.unlocated) &&
+      impliedPrefixLocants(describe(hydride, parent, prefixes), samePrefix, parseIUPACName);
+    // P-14.3.4.5: pentametil-hidrazínio.
+    if (filled)
+      prefixes = Object.defineProperty(
+        prefixes.map((entry, k) => ({ ...entry, loc: filled[k] })),
+        'hasUnlocated',
+        { value: false }
+      );
     if (prefixes.hasUnlocated && prefixes.length && endPair) {
       // A suffix takes one place of its atom (fenildiazenocarbonitrila).
       const room = endPair.map(
@@ -515,10 +554,14 @@ function englishEsterWords(source) {
    of its acid group. Undefined when the name does not have this form. */
 function readPolyolEster(source) {
   const match = /^(\S.*[ai]to[)\]}]*)\s+de\s+(\S+)$/i.exec(source.trim());
-  if (!match) return undefined;
-  const organyl = normalizeEnclosingMarks(internalSpelling(norm(match[2]))),
-    central = buildCentralGroup(organylGroupName(organyl), parseIUPACName);
+  if (!match || isHalideWord(match[1])) return undefined;
+  const word = normalizeEnclosingMarks(internalSpelling(norm(protectStereodescriptors(match[2])))),
+    // P-93.4.2.4: diacetato de (2R)-propano-1,2-di-ila.
+    { stereo, rest: organyl } = readStereodescriptorList(word) ?? { stereo: [], rest: word },
+    central = readPolyvalentGroup(organylGroupName(organyl), parseIUPACName);
   if (!central) return undefined;
+  if (stereo.some(({ loc }) => loc === null)) return null;
+  central.stereo = stereo;
   const cited = match[1]
       .trim()
       .split(/,\s+|\s+e\s+/)
@@ -584,7 +627,7 @@ function withoutMultiplier(text, count) {
 }
 /* The ester of the organyl group `central` with each anion on its free valences. */
 function polyolEsterOf(central, organyl, anions) {
-  const graph = { atoms: [...central.graph.atoms], bonds: [...central.graph.bonds] },
+  const graph = { atoms: central.graph.atoms.map(atom => ({ ...atom })), bonds: [...central.graph.bonds] },
     pieces = [];
   for (const { word, places } of anions) {
     const copies = [];
@@ -614,17 +657,88 @@ function polyolEsterOf(central, organyl, anions) {
           ...(bond.dir ? { dirFrom: moved(bond.dirFrom) } : {})
         }))
       );
-      graph.bonds.push({ a: central.valences[at], b: offset + hydroxyls[0], o: 1 });
+      joinAtoms(graph, central.valences[at], offset + hydroxyls[0], 1);
     }
     pieces.push({ text: word, copies });
   }
-  return composedOf(
-    validateNamedGraph({
+  const ester = validateNamedGraph({
       atoms: graph.atoms.map((atom, id) => ({ ...atom, id })),
       bonds: graph.bonds
     }),
-    [...pieces, { text: organyl, copies: [copyAt(central.graph, 0)] }]
-  );
+    located = central.stereo.map(({ loc, kind }) => {
+      const [center, next] = [loc, loc + 1].map(central.atomAt);
+      return 'EZez'.includes(kind) ? { kind, bond: [center, next] } : { kind, center };
+    });
+  if (located.some(({ center, bond }) => (bond ?? [center]).includes(-1))) return null;
+  return composedOf(located.length ? applyIUPACStereo(ester, [], 0, false, located) : ester, [
+    ...pieces,
+    ...central.stereo.map(({ loc, kind }, k) => descriptorPiece(citeLocant(loc), kind, located[k])),
+    { text: organyl, copies: [copyAt(central.graph, 0)] }
+  ]);
+}
+/* P-65.6.3.3.4.1: "<multiplied anion of a dibasic acid> de <organyl groups> e <polyvalent organyl group>"
+   (dibutanodioato de dimetila e etano-1,2-di-ila): on each free valence of the last group one acid, whose other
+   acid group has a monovalent one. Undefined when the name does not have this form; null when it stands for
+   more than one structure. */
+const MAX_BRIDGED_ACIDS = 3;
+function readBridgedEster(source) {
+  const match = /^(\S.*[ai]to[)\]}]*)\s+de\s+(\S.*)\s+e\s+(\S+)$/i.exec(source.trim());
+  if (!match) return undefined;
+  const spelled = word => internalSpelling(norm(protectStereodescriptors(word))),
+    organyl = normalizeEnclosingMarks(spelled(match[3])),
+    central = readPolyvalentGroup(organylGroupName(organyl), parseIUPACName);
+  if (!central) return undefined;
+  const count = central.valences.length,
+    anion = withoutMultiplier(normalizeEnclosingMarks(spelled(match[1])), count),
+    acid = anion && parseIUPACName('ácido ' + oxoacidOfAnion(anion)),
+    hydroxyls = acid ? acidHydroxyls(acid) : [],
+    groups = match[2]
+      .split(/,\s+|\s+e\s+/)
+      .map(word => ({ word: spelled(word), read: readOrganylWord(spelled(word), parseIUPACName) }));
+  if (hydroxyls.length !== 2 || groups.some(({ read }) => !read)) return null;
+  const organyls = groups.flatMap(({ read }, word) => read.map(({ prefix, loc }) => ({ prefix, loc, word })));
+  if (count > MAX_BRIDGED_ACIDS || organyls.length !== count || organyls.some(({ loc }) => loc !== null))
+    return null;
+  const build = (order, turned) => {
+    const graph = { atoms: central.graph.atoms.map(atom => ({ ...atom })), bonds: [...central.graph.bonds] },
+      copies = [],
+      own = groups.map(() => []);
+    order.forEach((at, k) => {
+      const offset = appendGraph(graph, acid),
+        [inner, outer] = turned[k] ? [...hydroxyls].reverse() : hydroxyls;
+      copies.push(copyAt(acid, offset));
+      joinAtoms(graph, central.valences[k], offset + inner, 1);
+      const from = graph.atoms.length;
+      addPrefix(graph, offset + outer, organyls[at].prefix, parseIUPACName);
+      for (let atom = from; atom < graph.atoms.length; atom++) own[organyls[at].word].push(atom);
+    });
+    return composedOf(
+      validateNamedGraph({
+        atoms: graph.atoms.map((atom, id) => ({ ...atom, id })),
+        bonds: graph.bonds
+      }),
+      [
+        { text: anion, copies },
+        ...groups.map(({ word }, k) => ({ text: word, atoms: own[k] })),
+        { text: organyl, copies: [copyAt(central.graph, 0)] }
+      ]
+    );
+  };
+  const [first, ...others] = placesOf(
+    groups.map(({ read }) => read.length),
+    count
+  ).flatMap(places => {
+    // The organyl group on the acid of each free valence, in either sense of the acids.
+    const order = [];
+    places.flat().forEach((at, k) => (order[at] = k));
+    return Array.from({ length: 2 ** count }, (_, sense) =>
+      build(
+        order,
+        order.map((_, k) => Boolean(sense & (1 << k)))
+      )
+    );
+  });
+  return others.every(other => namedGraphsEquivalent(first, other)) ? first : null;
 }
 // The stereodescriptors that open a name: (2R,3S)-, (E)-.
 const LOCATED_DESCRIPTOR = `(?:${LOCANT_PATTERN}[′']*[RSEZrsez]|[RSEZrsez])`,
@@ -728,7 +842,10 @@ function parseWholeName(name) {
   if (radical !== undefined) return radical;
   // P-65.2.2: tiocianato de benzila.
   const cyanate =
-    readCyanicAcid(source) ?? readCyanate(source, parseIUPACName) ?? readCyanamide(source, parseIUPACName);
+    readCyanicAcid(source) ??
+    readCyanicDerivative(source) ??
+    readCyanate(source, parseIUPACName) ??
+    readCyanamide(source, parseIUPACName);
   if (cyanate) return cyanate;
   // P-67.1: the acids of the elements other than carbon, their esters, halides and amides.
   const oxoacid = readOxoacidName(source, parseIUPACName);
@@ -778,6 +895,8 @@ function parseWholeName(name) {
   // The descriptors before a polyol ester are those of its first anion ((2E)-but-2-enoato e acetato de …).
   const polyolEster = readPolyolEster((descriptor?.[0] ?? '') + source);
   if (polyolEster !== undefined) return oxide ? null : polyolEster;
+  const bridgedEster = readBridgedEster((descriptor?.[0] ?? '') + source);
+  if (bridgedEster !== undefined) return oxide ? null : bridgedEster;
   // P-65.6.3.2.1: an ester, "<anion> de <organyl groups>", is read as its acid with the organyl
   // groups on the oxygen atoms of the acid groups.
   const ester = readEsterWords(englishEsterWords(source) ?? source, parseIUPACName);

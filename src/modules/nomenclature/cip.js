@@ -152,6 +152,47 @@ export function cipDoubleDescriptor(context, bond) {
   const kind = drawnDoubleDescriptor(context, bond);
   return kind && !isCisInSmallRing(context, bond) ? kind : null;
 }
+/* P-93.5.2.3, P-93.5.3.3: the descriptor of a double bond in the von Baeyer or spiro system of the atoms `members`. With a
+   ring of eight members or more in it, those of its smaller rings are cited too, as the ring fixes them. */
+export function ringSystemDoubleDescriptor(context, bond, members) {
+  const kind = cipDoubleDescriptor(context, bond);
+  if (kind) return kind;
+  const neighborsOf = atom => context.adj[atom].map(edge => edge.i),
+    ring = smallRingWith(bond.a, bond.b, neighborsOf);
+  if (!ring || isInConjugatedRing(context, bond) || !hasLargeRing(context, members)) return null;
+  let high = null;
+  try {
+    high = higherLigands(context, bond);
+  } catch (error) {
+    rethrowUnlessRefusal(error);
+  }
+  return high && ((high[0] === ring[1]) === (high[1] === ring.at(-2)) ? 'Z' : 'E');
+}
+/* Whether a double bond is in a small ring whose atoms all take part in its conjugation, by a double bond or a lone
+   pair: it has no fixed place there (1,4-phenylene, the pyrroles of a porphyrin). */
+function isInConjugatedRing({ g, adj }, { a, b }) {
+  const conjugated = atom => adj[atom].some(edge => edge.o === 2) || g.atoms[atom].el !== 'C';
+  return smallRingWith(a, b, atom => adj[atom].map(edge => edge.i).filter(conjugated)) !== null;
+}
+/* Whether the system is spiro with a ring of eight members or more, or of von Baeyer larger than
+   bicyclo[3.3.3]undecane: some bond between its atoms is then in no smaller ring. */
+const LARGEST_WITHOUT_DESCRIPTORS = 11;
+function hasLargeRing({ g, adj }, members) {
+  const inside = new Set(members),
+    neighborsOf = atom => adj[atom].map(edge => edge.i).filter(i => inside.has(i)),
+    spiro = members.some(atom => {
+      const around = neighborsOf(atom);
+      return around.length === 4 && !isConnectedWithout(atom, around, neighborsOf);
+    });
+  if (!spiro && members.length <= LARGEST_WITHOUT_DESCRIPTORS) return false;
+  return g.bonds.some(({ a, b }) => inside.has(a) && inside.has(b) && !smallRingWith(a, b, neighborsOf));
+}
+/* Whether the atoms `around` stay joined to each other without `atom`. */
+function isConnectedWithout(atom, around, neighborsOf) {
+  const reached = new Set([atom, around[0]]);
+  for (const at of reached) if (at !== atom) for (const next of neighborsOf(at)) reached.add(next);
+  return around.every(next => reached.has(next));
+}
 /* The double bonds with directions that join an atom of `members` to one outside: [{from, bond}]. */
 export function doubleBondsLeaving(g, members) {
   const inside = new Set(members);
@@ -180,6 +221,9 @@ export function applyIUPACStereo(g, descriptors, n, cyclic, located = []) {
     const inRings = [];
     if (isTetrahedral(d.kind)) {
       for (let i = 0; i < n; i++) if (canBeStereogenic(g, i)) candidates.push(i + 1);
+      // Two ligands that differ only by their own descriptors are not told apart before these are set.
+      if (!candidates.length && located.length)
+        for (let i = 0; i < n; i++) if (hasFourLigands(g, i)) candidates.push(i + 1);
     } else {
       for (const b of g.bonds)
         if (b.o === 2 && hasLigandsAtBothEnds(g, b) && higherLigands(cipGraphContext(g), b)) {
@@ -319,14 +363,18 @@ function setParity(g, center, parity) {
 }
 /* Whether the ligands of an atom differ with the configurations set so far. */
 export function canBeStereogenic(g, center) {
-  const refs = ligandRefs(g, center);
-  if (refs.length !== 4 || refs.filter(ref => ref === null).length > 1) return false;
+  if (!hasFourLigands(g, center)) return false;
   const { stereo } = g.atoms[center];
   setParity(g, center, 1);
   const kind = cipTetraDescriptor(cipGraphContext(g), center);
   g.atoms[center].stereo = stereo;
   clearDescriptors(g);
   return Boolean(kind);
+}
+/* Whether an atom has four ligands, with one hydrogen atom at most. */
+function hasFourLigands(g, center) {
+  const refs = ligandRefs(g, center);
+  return refs.length === 4 && refs.filter(ref => ref === null).length <= 1;
 }
 /* Sets the configuration every descriptor asks for. Those that do not depend on the others come
    first; the ones that depend on each other (the r and s of a ring: (1r,4r)-, P-92.6) are tried

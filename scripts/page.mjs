@@ -70,7 +70,7 @@ async function compactIndentation(source) {
 
 /* O conteúdo do index.html e o hash CSP do script, gerados a partir de src/. */
 export async function buildPage() {
-  const workerNames = ['calculation', 'potential', 'gif', 'naming'];
+  const workerNames = ['calculation', 'potential', 'cloud', 'gif', 'naming'];
   const workerBlocks = await Promise.all(
     workerNames.map(async name => {
       const result = await build({ ...BUNDLE_OPTIONS, entryPoints: [`src/workers/${name}-worker.js`] }),

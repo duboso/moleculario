@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.14.3
+
+### Nomes
+
+- Mais nomes na forma preferida da IUPAC:
+  - sem os locantes que não são necessários: `dimetilformamida`, `octafluoropropanimidamida`, `ácido (S)-amino(fenil)acético`;
+  - com as partes iguais multiplicadas: `1,1′-[1,4-fenilenobis(oxi)]dibenzeno`, `ácido 4,4′-butanodioildibenzoico`;
+  - ésteres de um poliol com o mesmo ácido: `diacetato de (2R)-propano-1,2-di-ila`;
+  - anéis fundidos grandes: o dibenzo-18-coroa-6 e o `benzo[1,2:4,5]di[7]anuleno`.
+- Algumas amidas e aminas com duas partes equivalentes mudaram de nome, como `N-(2-amino-2-oxoetil)acetamida`.
+- Classes novas: compostos aci-nitro (`ácido etilidenoazínico`), derivados do ácido ciânico (`cloreto carbononitrídico`, o cloreto de cianogênio), tionitritos e anidridos com o ácido nítrico, o nitroso e o ciânico.
+- Os íons de anel, como o imidazólio, têm um só nome, qualquer que seja a forma de ressonância desenhada.
+- NO, NO₂ e ClO₂ têm o mesmo nome em todas as formas desenhadas. O ClO₂ entrou na busca.
+- O E/Z de um anel de oito átomos ou mais é citado também quando o anel é um substituinte.
+- O nome do taxol e o de outras moléculas com R, S, E ou Z nos prefixos se dividem em trechos que acendem os seus átomos.
+- Ésteres de fósforo com cianato, como o CH₃P(=O)(OCH₃)OCN, recebiam um nome errado e agora ficam sem nome.
+
+### Visualizador 3D
+
+- O NO₂ e os radicais acila e vinila são angulares, e o anel do radical fenila é regular.
+- O elétron sozinho de um radical aparece no 3D, também com os pares livres desligados.
+- A deslocalização de elétrons aparece também no CO₂, no SO₂, no SO₃ e em moléculas parecidas, no 2D e no 3D.
+- A nuvem chega até o cloro ligado a um anel ou a uma dupla, com o contorno mais liso. No bromo e no iodo, ela para antes, como nos cálculos quânticos.
+- A nuvem é calculada sem travar a página. Se demora, aparece o aviso "Calculando a nuvem…".
+- O mapa de potencial está em kJ·mol⁻¹·e⁻¹, com a escala padrão de ±160. Na imagem exportada, a legenda cresce com o tamanho dela.
+
+### Editor
+
+- O SO₂ e o NO₂ são desenhados em ângulo.
+
+### Textos
+
+- O README mostra a nuvem do clorobenzeno e diz em porcentagem o erro do mapa de potencial.
+
 ## 0.14.2
 
 ### Visualizador 3D

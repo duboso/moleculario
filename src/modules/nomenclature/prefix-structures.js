@@ -115,6 +115,12 @@ export const IUPAC_SIMPLE_PREFIX_STRUCTURES = Object.freeze({
     ['N', -1, 1],
     ['O', 0, 2]
   ],
+  // P-67.1.6: the aci-nitro group, =N⁺(OH)-O⁻.
+  'hidroxi(oxo)-λ⁵-azanilideno': [
+    ['N', -1, 2, 1],
+    ['O', 0, 1, -1],
+    ['O', 0, 1]
+  ],
   // P-61.9: -N⁺≡C⁻.
   isociano: [
     ['N', -1, 1, 1],
@@ -292,7 +298,7 @@ export const IUPAC_SULFUR_ACYL_SUBSTITUENTS = Object.freeze(
           [1, 'sulfinil'],
           [2, 'sulfonil']
         ].map(([oxoCount, ending]) => [
-          stem + 'ano' + (attachment === 1 ? '' : '-' + attachment) + ending,
+          stem + 'ano' + (attachment === 1 ? '' : `-${attachment}-`) + ending,
           { length, attachment, oxoCount }
         ])
       );

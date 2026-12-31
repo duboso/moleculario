@@ -10,7 +10,8 @@ import { dot3, sub3 } from './math3d.js';
 import { symmetricEigen } from './symmetric-eigen.js';
 
 /* Parâmetros ajustados às populações e às ordens de ligação π de cálculos B3LYP/6-31G* de 108 moléculas, radicais e íons
-   planos. O tipo de um átomo é o elemento e, fora o C e os halogênios, o número de ligações dele. Na unidade do método, a
+   planos. Os do Cl, do Br e do I seguem também a densidade π em volta da ligação deles, em 15 moléculas (no I, com a base
+   def2-SVP), e os do S com três ligações, a do SO₃. O tipo de um átomo é o elemento e, fora o C e os halogênios, o número de ligações dele. Na unidade do método, a
    interação entre dois C do benzeno:
      energy    a energia do orbital;
      coupling  a interação de dois vizinhos à distância `length`, em Å. */
@@ -26,8 +27,10 @@ const energy = {
     P2: 0.02,
     S1: 0.95,
     S2: -0.26,
-    Cl: 1.26,
-    Br: 1.35
+    S3: -0.5,
+    Cl: 1,
+    Br: 1.1,
+    I: 1
   },
   coupling = {
     'C-C': { value: 1, length: 1.397 },
@@ -36,6 +39,7 @@ const energy = {
     'B3-O2': { value: 0.83, length: 1.365 },
     'B3-F': { value: 1.45, length: 1.307 },
     'B3-Cl': { value: 1.19, length: 1.742 },
+    'B3-Br': { value: 0.79, length: 2.04 },
     'C-N1': { value: 1.34, length: 1.157 },
     'C-N2': { value: 1.07, length: 1.333 },
     'C-N3': { value: 0.84, length: 1.373 },
@@ -45,8 +49,9 @@ const energy = {
     'C-P2': { value: 0.72, length: 1.719 },
     'C-S1': { value: 0.91, length: 1.664 },
     'C-S2': { value: 0.37, length: 1.722 },
-    'C-Cl': { value: 0.58, length: 1.732 },
-    'Br-C': { value: 0.55, length: 1.884 },
+    'C-Cl': { value: 0.82, length: 1.732 },
+    'Br-C': { value: 0.73, length: 1.884 },
+    'C-I': { value: 0.77, length: 2.1 },
     'N1-N2': { value: 1.18, length: 1.133 },
     'N2-N2': { value: 0.99, length: 1.314 },
     'N2-N3': { value: 0.7, length: 1.388 },
@@ -55,6 +60,7 @@ const energy = {
     'N2-S2': { value: 0.29, length: 1.715 },
     'N3-O1': { value: 1.06, length: 1.235 },
     'N3-O2': { value: 0.61, length: 1.43 },
+    'O1-S3': { value: 1, length: 1.427 },
     'O1-O2': { value: 0.61, length: 1.318 }
   };
 const OTHER_COUPLING = 0.7,
@@ -62,7 +68,7 @@ const OTHER_COUPLING = 0.7,
   LENGTH_DECAY = 1.63,
   REPULSION = 1.07;
 // Quantos elétrons o orbital dá no átomo neutro, fora os que dão 1.
-const NEUTRAL = { N3: 2, O2: 2, F: 2, P3: 2, S2: 2, Cl: 2, Br: 2, B3: 0 };
+const NEUTRAL = { N3: 2, O2: 2, F: 2, P3: 2, S2: 2, Cl: 2, Br: 2, I: 2, B3: 0, S3: 3 };
 // Um elemento sem parâmetros usa os do vizinho de cima ou de baixo no grupo.
 const SIMILAR = {
   Si: 'C',
@@ -70,13 +76,13 @@ const SIMILAR = {
   As: 'P',
   Sb: 'P',
   Se: 'S',
-  Te: 'S',
-  I: 'Br'
+  Te: 'S'
 };
-const UNTYPED = new Set(['C', 'F', 'Cl', 'Br']);
+const UNTYPED = new Set(['C', 'F', 'Cl', 'Br', 'I']);
 
 /* O número quântico efetivo e o expoente do orbital p de cada elemento, pelas regras de Slater. Os expoentes de C, N, O e F
-   foram multiplicados pelo fator que melhor reproduz a densidade π dos mesmos cálculos (0,93, 0,90, 0,89 e 0,87). */
+   foram multiplicados pelo fator que melhor reproduz a densidade π dos mesmos cálculos (0,93, 0,90, 0,89 e 0,87);
+   os de Cl e Br, ajustados com os parâmetros deles, ficaram em 0,92 e 0,98 do valor das regras. */
 const SLATER = {
   B: [2, 1.3],
   C: [2, 1.511],
@@ -86,11 +92,11 @@ const SLATER = {
   Si: [3, 1.383],
   P: [3, 1.6],
   S: [3, 1.817],
-  Cl: [3, 2.033],
+  Cl: [3, 1.88],
   Ge: [3.7, 1.527],
   As: [3.7, 1.703],
   Se: [3.7, 1.878],
-  Br: [3.7, 2.054],
+  Br: [3.7, 2.02],
   Sb: [4, 1.575],
   Te: [4, 1.738],
   I: [4, 1.9]
@@ -286,5 +292,53 @@ function boxOf({ el, at, normal }, low, size, counts) {
     last,
     values,
     rowAt: (y, z) => ((z - first[2]) * depth + (y - first[1])) * width - first[0]
+  };
+}
+/* A densidade π fora da grade, na mesma soma de `addPiDensity`: uma função que põe em `out` a densidade no ponto e o gradiente
+   dela, por Å. */
+export function piDensityProbe(orbitals, matrix, factor) {
+  const shapes = orbitals.map(({ el, at, normal }) => {
+      const slater = slaterOf(el);
+      return { slater, at, normal, edge: radial(slater, REACH / BOHR) };
+    }),
+    // De cada orbital, os outros que somam com ele, com o peso do par.
+    pairs = orbitals.map((one, i) =>
+      orbitals.flatMap((other, j) =>
+        Math.abs(matrix[i][j]) < 3e-3 || Math.hypot(...sub3(one.at, other.at)) > PAIR_RANGE
+          ? []
+          : [[j, factor * matrix[i][j]]]
+      )
+    ),
+    values = new Float64Array(orbitals.length),
+    slopes = new Float64Array(3 * orbitals.length);
+  return ([px, py, pz], out) => {
+    const reached = [];
+    values.fill(0);
+    shapes.forEach(({ slater, at, normal, edge }, i) => {
+      const x = px - at[0],
+        y = py - at[1],
+        z = pz - at[2],
+        r = Math.max(Math.sqrt(x * x + y * y + z * z), 1e-6);
+      if (r >= REACH) return;
+      const height = x * normal[0] + y * normal[1] + z * normal[2],
+        fade = Math.exp(-((height / NODE) ** 2)),
+        size = radial(slater, r / BOHR),
+        // A derivada na direção da normal e, dividida por r, a que segue a distância ao átomo.
+        across = ((size - edge) * (1 - fade + 2 * (height / NODE) ** 2 * fade)) / BOHR,
+        outward =
+          ((height / BOHR) * (1 - fade) * size * (((slater.n - 2) * BOHR) / r - slater.exponent)) / BOHR / r;
+      values[i] = (height / BOHR) * (1 - fade) * (size - edge);
+      slopes[3 * i] = across * normal[0] + outward * x;
+      slopes[3 * i + 1] = across * normal[1] + outward * y;
+      slopes[3 * i + 2] = across * normal[2] + outward * z;
+      reached.push(i);
+    });
+    out.fill(0);
+    for (const i of reached) {
+      let sum = 0;
+      for (const [j, weight] of pairs[i]) sum += weight * values[j];
+      out[0] += values[i] * sum;
+      for (let axis = 0; axis < 3; axis++) out[1 + axis] += 2 * slopes[3 * i + axis] * sum;
+    }
   };
 }

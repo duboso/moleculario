@@ -27,8 +27,9 @@ import {
   CENTERS,
   SULFAMIC,
   acidAdjective,
+  isPeroxy,
   readAdjective,
-  isPeroxy
+  takesPrefixes
 } from './oxoacid-names.js';
 import { collectSubstituentAtoms, isDoubleChalcogen, isNitroOrNitroso, heavyEdges } from './perception.js';
 import { parsePrefixNames } from './prefixes.js';
@@ -48,6 +49,12 @@ import { readEsterWords, readNitrogenPrefixes } from './located-prefixes.js';
    -onic, -inic, -onous and -inous acids are substituted by organyl groups (P-67.1.1.2).
    The unmodified acids of phosphorus(V) and their esters are functional parents of the substitutive
    rules (phosphorus-acids.js), named there. */
+/* The atoms of -O-C≡N, as in HALIDE_STRUCTURES. */
+const CYANATE = Object.freeze([
+  ['O', -1, 1],
+  ['C', 0, 1],
+  ['N', 1, 3]
+]);
 const PSEUDOHALIDES = Object.keys(HALIDE_WORDS).filter(key => !HALOGENS.includes(key));
 
 /* ---------------------------------------------------------------- the groups of a structure */
@@ -61,12 +68,24 @@ function oxoacidCenter(center, { atoms, adj }) {
   if (!CENTERS.has(el) || isRingAtom(center, adj, atoms)) return null;
   const found = { center, doubles: [], groups: [], organyls: [] };
   // P-67.1.1.1: nitric acid is drawn with N⁺ and O⁻.
-  const nitro = el === 'N' && q === 1;
+  const nitro = el === 'N' && q === 1,
+    // P-67.1.6: that of an aci-nitro compound is bonded to a carbon atom by a double bond.
+    ylidene = nitro
+      ? heavy(center).find(({ i, o }) => o === 2 && atoms[i].el === 'C' && !atoms[i].q)?.i
+      : undefined;
   if (q && !nitro) return null;
   for (const { i, o } of heavy(center)) {
     const { el: element, q: charge = 0 } = atoms[i],
       beyond = heavy(i).filter(edge => edge.i !== center);
-    if (nitro && element === 'O' && charge === -1 && o === 1 && !beyond.length)
+    if (i === ylidene) found.organyls.push(i);
+    else if (
+      nitro &&
+      element === 'O' &&
+      charge === -1 &&
+      o === 1 &&
+      !beyond.length &&
+      !(ylidene !== undefined && found.doubles.length)
+    )
       found.doubles.push({ key: 'O', atoms: [i], roots: [] });
     else if (o === 2 && CHALCOGENS.includes(element) && !charge && !beyond.length)
       found.doubles.push({ key: element, atoms: [i], roots: [] });
@@ -77,8 +96,10 @@ function oxoacidCenter(center, { atoms, adj }) {
       } else found.doubles.push({ key: 'imide', atoms: [i], roots: beyond.map(edge => edge.i) });
     } else if (o !== 1) return null;
     else {
-      const halide = halideGroup(i, center, adj, atoms);
-      if (halide) found.groups.push({ key: halide.group, atoms: halide.atoms, roots: [] });
+      const halide = halideGroup(i, center, adj, atoms),
+        cyanate = ['P', 'As', 'Sb', 'S', 'Se', 'Te', 'B'].includes(el) && cyanateAt(i, beyond);
+      if (cyanate) found.groups.push({ key: 'cyanate', atoms: cyanate, roots: [] });
+      else if (halide) found.groups.push({ key: halide.group, atoms: halide.atoms, roots: [] });
       else if (CHALCOGENS.includes(element)) {
         const [end] = beyond;
         if (element === 'O' && !charge && beyond.length === 1 && atoms[end.i].el === 'O') {
@@ -112,7 +133,11 @@ function oxoacidCenter(center, { atoms, adj }) {
     }
   }
   const bondSum = adj[center].reduce((sum, edge) => sum + edge.o, 0),
-    hydrogens = found.organyls.length + hydrogensOf(atoms[center], bondSum) + explicitHydrogens(center),
+    hydrogens =
+      found.organyls.length +
+      (ylidene === undefined ? 0 : 1) +
+      hydrogensOf(atoms[center], bondSum) +
+      explicitHydrogens(center),
     acid = ACIDS.find(
       entry =>
         entry.element === el &&
@@ -125,8 +150,16 @@ function oxoacidCenter(center, { atoms, adj }) {
   const isPlain = ({ key }) =>
     key === 'O' ||
     (key === 'amide' && (el === 'N' || HALOGENS.includes(el))) ||
-    (acid.stem.startsWith('hipo') && CHALCOGENS.includes(key));
+    (takesPrefixes(acid.stem) && CHALCOGENS.includes(key) && found.groups.some(group => group.key === key));
   if (!acid || (acid.plain && ![...found.doubles, ...found.groups].every(isPlain))) return null;
+  if (acid.stem === 'azin' && (ylidene === undefined || found.groups[0].key !== 'O')) return null;
+  if (takesPrefixes(acid.stem) && found.doubles.some(({ key }) => key !== 'O')) return null;
+  // P-67.1.2.4.1.3: a cyanato group replaces an -OH group of an acid; without one the compound is an anhydride.
+  if (
+    found.groups.some(({ key }) => key === 'cyanate') &&
+    !found.groups.some(({ key, root }) => (CHALCOGENS.includes(key) && root === null) || key === 'peroxy')
+  )
+    return null;
   // The amide of an acyl group is senior (N-metil-N-nitrosoureia).
   if (
     (el === 'N' || HALOGENS.includes(el)) &&
@@ -145,6 +178,13 @@ function oxoacidCenter(center, { atoms, adj }) {
   // P-67.1.2.5.2, P-67.1.2.6.2: the halides and amides of boron are substituted boranes.
   if (el === 'B' && !found.groups.some(({ key }) => CHALCOGENS.includes(key))) return null;
   return { ...found, acid };
+  /* The atoms of -O-C≡N, or null. */
+  function cyanateAt(oxygen, beyond) {
+    const [link, ...more] = beyond;
+    if (atoms[oxygen].el !== 'O' || more.length || link?.o !== 1 || atoms[link.i].el !== 'C') return null;
+    const [end, ...others] = heavy(link.i).filter(edge => edge.i !== oxygen);
+    return end?.o === 3 && atoms[end.i].el === 'N' && !others.length ? [oxygen, link.i, end.i] : null;
+  }
   function explicitHydrogens(atom) {
     return adj[atom].filter(edge => atoms[edge.i].el === 'H').length;
   }
@@ -196,7 +236,12 @@ export function nameOxoacid(view, namer) {
   const { atoms, adj, heavy } = view,
     candidates = heavy.filter(atom => CENTERS.has(atoms[atom].el));
   if (!candidates.length) return undefined;
-  const centers = candidates.map(atom => oxoacidCenter(atom, view)).filter(Boolean);
+  const all = candidates.map(atom => oxoacidCenter(atom, view)).filter(Boolean),
+    // Beside other centers, a thionitrite or the like is a prefix (1,2-bis(nitrosossulfanil)etano).
+    isThio = ({ acid, groups }) =>
+      ['nitr', 'silic'].includes(acid.stem) &&
+      groups.some(({ key }) => CHALCOGENS.includes(key) && key !== 'O'),
+    centers = all.length > 1 ? all.filter(center => !isThio(center)) : all;
   if (!centers.length) return undefined;
   // P-67.1.2.6.3: two nitro groups, or a nitro and a nitroso group, on one nitrogen atom make one amide,
   // metil(nitro)nitramida.
@@ -264,6 +309,11 @@ export function nameOxoacid(view, namer) {
   if (!described || heavy.some(atom => !covered.has(atom))) return null;
   return writeName(found, kind, described);
 
+  function describeCentral(root) {
+    return adj[found.center].find(edge => edge.i === root).o === 2
+      ? describeNitrogenSubstituent(found.center, root, adj, atoms, namer)
+      : describeGroup(root, found.center, new Set([found.center]), adj, atoms, namer);
+  }
   function collectSide([root, from]) {
     const side = collectSubstituentAtoms(root, new Set([from]), adj, atoms);
     if (side.some(atom => covered.has(atom))) return false;
@@ -275,11 +325,7 @@ export function nameOxoacid(view, namer) {
         roots.map(root =>
           collect([root, nitrogen]) ? describeNitrogenSubstituent(nitrogen, root, adj, atoms, namer) : null
         ),
-      center = found.organyls.map(root =>
-        collect([root, found.center])
-          ? describeGroup(root, found.center, new Set([found.center]), adj, atoms, namer)
-          : null
-      ),
+      center = found.organyls.map(root => (collect([root, found.center]) ? describeCentral(root) : null)),
       organyls = groups
         .filter(({ root }) => root !== null && root !== undefined)
         .map(({ key, root, atoms: [bearer] }) => ({
@@ -459,7 +505,9 @@ function writeName(found, kind, { center, organyls, nitrogens, places }) {
   function citePrefixes() {
     const groupsOf = list => new Map([...groupPrefixLocants(list.map(prefix => ({ prefix, loc: 1 })))]),
       onNitrogen = nitrogens.flat();
-    if (!onNitrogen.length) return citeNamePrefixes(groupsOf(center), [], true);
+    // P-67.1.2.4.1: the symbol of the central atom tells it from a nitrogen atom that can be substituted too
+    // (ácido P-metilfosfonamídico).
+    if (!onNitrogen.length && !nitrogens.length) return citeNamePrefixes(groupsOf(center), [], true);
     if (acid.element === 'N' || HALOGENS.includes(acid.element))
       return citeNamePrefixes(groupsOf(onNitrogen), [], true);
     if (
@@ -605,7 +653,7 @@ function build(
   const bearers = singleElements();
   if (!bearers) return null;
   for (const element of bearers) if (element !== 'O') chalcogens.splice(chalcogens.indexOf(element), 1);
-  if (chalcogens.length > doublesLeft) return null;
+  if (chalcogens.length > doublesLeft || (chalcogens.length && takesPrefixes(acid.stem))) return null;
   for (let k = 0; k < doublesLeft; k++) doubles.push(chalcogens[k] ?? 'O');
   const graph = { atoms: [], bonds: [] },
     center = addNameAtom(graph, acid.element),
@@ -631,10 +679,10 @@ function build(
   }
   for (const key of doubles) {
     const nitrogenous = key === 'imide' || key === 'hydrazone';
-    // Nitric acid has its N⁺ and O⁻ form.
+    // Nitric acid has its N⁺ and O⁻ form, and the aci-nitro compounds.
     if (
       acid.element === 'N' &&
-      acid.doubles === 2 &&
+      (acid.doubles === 2 || acid.stem === 'azin') &&
       doubles.indexOf(key) >= 0 &&
       graph.atoms[center].q !== 1
     ) {
@@ -703,7 +751,7 @@ function build(
   }
   function addHalide(key) {
     const own = [];
-    for (const [element, at, order, q = 0] of HALIDE_STRUCTURES[key]) {
+    for (const [element, at, order, q = 0] of key === 'cyanate' ? CYANATE : HALIDE_STRUCTURES[key]) {
       const atom = addNameAtom(graph, element);
       graph.atoms[atom].q = q;
       addNameBond(graph, at < 0 ? center : own[at], atom, order);

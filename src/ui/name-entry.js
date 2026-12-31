@@ -138,8 +138,10 @@ export function createNameEntry({ model, names, onHighlight, onNameKnown }) {
     const signature = model.signature(),
       metadata = names.metadataOf(signature);
     const { name: found, pending, timedOut } = names.displayed(signature, updateInfo2D),
+      binary = pending ? null : binaryCompoundOf(model.mol),
       // O que a nomenclatura não nomeia (HCl, O₂) tem o nome da biblioteca, achado pela própria estrutura.
-      iupac = found || (!pending && libraryEntryOf(model.mol)?.iupac) || '';
+      // Num radical como o NO₂, o sistemático depende da forma de ressonância desenhada, e vale só o de composição.
+      iupac = binary?.isRadical ? binary.name : found || (!pending && libraryEntryOf(model.mol)?.iupac) || '';
     // O nome comum vem da busca quando ela usou um nome comum; senão (estrutura desenhada ou buscada pelo nome IUPAC
     // ou pelo SMILES), da biblioteca, pelo nome IUPAC.
     const searchedName =
@@ -147,8 +149,7 @@ export function createNameEntry({ model, names, onHighlight, onNameKnown }) {
         ? metadata.name
         : '';
     const commonName = searchedName || (iupac && IUPAC_TO_NAME[norm(iupac)]) || '';
-    const binary = pending ? null : binaryCompoundOf(model.mol),
-      systematic = iupac && formatSystematicName(iupac),
+    const systematic = iupac && formatSystematicName(iupac),
       classical =
         iupac &&
         (usualNameOfSalt(iupac) ||

@@ -111,6 +111,7 @@ export function createGifExport({ canvas, model: editorModel, viewer3D, loader, 
         if (!modes || !modes.length) throw new Error('Não foram encontrados modos vibracionais internos.');
         modesState = { base: model, modes };
       }
+      await viewer3D.cloud.update();
       requireSameGeometry();
 
       const scale = 480 / Math.max(1, saved.s3w, saved.s3h);

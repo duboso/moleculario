@@ -17,6 +17,7 @@ import {
   isNitroOrNitroso,
   isBearer,
   TETRAVALENT,
+  isAciNitroGroup,
   isDiazoGroup,
   heavyEdges
 } from './perception.js';
@@ -139,7 +140,7 @@ function findCharacteristicGroups(view) {
     imines: [...findImines(view, context), ...onHeteroatoms.imines].filter(
       ({ c, n, charge }) => !cyclicAtoms.has(n) && (charge || !analogueCenters.has(c))
     ),
-    peroxols: findPeroxols(view),
+    peroxols: findPeroxols(view, context),
     hydrazides,
     hydroxyCarbons: [...hydroxyCarbons, ...onHeteroatoms.hydroxyCarbons],
     olateCarbons,
@@ -204,22 +205,23 @@ function groupContext(view) {
     organylBeyond
   };
 }
-/* P-63.4: hydroperoxides and their analogues, -OOH, -SOH…: {center, oxygens, charge, kind}. */
-function findPeroxols({ atoms, adj, carbons, hydrogenCount }) {
+/* P-63.4: hydroperoxides and their analogues, -OOH, -SOH…: {center, oxygens, charge, kind}; the center of -OOH may be
+   a ring nitrogen atom (pirrolidina-1-peroxol). */
+function findPeroxols({ atoms, adj, heavy, carbons, hydrogenCount }, { isRingNitrogen }) {
   const peroxols = [],
     isChalcogen = atom => CHALCOGENS.includes(atoms[atom].el);
-  for (const carbon of carbons)
-    for (const firstEdge of adj[carbon].filter(edge => isChalcogen(edge.i) && edge.o === 1)) {
+  for (const bearer of [...carbons, ...heavy.filter(isRingNitrogen)])
+    for (const firstEdge of adj[bearer].filter(edge => isChalcogen(edge.i) && edge.o === 1)) {
       const first = firstEdge.i;
       if ((atoms[first].q || 0) !== 0) continue;
       const firstNeighbors = heavyEdges(first, adj, atoms);
       if (
         firstNeighbors.length !== 2 ||
-        firstNeighbors.some(edge => (edge.i !== carbon && !isChalcogen(edge.i)) || edge.o !== 1) ||
+        firstNeighbors.some(edge => (edge.i !== bearer && !isChalcogen(edge.i)) || edge.o !== 1) ||
         hydrogenCount(first) !== 0
       )
         continue;
-      const terminalEdge = firstNeighbors.find(edge => edge.i !== carbon);
+      const terminalEdge = firstNeighbors.find(edge => edge.i !== bearer);
       if (!terminalEdge) continue;
       const terminal = terminalEdge.i,
         terminalNeighbors = heavyEdges(terminal, adj, atoms);
@@ -234,8 +236,11 @@ function findPeroxols({ atoms, adj, carbons, hydrogenCount }) {
       ) {
         const kind = peroxolKind(atoms[first].el, atoms[terminal].el);
         // The analogues of the peroxy acids are not provided.
-        if (kind === 'hydroperoxide' || !adj[carbon].some(edge => edge.o > 1 && atoms[edge.i].el !== 'C'))
-          peroxols.push({ center: carbon, oxygens: [first, terminal], charge, kind });
+        if (
+          kind === 'hydroperoxide' ||
+          (atoms[bearer].el === 'C' && !adj[bearer].some(edge => edge.o > 1 && atoms[edge.i].el !== 'C'))
+        )
+          peroxols.push({ center: bearer, oxygens: [first, terminal], charge, kind });
       }
     }
   return peroxols;
@@ -256,7 +261,7 @@ function findImines(view, context) {
     imines = [];
   for (const c of view.carbons)
     for (const edge of multiplyBondedNitrogens(c, view, context, 1.75, 2.75)) {
-      if (isDiazoGroup(edge.i, c, adj, atoms)) continue;
+      if (isDiazoGroup(edge.i, c, adj, atoms) || isAciNitroGroup(edge.i, c, adj, atoms)) continue;
       // An imine nitrogen, or one that has gained a hydron (P-73.1.2: iminium, charge +1, with up to
       // two carbon groups) or lost one (P-72.2.2.2.3: iminide, −1, none).
       const nitrogenNeighbors = heavyEdges(edge.i, adj, atoms),

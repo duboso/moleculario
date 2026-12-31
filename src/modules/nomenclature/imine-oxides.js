@@ -24,6 +24,9 @@ export function nameImineOxide(input, nameNeutral, nameNeutralAt, parseName) {
         ),
         // A nitro group is no oxide.
         multiple = own.find(bond => bond.o >= 2 && atoms[beyond(bond, nitrogen)].el !== 'O');
+      // P-67.1.6: an aci-nitro compound is not an oxide (oxoacids.js).
+      if (own.some(bond => bond !== oxide && bond.o === 1 && atoms[beyond(bond, nitrogen)].el === 'O'))
+        return [];
       return oxide && multiple && !isInRing(neighbors, nitrogen, beyond(multiple, nitrogen))
         ? [{ nitrogen, oxygen: beyond(oxide, nitrogen) }]
         : [];

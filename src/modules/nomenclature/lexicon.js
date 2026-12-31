@@ -635,7 +635,8 @@ const PORTUGUESE_ACCENTED_MORPHEMES = Object.freeze([
   // P-63.8.1: metóxido de sódio, terc-butóxido de potássio.
   [/(met|et|prop|but|fen)oxido\b/g, '$1óxido'],
   // Cyanic acid and its analogues (P-65.2.2).
-  [/^(ácido (?:tio|seleno|teluro)?)cianico$/, '$1ciânico'],
+  [/^(ácido (?:tio|seleno|teluro|(?:ditio)?peroxi)?)cianico$/, '$1ciânico'],
+  [/^((?:di|tri|tetra)?anidrido .*)cianico\b/, '$1ciânico'],
   [/^((?:di|tri)?)oxido(?= de )/g, '$1óxido'],
   // Carbonic acid and its analogues (P-65.2.1): carbâmico, carbônico, carbonoclorídico.
   [/carbamico/g, 'carbâmico'],
@@ -651,8 +652,14 @@ const PORTUGUESE_ACCENTED_MORPHEMES = Object.freeze([
   [/teluric([oa]s?)\b/g, 'telúric$1'],
   [/selenic([oa]s?)\b/g, 'selênic$1'],
   [/sulfamic([oa]s?)\b/g, 'sulfâmic$1'],
+  [/nitridic([oa])\b/g, 'nitrídic$1'],
   [/(am|im|hidraz)idic([oa]s?)\b/g, '$1ídic$2'],
-  [/^(ácido )nitrico\b/g, '$1nítrico'],
+  [/^(ácido |anidrido .*\b)nitrico\b/g, '$1nítrico'],
+  [
+    /^(anidrido .*(?:per)?)(clor|brom|iod)ico\b/g,
+    (_, start, stem) => start + { clor: 'clór', brom: 'bróm', iod: 'iód' }[stem] + 'ico'
+  ],
+  [/azinico\b/g, 'azínico'],
   [/(fluor|clor|brom|iod|az|cian|cianat)idica\b/g, '$1ídica'],
   [/acetico/g, 'acético'],
   [/formico/g, 'fórmico'],
@@ -669,7 +676,10 @@ const ACID_LETTERS = '(?:Se|Te|O|S)(?:,(?:Se|Te|O|S))*-',
   INTERNAL_ACID = new RegExp(`^(${ACID_LETTERS})(ácido )(.+)$`),
   INTERNAL_OXIDE = new RegExp(`^(.+)( )((?:${OXIDE_LOCANT})?óxido)$`),
   // The letters belong to the acids with S, Se or Te in place of O only.
-  PORTUGUESE_ACID = new RegExp(`^([áa]cido )(${ACID_LETTERS})(.*(?:tio|selen|telur).*ic[oa]\\)*)$`, 'i'),
+  PORTUGUESE_ACID = new RegExp(
+    `^([áa]cido )(${ACID_LETTERS})(.*(?:tio|selen|telur).*(?:ic|os)[oa]\\)*)$`,
+    'i'
+  ),
   // Without a locant, an "óxido de" is that of a nitrile or a diazene, and not a salt (óxido de cálcio).
   PORTUGUESE_OXIDE = new RegExp(
     `^(${OXIDE_LOCANT}[óo]xido)( de )(.+)$|^([óo]xido)( de )(.+(?:nitrila|diazeno))$`,
@@ -678,7 +688,8 @@ const ACID_LETTERS = '(?:Se|Te|O|S)(?:,(?:Se|Te|O|S))*-',
 /* P-65.6.3.3.5: the salt of a partial ester cites the cation before the organyl groups, sulfato de sódio e
    dodecila; the internal name has the ester together, sulfato de dodecila e sódio. */
 const ESTER_SALT = /^(\S+ de )(\S+(?:, \S+)* e \S+)$/,
-  ORGANYL_WORD = /ila[)\]}]*$/i;
+  // Of a polyvalent group too: dipropanodioato de etila, metila e 1,4-fenileno.
+  ORGANYL_WORD = /(?:ila|ileno)[)\]}]*$/i;
 /* The pieces of such a name with its organyl words first, or last; null for another name. */
 function esterSaltPieces(name, organylsFirst) {
   const [, opening, list] = ESTER_SALT.exec(name) ?? [];
@@ -794,6 +805,8 @@ export function readBondLocant(text) {
   // A compound locant names a bond to a position that does not follow (P-31.1.4.2.4).
   return second > first + 1 ? ringSystemBondLocant(first, second) : match[2] ? NaN : first;
 }
+/* Whether a monocycle has only double bonds, `doubles` of them. */
+export const isCyclicCumulene = (stem, doubles, size) => /^ciclo/.test(stem) && doubles === size;
 /* P-31.1.4.2.4: a hydride stem with the endings of its double and triple bonds, without the final
    vowel: "hept" → "hept-2-en", "hepta-2,5-dien", "hex-1-en-3-in", "heptan". The bond locants go
    up to `highestLocant` and may be compound in a ring system; `omitLocant` leaves out the locant
@@ -839,7 +852,9 @@ export function unsaturatedHydrideBase(stem, doubles, triples, { highestLocant, 
     if (locants.length) {
       const multipleEnding = ending(kind, locants.length);
       if (!multipleEnding) return null;
-      if (omitLocant) return stem + multipleEnding;
+      // P-31.1.3.3: a ring of double bonds only (cicloundecaundecaeno).
+      if (omitLocant || (kind === 'double' && isCyclicCumulene(stem, locants.length, highestLocant)))
+        return stem + (locants.length > 1 ? 'a' : '') + multipleEnding;
       return (
         stem +
         (locants.length === 1 ? '-' : 'a-') +

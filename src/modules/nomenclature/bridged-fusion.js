@@ -11,7 +11,7 @@ import {
 } from './lexicon.js';
 import { compareNumberingKeys } from './locants.js';
 import { kekuleOrders, maximumMatchingSize, perfectMatching, takesRingDoubleBond } from './ring-matching.js';
-import { fusedSystemRings, numberFusedSystem } from './fusion-numbering.js';
+import { fusedSystemRings, MAX_DRAWN_RING, numberFusedSystem } from './fusion-numbering.js';
 import {
   bracket,
   carbocyclePrefix,
@@ -261,9 +261,23 @@ const reverseUnit = unit =>
         ids: unit.ids && [...unit.ids].reverse()
       };
 const reverseUnits = units => [...units].reverse().map(reverseUnit);
+/* P-44.2.1, between two rings whose earliest heteroatom is of the same element: (b) the one with
+   nitrogen, (d) more rings, (e) more atoms, (f) more heteroatoms, (g) more of them earlier in the order. */
+function compareRingSeniority(left, right) {
+  const count = (ring, test) => ring.elements.filter(test).length,
+    more = test => count(right, test) - count(left, test),
+    has = ring => (ring.elements.includes('N') ? 1 : 0);
+  return (
+    has(right) - has(left) ||
+    right.ringCount - left.ringCount ||
+    right.size - left.size ||
+    more(element => element !== 'C') ||
+    RING_HETEROATOMS_G.reduce((found, element) => found || more(item => item === element), 0)
+  );
+}
 /* P-25.4.2.3.1: the order of two simple bridges, the one cited first being (a) the one with the
    heteroatom earliest in O > S > Se > Te > N > P…, (b) the one with the senior ring system (a ring
-   before a chain; between rings, the one with more rings, then more atoms, P-44.2.1.2 (c), (d)),
+   before a chain; between rings, compareRingSeniority),
    (c) the longer chain, (d) the name first in alphanumerical order. */
 function compareComponents(left, right) {
   const rank = component =>
@@ -274,7 +288,7 @@ function compareComponents(left, right) {
         : BRIDGE_HETEROATOM_ORDER.indexOf(component.element);
   const ringOrder =
     left.ring && right.ring
-      ? right.ring.ringCount - left.ring.ringCount || right.ring.size - left.ring.size
+      ? compareRingSeniority(left.ring, right.ring)
       : (right.ring ? 1 : 0) - (left.ring ? 1 : 0);
   return (
     rank(left) - rank(right) ||
@@ -609,13 +623,8 @@ function citationGroups(bridges) {
 const bridgePrefixes = groups => groups.map(bridgePrefix).join('-');
 function bridgePrefix(group) {
   const count = group.bridges.length,
-    // "bis" before a name in parentheses: composite and polyvalent bridges (P-25.4.3.1).
-    multiplier =
-      count > 1
-        ? (group.composite || group.name.startsWith('(') ? IUPAC_COMPLEX_MULTIPLIERS : IUPAC_MULTIPLIERS)[
-            count
-          ]
-        : '';
+    // "bis" before a composite bridge; "di" before a simple one, polyvalent too: di(meteno) (P-25.4.3.1).
+    multiplier = count > 1 ? (group.composite ? IUPAC_COMPLEX_MULTIPLIERS : IUPAC_MULTIPLIERS)[count] : '';
   return (
     group.bridges.map(bridge => bridge.attached.map(citeLocant).join(',')).join(':') +
     '-' +
@@ -1399,12 +1408,13 @@ function seniorityKey(template, { ringSizes, rowLength }) {
 }
 /* Whether a ring system without a fusion name here may have one: it has the shape of a fused
    system that fusion nomenclature can orient on its lattice (P-25.3.2.3), and its elements or ring
-   sizes are beyond those the fusion names here provide. Within them, a system named by no fusion
+   sizes are beyond those the fusion names here provide, or it has a large ring they do not orient. Within them, a system named by no fusion
    name is one fusion nomenclature does not name, which bridges describe (P-25.4.1.2 (e),
    1,12-etenobenzo[4,5]ciclo-hepta[1,2,3-de]naftaleno). */
 function mayHaveFusionName(atoms, neighbors, elementOf) {
   const numbered = numberFusedSystem(atoms, neighbors, elementOf, { peri: true });
-  if (!numbered) return false;
+  if (!numbered)
+    return Boolean(fusedSystemRings(atoms, neighbors, true)?.some(ring => ring.length > MAX_DRAWN_RING));
   const sizes = numbered.rings.map(ring => ring.length),
     elements = atoms.map(elementOf);
   return !(sizes.length === 2 ? inBicyclicFusionScope : inPolycyclicFusionScope)(sizes, elements);
@@ -1898,7 +1908,7 @@ function polyvalentChains(items) {
 /* The polyvalent bridges that may be spelled at `at`, inside their parentheses, simple
    ((meteno), (epietano[1,1,2]triil)) or composite ((epoxietano[1,1,2]triil), (metanooximeteno),
    P-25.4.2.3): [{end (after the closing parenthesis), bridge: {chain, links, ylidene},
-   composite: true}]. */
+   composite: null for a simple one, multiplied by "di" or "bis"}]. */
 function polyvalentAt(text, at, context) {
   const found = [];
   // A polyvalent ring bridge ((epibenzeno[1,2,3,4]tetrail)).
@@ -1913,11 +1923,12 @@ function polyvalentAt(text, at, context) {
       ),
       links = match[1].split(',').map(loc => ring.locants.indexOf(+loc));
     if (links.some(link => link < 0) || VALENCE_COUNTS[match[2]] !== links.length) continue;
-    found.push({ end: at + match[0].length, bridge: { ringLinks: { ring, links } }, composite: true });
+    found.push({ end: at + match[0].length, bridge: { ringLinks: { ring, links } }, composite: null });
   }
   (function extend(from, items) {
     if (items.length && text[from] === ')' && items.some(item => !item.component))
-      for (const bridge of polyvalentChains(items)) found.push({ end: from + 1, bridge, composite: true });
+      for (const bridge of polyvalentChains(items))
+        found.push({ end: from + 1, bridge, composite: items.length > 1 || null });
     for (const reading of polyvalentComponentsAt(text, from, !items.length))
       extend(reading.end, [...items, reading]);
     for (const { end, component } of componentsAt(text, from, !items.length))
@@ -2009,7 +2020,7 @@ export function readBridgePrefixes(text, context) {
       else return;
     }
     for (const read of bridgesAt(text, from, context)) {
-      if (composite !== null && composite !== read.composite) continue;
+      if (composite !== null && read.composite !== null && composite !== read.composite) continue;
       const links = read.bridge.chain
         ? read.bridge.links.length
         : read.bridge.ringLinks

@@ -24,6 +24,8 @@ export const LIB = Object.freeze([
     'monóxido de nitrogênio',
     ['óxido nítrico', 'óxido de nitrogênio', 'nitric oxide']
   ],
+  // Red Book, tabela IX: dioxygen chloride.
+  [['dióxido de cloro'], 'O=[Cl]=O', 'cloreto de dioxigênio', ['chlorine dioxide', 'dioxygen chloride']],
   [['dióxido de nitrogênio'], '[O-][N+]=O', 'dióxido de nitrogênio', ['nitrogen dioxide']],
   [['oxigênio'], 'O=O', 'dioxigênio', ['oxygen', 'O2']],
   [['peróxido de hidrogênio', 'água oxigenada'], 'OO', 'peróxido de hidrogênio', ['hydrogen peroxide']],
@@ -116,6 +118,8 @@ export const LIB_ALIASES = Object.freeze([
   [['bicarbonato', 'íon bicarbonato'], 'hidrogenocarbonato', ['bicarbonate']],
   [['bicarbonato de sódio'], 'hidrogenocarbonato de sódio'],
   [['biureto'], 'diamida 2-imidodicarbônica', ['biuret']],
+  [['brometo de cianogênio'], 'brometo carbononitrídico'],
+  [['cloreto de cianogênio'], 'cloreto carbononitrídico'],
   [['N-nitrosodimetilamina', 'NDMA'], 'amida dimetilnitrosa', ['N-nitrosodimethylamine']],
   [['amônio', 'íon amônio'], 'azânio'],
   [['íon carbonato'], 'carbonato'],

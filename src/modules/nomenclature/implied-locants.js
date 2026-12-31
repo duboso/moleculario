@@ -1,18 +1,30 @@
 /* The locants that the substitution itself implies (P-14.3.4.5, P-14.3.4.6), found from the hydrogen atoms at
    each position, [{loc, count}], and the prefixes there, [{loc, prefix}]. A leaf module: the positions of a chain
-   group are found here, those of a parent compound in locant-omission.js, from its structure. */
-/* P-14.3.4.5 for the own prefixes of an alkyl group (pentafluoroethyl, but 2,2,2-trifluoroethyl):
-   its chain of `length` carbons with the free valence at `attachment`. P-14.3.4.6 is stated for
+   or carbocyclic group are found here, those of a parent compound in locant-omission.js, from its structure. */
+/* P-14.3.4.5 for the own prefixes of an alkyl group (pentafluoroethyl, but 2,2,2-trifluoroethyl), its chain of
+   `length` carbons with the free valence at `attachment`, or of a phenyl or cycloalkyl group of `size` atoms
+   (pentafluorofenil). P-14.3.4.6 is stated for
    parent compounds only (3-chloroprop-1-yn-1-yl). */
-export function chainGroupPrefixLocantsImplied(group, sameGroup) {
-  return locatedAsImplied(chainGroupHydrogens(group), group.prefixes, sameGroup, false);
+export function groupPrefixLocantsImplied(group, sameGroup) {
+  return locatedAsImplied(groupHydrogens(group), group.prefixes, sameGroup, false);
 }
-export function impliedChainGroupPrefixLocants(group, sameGroup) {
-  const positions = chainGroupHydrogens(group),
+export function impliedGroupPrefixLocants(group, sameGroup) {
+  const positions = groupHydrogens(group),
     locants = impliedLocants(positions, group.prefixes, sameGroup, false);
   if (!locants) return null;
   const located = group.prefixes.map((entry, k) => ({ ...entry, loc: locants[k] }));
-  return chainGroupPrefixLocantsImplied({ ...group, prefixes: located }, sameGroup) ? locants : null;
+  return groupPrefixLocantsImplied({ ...group, prefixes: located }, sameGroup) ? locants : null;
+}
+const groupHydrogens = group => (group.size ? ringGroupHydrogens(group) : chainGroupHydrogens(group));
+/* The same of a carbocyclic group, with its free valence at locant 1. */
+function ringGroupHydrogens({ size, aromatic, doubles = [], triples = [], bond = 1 }) {
+  const order = loc => (doubles.includes(loc) ? 2 : triples.includes(loc) ? 3 : 1);
+  return Array.from({ length: size }, (_, k) => k + 1)
+    .map(loc => ({
+      loc,
+      count: 4 - (aromatic ? 3 : order(loc) + order(loc === 1 ? size : loc - 1)) - (loc === 1 ? bond : 0)
+    }))
+    .filter(({ count }) => count > 0);
 }
 /* The hydrogens of a carbon chain group with one free valence, a single bond or a double one
    (`bond`), [{loc, count}]. */

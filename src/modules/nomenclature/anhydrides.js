@@ -1,4 +1,4 @@
-import { CHALCOGENS } from '../elements.js';
+import { CHALCOGENS, HALOGENS } from '../elements.js';
 import { reapplyStereodescriptors } from './cip.js';
 import { extractSubstructure } from './functional-class.js';
 import { acidHydroxyls, addNameAtom, addNameBond, validateNamedGraph } from './graph-builder.js';
@@ -29,6 +29,9 @@ const BRIDGES = Object.freeze([
 /* P-67.1.3.3, P-65.6.3.4.1: the other elements whose acids make anhydrides with those of carbon and sulfur
    (trianidrido triacético bórico, anidrido acético dimetilfosfinoso). */
 const OXOACID_ELEMENTS = Object.freeze(['B', 'P', 'As', 'Sb']);
+/* Those of nitrogen, of the halogens and of cyanic acid are beside one acyl group (anidrido acético nítrico, anidrido
+   acético ciânico). */
+const SINGLE_ACYLS = Object.freeze(['N', ...HALOGENS]);
 
 /* ---------------------------------------------------------------- structure → name */
 
@@ -42,8 +45,22 @@ function anhydrideBridges({ atoms, adj, heavy }) {
       (OXOACID_ELEMENTS.includes(atoms[atom].el) ||
         (['C', 'S', 'Se', 'Te'].includes(atoms[atom].el) &&
           adj[atom].some(edge => isDoubleChalcogen(edge, adj, atoms)))),
+    isSingleAcyl = atom => {
+      const { el, q = 0 } = atoms[atom],
+        others = around(atom).filter(edge => !(edge.o === 1 && atoms[edge.i].el === 'O' && !atoms[edge.i].q));
+      if (el === 'C') return !q && others.length === 1 && others[0].o === 3 && atoms[others[0].i].el === 'N';
+      if (!SINGLE_ACYLS.includes(el) || ringAtoms.has(atom)) return false;
+      return (
+        others.length === around(atom).length - 1 &&
+        others.every(edge => atoms[edge.i].el === 'O') &&
+        (el !== 'N' || others.some(edge => edge.o === 2))
+      );
+    },
     // Two of them make a chain or a polynuclear acid (diboroxano, ácido difosfórico).
-    areAcyl = (...ends) => ends.every(isAcyl) && ends.some(end => !OXOACID_ELEMENTS.includes(atoms[end].el)),
+    areAcyl = (...ends) =>
+      ends.every(isAcyl)
+        ? ends.some(end => !OXOACID_ELEMENTS.includes(atoms[end].el))
+        : ends.some(isAcyl) && ends.every(end => isAcyl(end) || isSingleAcyl(end)),
     isBridge = atom =>
       CHALCOGENS.includes(atoms[atom].el) &&
       !atoms[atom].q &&
@@ -53,14 +70,15 @@ function anhydrideBridges({ atoms, adj, heavy }) {
     found = [];
   for (const start of heavy.filter(isBridge)) {
     const [left, right] = around(start).map(edge => edge.i);
-    if (areAcyl(left, right)) found.push({ atoms: [start], ends: [left, right] });
+    if (areAcyl(left, right) && (atoms[start].el === 'O' || [left, right].every(isAcyl)))
+      found.push({ atoms: [start], ends: [left, right] });
     for (const [from, next] of [
       [left, right],
       [right, left]
     ])
       if (isAcyl(from) && start < next && isBridge(next) && !isAcyl(next)) {
         const to = around(next).find(edge => edge.i !== start).i;
-        if (areAcyl(from, to)) found.push({ atoms: [start, next], ends: [from, to] });
+        if (isAcyl(to) && areAcyl(from, to)) found.push({ atoms: [start, next], ends: [from, to] });
       }
   }
   return found.flatMap(bridge => {

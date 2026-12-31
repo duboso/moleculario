@@ -180,7 +180,7 @@ const WORDS = `
   fosfin:phosphin fosfon:phosphon fosforo:phosphoro fosfor:phosphor fosfono:phosphono fosfino:phosphino
   arsin arsino arson arsono arsor arsoro estibin:stibin estibino:stibino estibon:stibon estibono:stibono
   estibor:stibor estiboro:stiboro borin borono boronamid boron bor boro borico:boric nitr nitrito:nitrite nitrato:nitrate
-  nitrico:nitric sulfur sulfuro sulfuril:sulfuryl sulfato:sulfate sulfito:sulfite sulfon sulfono sulfin
+  nitrico:nitric azin nitrid cianogenio:cyanogen sulfur sulfuro sulfuril:sulfuryl sulfato:sulfate sulfito:sulfite sulfon sulfono sulfin
   sulfino selenon selenono selenin seleninil:seleninyl selenonil:selenonyl hipoclor:hypochlor
   hipobrom:hypobrom hipoiod:hypoiod hipofluor:hypofluor clor:chlor cloro:chloro brom iod nitroso:nitroso nitrosa:nitrous ico:ic oso:ous iodosil:iodosyl bromosil:bromosyl clorosil:chlorosyl iodil:iodyl percloril:perchloryl enoato:enoate
   fluorid clorid:chlorid bromid iodid azid cianid:cyanid isocianid:isocyanid

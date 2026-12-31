@@ -1,6 +1,7 @@
 // Comprimentos e ângulos ideais da estrutura: os da tabela (`reference-values.js`), ajustados para que sejam
 // compatíveis entre si. Num anel plano, os ângulos fecham o polígono de lados diferentes; num centro com ângulos
 // presos por anéis pequenos (ciclopropano, espiros, cubano), os demais se abrem.
+import { hasElectronInPlane } from '../chemistry.js';
 import { EL, HALOGENS } from '../elements.js';
 import { BOND_SHORTENING } from './parameters.js';
 import { piBondOrders } from './pi-orders.js';
@@ -27,6 +28,7 @@ import {
   LEAN_TO_HETEROATOM,
   LONE_PAIR,
   NITRO,
+  NITROGEN_DIOXIDE,
   OXIDIZED_SINGLE,
   PHOSPHORYL_CHLORIDE,
   PI_ORDER,
@@ -39,7 +41,8 @@ import {
   SULFUR_DIOXIDE,
   TETRAHEDRAL,
   TRIGONAL,
-  TRIPLE
+  TRIPLE,
+  UNPAIRED
 } from './reference-values.js';
 
 const DEG = Math.PI / 180;
@@ -221,6 +224,7 @@ export function idealLengths(structure, key, rings, planar, planarBonds) {
       [b, a]
     ]) {
       if (!isTerminalOxygen(end)) continue;
+      if (isNitrogenDioxide(structure, center)) return NITROGEN_DIOXIDE;
       if (isNitro(center)) return NITRO;
       if (sharesCharge(center) && (o === 2 || formalQ[end] === -1))
         return (tabulated(center, end, 1) + tabulated(center, end, 2)) / 2;
@@ -450,8 +454,24 @@ function polygonPoints(sides, angles) {
   });
 }
 
+// O N do NO₂, com qualquer das formas de ressonância desenhada: o elétron sozinho no N ou num dos oxigênios.
+const isNitrogenDioxide = ({ el, nb, formalQ }, c) =>
+  el[c] === 'N' &&
+  nb[c].length === 2 &&
+  nb[c].every(({ n }) => el[n] === 'O' && nb[n].length === 1) &&
+  nb[c].reduce((sum, { n }) => sum + formalQ[n], formalQ[c]) === 0;
+
+// Se o centro c tem um elétron sozinho no plano das suas duas ligações.
+const isBentRadical = ({ el, nb, formalQ }, c) =>
+  hasElectronInPlane(
+    el[c],
+    formalQ[c],
+    nb[c].reduce((sum, e) => sum + e.o, 0),
+    nb[c].length
+  );
+
 // Ângulo entre duas ligações do centro c fora de anéis pequenos e planos, pela tabela.
-function freeAngle({ el, hyb, nb }, c, first, second) {
+function freeAngle({ el, hyb, nb, formalQ }, c, first, second) {
   const center = el[c],
     count = nb[c].length,
     [p, q] = [el[first.n], el[second.n]];
@@ -460,6 +480,11 @@ function freeAngle({ el, hyb, nb }, c, first, second) {
   if (hyb[c] === 1) return 180;
   if (hyb[c] === 2) {
     if (count === 2) {
+      if (isNitrogenDioxide({ el, nb, formalQ }, c)) return UNPAIRED.N;
+      if (isBentRadical({ el, nb, formalQ }, c)) {
+        if (center === 'N') return UNPAIRED.N;
+        return nb[c].some(e => e.o === 2 && el[e.n] === 'O') ? UNPAIRED.acyl : UNPAIRED.vinyl;
+      }
       if (center === 'S' && doubles) return SULFUR_DIOXIDE;
       const bent = BENT[center];
       if (!bent) return 120;

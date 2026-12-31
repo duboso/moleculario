@@ -23,7 +23,12 @@ import {
   readHydroLocants
 } from './heteromonocycles.js';
 import { bicyclicFusionName, readBicyclicFusionName } from './fusion-names.js';
-import { polycyclicFusionName, readPolycyclicFusionName, retainedPrefix } from './polycyclic-fusion.js';
+import {
+  inPolycyclicFusionScope,
+  polycyclicFusionName,
+  readPolycyclicFusionName,
+  retainedPrefix
+} from './polycyclic-fusion.js';
 import { fusedSystemRings, numberFusedSystem } from './fusion-numbering.js';
 import {
   fromRings,
@@ -33,6 +38,7 @@ import {
 } from './hydrocarbon-series.js';
 import { kekuleOrders, maximumMatchingSize, perfectMatching, takesRingDoubleBond } from './ring-matching.js';
 import { bridgedSkeleton, chooseBridgedFusion, readBridgePrefixes } from './bridged-fusion.js';
+import { replacementKey, replacementPrefix, replacementReadings } from './ring-system-hydrides.js';
 import { chooseSpiroSystem, readSpiroSystems } from './spiro-components.js';
 /* Fused ring systems as parent hydrides (P-25): each is a template with a fixed numbering
    (P-25.3.3), its atoms in locant order, its bonds, and the elements of its positions. The
@@ -470,6 +476,67 @@ function matchFusedTemplates(systemAtoms, ringNeighbors, elementOf) {
   }
   return found;
 }
+/* P-25.5.1: a system no fusion name describes, as its components are fused three together, named from the
+   hydrocarbon with its rings by skeletal replacement, the numbering of the hydrocarbon kept and the
+   lowest locants for the heteroatoms (1,3a¹,4,9-tetra-azafenaleno): {template, numberings}, or null. */
+function matchReplacedTemplate(systemAtoms, ringNeighbors, elementOf) {
+  const atoms = [...systemAtoms],
+    bondCount = atoms.reduce((sum, atom) => sum + ringNeighbors(atom).length, 0) / 2,
+    elements = atoms.map(elementOf);
+  if (bondCount - atoms.length + 1 < 3 || elements.every(element => element === 'C')) return null;
+  const rings = fusedSystemRings(atoms, ringNeighbors, true);
+  if (
+    !rings ||
+    !inPolycyclicFusionScope(
+      rings.map(ring => ring.length),
+      elements
+    )
+  )
+    return null;
+  const [hydrocarbon] = matchFusedTemplates(atoms, ringNeighbors, () => 'C');
+  if (!hydrocarbon) return null;
+  const { template, numberings } = hydrocarbon,
+    keyed = numberings.map(path => ({ path, key: replacementKey(path.map(elementOf), template.locants) })),
+    best = keyed.reduce((low, item) => (compareNumberingKeys(item.key, low.key) < 0 ? item : low)).key,
+    chosen = keyed.filter(({ key }) => !compareNumberingKeys(key, best)).map(({ path }) => path),
+    replaced = replacedTemplate(template, chosen[0].map(elementOf));
+  return replaced && { template: replaced, numberings: chosen };
+}
+const REPLACED_TEMPLATES = new Map();
+function replacedTemplate(template, elements) {
+  const prefix = replacementPrefix(elements, template.locants);
+  if (!prefix) return null;
+  const name = prefix + template.name;
+  if (!REPLACED_TEMPLATES.has(name))
+    REPLACED_TEMPLATES.set(
+      name,
+      templateOf({
+        ...template,
+        name,
+        base: prefix + template.base,
+        elements: [...elements],
+        components: null
+      })
+    );
+  return REPLACED_TEMPLATES.get(name);
+}
+/* The template of the "a" prefixes `reading` (replacementReadings) before the name of the hydrocarbon
+   `template`: only as that ring system is named, or null. */
+function readReplaced(template, reading) {
+  const elements = [...template.elements];
+  if (!reading.atoms.length || elements.some(element => element !== 'C')) return null;
+  for (const [locant, element] of reading.atoms) {
+    const k = template.locants.indexOf(locant);
+    if (k < 0 || elements[k] !== 'C' || hasLambda([element])) return null;
+    elements[k] = element;
+  }
+  const positions = template.locants.map((_, k) => k),
+    neighbors = k => template.neighbors[k],
+    elementOf = k => elements[k];
+  if (matchFusedTemplates(positions, neighbors, elementOf).length) return null;
+  const named = matchReplacedTemplate(positions, neighbors, elementOf)?.template;
+  return named?.name === reading.text + template.name ? named : null;
+}
 /* Every bijection of the template positions onto `atoms` that keeps elements and bonds. */
 function templateIsomorphisms(template, atoms, ringNeighbors, elementOf) {
   // Positions in breadth-first order, so that each one after the first has a mapped neighbor.
@@ -581,7 +648,8 @@ function perceiveSystem(systemAtoms, ringEdges, symbolOf) {
     [match, ...others] = matches.length
       ? matches
       : [
-          matchBridgedTemplate(systemAtoms, ringEdges, elementOf) ??
+          matchReplacedTemplate(systemAtoms, atom => ringEdges(atom).map(edge => edge.i), elementOf) ??
+            matchBridgedTemplate(systemAtoms, ringEdges, elementOf) ??
             matchSpiroTemplate(systemAtoms, ringEdges, elementOf)
         ];
   if (!match || others.length) return null;
@@ -695,6 +763,7 @@ export function fusedTemplateNamed(name) {
   if (BRIDGED_TEMPLATES.has(name)) return BRIDGED_TEMPLATES.get(name);
   if (SPIRO_TEMPLATES.has(name)) return SPIRO_TEMPLATES.get(name);
   if (name.includes('λ')) return LAMBDA_TEMPLATES.get(name) ?? null;
+  if (REPLACED_TEMPLATES.has(name)) return REPLACED_TEMPLATES.get(name);
   const named = readBicyclicFusionName(name) ?? readPolycyclicFusionName(name, RETAINED_CONTEXT);
   return named ? systematicTemplate(named) : readBridgedTemplate(name);
 }
@@ -735,8 +804,15 @@ const RETAINED_CONTEXT = Object.freeze({
 /* The prefixes of a fusion name, each [locants]stem[descriptor] (P-25.3.1.3), one after another. */
 const FUSION_PREFIX_CHAIN =
     /(?:(?:\[\d+(?:,\d+)*\])?[a-z]+\[[^[\]]+\]|(?:bis|tris|tetrakis)\([^()]+\)\[[^[\]]+\])+/g,
-  // The longest base component, with its heteroatom locants ([1,2,4]triazino, [12]anuleno).
-  MAX_BASE_LENGTH = 30;
+  // The longest base component, with its heteroatom locants ([1,2,4]triazino, [12]anuleno), unless it is
+  // a ring of more than ten members ([1,4,7,10,13,16]hexaoxaciclooctadecina).
+  MAX_BASE_LENGTH = 30,
+  MACROCYCLE_BASE = /(?:\[\d+(?:,\d+)*\])?[a-z]+ciclo[a-z]+?in(?=[ao]|$|[^a-z])/y;
+function lastBaseEnd(text, from) {
+  MACROCYCLE_BASE.lastIndex = from;
+  const large = MACROCYCLE_BASE.exec(text);
+  return Math.min(text.length, large ? MACROCYCLE_BASE.lastIndex : from + MAX_BASE_LENGTH);
+}
 /* Where a systematic fusion name may be in `text`: [{at, template}], `at` where the name begins.
    A benzo name begins with its heteroatom locants (1-benzofurano); a name of two or more
    components is a chain of prefixes, each with its fusion descriptor, then its base component. */
@@ -753,7 +829,11 @@ function systematicNamesIn(text) {
       }
     };
   for (const match of text.matchAll(/(?<![\d,])\d+(?:,\d+)*-benz/g))
-    for (let end = match.index + match[0].length + 3; end <= Math.min(text.length, match.index + 40); end++)
+    for (
+      let after = match.index + match[0].length, end = after + 3, last = lastBaseEnd(text, after);
+      end <= last;
+      end++
+    )
       tryName(match.index, end);
   // A name of two or more components: prefixes, each with its fusion descriptor ([2,3-b], [b],
   // [4′,5′:5,6], [7]) or a multiplied composite one (bis(…)[…], P-25.3.6.3), then the base. It
@@ -775,8 +855,7 @@ function systematicNamesIn(text) {
       } else if (char === ']' || char === ')') depth--;
     }
     for (const start of starts)
-      for (let end = after + 3; end <= Math.min(text.length, after + MAX_BASE_LENGTH); end++)
-        tryName(start, end);
+      for (let end = after + 3; end <= lastBaseEnd(text, after); end++) tryName(start, end);
   }
   return found;
 }
@@ -886,6 +965,12 @@ export const readFusedHydrides = rememberByText(source => {
     });
   };
   const found = [...places, ...systematicNamesIn(text)];
+  // P-25.5.1: "a" prefixes before the name of a hydrocarbon.
+  for (const { at, template } of found.slice())
+    for (const reading of replacementReadings(text.slice(0, at))) {
+      const replaced = readReplaced(template, reading);
+      if (replaced) found.push({ at: at - reading.text.length, template: replaced });
+    }
   // P-24.3, P-24.5: monospiro systems with a polycyclic component; the stem ends before the final
   // vowel of the last component, the closing bracket after it.
   for (const { at, skeleton } of readSpiroSystems(text, BRIDGE_CONTEXT, normalizeEnclosingMarks)) {

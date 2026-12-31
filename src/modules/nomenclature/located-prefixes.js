@@ -118,6 +118,13 @@ export function extractNitrogenLocatedPrefixes(name, parseName) {
   }
   return { rest: rest.replace(/^-+/, '').replace(/--+/g, '-'), nitrogen };
 }
+/* A class word of the halides and pseudohalides, with its numerical term or without it (di-isocianato). */
+export const isHalideWord = word => {
+  const own = norm(word);
+  return [own, own.replace(/^(?:di|tri|tetra)-?/, '')].some(text =>
+    Object.values(HALIDE_WORDS).includes(text)
+  );
+};
 /* P-65.6.3.2.1, P-65.6.3.3.2: "<anion> de <organyl groups>": {acid, organyls: [{loc, prefix}]},
    the acid name (-ato → -ico) and each organyl group with the locant of its acid group (null when
    not cited); undefined when the name is not an ester's, null when its organyl groups cannot be
@@ -125,8 +132,8 @@ export function extractNitrogenLocatedPrefixes(name, parseName) {
    "bis(2-cloroetila)". */
 export function readEsterWords(source, parseName) {
   const match = /^(\S+(?:ato|ito)[)\]}]*)\s+de\s+(\S.*)$/i.exec(source.trim());
-  // P-65.5.2: a pseudohalide (isocianato de acetila).
-  if (!match || Object.values(HALIDE_WORDS).includes(norm(match[1]))) return undefined;
+  // P-65.5.2: a pseudohalide (isocianato de acetila, di-isocianato de butanodioíla).
+  if (!match || isHalideWord(match[1])) return undefined;
   const organyls = [],
     letters = new Set();
   for (const located of match[2].trim().split(/,\s+|\s+e\s+/)) {

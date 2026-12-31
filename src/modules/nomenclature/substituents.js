@@ -38,7 +38,8 @@ import {
   withStereodescriptors,
   ylidenePrefix,
   acylPrefix,
-  withCenterDescriptor
+  withCenterDescriptor,
+  withoutDescriptors
 } from './name-tree.js';
 import {
   HANTZSCH_ELEMENTS,
@@ -69,6 +70,7 @@ import {
   isDoubleChalcogen,
   hasHeteroMultipleBond,
   isOxyNitrogen,
+  isAciNitroGroup,
   isNitroOrNitroso,
   isNitrogenChalcogenGroup,
   isOxyNeighbor,
@@ -736,6 +738,13 @@ export function isOxoacidAcyl(center, from, adj, atoms) {
 export const isInorganicAcyl = (center, from, adj, atoms) =>
   isNitroOrNitroso(center, from, adj, atoms) ||
   ((atoms[from].el === 'O' || atoms[center].el !== 'S') && isOxoacidAcyl(center, from, adj, atoms));
+const PSEUDOHALIDE_PREFIXES = Object.freeze({
+  cyanide: 'ciano',
+  azide: 'azido',
+  isocyanate: 'isocianato',
+  isothiocyanate: 'isotiocianato'
+});
+const isCyano = (carbon, from, adj, atoms) => halideGroup(carbon, from, adj, atoms)?.group === 'cyanide';
 /* P-65.3.2, P-66.1.1.4.2: a sulfonic or sulfinic acid group, its amide or its acyl group as a
    prefix: sulfo, sulfino, dimetilsulfamoil, aminosulfinil, (metilamino)sulfinil, metanosulfonil,
    4-metilbenzeno-1-sulfonil. Undefined when the sulfur is
@@ -753,7 +762,10 @@ export function describeSulfurGroup(sulfur, from, blocked, adj, atoms, namer) {
   if (atoms[sulfur].el !== 'S' && atoms[hetero].el !== 'C') return undefined;
   if (atoms[hetero].el === 'O' && !beyond.length) return simplePrefix(oxo.length === 2 ? 'sulfo' : 'sulfino');
   // P-65.3.2.2.2: on a ring nitrogen atom it is the acyl group too, piperazina-1-sulfonil.
-  if (atoms[hetero].el === 'C' || (atoms[hetero].el === 'N' && isRingAtom(hetero, adj, atoms)))
+  if (
+    (atoms[hetero].el === 'C' && !isCyano(hetero, sulfur, adj, atoms)) ||
+    (atoms[hetero].el === 'N' && isRingAtom(hetero, adj, atoms))
+  )
     return blocked.has(hetero)
       ? null
       : withDescriptorOf(
@@ -761,6 +773,13 @@ export function describeSulfurGroup(sulfur, from, blocked, adj, atoms, namer) {
           atoms,
           describeAcylSubstituent(sulfur, new Set([...blocked, from]), adj, atoms, namer)
         );
+  // P-65.5.4: the pseudohalides, cianossulfonil, azidossulfonil, isocianatossulfonil.
+  const pseudohalide = halideGroup(hetero, sulfur, adj, atoms)?.group;
+  if (PSEUDOHALIDE_PREFIXES[pseudohalide])
+    return chalcogenylPrefix(
+      simplePrefix(PSEUDOHALIDE_PREFIXES[pseudohalide]),
+      oxo.length === 2 ? 'sulfonil' : 'sulfinil'
+    );
   // P-65.5.4, P-65.6.3.2.3: clorossulfonil, metoxissulfonil, fenoxissulfinil.
   if (['F', 'Cl', 'Br', 'I', 'O'].includes(atoms[hetero].el)) {
     if (beyond.length > 1 || beyond.some(edge => atoms[edge.i].el !== 'C')) return undefined;
@@ -872,6 +891,7 @@ export function heteroSubstituentPrefix(carbon, edge, blocked, adj, atoms, namer
   if (edge.o === 1 && isNitroGroup(edge.i, carbon, adj, atoms)) return simplePrefix('nitro');
   if (edge.o === 1 && isIsocyanoGroup(edge.i, carbon, adj, atoms)) return simplePrefix('isociano');
   if (isDiazoGroup(edge.i, carbon, adj, atoms)) return simplePrefix('diazo');
+  if (isAciNitroGroup(edge.i, carbon, adj, atoms)) return simplePrefix('hidroxi(oxo)-λ⁵-azanilideno');
   if (atom.q === 1)
     return edge.o === 1 && ringSystemAtoms(edge.i, blocked, adj, atoms).length
       ? describeRingCationGroup(edge.i, blocked, adj, atoms, namer)
@@ -1133,7 +1153,8 @@ function describeRingGroupOf(root, blocked, adj, atoms, label, bond, namer) {
           ? describeAlkyl(edge.i, exclude, adj, atoms, namer)
           : describeYlidene(edge.i, ringAtom, exclude, adj, atoms, namer)
         : heteroSubstituentPrefix(ringAtom, edge, exclude, adj, atoms, namer));
-  const centers = ringStereocenters(ring, atoms, exclude);
+  const centers = ringStereocenters(ring, atoms, exclude),
+    source = stereodescriptorsOf(atoms);
   if (!centers) return null;
   const choices = [];
   for (const first of adj[root].filter(edge => ringSet.has(edge.i))) {
@@ -1180,6 +1201,11 @@ function describeRingGroupOf(root, blocked, adj, atoms, label, bond, namer) {
       .sort((a, b) => comparePrefixes(a.prefix, b.prefix) || a.loc - b.loc)
       .map(entry => entry.loc);
     const stereo = locatedStereodescriptors(centers, atom => order.indexOf(atom) + 1);
+    for (const loc of doubles) {
+      const kind = source.double(order[loc - 1], order[loc]);
+      if (kind) stereo.push({ loc, kind });
+    }
+    stereo.sort((a, b) => a.loc - b.loc);
     choices.push({
       entries,
       stereo,
@@ -1746,12 +1772,17 @@ function nameAlkylChainBranches(candidate, blocked, adj, atoms, namer) {
   candidate.branches = branches;
   const cited = branches
     .slice()
-    .sort((a, b) => comparePrefixNames(a.prefix.text, b.prefix.text) || a.loc - b.loc);
-  candidate.branchNames = cited.map(branch => branch.prefix.text);
+    .map(({ loc, prefix }) => ({ loc, spelled: prefix.text, name: withoutDescriptors(prefix.text) }))
+    .sort((a, b) => comparePrefixNames(a.name, b.name) || a.loc - b.loc);
+  candidate.branchNames = cited.map(branch => branch.name);
   candidate.citedLocants = cited.map(branch => branch.loc);
   candidate.stereoScore = stereochemicalDescriptorScore(
     chainStereodescriptors(candidate.order, atoms, blocked) ?? []
   );
+  // P-45.6.3: R before S in the names of the branches.
+  const spelled = cited.sort((a, b) => comparePrefixNames(a.spelled, b.spelled) || a.loc - b.loc);
+  candidate.spelledLocants = spelled.map(branch => branch.loc);
+  candidate.spelledNames = spelled.map(branch => branch.spelled);
   return true;
 }
 /* Chain selection and numbering criteria that need only the shape of the chain (see describeAlkyl). */
@@ -1776,6 +1807,8 @@ function compareAlkylChainsByBranchNames(left, right) {
     compareInOrder(left.citedLocants, right.citedLocants) ||
     comparePrefixNameLists(left.branchNames, right.branchNames) ||
     compareInOrder(left.stereoScore, right.stereoScore) ||
+    compareInOrder(left.spelledLocants, right.spelledLocants) ||
+    comparePrefixNameLists(left.spelledNames, right.spelledNames) ||
     compareInOrder(left.order, right.order)
   );
 }
@@ -1979,9 +2012,9 @@ function chainStereodescriptors(order, atoms, outside) {
 /* P-93.5: the descriptors of a ring substituent, computed in the whole molecule: R/S of its marked
    stereogenic atoms and E/Z of the double bonds that leave it for its own substituents
    (P-93.5.1.4.2.1): [{atom, kind}], or null when a marked center cannot be described. A marked
-   center whose ligands are equivalent is not stereogenic and takes no descriptor. Ring double
-   bonds take none in the rings provided (fewer than eight atoms, P-93.5.1.4.1); a larger ring with
-   a described double bond fails the read-back check. `outside`: the atoms beyond the free valence. */
+   center whose ligands are equivalent is not stereogenic and takes no descriptor. The double
+   bonds of the ring take none with fewer than eight atoms (P-93.5.1.4.1); those of a monocycle are added by
+   describeRingGroupOf, and another larger ring with one fails the read-back check. `outside`: the atoms beyond the free valence. */
 function ringStereocenters(ringAtoms, atoms, outside) {
   const source = stereodescriptorsOf(atoms),
     centers = [];

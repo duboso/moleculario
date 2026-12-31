@@ -12,10 +12,61 @@ import { norm } from '../constants.js';
 import { perceiveCharacteristicGroups } from './characteristic-groups.js';
 import { parsePrefixNames } from './prefixes.js';
 import { readEsterWords } from './located-prefixes.js';
+import { namedGraphsEquivalent } from './verification.js';
 /* P-65.2.2: the esters of cyanic acid and its analogues: cianato de fenila, tiocianato de benzila. Provided
    for one such group, on a carbon atom, in a structure without a class senior to esters or another ester;
    elsewhere it is a prefix (tiocianato, name-tree.js). */
 const ANIONS = Object.freeze({ O: 'cianato', S: 'tiocianato', Se: 'selenocianato', Te: 'telurocianato' });
+/* P-65.5.3.3, P-65.2.2, P-66.3.1.2.1: the compounds X-C≡N of the other acids and derivatives of cyanic acid:
+   [name, elements of X from its end to the carbon atom, with the charges of the azide]. */
+const DERIVATIVES = Object.freeze([
+  ...[
+    ['F', 'fluoreto'],
+    ['Cl', 'cloreto'],
+    ['Br', 'brometo'],
+    ['I', 'iodeto']
+  ].map(([element, word]) => [word + ' carbononitridico', [[element]]]),
+  [
+    'azida carbononitridica',
+    [
+      ['N', -1, 2],
+      ['N', 1, 2],
+      ['N', 0, 1]
+    ]
+  ],
+  ['ácido peroxicianico', [['O'], ['O']]],
+  ['ácido ditioperoxicianico', [['S'], ['S']]],
+  ['cianohidrazida', [['N'], ['N']]]
+]);
+/* The structure of one of them: the atoms of X, C and N. */
+function derivativeGraph(links) {
+  const graph = { atoms: [], bonds: [] };
+  let previous = null,
+    order = 1;
+  for (const [element, q = 0, next = 1] of links) {
+    const atom = addNameAtom(graph, element);
+    if (q) graph.atoms[atom].q = q;
+    if (previous !== null) addNameBond(graph, previous, atom, order);
+    [previous, order] = [atom, next];
+  }
+  const carbon = addNameAtom(graph, 'C');
+  addNameBond(graph, previous, carbon);
+  addNameBond(graph, carbon, addNameAtom(graph, 'N'), 3);
+  return validateNamedGraph(graph);
+}
+/* The name of such a compound; undefined for another structure. */
+export function nameCyanicDerivative(input, { heavy }) {
+  if (heavy.length < 3 || heavy.length > 5) return undefined;
+  return DERIVATIVES.find(([, links]) => namedGraphsEquivalent(input, derivativeGraph(links)))?.[0];
+}
+/* Reads them, and the usual names of the halides: cloreto de cianogênio. */
+export function readCyanicDerivative(source) {
+  const word = internalSpelling(norm(source.trim())).replace(/ de cianogenio$/, ' carbononitridico'),
+    [name, links] = DERIVATIVES.find(([own]) => internalSpelling(norm(own)) === word) ?? [];
+  if (!name) return undefined;
+  const graph = derivativeGraph(links);
+  return composedOf(graph, [{ text: source.trim(), atoms: graph.atoms.map((_, i) => i) }]);
+}
 const rankOf = kind => IUPAC_FUNCTIONAL_GROUP_SENIORITY.indexOf(kind);
 const ACIDS = Object.freeze(
   Object.fromEntries(Object.entries(ANIONS).map(([element, anion]) => [element, acidOf(anion)]))

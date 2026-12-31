@@ -9,7 +9,14 @@ import {
   markedElement
 } from './bonding-numbers.js';
 import { groupBy } from '../constants.js';
-import { citeLocant, IUPAC_MULTIPLIERS, LOCANT_PATTERN, readLocant } from './lexicon.js';
+import {
+  citeLocant,
+  IUPAC_MULTIPLIERS,
+  IUPAC_ROOTS,
+  IUPAC_STEMS,
+  LOCANT_PATTERN,
+  readLocant
+} from './lexicon.js';
 import { compareNumberingKeys } from './locants.js';
 /* Names of heteromonocyclic parent hydrides (P-22.2): retained names and Hantzsch–Widman names,
    saturated and mancude, with their numbering (P-22.2.2.1.3, P-14.4) and indicated hydrogen
@@ -259,7 +266,8 @@ export function heteromonocycleNumberingKey(elements, indicated) {
     senior = HANTZSCH_ELEMENTS.find(el => bases.includes(el)),
     locantsOf = test => bases.map((el, k) => (test(el, k) ? k + 1 : null)).filter(Number.isInteger);
   return [
-    [bases[0] === senior ? 1 : 2],
+    // P-22.2.4: a ring of more than ten members is numbered as in skeletal replacement.
+    [bases[0] === senior || elements.length > MAX_HANTZSCH_SIZE ? 1 : 2],
     locantsOf(el => el !== 'C'),
     HANTZSCH_ELEMENTS.flatMap(element => locantsOf(el => el === element)),
     ...lambdaLocants(elements),
@@ -540,8 +548,47 @@ function hantzschStemsIn(text) {
   STEMS_IN.set(text, [...found.values()]);
   return STEMS_IN.get(text);
 }
+/* P-25.2.2.1.2: a mancude ring of more than ten members as a component of a fusion name, named from the
+   saturated ring with the ending "ina": 1,4,8,11-oxatriazaciclotetradecina, 1,8-dioxaciclooctadecina.
+   No vowel is elided and the locants are always cited. */
+const MAX_HANTZSCH_SIZE = 10;
+function macrocycleStem(size, counts) {
+  if (!IUPAC_STEMS[size] || !counts.length) return null;
+  const terms = counts.map(([element, count]) =>
+    count > 1 && !IUPAC_MULTIPLIERS[count]
+      ? null
+      : (count > 1 ? IUPAC_MULTIPLIERS[count] : '') + HANTZSCH_PREFIXES[element]
+  );
+  return terms.includes(null) ? null : terms.join('') + 'ciclo' + IUPAC_STEMS[size] + 'ina';
+}
+const MACROCYCLE_TERM = new RegExp(
+  `(${Object.values(IUPAC_MULTIPLIERS)
+    .slice()
+    .sort((a, b) => b.length - a.length)
+    .join('|')})?(${HANTZSCH_ELEMENTS.map(el => HANTZSCH_PREFIXES[el]).join('|')})`,
+  'y'
+);
+/* The ring such a stem names, as an entry of mancudeStems, or null. */
+function macrocycleEntry(stem) {
+  const [, prefixes, root] = /^([a-z]+)ciclo([a-z]+)ina$/.exec(stem) ?? [],
+    size = root && IUPAC_ROOTS.find(([text]) => text === root)?.[1];
+  if (!size || size <= MAX_HANTZSCH_SIZE) return null;
+  const counts = [];
+  for (let at = 0; at < prefixes.length;) {
+    MACROCYCLE_TERM.lastIndex = at;
+    const term = MACROCYCLE_TERM.exec(prefixes);
+    if (!term) return null;
+    counts.push([
+      HANTZSCH_ELEMENTS.find(el => HANTZSCH_PREFIXES[el] === term[2]),
+      term[1] ? +Object.keys(IUPAC_MULTIPLIERS).find(count => IUPAC_MULTIPLIERS[count] === term[1]) : 1
+    ]);
+    at = MACROCYCLE_TERM.lastIndex;
+  }
+  return macrocycleStem(size, counts) === stem ? { size, counts, mancude: true } : null;
+}
 /* The mancude rings a stem may name, common or not. */
 const mancudeEntries = stem => [
+  ...[macrocycleEntry(stem)].filter(Boolean),
   ...(mancudeStems().get(stem) || []),
   ...hantzschStemsIn(stem)
     .filter(({ body, entry }) => body === stem && entry.mancude)
@@ -819,19 +866,29 @@ export function heteromonocycleComponentName(elements) {
     retained = MANCUDE_RETAINED[heteroKey(size, heteroAt)];
   if (retained) return { stem: retained, locants: null };
   const counts = heteroCounts(heteroAt),
+    large = size > MAX_HANTZSCH_SIZE,
     ending = hantzschMancudeEnding(
       size,
       counts.map(([el]) => el)
     ),
-    stem = ending && hantzschBody(counts, ending);
+    stem = large ? macrocycleStem(size, counts) : ending && hantzschBody(counts, ending);
   if (!stem) return null;
-  const implied = heteroAt.size === 1 || impliedHeteroArrangement(size, counts),
+  const implied = !large && (heteroAt.size === 1 || impliedHeteroArrangement(size, counts)),
     rank = loc => hantzschRank(heteroAt.get(loc)),
     locants = [...heteroAt.keys()].sort((a, b) => rank(a) - rank(b) || a - b);
   return { stem, locants: implied ? null : locants };
 }
 /* Whether `stem` names a mancude ring, with some heteroatom locants or none. */
 export const isHeteromonocycleStem = stem => mancudeEntries(stem).length > 0;
+/* The rings `stem` names, wherever their heteroatoms are: [{size, heteroElements}], the heteroatoms in the
+   order their locants are cited. */
+export const heteromonocycleStemRings = stem =>
+  mancudeEntries(stem).map(({ size, counts, retained }) => ({
+    size,
+    heteroElements: counts
+      ? counts.flatMap(([el, count]) => Array(count).fill(el))
+      : HANTZSCH_ELEMENTS.flatMap(el => [...retained.values()].filter(other => other === el))
+  }));
 /* The elements, in locant order, of the component named by `stem` with heteroatom locants
    `locants` (null when not cited), or null. The inverse of heteromonocycleComponentName. */
 export function readHeteromonocycleComponent(stem, locants) {

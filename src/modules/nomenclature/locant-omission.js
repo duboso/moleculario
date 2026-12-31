@@ -12,13 +12,19 @@
    functions, so a name written without locants is read back to the same structure. */
 import { CHALCOGENS } from '../elements.js';
 import { implicitH } from '../chemistry.js';
-import { bondingNumberOf } from './bonding-numbers.js';
+import { bondingNumberOf, lambdaOf } from './bonding-numbers.js';
 import { rethrowUnlessRefusal } from './errors.js';
 import { fusedHydrideSpelling, fusedTemplateNamed, readFusedHydrogenation } from './fused-rings.js';
 import { heteromonocycleHydrideName, ringDoubleLocants } from './heteromonocycles.js';
 import { namedGraphsEquivalent } from './verification.js';
 import { ringSystemNamed } from './ring-system-hydrides.js';
-import { addNameAtom, addNameBond, buildSubstitutiveStructure, parentAtomAt } from './graph-builder.js';
+import {
+  addNameAtom,
+  addNameBond,
+  buildSubstitutiveStructure,
+  parentAtomAt,
+  suffixNitrogenPositions
+} from './graph-builder.js';
 import {
   IUPAC_N_SUBSTITUTABLE_SUFFIX_KINDS,
   IUPAC_SUFFIX_FORMS,
@@ -33,11 +39,22 @@ import { locatedAsImplied, impliedLocants } from './implied-locants.js';
    with hydro prefixes or added hydrogen. An ester has those of its anion (P-65.6.3.2.1: O-methyl
    (ethylsulfanyl)(imino)ethanethioate). */
 function substitutableParentHydrogens(description) {
-  const { parent, suffix, attachmentLocants } = description;
-  if (parent.assembly || parent.phane || attachmentLocants?.length) return null;
+  const { suffix, attachmentLocants } = description;
+  if (attachmentLocants?.length) return null;
   if (suffix.nitrogenPrefixes?.length) return null;
   // The hydrogens of a suffix nitrogen (amide, amine…) are substitutable too, at locant N.
   if (IUPAC_N_SUBSTITUTABLE_SUFFIX_KINDS.includes(suffix.kind)) return null;
+  return substitutableHydrogens(description);
+}
+/* The same with those of the nitrogen atoms of the suffix, at N, N′, N1…, for P-14.3.4.5, which counts
+   every substitutable hydrogen of the compound (octafluoropropanimidamide); a free valence takes the place of
+   one. */
+function substitutableHydrogens(description) {
+  const { parent, suffix, attachmentLocants: free = [] } = description,
+    nitrogenous = IUPAC_N_SUBSTITUTABLE_SUFFIX_KINDS.includes(suffix.kind);
+  if (parent.assembly || parent.phane) return null;
+  // The groups of a λ parent are told from those of its nitrogen atoms (S,S-difenil-λ⁶-sulfanodi-imina).
+  if (nitrogenous && parent.mononuclear && lambdaOf(parent.mononuclear) !== null) return null;
   const hydrogenation = parent.hetero ?? parent.fused;
   if (hydrogenation?.hydro?.length || hydrogenation?.added?.length) return null;
   const g = parentGraph(description);
@@ -56,11 +73,58 @@ function substitutableParentHydrogens(description) {
     const at = parentAtomAt(g, loc);
     if (at < 0) return null;
     const atom = g.atoms[at];
-    if (CHALCOGENS.includes(atom.el) || formyl.has(loc)) continue;
-    const count = implicitH(atom.el, atom.q || 0, sums[at]);
+    const count = implicitH(atom.el, atom.q || 0, sums[at]) - free.filter(own => own === loc).length;
+    if (CHALCOGENS.includes(atom.el) || formyl.has(loc) || isFormyl(g, at)) continue;
     if (count > 0) positions.push({ loc, count });
   }
+  if (nitrogenous) {
+    const nitrogens = suffixNitrogenPositions(g, suffix, parent.length === 1 && !parent.cyclic);
+    if (!nitrogens?.length) return null;
+    for (const { loc, atom } of nitrogens) {
+      const count = implicitH(g.atoms[atom].el, g.atoms[atom].q || 0, sums[atom]);
+      if (count > 0) positions.push({ loc, count });
+    }
+  }
   return positions;
+}
+/* Whether a carbon atom has a double-bonded oxygen atom, so that the hydrogen atom left on it is that of a
+   formyl group (dimethylformamide, P-66.1.1.3.1.1). */
+const isFormyl = ({ atoms, bonds }, at) =>
+  atoms[at].el === 'C' &&
+  bonds.some(({ a, b, o }) => o === 2 && (a === at || b === at) && atoms[a + b - at].el === 'O');
+/* P-14.3.4.5: whether one prefix takes every substitutable hydrogen of a compound, those of its suffix
+   nitrogen atoms included. */
+export function fullySubstituted(description, sameGroup) {
+  const { prefixes, suffix, isotopes } = description,
+    all = [...prefixes, ...(suffix.nitrogenPrefixes ?? [])];
+  return (
+    all.length > 0 &&
+    // P-82.6.1.1: one cited locant makes the others cited.
+    !/[\dN]-/.test(isotopes?.parent ?? '') &&
+    !suffix.oxide &&
+    all.every(({ prefix }) => sameGroup(prefix, all[0].prefix)) &&
+    locatedAsImplied(substitutableHydrogens(description), all, sameGroup, false)
+  );
+}
+/* P-14.3.4.5: whether one prefix takes every place of a unit of a multiplicative name but that of its free
+   valence, on a parent hydride without a suffix (1,1′-metilenobis(pentafluorodissilano)). */
+export const unitIsFilled = (description, sameGroup) =>
+  !description.suffix.kind &&
+  !description.stereo.length &&
+  locatedAsImplied(substitutableHydrogens(description), description.prefixes, sameGroup, false);
+/* The prefixes read without locants on a parent with a nitrogenous suffix, placed as P-14.3.4.5 implies them:
+   {prefixes, nitrogenPrefixes}, or null. */
+export function impliedOnNitrogen(description, sameGroup) {
+  const { prefixes, suffix } = description;
+  if (!IUPAC_N_SUBSTITUTABLE_SUFFIX_KINDS.includes(suffix.kind) || suffix.nitrogenPrefixes?.length)
+    return null;
+  const locants = impliedLocants(substitutableHydrogens(description), prefixes, sameGroup, false);
+  if (!locants) return null;
+  const located = prefixes.map(({ prefix }, k) => ({ loc: locants[k], prefix }));
+  return {
+    prefixes: located.filter(({ loc }) => typeof loc === 'number'),
+    nitrogenPrefixes: located.filter(({ loc }) => typeof loc !== 'number')
+  };
 }
 /* The structure a description names without its prefixes, or null. */
 function parentGraph(description) {
@@ -107,7 +171,8 @@ function withRingDoubleBonds(parent, suffix) {
 }
 function parentLocants(parent) {
   if (parent.fused) return fusedTemplateNamed(parent.fused.name).locants;
-  const size = parent.system ? parent.system.size : parent.length;
+  // A description written from a structure gives the size of a system as its length.
+  const size = parent.system?.size ?? parent.length;
   return Array.from({ length: size }, (_, k) => k + 1);
 }
 /* Whether the prefix locants of a description are implied by P-14.3.4.5 or P-14.3.4.6.
@@ -188,8 +253,9 @@ export function loneSuffixLocant(parent) {
   return equivalentPositions({ parent, suffix: { kind: null, locants: [] }, prefixes: [] })?.[0] ?? null;
 }
 /* P-14.3.4.5: whether the suffixes take every position of a monocycle with one hydrogen on each atom
-   (benzeno-hexol, ácido benzeno-hexacarboxílico). */
-export const suffixFillsRing = (count, { length, aromatic }) => Boolean(aromatic) && count === length;
+   (benzeno-hexol, ácido benzeno-hexacarboxílico), or both of those of ethyne (etinodieto). */
+export const suffixFillsRing = (count, { length, cyclic, aromatic }, triples = []) =>
+  aromatic ? count === length : !cyclic && length === 2 && triples.length === 1 && count === 2;
 /* The locants of prefixes read without locants, as P-14.3.4.5 or P-14.3.4.6 implies them, in the
    order of `prefixes`; or null when neither rule gives them. */
 export function impliedPrefixLocants(description, sameGroup, parseName) {

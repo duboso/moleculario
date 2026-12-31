@@ -9,6 +9,7 @@ import { anionName, citeLocant, internalSpelling, readLocant } from './lexicon.j
 import { norm } from '../constants.js';
 import { withIsotopes } from './name-tree.js';
 import { renderSubstitutiveName, renderSubstitutiveNameParts } from './render.js';
+import { parentIsVertexTransitive } from './numbering.js';
 import { IUPAC_N_SUBSTITUTABLE_SUFFIX_KINDS } from './suffixes.js';
 import { correspondencesOfNamedGraphs } from './verification.js';
 /* Isotopically substituted compounds (P-82): the name of the unmodified compound with a descriptor before
@@ -171,8 +172,9 @@ function isotopicStereo({ source, graph, kept }) {
 
 /* The descriptor of a part of a name, {text, locants (of each nuclide), nuclides}, from its atoms and the
    nuclides on them; '' without any, null when it cannot be written. `locantOf` gives the locant of an atom,
-   or null; `bare`: the part has no other prefix or suffix, and its unmodified name no locant. */
-function describePart(atoms, { nuclidesAt, hydrogensAt, elementAt, locantOf, bare }) {
+   or null; `bare`: the part has no other prefix or suffix, and its unmodified name no locant; `equivalent`: nor
+   would it have one with a single substituent, on any of its atoms. */
+function describePart(atoms, { nuclidesAt, hydrogensAt, elementAt, locantOf, bare, equivalent = false }) {
   const found = new Map();
   for (const atom of atoms)
     for (const nuclide of nuclidesAt(atom)) {
@@ -182,7 +184,9 @@ function describePart(atoms, { nuclidesAt, hydrogensAt, elementAt, locantOf, bar
     }
   if (!found.size) return { text: '', locants: [] };
   const items = [],
-    cited = [];
+    cited = [],
+    // P-82.6.1.1: (²H₁)benzeno, (¹⁴C₁)ciclo-hexano, as in bromobenzeno.
+    lone = equivalent && [...found.values()].reduce((sum, { hosts }) => sum + hosts.length, 0) === 1;
   for (const { el, mass, hosts } of found.values()) {
     const available =
         el === 'H' ? atoms.filter(atom => hydrogensAt(atom)) : atoms.filter(atom => elementAt(atom) === el),
@@ -191,11 +195,12 @@ function describePart(atoms, { nuclidesAt, hydrogensAt, elementAt, locantOf, bar
       implied =
         (bare && (total === hosts.length || available.length === 1)) ||
         (el !== 'H' && el !== 'C' && total === 1) ||
-        atoms.length === 1,
+        atoms.length === 1 ||
+        lone,
       locants = hosts.map(locantOf);
     if (!implied && locants.some(loc => loc === null)) return null;
     // P-82.2.1: the number is cited, even one, where several atoms could be modified.
-    const several = hosts.length > 1 || (el === 'H' && hydrogensAt(hosts[0]) > 1);
+    const several = hosts.length > 1 || lone || (el === 'H' && hydrogensAt(hosts[0]) > 1);
     items.push({
       el,
       mass,
@@ -268,13 +273,23 @@ function isConnected({ atoms, bonds }) {
   return seen.size === atoms.length;
 }
 const CORRESPONDENCE_LIMIT = 2000;
-/* The name of a structure with isotopes; undefined for one without them, null when it is not named. */
-export function nameIsotopic(input, nameUnmodified, parseName) {
+/* The name of a structure with isotopes; undefined for one without them, null when it is not named. `namers` are the
+   ways to name the unmodified compound, in order of preference: units multiplied in its name that are not modified
+   alike are expressed separately (P-82.2.2), in the next of them. */
+export function nameIsotopic(input, namers, parseName) {
   // The ions of a salt are named each by itself.
   if (!input.atoms.some(atom => atom.isotope) || !isConnected(input)) return undefined;
-  const plain = unmodified(input),
-    name = plain && nameUnmodified(plain.graph),
-    graph = name && parseName(name);
+  const plain = unmodified(input);
+  if (!plain) return null;
+  for (const nameUnmodified of namers) {
+    const unmodifiedName = nameUnmodified(plain.graph),
+      name = unmodifiedName && nameModified(plain, unmodifiedName, parseName);
+    if (name) return name;
+  }
+  return null;
+}
+function nameModified(plain, name, parseName) {
+  const graph = parseName(name);
   if (!graph) return null;
   const stereo = isotopicStereo(plain);
   const correspondences = correspondencesOfNamedGraphs(plain.graph, graph, CORRESPONDENCE_LIMIT);
@@ -337,6 +352,17 @@ function ownAtoms(graph, atoms) {
     suffixAtoms: own.filter(i => inSuffix.has(i) && !inParent.has(i))
   };
 }
+/* Whether a parent hydride without a suffix is a chain of two atoms or a monocycle whose atoms are equivalent. */
+function hasEquivalentAtoms({ parent, suffix }) {
+  const { length, cyclic, doubles, triples, aromatic } = parent;
+  return (
+    !suffix.kind &&
+    length > 1 &&
+    !['hetero', 'fused', 'system', 'assembly', 'phane', 'mononuclear'].some(field => parent[field]) &&
+    (!parent.heteroChain || length === 2) &&
+    (aromatic || parentIsVertexTransitive(length, cyclic, doubles, triples, []))
+  );
+}
 function nameWithNuclides(name, graph, context) {
   const heavy = graph.atoms.map((_, i) => i).filter(i => graph.atoms[i].el !== 'H'),
     origin = substitutiveOrigin(graph);
@@ -395,6 +421,7 @@ function nameWithNuclides(name, graph, context) {
   }
   const part = describePart(parentUnit, {
     ...context,
+    equivalent: !prefixes.length && hasEquivalentAtoms(description),
     locantOf: atom => (inSuffix.has(atom) ? graph.atoms[atom].el : parentLocant(atom)),
     bare:
       !/\d/.test(name) &&
@@ -569,7 +596,8 @@ function addOwnUnits(graph, text, own, units) {
         role: 'parent',
         atoms: [...parentAtoms, ...suffixAtoms],
         locate: loc => parentAtomAt(graph, loc),
-        parentAtoms
+        parentAtoms,
+        equivalent: !description.prefixes.length && hasEquivalentAtoms(description)
       });
     else if (suffixes.some(form => form && rest === form))
       units.push({ text: textOf(text[place]), role: 'suffix', atoms: suffixAtoms, locate: null });
@@ -586,9 +614,10 @@ function applyIsotopes(graph, units) {
       graph.bonds.reduce((sum, bond) => sum + (bond.a === i || bond.b === i ? bond.o : 0), 0)
     );
   for (const unit of units) {
-    const { text, atoms, locate, parentAtoms = atoms } = unit;
+    const { text, atoms, locate, parentAtoms = atoms, equivalent = false } = unit,
+      nuclides = readDescriptor(text);
     unit.modified = [];
-    for (const { el, mass, locants: cited, count } of readDescriptor(text)) {
+    for (const { el, mass, locants: cited, count } of nuclides) {
       // (N-²H₂): the letter is cited once.
       const locants =
         cited.length === 1 && typeof cited[0] === 'string' ? Array(count ?? 1).fill(cited[0]) : cited;
@@ -603,7 +632,9 @@ function applyIsotopes(graph, units) {
         const choose = own => {
           const available = own.filter(i => (el === 'H' ? free(i) : graph.atoms[i].el === el)),
             places = available.flatMap(i => Array(el === 'H' ? free(i) : 1).fill(i));
-          return places.length === (count ?? 1) || available.length === 1
+          return places.length === (count ?? 1) ||
+            available.length === 1 ||
+            (equivalent && count === 1 && nuclides.length === 1 && places.length)
             ? places.slice(0, count ?? 1)
             : null;
         };

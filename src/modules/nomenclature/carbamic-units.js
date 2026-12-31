@@ -1,7 +1,7 @@
 import { addNameAtom, addNameBond, validateNamedGraph } from './graph-builder.js';
 import { IUPAC_COMPLEX_MULTIPLIERS, IUPAC_MULTIPLIERS } from './lexicon.js';
 import { composedOf, copyAt } from './name-composition.js';
-import { buildCentralGroup, namePolyvalentGroup } from './multiplicative.js';
+import { readPolyvalentGroup, namePolyvalentGroup } from './multiplicative.js';
 import { enclose } from './name-tree.js';
 import { collectSubstituentAtoms } from './perception.js';
 import { perceiveCharacteristicGroups } from './characteristic-groups.js';
@@ -49,7 +49,7 @@ export function readMultipliedCarbamicAcid({ s, stereo, nitrogenPrefixes }, pars
     unit = UNITS[found.findIndex(Boolean)],
     multiplier = found.find(Boolean);
   if (!text || stereo.length || nitrogenPrefixes.length) return undefined;
-  const central = buildCentralGroup(text, parseName);
+  const central = readPolyvalentGroup(text, parseName);
   if (!central || unit.multipliers[central.valences.length] !== multiplier) return undefined;
   const graph = {
       atoms: central.graph.atoms.map(atom => ({ ...atom })),

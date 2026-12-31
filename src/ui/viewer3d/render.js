@@ -113,7 +113,7 @@ function describeScene(V, view) {
     { cylinders, spheres } = mesh
       ? { cylinders: [], spheres: [] }
       : moleculeSolids(V, view, (bond, k) => wholeLines(resonance, bond, k)),
-    { lobes, electrons } = V.showLonePairs && !mesh ? lonePairShapes(V, view) : { lobes: [], electrons: [] };
+    { lobes, electrons } = mesh ? { lobes: [], electrons: [] } : lonePairShapes(V, view);
   return {
     mesh,
     cylinders,

@@ -1,7 +1,7 @@
 // A ressonância no 3D, quando ela está ligada: a nuvem dos elétrons que se espalham, os elétrons desemparelhados entre eles e o
 // que muda nas ligações e nos pares livres. As cargas só aparecem no 2D. A regra vem de modules/resonance.js, e a forma da
 // nuvem, de modules/delocalized-cloud.js.
-import { cloudMesh, delocalizedClouds, liftOf } from '../../modules/delocalized-cloud.js';
+import { delocalizedClouds, liftOf } from '../../modules/delocalized-cloud.js';
 import { cross3, dot3 } from '../../modules/math3d.js';
 import { resonanceHybrid } from '../../modules/resonance.js';
 import { ELECTRON_CLOUD, LIGHT } from './light.js';
@@ -50,6 +50,16 @@ export function withSharedPairs(V, atoms, bonds) {
   };
 }
 
+/* Os elétrons sozinhos (unpairedElectrons) que ficam num átomo: os que se espalham são de delocalizedElectrons. */
+export function withoutSpreadElectrons(V, unpaired) {
+  const charges = shownResonance(V)?.hybrid.charges ?? [],
+    spread = new Set(charges.filter(({ kind }) => kind === 'radical').flatMap(({ carriers }) => carriers));
+  return new Map([...unpaired].filter(([atom]) => !spread.has(atom)));
+}
+
+/* Se o orbital p do átomo já está numa nuvem à mostra. */
+export const isInCloud = (V, atom) => shownResonance(V)?.hybrid.electrons.has(atom) ?? false;
+
 /* De onde vem a forma das nuvens: a densidade calculada ('density'), um esquema em volta das ligações ('scheme') ou os dois
    ('mixed'). */
 export function cloudKind({ clouds }) {
@@ -62,11 +72,10 @@ export function cloudKind({ clouds }) {
 /* Quantas linhas inteiras tem cada ligação do híbrido. */
 export const wholeLines = (shown, bond, k) => shown?.hybrid.bonds.get(k) ?? bond.o;
 
-/* A malha da nuvem, em coordenadas da molécula; a mesma enquanto os átomos não mudam. Uma geometria provisória não tem nuvem:
-   null. */
+/* A malha da nuvem, em coordenadas da molécula; a mesma enquanto os átomos não mudam. É null numa geometria provisória, que não
+   tem nuvem, e enquanto a malha é calculada (cloud.js). */
 export function cloudOf(V, shown) {
-  if (V.isProvisional) return null;
-  shown.mesh ??= cloudMesh(shown.clouds);
+  if (V.isProvisional || !shown.mesh) return null;
   if (V.atoms === V.restAtoms) return shown.mesh;
   if (shown.moved?.atoms !== V.atoms)
     shown.moved = {

@@ -1,5 +1,5 @@
 /* Ions with one structure and several drawings: the amidinium ions (P-73.1.2.1), whose charge may be on any
-   nitrogen atom of the group, and the thioates (P-72.2.2.2.1.1), whose charge may be on either
+   nitrogen atom of the group, the cations of rings with several nitrogen atoms (1H-imidazol-3-io), and the thioates (P-72.2.2.2.1.1), whose charge may be on either
    chalcogen atom. A structure has its bonds between identifiers; atoms are given here by position. */
 import { CHALCOGENS } from '../elements.js';
 /* The bonds of each atom: [{i (the other atom), o, bond}]. */
@@ -56,6 +56,32 @@ export function delocalizedIon({ atoms }, ion, around) {
   );
   return others.length ? { ion, center: link.i, link: link.bond, others } : null;
 }
+/* The nitrogen atoms of a ring system that can take the charge of the nitrogen atom `ion` of it, each {i, path (the
+   bonds from one to the other, double and single in turn, that change places)}: both atoms of an imidazolium
+   or pyrazolium ion. */
+function ringCationPlaces({ atoms }, ion, around) {
+  const { el, q } = atoms[ion],
+    places = new Map();
+  if (el !== 'N' || q !== 1 || !around[ion].some(({ i, o }) => o === 2 && isInRing(around, ion, i)))
+    return [];
+  (function follow(at, path, seen) {
+    if (path.length > LONGEST_CHARGE_PATH) return;
+    const order = path.length % 2 ? 1 : 2;
+    for (const { i, o, bond } of around[at]) {
+      if (o !== order || seen.has(i) || atoms[i].q || !isInRing(around, at, i)) continue;
+      const longer = [...path, bond];
+      if (order === 1 && atoms[i].el === 'N' && around[i].every(edge => edge.o === 1)) {
+        if (!places.has(i)) places.set(i, longer);
+      } else follow(i, longer, new Set([...seen, i]));
+    }
+  })(ion, [], new Set([ion]));
+  return [...places].map(([i, path]) => ({ i, path }));
+}
+const LONGEST_CHARGE_PATH = 9;
+const withRingCationAt = ({ atoms, bonds }, ion, { i, path }) => ({
+  atoms: atoms.map((atom, k) => (k === ion ? { ...atom, q: 0 } : k === i ? { ...atom, q: 1 } : atom)),
+  bonds: bonds.map(bond => (path.includes(bond) ? { ...bond, o: 3 - bond.o } : bond))
+});
 /* The structure with the charge of the ion moved to one of its other atoms. */
 const withChargeAt = ({ atoms, bonds }, { ion, link, orders }, { i, o, bond }) => ({
   atoms: atoms.map((atom, k) =>
@@ -99,15 +125,25 @@ export function withJoiningCations(structure) {
   }, structure);
 }
 const MOST_FORMS = 64;
-/* Every drawing of a structure, itself first. */
-export function resonanceForms(structure) {
+/* The drawings `move` gives, (form, charged atom, bonds around each atom) → forms, the structure itself first. */
+function movedForms(structure, move) {
   let forms = [structure];
   structure.atoms.forEach((atom, i) => {
     if (!atom.q || forms.length > MOST_FORMS) return;
-    forms = forms.flatMap(form => {
-      const group = delocalizedIon(form, i, bondsAround(form));
-      return group ? [form, ...group.others.map(edge => withChargeAt(form, group, edge))] : [form];
-    });
+    forms = forms.flatMap(form => [form, ...move(form, i, bondsAround(form))]);
   });
   return forms;
 }
+/* Those that differ in the charged atom of a ring system. */
+export const ringCationForms = structure =>
+  movedForms(structure, (form, i, around) =>
+    ringCationPlaces(form, i, around).map(place => withRingCationAt(form, i, place))
+  );
+/* Every drawing of a structure, itself first. */
+export const resonanceForms = structure =>
+  movedForms(structure, (form, i, around) => {
+    const group = delocalizedIon(form, i, around);
+    return group
+      ? group.others.map(edge => withChargeAt(form, group, edge))
+      : ringCationPlaces(form, i, around).map(place => withRingCationAt(form, i, place));
+  });

@@ -12,7 +12,7 @@ import {
   internalSpelling,
   normalizeEnclosingMarks
 } from './lexicon.js';
-import { appendGraph, buildCentralGroup, namePolyvalentGroup } from './multiplicative.js';
+import { appendGraph, readPolyvalentGroup, namePolyvalentGroup } from './multiplicative.js';
 import { composedOf, copyAt } from './name-composition.js';
 import { enclose } from './name-tree.js';
 import { collectSubstituentAtoms } from './perception.js';
@@ -91,7 +91,7 @@ export function readMultipliedIon(source, parseName) {
   const text = normalizeEnclosingMarks(internalSpelling(norm(source.trim()))),
     [, group, multiplier, word] = NAME.exec(text) ?? [];
   if (!word || !UNIT.test(word)) return undefined;
-  const central = buildCentralGroup(/^\((.*)\)$/.exec(group)?.[1] ?? group, parseName),
+  const central = readPolyvalentGroup(/^\((.*)\)$/.exec(group)?.[1] ?? group, parseName),
     count = COUNTS.find(n => IUPAC_COMPLEX_MULTIPLIERS[n] === multiplier),
     unit = parseName(word),
     center = unit?.atoms.findIndex(atom => atom.q) ?? -1;

@@ -1,5 +1,5 @@
 // VSEPR na geometria pronta: o nome da forma de uma molécula com um só átomo central e as direções dos pares livres.
-import { isRadical, lonePairCount } from './chemistry.js';
+import { hasElectronInPlane, isRadical, lonePairCount } from './chemistry.js';
 import { EL } from './elements.js';
 import { cross3, dot3 } from './math3d.js';
 
@@ -128,20 +128,46 @@ function neighborsOf(atoms, bonds) {
 }
 const towardIn = atoms => (from, to) => normalize(['x', 'y', 'z'].map(k => atoms[to][k] - atoms[from][k]));
 
-/* Direções dos pares livres de cada átomo: [{ atom, direction }]. */
-export function lonePairDirections(atoms, bonds) {
+const bondSumOf = list => list.reduce((sum, { o }) => sum + o, 0);
+
+/* Os átomos com um elétron sozinho: Map átomo → se ele está num orbital p, dos dois lados do plano das ligações (CH₃, NH₂, ClO₂).
+   Nos outros, ele ocupa um lugar como o de um par (N do NO₂, O do OH). */
+export function unpairedElectrons(atoms, bonds) {
+  const neighbors = neighborsOf(atoms, bonds),
+    unpaired = new Map();
+  atoms.forEach(({ el, q = 0 }, i) => {
+    const list = neighbors[i],
+      bondSum = bondSumOf(list);
+    if (EL[el]?.ve === undefined || !isRadical(el, q, bondSum)) return;
+    const places = list.length + lonePairCount(el, q, bondSum, 0);
+    unpaired.set(i, list.length > 1 && places <= 3 && !hasElectronInPlane(el, q, bondSum, list.length));
+  });
+  return unpaired;
+}
+/* A direção de um orbital p: a perpendicular ao plano dos ligantes. */
+function perpendicularTo([u, v, w]) {
+  const normal = w
+    ? cross3(
+        v.map((x, k) => x - u[k]),
+        w.map((x, k) => x - u[k])
+      )
+    : cross3(u, v);
+  return Math.hypot(...normal) > 0.1 ? normalize(normal) : perpendicular(u);
+}
+
+/* Direções dos pares livres e dos elétrons sozinhos de cada átomo: [{ atom, direction }], com `isSingle` num elétron sozinho e
+   `isP` se ele está num orbital p. `unpaired`: os elétrons sozinhos a mostrar (unpairedElectrons). */
+export function lonePairDirections(atoms, bonds, unpaired = new Map()) {
   const neighbors = neighborsOf(atoms, bonds),
     toward = towardIn(atoms);
   return atoms.flatMap(({ el, q = 0 }, i) => {
-    if (el === 'H' || EL[el]?.metal) return [];
+    if (EL[el]?.metal || (el === 'H' && !unpaired.has(i))) return [];
     const list = neighbors[i],
-      count = lonePairCount(
-        el,
-        q,
-        list.reduce((sum, { o }) => sum + o, 0),
-        0
-      );
-    if (!count) return [];
+      isP = unpaired.get(i) === true,
+      // Um elétron sozinho fora de um orbital p ocupa um lugar entre os pares, o último.
+      takesPlace = unpaired.get(i) === false,
+      count = (el === 'H' ? 0 : lonePairCount(el, q, bondSumOf(list), 0)) + takesPlace;
+    if (!count && !isP) return [];
     const ligands = list.map(({ n }) => toward(i, n));
     let directions;
     if (list.length === 1 && count <= 3) {
@@ -154,7 +180,12 @@ export function lonePairDirections(atoms, bonds) {
           .sort((u, v) => (Math.abs(along(u) - along(v)) > 1e-3 ? along(u) - along(v) : 0));
       directions = terminalPairs(ligands[0], count, reference ?? perpendicular(ligands[0]));
     } else directions = spreadPairs(ligands, count);
-    return directions.map(direction => ({ atom: i, direction }));
+    const places = directions.map((direction, k) =>
+      takesPlace && k === count - 1 ? { atom: i, direction, isSingle: true } : { atom: i, direction }
+    );
+    return isP
+      ? [...places, { atom: i, direction: perpendicularTo(ligands), isSingle: true, isP: true }]
+      : places;
   });
 }
 
@@ -190,17 +221,27 @@ export function carryLonePairs(pairs, rest, atoms, bonds) {
       return dot3(a, cross3(b, c)) / determinant;
     });
   };
-  const carried = pairs.map(({ atom, direction }) => {
+  const carried = pairs.map(pair => {
+    const { atom, direction } = pair;
     if (!turns.has(atom)) turns.set(atom, turnOf(atom));
     const push = cross3(turns.get(atom), direction);
-    return { atom, direction: normalize(direction.map((x, k) => x + push[k])) };
+    return { ...pair, direction: normalize(direction.map((x, k) => x + push[k])) };
   });
   return [...turns.keys()].flatMap(atom => {
     const own = carried.filter(pair => pair.atom === atom);
     if (neighbors[atom].length < 2) return own;
+    // Os que estão num orbital p só giram com os ligantes.
     const ligands = neighbors[atom].map(({ n }) => after(atom, n)),
-      start = own.map(({ direction }) => direction);
-    return spreadPairs(ligands, own.length, start).map(direction => ({ atom, direction }));
+      placed = own.filter(({ isP }) => !isP),
+      directions = spreadPairs(
+        ligands,
+        placed.length,
+        placed.map(({ direction }) => direction)
+      );
+    return [
+      ...placed.map((pair, k) => ({ ...pair, direction: directions[k] })),
+      ...own.filter(({ isP }) => isP)
+    ];
   });
 }
 
