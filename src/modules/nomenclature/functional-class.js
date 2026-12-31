@@ -45,12 +45,32 @@ export function extractSubstructure(input, index, side, link = null) {
       dirFrom: bond.dirFrom === bond.a ? map.get(a) : bond.dirFrom === bond.b ? map.get(b) : undefined
     });
   }
-  if (link) fragment.bonds.push({ a: map.get(link.carbonyl), b: hydroxyl, o: 1 });
+  if (link) {
+    // The bond it replaces may fix the configuration of a double bond of that carbon atom (C=N of an imidoyl group).
+    const [carbonyl, outer] = [link.carbonyl, link.linkOxygen].map(i => input.atoms[i].id ?? i),
+      replaced = input.bonds.find(
+        ({ a, b }) => (a === carbonyl && b === outer) || (a === outer && b === carbonyl)
+      );
+    fragment.bonds.push({
+      a: map.get(link.carbonyl),
+      b: hydroxyl,
+      o: 1,
+      ...(replaced?.dir && {
+        dir: replaced.dir,
+        dirFrom: replaced.dirFrom === carbonyl ? map.get(link.carbonyl) : hydroxyl
+      })
+    });
+  }
   return fragment;
 }
+/* The sulfur atom of a hydrogen sulfate or hydrogen sulfite, -O-SO2-OH, an ester of an acid of another element. */
+export const isSulfuricEster = (sulfur, adj, atoms) =>
+  atoms[sulfur].el === 'S' &&
+  adj[sulfur].every(edge => atoms[edge.i].el === 'O') &&
+  adj[sulfur].some(edge => edge.o === 1 && adj[edge.i].some(next => atoms[next.i].el === 'C'));
 /* P-41: classes senior to esters that this module perceives: acids whose characteristic group
    keeps an OH on C, S or P (carboxylic, peroxy, sulfonic, sulfinic, phosphonic) and anhydrides. A
-   phosphorus acid with some hydroxy groups esterified ranks with the esters, below the carboxylic
+   phosphorus or sulfuric acid with some hydroxy groups esterified ranks with the esters, below the carboxylic
    ones (P-107.3: (2R)-3-{[(2-aminoethoxy)hydroxyphosphoryl]oxy}propane-1,2-diyl
    di(hexadecanoate)). */
 export function hasClassSeniorToEster(atoms, adj) {
@@ -60,7 +80,8 @@ export function hasClassSeniorToEster(atoms, adj) {
       edge =>
         CHALCOGENS.includes(atoms[edge.i].el) && edge.o >= 1.75 && heavyEdges(edge.i, adj, atoms).length === 1
     );
-    if (!oxo || phosphorylGroups(center, adj, atoms)?.links.length) continue;
+    if (!oxo || phosphorylGroups(center, adj, atoms)?.links.length || isSulfuricEster(center, adj, atoms))
+      continue;
     for (const edge of adj[center]) {
       if (!CHALCOGENS.includes(atoms[edge.i].el) || edge.o !== 1 || (atoms[edge.i].q || 0) !== 0) continue;
       const others = heavyEdges(edge.i, adj, atoms).filter(item => item.i !== center);

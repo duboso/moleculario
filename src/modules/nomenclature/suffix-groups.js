@@ -6,6 +6,7 @@ import {
   isNitrogenChalcogenGroup,
   isSulfamoylGroup,
   isSulfurAcyl,
+  isAmideSulfur,
   heavyEdges
 } from './perception.js';
 import { analogueKindOfPattern } from './suffix-analogues.js';
@@ -28,7 +29,7 @@ export function nitrogenUnit(edge, center, view, inRing) {
             isNitroOrNitroso(root.i, nitrogen, adj, atoms) ||
             // P-66.1.1.3.2: N-cloroacetamida.
             HALOGENS.includes(atoms[root.i].el) ||
-            isSulfurAcyl(root.i, nitrogen, adj, atoms) ||
+            isAmideSulfur(root.i, nitrogen, adj, atoms) ||
             isSulfamoylGroup(root.i, nitrogen, adj, atoms) ||
             isRingNitrogen(root.i)),
     // The nitrogen atom of a ring is a group on the amide, not the end of a hydrazide
@@ -46,7 +47,12 @@ export function nitrogenUnit(edge, center, view, inRing) {
   const [{ i: second, o: order }] = nitrogens;
   if (nitrogens.length > 1 || order !== 1 || !neutral(second)) return null;
   const beyond = heavyEdges(second, adj, atoms).filter(x => x.i !== first);
-  if (!beyond.every(root => atoms[root.i].el === 'C' && allowed(root, second))) return null;
+  if (
+    !beyond.every(
+      root => (atoms[root.i].el === 'C' || isSulfurAcyl(root.i, second, adj, atoms)) && allowed(root, second)
+    )
+  )
+    return null;
   // P-66.3.3.3: an acyl group on the first nitrogen makes another hydrazide.
   if (roots.some(root => atoms[root.i].el !== 'C' || hasHeteroMultipleBond(root.i, adj, atoms))) return null;
   return {

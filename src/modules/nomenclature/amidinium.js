@@ -54,7 +54,9 @@ export function nameAmidinium(structure, nameNeutral, nameNeutralAt) {
       ending = endingOf(name);
     return ending ? [name.slice(0, -ending.length) + ENDINGS[ending]] : [];
   });
-  return names.sort(compareLocants)[0] ?? null;
+  // The double bond is delocalized: a form that needs no descriptor for it comes first.
+  const isMarked = name => Number(/^\([EZ]\)-/.test(name));
+  return names.sort((a, b) => isMarked(a) - isMarked(b) || compareLocants(a, b))[0] ?? null;
 }
 const idOf = ({ atoms }, i) => atoms[i].id ?? i;
 /* The hydrogen atoms of an atom, drawn or not. */

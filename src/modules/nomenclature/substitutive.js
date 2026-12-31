@@ -12,9 +12,9 @@ import {
   doubleBondsLeaving,
   hasEquivalentTetrahedralLigands
 } from './cip.js';
-import { IUPAC_MAX_NAMED_ATOMS, IUPAC_MAX_STEM_LENGTH, NITROGEN_POSITION_PATTERN } from './lexicon.js';
+import { IUPAC_MAX_NAMED_ATOMS, IUPAC_MAX_STEM_LENGTH } from './lexicon.js';
 import {
-  comparePrefixNames,
+  compareNamesAlphanumerically,
   containsPrefixKind,
   withYlideneDescriptor,
   withoutDescriptors
@@ -42,6 +42,7 @@ import {
   collectConnectedAtoms,
   createMoleculeView,
   fragmentStereodescriptors,
+  stereodescriptorsOf,
   isCarboxyCarbon,
   isDoubleChalcogen
 } from './perception.js';
@@ -56,7 +57,7 @@ import { countsPhosphates, readChainSkeletons, setPrincipalHeteroatoms } from '.
 import { renderSubstitutiveName } from './render.js';
 import { phosphorusParentKind } from './phosphorus-acids.js';
 import { anionicGroupAtoms } from './substituents.js';
-import { suffixForm } from './suffixes.js';
+import { IUPAC_FUNCTIONAL_GROUP_SENIORITY, suffixForm } from './suffixes.js';
 import { createIUPACCoverageLedger, namedGraphsEquivalent } from './verification.js';
 import { perceiveCharacteristicGroups } from './characteristic-groups.js';
 import { createPrefixLabeler } from './prefix-labeler.js';
@@ -93,17 +94,21 @@ export function nameSuffixedAt(view, carbon, namer) {
     amidine = analysis?.groups.nitrogenAnalogues.find(
       item => item.center === carbon && ['guanidine', 'imidamide'].includes(item.kind)
     );
-  if (!(group ?? amidine) || group?.charge) return undefined;
+  // P-66.1.1.4.4: the sulfonamide of a sulfonamido group beside an amide, 4-acetamidobenzenossulfonamido.
+  const sulfonamide = analysis?.groups.oxoacidGroups.find(
+    item => item.sulfur === carbon && ['sulfonamide', 'sulfinamide'].includes(item.kind)
+  );
+  if (!(group ?? amidine ?? sulfonamide) || group?.charge) return undefined;
   // -CO-COOH and its analogues have prefixes of their own (oxalicPrefix); the others are not provided.
   if (view.adj[carbon].some(edge => isCarboxyCarbon(edge.i, view.adj, view.atoms))) return null;
-  const kind = amidine ? amidine.kind : (group.isAcid ? 'acid' : 'amide') + group.replacement,
+  const kind = (amidine ?? sulfonamide)?.kind ?? (group.isAcid ? 'acid' : 'amide') + group.replacement,
     { groups, principal } = analysis;
   if (principal.kind === kind && principal.centers.length === 1 && principal.centers[0] === carbon)
     return undefined;
   const chosen = {
     ...principal,
     kind,
-    centers: [carbon],
+    centers: [sulfonamide?.center ?? carbon],
     attachedGroups: [],
     amineGroups: [],
     esters: [],
@@ -361,14 +366,6 @@ function organylSeniorityKey(prefix) {
       return [0, 0, 0, substituents];
   }
 }
-/* P-45.5: names compared letter by letter, locants (N locants included) aside, then by their
-   locants in order of citation. */
-const CITED_LOCANT = `(?:N${NITROGEN_POSITION_PATTERN}|\\d+′*)`,
-  LOCANT_SET = new RegExp(`${CITED_LOCANT}(?:,${CITED_LOCANT})*-`, 'g');
-function compareNamesAlphanumerically(left, right) {
-  const letters = name => name.replace(LOCANT_SET, '');
-  return comparePrefixNames(letters(left), letters(right)) || comparePrefixNames(left, right);
-}
 /* P-44 and P-31: the candidate parent hydrides and their numberings, with the prefix labeler of
    each ([{parent, labeler, attempt}], attempt being the principal group as expressed on that
    parent). Candidates that tie on the criteria of P-44 and P-45.2.1 are told apart by their
@@ -489,7 +486,7 @@ function describeSubstitutiveName(view, groups, principal, parent, labeler, name
   };
 }
 /* The descriptors of the stereocenters of the parent, [{loc, kind}]; null when a center has none. */
-function tetrahedralDescriptors({ atoms, cipGraph }, positions) {
+function tetrahedralDescriptors({ atoms, cipGraph, citesStereo }, positions) {
   const tetraDescriptors = [];
   for (let i = 0; i < atoms.length; i++)
     if (atoms[i].stereo) {
@@ -508,8 +505,20 @@ function tetrahedralDescriptors({ atoms, cipGraph }, positions) {
       // read-back check confirms that every center was described.
       if (positions.has(i)) tetraDescriptors.push({ loc: positions.get(i), kind: descriptor });
     }
+  // The atoms of a fragment have no marks: their descriptors are those of the whole molecule.
+  if (citesStereo)
+    for (const [i, loc] of positions) {
+      const kind = stereodescriptorsOf(atoms).tetra(i);
+      if (kind === undefined) return null;
+      if (kind) tetraDescriptors.push({ loc, kind });
+    }
   return tetraDescriptors;
 }
+const isSeniorToHalides = kind => {
+  const at = name => IUPAC_FUNCTIONAL_GROUP_SENIORITY.indexOf(name),
+    rank = at(suffixForm(kind)?.class ?? kind);
+  return rank >= 0 && rank < at('acidHalide');
+};
 /* Whether a carbonyl group is of no class that a suffix or a prefix expresses. */
 function hasUnnamedCarbonyl({ atoms, adj }, groups, principal, { mononuclear, parentPath }) {
   return groups.carbonyls.some(
@@ -528,6 +537,8 @@ function hasUnnamedCarbonyl({ atoms, adj }, groups, principal, { mononuclear, pa
       !isThioanhydrideCarbon(d.c, adj, atoms) &&
       // P-65.2.1.6: carboxiamino, (metoxicarbonil)oxi, carbamoiloxi.
       !groups.carbonicAcids.some(group => group.center === d.c) &&
+      // P-65.2.1.5: (carbonocloridoil)amino, beside a class senior to the halide of carbamic acid.
+      !(isSeniorToHalides(principal.kind) && d.halides.length === 1 && d.nSingle.length === 1) &&
       // P-73.1.2.1: an acyl group on a mononuclear cation (benzoildi(metil)sulfânio).
       !(mononuclear && adj[d.c].some(edge => edge.i === parentPath[0]))
   );
@@ -613,6 +624,22 @@ function parentStereodescriptors(account, hydride, parentPath, bondPairs, tetrah
       group.prefixes = group.prefixes.map(prefix => withYlideneDescriptor(prefix, descriptor));
       if (group.prefixes.some(prefix => !prefix)) return null;
     }
+  // That of a suffix with C=N attached to the parent is cited so too: (Z)-N′-hidroxibenzenocarboximidamida.
+  const onSuffix = cipGraph.bonds.flatMap(bond => {
+    const carbon = [bond.a, bond.b].find(i => groupCarbons.includes(i) && !positions.has(i)),
+      nitrogen = nitrogenGroups.some(group => [bond.a, bond.b].includes(group.nitrogen));
+    return (
+      (bond.o === 2 &&
+        carbon !== undefined &&
+        nitrogen &&
+        cipDoubleDescriptor(cipGraphContext(cipGraph), bond)) ||
+      []
+    );
+  });
+  if (onSuffix.length) {
+    if (onSuffix.length > 1 || stereo.length || onNitrogen.length) return null;
+    stereo.push({ loc: null, kind: onSuffix[0] });
+  }
   stereo.sort((a, b) => a.loc - b.loc || a.kind.localeCompare(b.kind));
   return stereo;
 }
@@ -652,13 +679,13 @@ function fragmentOf(atomIndices, view) {
 /* asSubstituent: the fragment is a substituent group, whose characteristic groups are all
    prefixes (no suffix); containing: the atoms the parent hydride must contain (P-29.1:
    a substituent group is derived from the parent hydride that bears its free valences); ketone: a carbonyl
-   group at a free valence is a ketone. */
+   group at a free valence is a ketone; citesStereo: the description has the descriptors of the parent's centers. */
 export function describeFragment(
   atomIndices,
   valences,
   view,
   namer,
-  { asSubstituent = false, containing = null, ketone = false } = {}
+  { asSubstituent = false, containing = null, ketone = false, citesStereo = false } = {}
 ) {
   const { fragment, map } = fragmentOf(atomIndices, view),
     // The groups of the fragment keep the stereodescriptors they have in the whole molecule.
@@ -666,6 +693,7 @@ export function describeFragment(
       stereo: fragmentStereodescriptors(view.atoms, index => atomIndices[index])
     });
   if (!fragmentView) return null;
+  fragmentView.citesStereo = citesStereo;
   fragmentView.freeValences = new Set(valences.map(atom => map.get(atom)));
   if (ketone) fragmentView.ketoneValences = fragmentView.freeValences;
   const analysis = analyzeCharacteristicGroups(fragmentView);

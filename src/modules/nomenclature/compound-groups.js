@@ -193,13 +193,16 @@ export function parseAcylaminoPrefixName(name, parseName) {
   const isAcylAtom = atom =>
     ['C', 'S'].includes(graph.atoms[atom].el) &&
     adj[atom].some(x => x.o >= 1.75 && ACYL_HETEROATOMS.has(graph.atoms[x.i].el));
+  // The nitrogen atom of a ring, N-(morfolin-4-il)acetamido, or an oxygen atom, N-hidroxiacetamido.
+  const isHeteroGroup = atom =>
+    (graph.atoms[atom].el === 'N' && adj[atom].length === 3) || graph.atoms[atom].el === 'O';
   // The amide nitrogen keeps one hydrogen for the free valence: it has at most one N-substituent
   // (N-metilacetamido, N-acetilacetamido, P-66.1.2).
   const nitrogens = graph.atoms.flatMap((atom, i) =>
     atom.el === 'N' &&
     (atom.q || 0) === 0 &&
     adj[i].length <= 2 &&
-    adj[i].every(e => e.o === 1 && ['C', 'S'].includes(graph.atoms[e.i].el)) &&
+    adj[i].every(e => e.o === 1 && (['C', 'S'].includes(graph.atoms[e.i].el) || isHeteroGroup(e.i))) &&
     adj[i].some(e => isAcylAtom(e.i))
       ? [i]
       : []

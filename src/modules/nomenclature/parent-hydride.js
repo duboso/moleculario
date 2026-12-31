@@ -1274,7 +1274,8 @@ function heteroChainParent(view, groups, containing, chosen = null, tieIndex = 0
   const { atoms, adj, heavy } = view,
     azido = chargeSeparatedPrefixAtoms(view),
     nitrogens = heavy.filter(atom => atoms[atom].el === 'N' && !azido.has(atom));
-  if (nitrogens.some(atom => groups.cyclicAtoms.has(atom))) return undefined;
+  // A ring with nitrogen is senior to it only without principal groups on the pair.
+  if (!chosen && nitrogens.some(atom => groups.cyclicAtoms.has(atom))) return undefined;
   if (!chosen) {
     const units = nitrogenUnits(view, groups, nitrogens);
     if (!units?.length) return units && undefined;

@@ -19,6 +19,8 @@ import {
   sulfamoylPrefix,
   aminoPrefix,
   chalcogenylPrefix,
+  isChalcogenylGroup,
+  CHALCOGEN_ACID_PREFIXES,
   comparePrefixNames,
   comparePrefixNameLists,
   comparePrefixes,
@@ -65,6 +67,7 @@ import {
   collectConnectedAtoms,
   collectSubstituentAtoms,
   isAcylCarbon,
+  isAmidoCarbon,
   isHydrazideCarbon,
   isHydrazonoylCenter,
   isDoubleChalcogen,
@@ -76,6 +79,8 @@ import {
   isOxyNeighbor,
   isSulfamoylGroup,
   isSulfurAcyl,
+  isAmideSulfur,
+  isSulfurAcylAnalogue,
   isAromaticCarbocycle,
   isCarboxyCarbon,
   isCyanoCarbon,
@@ -119,6 +124,7 @@ import {
   acidNameFromAcylPrefix,
   ringCationylName,
   acylaminoPrefixFromAmideName,
+  acylaminoPrefixNamed,
   acylhydrazidoPrefixFromHydrazideName,
   isHydrazonamido,
   isImidohydrazido
@@ -588,7 +594,16 @@ export function ylideneaminoPrefix(ylidene, nitrogen, root, atoms) {
 /* P-68.3.1.2.1, P-68.3.1.3.1, P-68.3.1.4.1: the group of a chain of two to four nitrogen atoms, its free
    valence, of `order`, on the first: {4-[(E)-fenildiazenil]fenil}, 2-hidraziniletil, 3,3-dimetiltriaz-1-en-1-il.
    Undefined when `first` begins none; null when it cannot be named. */
-export function describeNitrogenChainGroup(first, from, order, blocked, adj, atoms, namer) {
+export function describeNitrogenChainGroup(
+  first,
+  from,
+  order,
+  blocked,
+  adj,
+  atoms,
+  namer,
+  { asHydrazine = false } = {}
+) {
   if (atoms[first].el !== 'N' || atoms[first].q || isRingAtom(first, adj, atoms)) return undefined;
   const chain = [first],
     orders = [],
@@ -616,6 +631,7 @@ export function describeNitrogenChainGroup(first, from, order, blocked, adj, ato
   if (!named || order > (chain.length > 2 || orders[0] === 2 ? 1 : 2)) return null;
   // P-66.3.5.3, P-66.4.2.3.6: hidrazinacarbohidrazido, metanimidohidrazido.
   if (
+    !asHydrazine &&
     chain.length === 2 &&
     order === 1 &&
     orders[0] === 1 &&
@@ -640,6 +656,7 @@ export function describeNitrogenChainGroup(first, from, order, blocked, adj, ato
       if (blocked.has(edge.i)) return null;
       // P-66.3.2.3: an acyl group on nitrogen 2 of a hydrazine makes an acylhydrazido prefix (acetohidrazido).
       if (
+        !asHydrazine &&
         k === chain.length - 1 &&
         order === 1 &&
         orders[k - 1] === 1 &&
@@ -662,6 +679,31 @@ export function describeNitrogenChainGroup(first, from, order, blocked, adj, ato
       ? hydrazinylPrefix(named.base, order, prefixes)
       : heteroChainylPrefix(named.name, 1, prefixes);
   return group && withStereodescriptors(group, stereo);
+}
+/* P-66.3.2.1: the acyl group of a hydrazine through its atom `first`, bonded to the atom `from` of the group named
+   `ending`: hidrazinacarbonil, 2-fenil-hidrazina-1-sulfonil, 2-benzoil-hidrazina-1-carbonil. */
+function hydrazineAcylPrefix(first, from, ending, blocked, adj, atoms, namer) {
+  const text = describeNitrogenChainGroup(first, from, 1, blocked, adj, atoms, namer, {
+    asHydrazine: true
+  })?.text;
+  if (text === 'hidrazinil')
+    return ending === 'carbonil' ? simplePrefix('hidrazinacarbonil') : acylPrefix('hidrazina' + ending, true);
+  if (text?.endsWith('hidrazin-1-il'))
+    return acylPrefix(text.slice(0, -'-1-il'.length) + 'a-1-' + ending, true);
+  // (E)-benzilideno-hidrazinil: (2E)-2-benzilideno-hidrazina-1-carbonil.
+  const ylidene = text?.match(/^(?:\(([EZ])\)-)?(.+hidrazin)il$/);
+  return ylidene
+    ? acylPrefix(`${ylidene[1] ? `(2${ylidene[1]})-` : ''}2-${ylidene[2]}a-1-${ending}`, true)
+    : null;
+}
+/* The prefix of an amino group with these groups. P-66.1.1.4.4, P-68.3.1.2.4: that acyl group of a hydrazine gives
+   the prefix of its amide, hidrazinacarboxamido, 2-fenil-hidrazina-1-carboxamido. */
+export function aminoGroupPrefix(groups) {
+  const [, hydrazine, ending] =
+    (groups.length === 1 && /^(.*hidrazina(?:-1-)?)(carbonil|carbotioil)$/.exec(groups[0].text)) || [];
+  return hydrazine
+    ? acylaminoPrefixNamed(hydrazine + (ending === 'carbonil' ? 'carboxamido' : 'carbotioamido'))
+    : aminoPrefix(groups);
 }
 /* P-66.3.2.3: acetohidrazido, from the name of its hydrazide. */
 function describeAcylhydrazidoGroup(first, from, atoms, adj, namer) {
@@ -711,7 +753,7 @@ export function describeNitrogenSubstituent(nitrogen, root, adj, atoms, namer, b
   // P-66.1.1.3.2: N-(benzenosulfonil)acetamida.
   return edge.o === 1 &&
     (isNitrogenChalcogenGroup(root, nitrogen, adj, atoms) ||
-      isSulfurAcyl(root, nitrogen, adj, atoms) ||
+      isAmideSulfur(root, nitrogen, adj, atoms) ||
       isSulfamoylGroup(root, nitrogen, adj, atoms) ||
       isNitroOrNitroso(root, nitrogen, adj, atoms))
     ? heteroSubstituentPrefix(nitrogen, edge, inner, adj, atoms, namer)
@@ -754,13 +796,19 @@ export function describeSulfurGroup(sulfur, from, blocked, adj, atoms, namer) {
     others = heavy(sulfur).filter(edge => edge.i !== from),
     oxo = others.filter(edge => atoms[edge.i].el === 'O' && edge.o === 2 && !atoms[edge.i].q),
     rest = others.filter(edge => !oxo.includes(edge));
+  // P-65.3.2.2.2: of the analogues with =NH, =NNH2 or =S: S-metanossulfonimidoil, etanossulfonotioil.
+  if (isSulfurAcylAnalogue(sulfur, from, adj, atoms))
+    return others.some(edge => blocked.has(edge.i))
+      ? null
+      : describeAcylSubstituent(sulfur, new Set([...blocked, from]), adj, atoms, namer);
   if (atoms[sulfur].q || (oxo.length !== 1 && oxo.length !== 2) || rest.length !== 1) return undefined;
   const [{ i: hetero, o: order }] = rest,
     beyond = heavy(hetero).filter(edge => edge.i !== sulfur);
   if (order !== 1 || atoms[hetero].q) return undefined;
-  // P-65.3.2.2.2: of selenium and tellurium, the acyl groups only: (etanosseleninil)benzeno.
+  // P-65.3.2.2.2: of selenium and tellurium, the acid and the acyl groups only: selenono, (etanosseleninil)benzeno.
+  if (atoms[hetero].el === 'O' && !beyond.length)
+    return simplePrefix(CHALCOGEN_ACID_PREFIXES[atoms[sulfur].el][oxo.length]);
   if (atoms[sulfur].el !== 'S' && atoms[hetero].el !== 'C') return undefined;
-  if (atoms[hetero].el === 'O' && !beyond.length) return simplePrefix(oxo.length === 2 ? 'sulfo' : 'sulfino');
   // P-65.3.2.2.2: on a ring nitrogen atom it is the acyl group too, piperazina-1-sulfonil.
   if (
     (atoms[hetero].el === 'C' && !isCyano(hetero, sulfur, adj, atoms)) ||
@@ -794,6 +842,13 @@ export function describeSulfurGroup(sulfur, from, blocked, adj, atoms, namer) {
       oxo.length === 2 ? 'sulfonil' : 'sulfinil'
     );
   }
+  // P-65.6.3.2.3: the ester of a sulfonothioic acid, (fenilsulfanil)sulfonil.
+  if (REPLACEMENT_CHALCOGENS[atoms[hetero].el] && beyond.length === 1 && atoms[beyond[0].i].el === 'C') {
+    const link = heteroSubstituentPrefix(sulfur, rest[0], new Set([...blocked, from]), adj, atoms, namer);
+    return isChalcogenylGroup(link)
+      ? chalcogenylPrefix(link, oxo.length === 2 ? 'sulfonil' : 'sulfinil')
+      : null;
+  }
   if (atoms[hetero].el !== 'N') return undefined;
   // P-66.3.2.1: hidrazinassulfonil, 2-fenil-hidrazina-1-sulfonil.
   if (
@@ -801,19 +856,8 @@ export function describeSulfurGroup(sulfur, from, blocked, adj, atoms, namer) {
       edge => edge.o === 1 && atoms[edge.i].el === 'N' && !isNitroOrNitroso(edge.i, hetero, adj, atoms)
     )
   ) {
-    const hydrazinyl = heteroSubstituentPrefix(
-        sulfur,
-        rest[0],
-        new Set([...blocked, from]),
-        adj,
-        atoms,
-        namer
-      )?.text,
-      acyl = oxo.length === 2 ? 'sulfonil' : 'sulfinil';
-    if (hydrazinyl === 'hidrazinil') return acylPrefix('hidrazina' + acyl, true);
-    return hydrazinyl?.endsWith('hidrazin-1-il')
-      ? acylPrefix(hydrazinyl.slice(0, -'-1-il'.length) + 'a-1-' + acyl, true)
-      : null;
+    const acyl = oxo.length === 2 ? 'sulfonil' : 'sulfinil';
+    return hydrazineAcylPrefix(hetero, sulfur, acyl, new Set([...blocked, from]), adj, atoms, namer);
   }
   const inner = new Set([...blocked, from, sulfur, hetero]);
   if (beyond.some(edge => edge.o !== 1 || atoms[edge.i].el !== 'C' || inner.has(edge.i))) return null;
@@ -935,7 +979,7 @@ export function heteroSubstituentPrefix(carbon, edge, blocked, adj, atoms, namer
     return ylidene && ylideneaminoPrefix(ylidene, edge.i, others[0].i, atoms);
   }
   // P-66.1.1.4.4: a sulfonamido or sulfinamido group (metanosulfonamido).
-  if (atom.el === 'N' && others.length === 1 && isSulfurAcyl(others[0].i, edge.i, adj, atoms)) {
+  if (atom.el === 'N' && others.length === 1 && isAmideSulfur(others[0].i, edge.i, adj, atoms)) {
     if (blocked.has(others[0].i)) return null;
     const acyl = describeSulfurGroup(others[0].i, edge.i, blocked, adj, atoms, namer);
     return acyl?.kind === 'acyl' ? acylaminoPrefixFromAcyl(acyl, namer) : null;
@@ -944,13 +988,22 @@ export function heteroSubstituentPrefix(carbon, edge, blocked, adj, atoms, namer
   if (
     atom.el === 'N' &&
     others.length === 2 &&
-    others.every(x => (x.o === 1 && atoms[x.i].el === 'C') || isSulfurAcyl(x.i, edge.i, adj, atoms))
+    others.every(
+      x =>
+        (x.o === 1 &&
+          (atoms[x.i].el === 'C' ||
+            (atoms[x.i].el === 'N' && isRingAtom(x.i, adj, atoms)) ||
+            isNitrogenChalcogenGroup(x.i, edge.i, adj, atoms))) ||
+        isAmideSulfur(x.i, edge.i, adj, atoms)
+    )
   ) {
     const acyl = others.find(
       x =>
-        isSulfurAcyl(x.i, edge.i, adj, atoms) ||
-        (isAcylCarbon(x.i, new Set([edge.i]), adj, atoms) &&
-          !oxalicPrefix(x.i, new Set([edge.i]), adj, atoms))
+        isAmideSulfur(x.i, edge.i, adj, atoms) ||
+        (isAmidoCarbon(x.i, new Set([edge.i]), adj, atoms) &&
+          !oxalicPrefix(x.i, new Set([edge.i]), adj, atoms)) ||
+        // N,N′-dimetiletanimidamido.
+        isImidoylCarbon(x.i, new Set([edge.i]), adj, atoms)
     );
     if (acyl) {
       const side = new Set(collectConnectedAtoms(edge.i, new Set([carbon]), adj, atoms));
@@ -969,6 +1022,9 @@ export function heteroSubstituentPrefix(carbon, edge, blocked, adj, atoms, namer
         describeSubstitutedAcylamino(side, hydrazonoyl.i, atoms, namer);
     if (amido && isHydrazonamido(amido)) return amido;
   }
+  // P-62.2.1.1.1: the amino group of a ring nitrogen, (morfolin-4-il)amino.
+  const isRingNitrogen = item =>
+    atoms[item.i].el === 'N' && !atoms[item.i].q && isRingAtom(item.i, adj, atoms);
   // Silyl groups on O, S, Se and N, and boranyl groups on N: (trimetilsilil)amino, sililsulfanil.
   // On oxygen and nitrogen, phosphorus, arsenic, antimony and boron make acids and their amides.
   const isGroupCenter = i =>
@@ -984,7 +1040,9 @@ export function heteroSubstituentPrefix(carbon, edge, blocked, adj, atoms, namer
     // (metoxissulfonil)amino.
     (atom.el === 'O' && isSulfurAcyl(item.i, edge.i, adj, atoms)) ||
     (atom.el === 'N' &&
-      (isOxoacidAcyl(item.i, edge.i, adj, atoms) || isNitroOrNitroso(item.i, edge.i, adj, atoms))) ||
+      (isOxoacidAcyl(item.i, edge.i, adj, atoms) ||
+        isNitroOrNitroso(item.i, edge.i, adj, atoms) ||
+        isRingNitrogen(item))) ||
     (CHALCOGENS.includes(atom.el) && isInorganicAcyl(item.i, edge.i, adj, atoms)) ||
     (['O', 'S', 'N'].includes(atom.el) && isOxoanionAcyl(item.i, edge.i, adj, atoms)) ||
     (atom.el === 'N'
@@ -1019,14 +1077,14 @@ export function heteroSubstituentPrefix(carbon, edge, blocked, adj, atoms, namer
         : null;
   if (atom.el === 'N') {
     // P-66.1.1.4.4: an N-acyl amino group is an acylamido prefix (N-alkyl acylamido not provided).
-    const acyl = others.filter(item => isAcylCarbon(item.i, inner, adj, atoms));
+    const acyl = others.filter(item => isAmidoCarbon(item.i, inner, adj, atoms));
     if (acyl.length || others.some(item => isImidoylCarbon(item.i, inner, adj, atoms)))
       return names.some(isOxalicPrefix)
         ? aminoPrefix(names)
         : others.length === 1
           ? acylaminoPrefixFromAcyl(names[0], namer)
           : null;
-    return aminoPrefix(names);
+    return aminoGroupPrefix(names);
   }
   return null;
 }
@@ -1099,7 +1157,9 @@ function describeRingGroupOf(root, blocked, adj, atoms, label, bond, namer) {
       }
   if (
     ring.some(
-      i => !(atoms[i].el === 'C' || HANTZSCH_ELEMENTS.includes(atoms[i].el)) || (atoms[i].q || 0) !== 0
+      i =>
+        !(atoms[i].el === 'C' || HANTZSCH_ELEMENTS.includes(baseElement(atoms[i].el))) ||
+        (atoms[i].q || 0) !== 0
     )
   )
     return null;
@@ -1498,8 +1558,22 @@ export function nameFragmentOf(fragment, side, atoms, namer, suffixAt = null) {
   members.forEach((old, i) => {
     if (!atoms[old].stereo || isCenter(old)) fragment.atoms[i].stereo = null;
   });
-  if (!sameStereodescriptors(fragment, i => (isCenter(members[i]) ? undefined : members[i]), atoms))
-    return null;
+  const agrees = () =>
+    sameStereodescriptors(fragment, i => (isCenter(members[i]) ? undefined : members[i]), atoms);
+  if (!agrees()) {
+    // The group that the suffix stands for may rank otherwise than the acid's own OH: the C=N of the suffix takes the
+    // configuration whose descriptor is that of the molecule, 4-[(1Z)-2,2,2-trifluoro-N-hidroxietanimidoil]benzoico.
+    const at = members.indexOf(suffixAt),
+      imino = fragment.bonds.find(
+        ({ a, b, o }) => o === 2 && [a, b].includes(at) && fragment.atoms[a === at ? b : a].el === 'N'
+      ),
+      nitrogen = imino && (imino.a === at ? imino.b : imino.a);
+    if (!imino) return null;
+    for (const bond of fragment.bonds)
+      if (bond.dir && bond.o === 1 && [bond.a, bond.b].includes(nitrogen))
+        bond.dir = bond.dir === '/' ? '\\' : '/';
+    if (!agrees()) return null;
+  }
   return suffixAt === null
     ? namer.nameFragment(fragment)
     : namer.nameSuffixedFragment(fragment, members.indexOf(suffixAt));
@@ -1559,7 +1633,10 @@ export function isImidoylCarbon(carbon, blocked, adj, atoms) {
   if (atoms[carbon].el !== 'C' || atoms[carbon].q || isRingAtom(carbon, adj, atoms)) return false;
   const others = adj[carbon].filter(edge => atoms[edge.i].el !== 'H' && !blocked.has(edge.i)),
     imino = others.filter(edge => edge.o === 2 && atoms[edge.i].el === 'N');
-  if (imino.length !== 1 || others.some(edge => edge !== imino[0] && atoms[edge.i].el !== 'C')) return false;
+  // The other neighbor is a carbon atom, or that nitrogen atom of a ring: piperidina-1-carboximidamido.
+  const isBearer = ({ i }) =>
+    atoms[i].el === 'C' || (atoms[i].el === 'N' && !atoms[i].q && isRingAtom(i, adj, atoms));
+  if (imino.length !== 1 || others.some(edge => edge !== imino[0] && !isBearer(edge))) return false;
   const nitrogen = imino[0].i,
     beyond = adj[nitrogen].filter(edge => edge.i !== carbon && atoms[edge.i].el !== 'H');
   return (
@@ -1613,6 +1690,8 @@ function describeAmidineGroup(start, blocked, adj, atoms, namer) {
   const inner = new Set([...blocked, start]);
   // P-73.6: with its hydron, a methyl group with two prefixes, amino(azanioilideno)metil.
   if (atoms[imino].q === 1 && !atoms[amino].q) return undefined;
+  // With the amino nitrogen atom in a ring it is the acyl group of a ring acid, piperidina-1-carboximidoil.
+  if (isImidoylCarbon(start, blocked, adj, atoms)) return undefined;
   if ([amino, imino].some(atom => atoms[atom].q || isRingAtom(atom, adj, atoms))) return null;
   const groups = [amino, imino].map(nitrogen =>
     adj[nitrogen]
@@ -1621,7 +1700,11 @@ function describeAmidineGroup(start, blocked, adj, atoms, namer) {
         edge.o === 1 ? describeNitrogenSubstituent(nitrogen, edge.i, adj, atoms, namer, inner) : null
       )
   );
-  return groups.flat().every(Boolean) ? carbamimidoylPrefix(...groups) : null;
+  if (!groups.flat().every(Boolean)) return null;
+  // [(Z)-N′-hidroxicarbamimidoil].
+  const kind = stereodescriptorsOf(atoms).double(start, imino),
+    prefix = carbamimidoylPrefix(...groups);
+  return prefix && withStereodescriptors(prefix, kind ? [{ loc: 1, kind }] : []);
 }
 const CARBONOHALIDOYL = Object.freeze({
   F: 'carbonofluoridoil',
@@ -1648,18 +1731,22 @@ function describeCarbonylGroup(start, blocked, adj, atoms, namer) {
   if (element === 'C' || order !== 1) return undefined;
   if ((atoms[hetero].q || 0) !== 0) return null;
   const chalcogen = atoms[oxo[0].i].el;
+  // P-65.1.7.4: on a ring nitrogen atom it is the acyl group of a carboxylic acid, piperidina-1-carbonil.
+  if (element === 'N' && isRingAtom(hetero, adj, atoms))
+    return blocked.has(hetero) ? null : describeAcylSubstituent(start, blocked, adj, atoms, namer);
   const inner = new Set([...blocked, start, hetero]),
     beyond = heavy(hetero).filter(edge => edge.i !== start);
-  // P-66.3.2.1: -CO-NH-NH2 is hydrazinecarbonyl (2-(hidrazinacarbonil)benzeno-1-sulfônico); with
-  // substituents on its nitrogen atoms, not provided.
-  if (element === 'N' && beyond.some(edge => atoms[edge.i].el === 'N'))
-    return chalcogen === 'O' &&
-      beyond.length === 1 &&
-      beyond[0].o === 1 &&
-      !atoms[beyond[0].i].q &&
-      heavy(beyond[0].i).length === 1
-      ? simplePrefix('hidrazinacarbonil')
-      : null;
+  // P-65.2.1.5: the acyl group of carbonazidic acid.
+  if (chalcogen === 'O' && element === 'N' && isAzidoGroup(hetero, start, adj, atoms))
+    return simplePrefix('carbonazidoil');
+  // P-66.3.2.1: -CO-NH-NH2 is hydrazinecarbonyl (2-(hidrazinacarbonil)benzeno-1-sulfônico), 2-benzoil-hidrazina-1-carbonil.
+  if (
+    element === 'N' &&
+    beyond.some(edge => atoms[edge.i].el === 'N' && !isNitroOrNitroso(edge.i, hetero, adj, atoms))
+  ) {
+    const ending = { O: 'carbonil', S: 'carbotioil' }[chalcogen];
+    return ending ? hydrazineAcylPrefix(hetero, start, ending, blocked, adj, atoms, namer) : null;
+  }
   // P-65.7: an acyl group on the oxygen makes an anhydride, a prefix beside an acid:
   // (acetiloxi)carbonil.
   if (
@@ -1672,22 +1759,29 @@ function describeCarbonylGroup(start, blocked, adj, atoms, namer) {
     const acyl = describeAlkyl(beyond[0].i, inner, adj, atoms, namer);
     return acyl && oxycarbonylPrefix(oxyPrefix(acyl));
   }
+  const isRingNitrogen = i => atoms[i].el === 'N' && !atoms[i].q && isRingAtom(i, adj, atoms);
   // P-66.1.2: an N-acyl carbamoyl group, acetilcarbamoil, (metanosulfonil)carbamoil.
   if (
     beyond.some(
       edge =>
         edge.o !== 1 ||
         (element === 'N'
-          ? atoms[edge.i].el !== 'C' && !isSulfurAcyl(edge.i, hetero, adj, atoms)
-          : // P-65.7.6.4.2: (acetilsulfanil)carbonil.
-            atoms[edge.i].el !== 'C' || (element === 'O' && isAcylCarbon(edge.i, inner, adj, atoms)))
+          ? atoms[edge.i].el !== 'C' &&
+            !isSulfurAcyl(edge.i, hetero, adj, atoms) &&
+            // Hidroxicarbamoil, metoxicarbamoil.
+            !isNitrogenChalcogenGroup(edge.i, hetero, adj, atoms)
+          : // P-65.7.6.4.2: (acetilsulfanil)carbonil. {[(2,5-dioxopirrolidin-1-il)oxi]carbonil}.
+            (atoms[edge.i].el !== 'C' && !(element === 'O' && isRingNitrogen(edge.i))) ||
+            (element === 'O' && isAcylCarbon(edge.i, inner, adj, atoms)))
     )
   )
     return null;
   const groups = beyond.map(edge =>
     atoms[edge.i].el === 'C'
       ? describeAlkyl(edge.i, inner, adj, atoms, namer)
-      : describeNitrogenSubstituent(hetero, edge.i, adj, atoms, namer, inner)
+      : element === 'O'
+        ? describeRingSubstituent(edge.i, inner, adj, atoms, namer)
+        : describeNitrogenSubstituent(hetero, edge.i, adj, atoms, namer, inner)
   );
   if (groups.some(group => !group)) return null;
   if (element === 'O' && chalcogen === 'O')
@@ -2145,7 +2239,7 @@ function phaneGroupOf(root, members, adj, atoms, namer) {
     members,
     [root],
     { atoms, adj },
-    { asSubstituent: true, containing: [root] }
+    { asSubstituent: true, containing: [root], citesStereo: true }
   );
   const phane = description?.parent.phane;
   if (!phane) return undefined;
@@ -2177,7 +2271,7 @@ function assemblyGroupOf(root, members, adj, atoms, namer) {
     members,
     [root],
     { atoms, adj },
-    { asSubstituent: true, containing: [root] }
+    { asSubstituent: true, containing: [root], citesStereo: true }
   );
   // A refusal (an assembly not provided, as one hydrogenated, P-31.2.3.3.5) is not named otherwise.
   if (!description) return null;

@@ -44,7 +44,8 @@ export function moleculeSeed(atoms, bonds, includeCoordinates = false) {
   return hash >>> 0 || 1;
 }
 
-export function findRings(n, edges) {
+// O menor anel de cada ligação, até `longest` átomos, sem repetir.
+export function findRings(n, edges, longest = 12) {
   const neighbors = Array.from({ length: n }, () => []);
   for (const [a, b] of edges) {
     neighbors[a].push(b);
@@ -80,7 +81,7 @@ export function findRings(n, edges) {
       ring.push(current);
       current = previous[current];
     }
-    if (ring.length > 12) continue;
+    if (ring.length > longest) continue;
     const key = [...ring].sort((x, y) => x - y).join(',');
     if (!seen.has(key)) {
       seen.add(key);

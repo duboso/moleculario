@@ -7,6 +7,7 @@ import {
   IUPAC_NUMERICAL_DESCRIPTOR,
   IUPAC_STEMS,
   LOCANT_PATTERN,
+  NITROGEN_POSITION_PATTERN,
   parentBase,
   unsaturatedHydrideBase,
   mononuclearGroupStem
@@ -16,7 +17,7 @@ import { fusedHydrideSpelling } from './fused-rings.js';
 import { ringAssemblyName } from './ring-assemblies.js';
 import { phaneName } from './phanes.js';
 import { oxoacylAcid, oxoacylName, singleInfixes } from './oxoacid-names.js';
-import { comparePrefixLocants } from './locants.js';
+import { comparePrefixLocants, beginsWithLocant } from './locants.js';
 import { groupPrefixLocantsImplied, samePrefix } from './implied-locants.js';
 /* Substituent prefixes as a tree (P-29, P-16).
 
@@ -66,7 +67,7 @@ import { groupPrefixLocantsImplied, samePrefix } from './implied-locants.js';
      oxycarbonyl  {oxy, chalcogen}                     methoxycarbonyl, phenoxycarbonyl (P-65.6.3.2.3)
      carbamoyl    {substituents, chalcogen}                       methylcarbamoyl, ethyl(methyl)carbamoyl (P-66.1.1.4.3)
      sulfamoyl    {substituents}                       dimethylsulfamoyl (P-66.1.1.4.2)
-     carbamimidoyl {amino, imino}                      N′-ethyl-N,N-dimethylcarbamimidoyl (P-66.4.1.3.1)
+     carbamimidoyl {amino, imino, stereo?}                N′-ethyl-N,N-dimethylcarbamimidoyl (P-66.4.1.3.1)
      acylamino    {name, substituted}                  acetamido, propanamido (P-66.1.1.4.4)
      cationyl     {cation, substituted}                azaniumyl, trimethylphosphaniumyl,
                                                        N,N-dimethylmethanaminiumyl (P-73.6)
@@ -298,6 +299,14 @@ export function comparePrefixNameLists(left, right) {
   }
   return 0;
 }
+/* P-45.5: names compared letter by letter, locants (N locants included) aside, then by their
+   locants in order of citation. */
+const CITED_LOCANT = `(?:N${NITROGEN_POSITION_PATTERN}|\\d+′*)`,
+  LOCANT_SET = new RegExp(`${CITED_LOCANT}(?:,${CITED_LOCANT})*-`, 'g');
+export function compareNamesAlphanumerically(left, right) {
+  const letters = name => name.replace(LOCANT_SET, '');
+  return comparePrefixNames(letters(left), letters(right)) || comparePrefixNames(left, right);
+}
 export function comparePrefixes(a, b) {
   return comparePrefixNames(a.text, b.text);
 }
@@ -479,11 +488,11 @@ const SPELL = {
       own = name && citeOwnPrefixes(node.prefixes, node.hetero.elements.length),
       hydro = hydroPrefix(node.hetero.hydro);
     if (!name || own === null || hydro === null) return null;
-    const base = hydro + (hydro && /^\d/.test(name.base) ? '-' : '') + name.base;
+    const base = hydro + (hydro && beginsWithLocant(name.base) ? '-' : '') + name.base;
     return (
       citeStereodescriptors(node.stereo) +
       own +
-      (own && /^\d/.test(base) ? '-' : '') +
+      (own && beginsWithLocant(base) ? '-' : '') +
       base +
       '-' +
       citeLocant(node.attachment) +
@@ -501,7 +510,7 @@ const SPELL = {
     return (
       citeStereodescriptors(node.stereo) +
       own +
-      (own && /^\d/.test(name.base) ? '-' : '') +
+      (own && beginsWithLocant(name.base) ? '-' : '') +
       name.base +
       (name.closing ?? '') +
       '-' +
@@ -521,7 +530,7 @@ const SPELL = {
     return (
       citeStereodescriptors(node.stereo) +
       own +
-      (own && /^\d/.test(name) ? '-' : '') +
+      (own && beginsWithLocant(name) ? '-' : '') +
       name +
       '-' +
       citeLocant(node.attachment) +
@@ -538,7 +547,7 @@ const SPELL = {
     return (
       citeStereodescriptors(node.stereo) +
       own +
-      (own && /^\d/.test(name.base) ? '-' : '') +
+      (own && beginsWithLocant(name.base) ? '-' : '') +
       name.base +
       name.closing +
       '-' +
@@ -555,7 +564,7 @@ const SPELL = {
     return (
       citeStereodescriptors(node.stereo) +
       own +
-      (own && /^\d/.test(name.base) ? '-' : '') +
+      (own && beginsWithLocant(name.base) ? '-' : '') +
       name.base +
       '-' +
       citeLocant(node.attachment) +
@@ -625,7 +634,9 @@ const SPELL = {
         ...node.imino.map(prefix => ({ prefix, loc: 'N′' }))
       ])
     );
-    return own === null ? null : own + 'carbamimidoil';
+    return own === null
+      ? null
+      : citeStereodescriptors(node.stereo ?? NO_STEREO, true) + own + 'carbamimidoil';
   },
   acyl: node => node.name,
   acyloxy: node => citeInComposite(node.acyl) + 'oxi',
@@ -900,7 +911,7 @@ export function withIsotopes(prefix, isotopes) {
    ([(2S)-1-methylpyrrolidin-2-yl]); one cited before a contracted alkoxy prefix
    ((1S)-1-chloroethoxy) belongs to its alkyl group. */
 // The groups with nitrogen, whose double bonds may have a descriptor: (E)-fenildiazenil.
-const NITROGEN_GROUP_KINDS = new Set(['amino', 'hydrazinyl', 'heteroChainyl']);
+const NITROGEN_GROUP_KINDS = new Set(['amino', 'hydrazinyl', 'heteroChainyl', 'carbamimidoyl']);
 export function withStereodescriptors(prefix, stereo) {
   if (!stereo.length) return prefix;
   if (prefix?.kind === 'chalcogenyl' && isContractedAlkoxy(prefix))
@@ -1194,15 +1205,19 @@ const OXY_GROUP_KINDS = new Set([
 ]);
 /* The prefixes of oxalic acid and its monoamide, -CO-COOH and -CO-CO-NH2. */
 export const OXALIC_PREFIXES = Object.freeze(['oxalo', 'oxamoil']);
+/* P-65.2.1.5: the groups -CO-X of the halogens. */
+export const CARBONOHALIDOYL_NAMES = Object.freeze([
+  'carbonofluoridoil',
+  'carbonocloridoil',
+  'carbonobromidoil',
+  'carbonoiodidoil'
+]);
 /* P-65.2.1.6, P-65.6.3.2.3: the one-carbon groups -CO-X that an O, S, Se or Te atom may bear: carboxioxi,
    (metoxicarbonil)oxi, carbamoiloxi, carbonocloridoiloxi, (sulfanilcarbonil)oxi. */
 const CARBONIC_GROUP_NAMES = Object.freeze([
   'carboxi',
   'ditiocarboxi',
-  'carbonofluoridoil',
-  'carbonocloridoil',
-  'carbonobromidoil',
-  'carbonoiodidoil',
+  ...CARBONOHALIDOYL_NAMES,
   'carbonocianidoil',
   'carbonocianidotioil'
 ]);
@@ -1227,6 +1242,15 @@ export const isOxoacylGroup = group =>
     'fosfonato',
     'arsonato'
   ].some(name => isPrefix(group, name));
+/* P-65.3.0: the acid groups of sulfur, selenium and tellurium as prefixes, by the number of =O. */
+export const CHALCOGEN_ACID_PREFIXES = Object.freeze({
+  S: { 2: 'sulfo', 1: 'sulfino' },
+  Se: { 2: 'selenono', 1: 'selenino' },
+  Te: { 2: 'telurono', 1: 'telurino' }
+});
+/* (fenilsulfanil), of a group on S, Se or Te. */
+export const isChalcogenylGroup = group =>
+  group?.kind === 'chalcogenyl' && ['sulfanil', 'selanil', 'telanil'].includes(group.ending);
 export const isNitroGroupPrefix = group => ['nitro', 'nitroso'].some(name => isPrefix(group, name));
 export function oxyPrefix(group) {
   if (!group) return null;
@@ -1236,7 +1260,7 @@ export function oxyPrefix(group) {
     isNitroGroupPrefix(group) ||
     isCarbonicGroup(group) ||
     // P-63.3.2: (metilsulfanil)oxi, not of two oxygen atoms (metilperoxi).
-    (group.kind === 'chalcogenyl' && ['sulfanil', 'selanil', 'telanil'].includes(group.ending)) ||
+    isChalcogenylGroup(group) ||
     ['ciano', 'amino', ...OXALIC_PREFIXES].some(name => isPrefix(group, name))
     ? chalcogenylPrefix(group, 'oxi')
     : null;

@@ -206,7 +206,7 @@ function lonePrefixPositions(description) {
   if (
     prefixes.length !== 1 ||
     stereo.length ||
-    suffix.cations?.length ||
+    suffix.skeletalIons?.length ||
     suffix.acidHydrogens ||
     organyls.size > 1 ||
     (organyls.size && suffix.esterOrganyls.length !== suffix.locants.length) ||

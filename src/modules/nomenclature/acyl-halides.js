@@ -61,6 +61,8 @@ export function nameAcylHalide(view, namer) {
 const HALIDE =
   '(' + Object.values(IUPAC_MULTIPLIERS).join('|') + ')?(' + Object.values(HALIDE_WORDS).join('|') + ')';
 const HALIDE_NAME = new RegExp(`^(${HALIDE}(?:e${HALIDE})*)de(.+)$`);
+/* Whether a name is that of the halides or pseudohalides of an acyl group. */
+export const isAcylHalideName = s => /a\)?$/.test(HALIDE_NAME.exec(s)?.at(-1) ?? '');
 /* Name reader: the acyl group gives the acid, whose OH groups become the halide. */
 export function readAcylHalideName({ s, stereo }, parseName) {
   if (s === CARBONOCHLORIDIC_AMIDE.replace(' ', '')) {
@@ -75,8 +77,8 @@ export function readAcylHalideName({ s, stereo }, parseName) {
       ])
     );
   }
+  if (!isAcylHalideName(s)) return undefined;
   const match = HALIDE_NAME.exec(s);
-  if (!match || !/a\)?$/.test(match.at(-1))) return undefined;
   if (stereo.length) return null;
   const words = [...match[1].matchAll(new RegExp('(?:^|e)' + HALIDE + '(?=e|$)', 'g'))].map(
       ([, multiplier, word]) => ({

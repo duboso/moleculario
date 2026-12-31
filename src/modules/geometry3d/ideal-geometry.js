@@ -3,7 +3,8 @@
 // presos por anéis pequenos (ciclopropano, espiros, cubano), os demais se abrem.
 import { hasElectronInPlane } from '../chemistry.js';
 import { EL, HALOGENS } from '../elements.js';
-import { BOND_SHORTENING } from './parameters.js';
+import { macrocycleOrders } from './macrocycles.js';
+import { BOND_SHORTENING, MACROCYCLE } from './parameters.js';
 import { piBondOrders } from './pi-orders.js';
 import {
   ACYL_HALIDE,
@@ -116,7 +117,7 @@ function heteroaromaticBonds({ el, nb }, key, planar, planarBonds) {
 }
 
 // Comprimento ideal de cada ligação: função da ligação. As equivalentes por ressonância têm a média delas.
-export function idealLengths(structure, key, rings, planar, planarBonds) {
+export function idealLengths(structure, key, { rings, planar, planarBonds, macrocycles }) {
   const { el, hyb, nb, steric, formalQ } = structure;
   const { aromaticRings, bondClass } = structure.equivalence;
   const { bonds: delocalized, orders: piOrders } = delocalizedBonds(
@@ -126,7 +127,8 @@ export function idealLengths(structure, key, rings, planar, planarBonds) {
       planarBonds,
       aromaticRings
     ),
-    heteroaromatic = heteroaromaticBonds(structure, key, planar, planarBonds);
+    heteroaromatic = heteroaromaticBonds(structure, key, planar, planarBonds),
+    macrocycleOrder = macrocycleOrders(structure, key, planar, macrocycles);
   const isTerminalOxygen = i => el[i] === 'O' && nb[i].length === 1;
   // N com dois ou mais oxigênios terminais, um deles O⁻ (nitro, nitrato): as ligações são iguais.
   const isNitro = i => el[i] === 'N' && nb[i].filter(e => isTerminalOxygen(e.n)).length > 1;
@@ -214,6 +216,10 @@ export function idealLengths(structure, key, rings, planar, planarBonds) {
     if (pair === 'C-C' && piOrders.has(bond))
       return AROMATIC[pair] - PI_ORDER.shortening * (piOrders.get(bond) - PI_ORDER.benzene);
     if (delocalized.has(bond)) return AROMATIC[pair] ?? halfway();
+    if (macrocycleOrder.has(bond) && AROMATIC[pair])
+      return (
+        MACROCYCLE.length[pair] - MACROCYCLE.shortening[pair] * (macrocycleOrder.get(bond) - PI_ORDER.benzene)
+      );
     if (heteroaromatic.has(bond)) {
       const length = HETEROAROMATIC[o === 2 ? 'double' : 'single'][pair];
       if (length) return length;
@@ -292,7 +298,8 @@ function polygonAngles(sides, targets, weights) {
     );
     const change = Math.max(...next.map((v, k) => Math.abs(v - angles[k])));
     angles = next;
-    if (change < 1e-7) return angles.every(v => v > 0.3 && v < Math.PI) ? angles : null;
+    if (change < 1e-7)
+      return angles.every((v, k) => v > 0.3 && v < (targets[k] > Math.PI ? 2 : 1) * Math.PI) ? angles : null;
   }
   return null;
 }
@@ -343,9 +350,10 @@ function reconcileTetrahedral(pairs) {
   });
 }
 
-// Ângulos ideais da estrutura: { angle(c, a, b), polygons }, em graus, com `polygons` o polígono de cada anel plano
-// ({ ring, points }). `length(i, j)` dá o comprimento de cada ligação.
-export function idealAngles(structure, rings, planar, length) {
+// Ângulos ideais da estrutura: { angle(c, a, b), polygons, curved }, em graus, com `polygons` o polígono de cada anel plano
+// ({ ring, points }) e `curved` os centros em que três anéis se encontram com ângulos que somam menos de 360°, como o pentágono
+// e os dois hexágonos do coranuleno: eles não cabem num plano sem se deformar. `length(i, j)` dá o comprimento de cada ligação.
+export function idealAngles(structure, { rings, planar, macrocycles }, length) {
   const { N, el, hyb, nb, arranged } = structure;
   const { angleClass } = structure.equivalence;
   const table = Array.from({ length: N }, () => new Map()),
@@ -360,21 +368,29 @@ export function idealAngles(structure, rings, planar, length) {
   };
   const isPlanar = new Set(planar),
     inPlanarRing = Array.from({ length: N }, () => 0);
-  for (const ring of planar) for (const i of ring) inPlanarRing[i] = ring.length;
+  const cornersOf = new Map(macrocycles.map(({ ring, corners }) => [ring, corners]));
+  for (const ring of planar) for (const i of ring) if (!cornersOf.has(ring)) inPlanarRing[i] = ring.length;
   for (const ring of [...rings].sort((r, s) => r.length - s.length)) {
     const n = ring.length;
     if (n > 5 && !isPlanar.has(ring)) continue;
     const at = k => ring[(k + n) % n];
     if (n === 5 && !isPlanar.has(ring)) {
       ring.forEach((c, k) => {
-        const degrees = el[c] === 'S' ? FIVE_RING.S : hyb[c] === 2 ? FIVE_RING.sp2 : FIVE_RING.sp3;
+        const degrees = FIVE_RING[el[c]] ?? (hyb[c] === 2 ? FIVE_RING.sp2 : FIVE_RING.sp3);
         setRingAngle(c, at(k - 1), at(k + 1), degrees);
       });
       continue;
     }
     const sides = ring.map((c, k) => length(c, at(k + 1))),
       regular = 180 - 360 / n;
-    const targets = ring.map(c => {
+    const corners = cornersOf.get(ring);
+    const targets = ring.map((c, k) => {
+      if (corners) {
+        // O anel pequeno, do lado de fora, já tem o seu ângulo; na ponta dele, os outros dois dividem o resto.
+        const small = [...inRing[c].values()][0];
+        if (corners[k] === 'around') return 360 - small;
+        return corners[k] === 'beside' ? (360 - small) / 2 : MACROCYCLE.corner[corners[k]];
+      }
       if (n === 5) {
         const special = PLANAR_RING_ANGLE[el[c]];
         if (el[c] === 'N') return nb[c].length === 3 ? special.three : special.two;
@@ -382,14 +398,18 @@ export function idealAngles(structure, rings, planar, length) {
       }
       return (n === 6 && nb[c].length === 2 && PLANAR_RING_ANGLE.six[el[c]]) || regular;
     });
-    const weights = ring.map((c, k) => (targets[k] === regular ? 1 : 4));
+    const weights = ring.map((c, k) =>
+      corners ? MACROCYCLE.weight[corners[k]] : targets[k] === regular ? 1 : 4
+    );
     const angles =
       polygonAngles(
         sides,
         targets.map(t => t * DEG),
         weights
       ) ?? ring.map(() => regular * DEG);
-    ring.forEach((c, k) => setRingAngle(c, at(k - 1), at(k + 1), angles[k] / DEG));
+    ring.forEach((c, k) =>
+      setRingAngle(c, at(k - 1), at(k + 1), Math.min(angles[k], 2 * Math.PI - angles[k]) / DEG)
+    );
     if (isPlanar.has(ring)) polygons.push({ ring, points: polygonPoints(sides, angles) });
   }
 
@@ -437,7 +457,13 @@ export function idealAngles(structure, rings, planar, length) {
     }
     for (const { a, b, angle } of pairs) table[c].set(pairOf(edges[a].n, edges[b].n), angle);
   }
-  return { angle: (c, a, b) => table[c].get(pairOf(a, b)), polygons };
+  const curved = new Set(
+    nb.flatMap((list, c) => {
+      const angles = [...inRing[c].values()];
+      return list.length === 3 && angles.length === 3 && angles.reduce((s, v) => s + v, 0) < 355 ? [c] : [];
+    })
+  );
+  return { angle: (c, a, b) => table[c].get(pairOf(a, b)), polygons, curved };
 }
 
 // Vértices do polígono com esses lados e ângulos internos.
@@ -487,7 +513,7 @@ function freeAngle({ el, hyb, nb, formalQ }, c, first, second) {
       }
       if (center === 'S' && doubles) return SULFUR_DIOXIDE;
       const bent = BENT[center];
-      if (!bent) return 120;
+      if (!bent || (doubles && center !== 'N')) return 120;
       if (center === 'N') return p === 'C' && q === 'C' ? bent.other : bent.polar;
       if (!hydrogens) return bent.other;
       return bent.polar && [p, q].some(e => isPolar(e) || e === 'N') ? bent.polar : bent.hydrogen;

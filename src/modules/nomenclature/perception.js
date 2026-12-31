@@ -83,6 +83,18 @@ function monocycleOf(atom, blocked, adj, atoms) {
       if (cyclic.has(ring[p], edge.i) && !ring.includes(edge.i)) ring.push(edge.i);
   return ring;
 }
+/* The elements of a monocycle in the order of its bonds, the same text from whatever atom and in whatever direction. */
+function elementsAround(ring, adj, atoms) {
+  const order = [ring[0]];
+  for (const atom of order) {
+    const next = adj[atom].find(edge => ring.includes(edge.i) && !order.includes(edge.i));
+    if (next) order.push(next.i);
+  }
+  const elements = order.map(i => atoms[i].el);
+  return [elements, elements.slice().reverse()]
+    .flatMap(list => list.map((_, k) => [...list.slice(k), ...list.slice(0, k)].join()))
+    .sort()[0];
+}
 function monocycleSignature(ring, adj, atoms) {
   const ringSet = new Set(ring),
     bonds = ring
@@ -91,10 +103,7 @@ function monocycleSignature(ring, adj, atoms) {
   return (
     ring.length +
     '|' +
-    ring
-      .map(i => atoms[i].el)
-      .sort()
-      .join('') +
+    elementsAround(ring, adj, atoms) +
     '|' +
     (isAromaticCarbocycle(ring, adj, atoms) ? 'ar' : bonds.join(','))
   );
@@ -104,23 +113,11 @@ function monocycleSignature(ring, adj, atoms) {
    (3,3′,4,4′,5,6-hexa-hidro-2H,2′H-2,2′-bipirano). */
 export function joinsRingOfSameAtoms(root, ring, adj, atoms) {
   const ringSet = new Set(ring),
-    sequence = members => {
-      const order = [members[0]];
-      for (let k = 0; k < order.length; k++) {
-        const next = adj[order[k]].find(edge => members.includes(edge.i) && !order.includes(edge.i));
-        if (next) order.push(next.i);
-      }
-      return order.map(i => atoms[i].el);
-    },
-    turns = elements =>
-      [elements, elements.slice().reverse()].flatMap(list =>
-        list.map((_, k) => [...list.slice(k), ...list.slice(0, k)].join())
-      ),
-    own = turns(sequence(ring));
+    own = elementsAround(ring, adj, atoms);
   return adj[root].some(edge => {
     if (ringSet.has(edge.i)) return false;
     const other = monocycleOf(edge.i, ringSet, adj, atoms);
-    return other?.length === ring.length && own.includes(sequence(other).join());
+    return other?.length === ring.length && elementsAround(other, adj, atoms) === own;
   });
 }
 /* P-28, P-44.1.2.2: two identical rings joined by a single bond form a ring assembly (biphenyl),
@@ -156,6 +153,29 @@ export function isSulfurAcyl(sulfur, from, adj, atoms) {
     others.some(edge => edge.o === 1 && atoms[edge.i].el === 'C')
   );
 }
+/* The same with a nitrogen atom, or another chalcogen atom, in place of an =O at least: a sulfonimidoyl, sulfinimidoyl
+   or sulfonothioyl group on carbon. */
+export function isSulfurAcylAnalogue(sulfur, from, adj, atoms) {
+  if (atoms[sulfur].el !== 'S' || atoms[sulfur].q || isRingAtom(sulfur, adj, atoms)) return false;
+  const others = heavyEdges(sulfur, adj, atoms).filter(edge => edge.i !== from),
+    doubles = others.filter(edge => edge.o === 2);
+  return (
+    (doubles.length === 1 || doubles.length === 2) &&
+    others.length === doubles.length + 1 &&
+    others.some(edge => edge.o === 1 && atoms[edge.i].el === 'C') &&
+    doubles.some(edge => atoms[edge.i].el !== 'O') &&
+    doubles.every(edge =>
+      atoms[edge.i].el === 'N'
+        ? !atoms[edge.i].q && !isRingAtom(edge.i, adj, atoms)
+        : isDoubleChalcogen(edge, adj, atoms)
+    )
+  );
+}
+/* The groups of these that a nitrogen atom bears in the name of an amide: metanossulfonamido, metanossulfonimidamido. */
+export const isAmideSulfur = (sulfur, nitrogen, adj, atoms) =>
+  isSulfurAcyl(sulfur, nitrogen, adj, atoms) ||
+  (isSulfurAcylAnalogue(sulfur, nitrogen, adj, atoms) &&
+    adj[sulfur].some(edge => edge.o === 2 && atoms[edge.i].el === 'N'));
 /* P-66.1.1.4.2: whether `sulfur`, bonded to the nitrogen atom `from` of a more senior group, is that of a
    sulfamoyl group, with carbon groups at most on its own nitrogen atom. */
 export function isSulfamoylGroup(sulfur, from, adj, atoms) {
@@ -219,9 +239,17 @@ export function isNitrogenChalcogenGroup(chalcogen, nitrogen, adj, atoms) {
       (atoms[i].el === 'C' && !hasHeteroMultipleBond(i, adj, atoms)) ||
       isAminoNitrogen(i, chalcogen, adj, atoms) ||
       isOximeAcyl(i, chalcogen, nitrogen, adj, atoms) ||
+      isOximeSulfonyl(i, chalcogen, nitrogen, adj, atoms) ||
       isPeroxyCarbonGroup(i, chalcogen, adj, atoms)
   );
 }
+/* P-68.3.1.1.1.3: the sulfonyl or sulfinyl group of an oxime, C=N-O-SO2-R, is one on the oxygen atom of the imine
+   (N-[(metanossulfonil)oxi]propan-2-imina), not the ester of a sulfonic acid. */
+const isOximeSulfonyl = (sulfur, oxygen, nitrogen, adj, atoms) =>
+  atoms[oxygen].el === 'O' &&
+  adj[nitrogen].some(edge => edge.o === 2 && atoms[edge.i].el === 'C') &&
+  isSulfurAcyl(sulfur, oxygen, adj, atoms) &&
+  adj[sulfur].every(edge => edge.o === 2 || edge.i === oxygen || atoms[edge.i].el === 'C');
 /* The acyl or carbamoyl group of an oxime, C=N-O-CO-: beside a senior class it is a prefix too
    (N-[(metilcarbamoil)oxi]etanimidotioato de metila). */
 function isOximeAcyl(carbon, oxygen, nitrogen, adj, atoms) {
@@ -278,6 +306,20 @@ export function isAcylCarbon(i, blocked, adj, atoms) {
   return (
     others.some(edge => isDoubleChalcogen(edge, adj, atoms)) &&
     others.every(edge => atoms[edge.i].el === 'C' || isDoubleChalcogen(edge, adj, atoms))
+  );
+}
+/* P-66.1.1.4.4: a carbon atom outside `blocked` whose amide gives an acylamino prefix: that of isAcylCarbon, or one on
+   a ring nitrogen atom, whose amide has the suffix -carboxamide (morfolina-4-carboxamido). */
+export function isAmidoCarbon(i, blocked, adj, atoms) {
+  if (isAcylCarbon(i, blocked, adj, atoms)) return true;
+  if (atoms[i].el !== 'C' || atoms[i].q || isRingAtom(i, adj, atoms)) return false;
+  const others = heavyEdges(i, adj, atoms).filter(edge => !blocked.has(edge.i)),
+    nitrogen = others.find(edge => edge.o === 1 && atoms[edge.i].el === 'N' && !atoms[edge.i].q);
+  return (
+    others.length === 2 &&
+    others.some(edge => isDoubleChalcogen(edge, adj, atoms)) &&
+    Boolean(nitrogen) &&
+    isRingAtom(nitrogen.i, adj, atoms)
   );
 }
 /* P-66.3.5.3, P-66.4.2.3.6, P-68.3.1.3.4: a carbon atom whose bond to the hydrazine nitrogen atom `nitrogen` makes

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src data:; script-src 'sha256-L+gEC4anWGg8l+SzsanouddCa1EqiEqvZHJd0fRODXQ='; style-src 'unsafe-inline'; img-src data: blob:; worker-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src data:; script-src 'sha256-5rDs8/fWRVFXJOIkI4N6eBV2NiCAp8/6amf3Tih7z3E='; style-src 'unsafe-inline'; img-src data: blob:; worker-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="Editor de moléculas simples, executado no navegador.">
 <meta property="og:type" content="website">
@@ -698,7 +698,7 @@ section.panel-2d{border-right:1px solid var(--rule)}
 </dialog>
 <dialog id="dlgCredits" aria-labelledby="dlgCreditsTitle">
   <div class="dialog-head"><h3 id="dlgCreditsTitle">Sobre o <i>moleculário</i></h3><button class="close">Fechar</button></div>
-  <p><b>Versão:</b> 0.14.3<br><b>Copyright:</b> © 2026 Victor Dubas<br><b>Licença:</b> BSD 3-Clause</p>
+  <p><b>Versão:</b> 0.14.4<br><b>Copyright:</b> © 2026 Victor Dubas<br><b>Licença:</b> BSD 3-Clause</p>
   <p>O app roda no seu navegador. O código é próprio, a não ser onde as referências dizem o contrário.</p>
   <p>O maior orgulho é o algoritmo aberto de nomenclatura IUPAC em português, criado do zero e, até onde sei, <b>o primeiro algoritmo brasileiro desse tipo</b> (os nomes são gerados pelo app diretamente em português, sem busca em outros sites ou programas).</p>
   <p><b>Desenvolvimento:</b> a ideia e o projeto do app são meus. Eu decidi o que ele faz, como aparece na tela e o que mostrar ou simplificar para a sala de aula. Já o código foi escrito pelo Claude (Opus 5.6, Opus 5.5 e Sonnet 5.5) e pelo GPT (6.2 Sol e 6 Luna), com alguns toques do Gemini (4 Hydrogen). Eles também escolheram os algoritmos e sugeriram as fontes dos dados.</p>
@@ -777,8 +777,9 @@ section.panel-2d{border-right:1px solid var(--rule)}
     <summary>Modelo 3D e cálculos</summary>
     <ul>
       <li><b>Forma em volta de cada átomo:</b> pela repulsão entre os pares de elétrons (VSEPR), Gillespie e Nyholm, <i>Q. Rev. Chem. Soc.</i> 11 (1957), 339–380 (<a href="https://doi.org/10.1039/qr9571100339" target="_blank" rel="noopener noreferrer">DOI</a>).</li>
-      <li><b>Comprimentos e ângulos das ligações:</b> há um valor para cada tipo de ligação. A maioria vem, com arredondamento, de medidas reunidas pelo NIST no <i>Computational Chemistry Comparison and Benchmark Database</i>, SRD 101, versão 22 (2022), editada por Russell D. Johnson III (<a href="https://doi.org/10.18434/T47C7Z" target="_blank" rel="noopener noreferrer">DOI</a>). Os que não têm medida lá vêm de cálculos quânticos feitos para o app (B3LYP-D3(BJ)/def2-TZVP): as ligações S–N, P–N, P–O, Si–N e Si–O, as de C sp² com I, P, S e Si, e o ângulo do O ligado a Si. Nas de C sp², a medida do C sp³ foi corrigida pela diferença calculada entre os dois. O ângulo dos radicais acila e vinila vem de cálculos B3LYP/6-31G*, também feitos para o app.</li>
-      <li><b>Ligações dos anéis aromáticos fundidos:</b> no naftaleno e em outros anéis fundidos, as ligações C–C não são todas iguais. O app estima quanto cada uma tem de dupla pelo método de Hückel, <i>Z. Phys.</i> 70 (1931), 204–286 (<a href="https://doi.org/10.1007/BF01339530" target="_blank" rel="noopener noreferrer">DOI</a>), e daí o comprimento. A relação entre os dois foi ajustada a cálculos quânticos do naftaleno e do azuleno feitos para o app (B3LYP-D3(BJ)/def2-TZVP).</li>
+      <li><b>Comprimentos e ângulos das ligações:</b> há um valor para cada tipo de ligação. A maioria vem, com arredondamento, de medidas reunidas pelo NIST no <i>Computational Chemistry Comparison and Benchmark Database</i>, SRD 101, versão 22 (2022), editada por Russell D. Johnson III (<a href="https://doi.org/10.18434/T47C7Z" target="_blank" rel="noopener noreferrer">DOI</a>). Os que não têm medida lá vêm de cálculos quânticos feitos para o app (B3LYP-D3(BJ)/def2-TZVP): as ligações S–N, P–N, P–O, Si–N e Si–O, as de C sp² com I, P, S e Si, o ângulo do O ligado a Si, os do Se, As, Te e Sb ligados a C, e as ligações e ângulos do SeCl₂, do TeCl₂ e do selenofeno. Nas de C sp², a medida do C sp³ foi corrigida pela diferença calculada entre os dois. O ângulo dos radicais acila e vinila vem de cálculos B3LYP/6-31G*, também feitos para o app. O comprimento da ligação B–I é o do BI₃ sólido, de Albert e Schmitt, <i>Z. Anorg. Allg. Chem.</i> 627 (2001), 809–810 (<a href="https://doi.org/10.1002/1521-3749(200105)627:5%3C809::AID-ZAAC809%3E3.0.CO;2-J" target="_blank" rel="noopener noreferrer">DOI</a>).</li>
+      <li><b>Anéis fundidos que formam uma cuia:</b> a curvatura foi ajustada à profundidade medida do coranuleno, reunida em Solel et al., <i>Chem. Sci.</i> 11 (2020), 13015–13025 (<a href="https://doi.org/10.1039/d0sc04566g" target="_blank" rel="noopener noreferrer">DOI</a>), e do sumaneno, em Wu et al., <i>Pure Appl. Chem.</i> 86 (2014), 539–544 (<a href="https://doi.org/10.1515/pac-2013-1215" target="_blank" rel="noopener noreferrer">DOI</a>).</li>
+      <li><b>Ligações dos anéis aromáticos fundidos:</b> no naftaleno e em outros anéis fundidos, as ligações C–C não são todas iguais. O app estima quanto cada uma tem de dupla pelo método de Hückel, <i>Z. Phys.</i> 70 (1931), 204–286 (<a href="https://doi.org/10.1007/BF01339530" target="_blank" rel="noopener noreferrer">DOI</a>), e daí o comprimento. A relação entre os dois foi ajustada a cálculos quânticos do naftaleno e do azuleno feitos para o app (B3LYP-D3(BJ)/def2-TZVP). Nos anéis grandes aromáticos, como o da porfina, ela foi ajustada a um cálculo da porfina (B3LYP/6-31G*).</li>
       <li><b>Nuvem dos elétrons deslocalizados:</b> é a superfície em que a densidade aproximada dos elétrons π tem um certo valor. Eles se dividem entre os átomos pelo método de Hückel, com a correção de Wheland e Mann, <i>J. Chem. Phys.</i> 17 (1949), 264–268 (<a href="https://doi.org/10.1063/1.1747237" target="_blank" rel="noopener noreferrer">DOI</a>), para a carga de cada átomo. Os orbitais têm a forma dada por Slater, <i>Phys. Rev.</i> 36 (1930), 57–64 (<a href="https://doi.org/10.1103/PhysRev.36.57" target="_blank" rel="noopener noreferrer">DOI</a>), e a sobreposição deles entra como em Löwdin, <i>J. Chem. Phys.</i> 18 (1950), 365–375 (<a href="https://doi.org/10.1063/1.1747632" target="_blank" rel="noopener noreferrer">DOI</a>). Os parâmetros são próprios, ajustados a cálculos quânticos de 122 moléculas, radicais e íons planos feitos para o app (B3LYP/6-31G* e, no iodo, def2-SVP). Em volta de um átomo sem um plano, como o S do sulfato, a nuvem é só um esquema.</li>
       <li><b>Giro das ligações simples:</b> o ângulo preferido das ligações S–S, N–N, N–O, N–S e O–O vem de cálculos quânticos feitos para o app (ωB97X/def2-TZVP), assim como a preferência de dois flúores em carbonos vizinhos por ficarem próximos.</li>
       <li><b>Montagem do modelo 3D:</b> as distâncias entre os átomos são corrigidas aos poucos, como em Müller et al., <i>J. Vis. Commun. Image Represent.</i> 18 (2007), 109–118 (<a href="https://doi.org/10.1016/j.jvcir.2007.01.005" target="_blank" rel="noopener noreferrer">DOI</a>). Depois, na relaxação, o modelo desce até um mínimo de energia pelo método L-BFGS, Liu e Nocedal, <i>Math. Program.</i> 45 (1989), 503–528 (<a href="https://doi.org/10.1007/BF01589116" target="_blank" rel="noopener noreferrer">DOI</a>), com as fórmulas de Blondel e Karplus, <i>J. Comput. Chem.</i> 17 (1996), 1132–1141 (<a href="https://doi.org/10.1002/(SICI)1096-987X(19960715)17:9%3C1132::AID-JCC5%3E3.0.CO;2-T" target="_blank" rel="noopener noreferrer">DOI</a>) para o giro das ligações.</li>
@@ -1156,7 +1157,7 @@ Es 252:830
 			return ((t ^ t >>> 14) >>> 0) / 4294967296;
 		};
 	}
-	function findRings(n, edges) {
+	function findRings(n, edges, longest = 12) {
 		const neighbors = Array.from({ length: n }, () => []);
 		for (const [a, b] of edges) {
 			neighbors[a].push(b);
@@ -1190,7 +1191,7 @@ Es 252:830
 				ring.push(current);
 				current = previous[current];
 			}
-			if (ring.length > 12) continue;
+			if (ring.length > longest) continue;
 			const key = [...ring].sort((x, y) => x - y).join(",");
 			if (!seen.has(key)) {
 				seen.add(key);
@@ -1666,6 +1667,13 @@ Es 252:830
 		barycentricSweeps: 200,
 		reflections: 8,
 		alternatives: 4
+	};
+	var MACROCYCLE = {
+		distortion: Math.PI / 12,
+		flipGain: 0.25,
+		rounds: 4,
+		maxGroups: 10,
+		shortBranch: 3
 	};
 	var COMPONENT_MARGIN = 1.75;
 	var ROW_WIDTH_FACTOR = 1.5;
@@ -2615,6 +2623,7 @@ Es 252:830
 			zigzags,
 			byAtom,
 			cagesOf,
+			roomyRings: drawing.roomyRings,
 			distance: (i, j) => drawing.distances[i * n + j]
 		};
 	}
@@ -2936,9 +2945,9 @@ Es 252:830
 		}
 		const completeRings = model.rings.filter((ring) => placed(p, ring));
 		for (const ring of completeRings) {
-			const ringIsNew = ring.some(isFresh), polygon = ring.map((i) => p[i]);
+			const ringIsNew = ring.some(isFresh), polygon = ring.map((i) => p[i]), longBranches = model.roomyRings.get(ring), mayNotEnter = (q) => longBranches ? longBranches.has(q) : !ringAtoms.has(q);
 			for (const q of ringIsNew ? placedAtoms : focus)
-				if (!ringAtoms.has(q) && !isRigid(q, ring[0]) && insidePolygon(p[q], polygon))
+				if (mayNotEnter(q) && !isRigid(q, ring[0]) && insidePolygon(p[q], polygon))
 					energy += defect(ENERGY.insideRing);
 		}
 		return energy;
@@ -3115,6 +3124,125 @@ Es 252:830
 			});
 		}
 		return provisional;
+	}
+
+	// src/modules/layout2d/macrocycle.js
+	var isSmall = (ring) => ring.length <= RIGID_RING_SIZE;
+	function smallRingDistortion({ rings }, points) {
+		let worst = 0;
+		for (const ring of rings.filter(isSmall)) {
+			const ideal = Math.PI - TAU / ring.length;
+			ring.forEach((i, k) => {
+				const center = points.get(i), turn = Math.abs(
+					bearing(center, points.get(ring.at(k - 1))) - bearing(center, points.get(ring[(k + 1) % ring.length]))
+				);
+				worst = Math.max(worst, Math.abs(Math.min(turn, TAU - turn) - ideal));
+			});
+		}
+		return worst;
+	}
+	function smallRingGroups({ rings }) {
+		const groups = [];
+		for (const ring of rings.filter(isSmall)) {
+			const touching = groups.filter(({ member: member2 }) => ring.some((i) => member2.has(i))), joined = [...touching.flatMap((group) => group.rings), ring];
+			for (const group of touching) groups.splice(groups.indexOf(group), 1);
+			const member = new Set(joined.flat());
+			groups.push({ atoms: [...member], member, rings: joined });
+		}
+		return groups;
+	}
+	function longBranchAtoms({ atoms, neighbors }, system) {
+		const long = new Set();
+		for (const from of system.atoms)
+			for (const { to } of neighbors[from]) {
+				if (system.member.has(to)) continue;
+				const branch = [to], seen = new Set([from, to]);
+				for (let k = 0; k < branch.length; k++)
+					for (const next of neighbors[branch[k]])
+						if (!seen.has(next.to)) {
+							seen.add(next.to);
+							branch.push(next.to);
+						}
+				if (branch.filter((i) => atoms[i].el !== "H").length > MACROCYCLE.shortBranch)
+					for (const i of branch) long.add(i);
+			}
+		return long;
+	}
+	function necklaceOf({ neighbors, ringEdges }, system) {
+		if (!system.rings.some((ring) => !isSmall(ring))) return null;
+		const groups = smallRingGroups(system);
+		if (!groups.length) return null;
+		const groupOf = new Map(groups.flatMap((group) => group.atoms.map((i) => [i, group]))), exits = (atoms, group) => atoms.flatMap(
+			(from) => neighbors[from].filter(({ to, id }) => ringEdges.has(id) && !(group && groupOf.get(to) === group)).map(({ to }) => ({ from, to }))
+		);
+		const beads = [], seen = new Set(), start = system.atoms.find((i) => !groupOf.has(i)) ?? groups[0].atoms[0];
+		let atom = start, previous = null;
+		for (; ; ) {
+			const group = groupOf.get(atom), key = group ?? atom;
+			if (seen.has(key)) break;
+			seen.add(key);
+			const ways = exits(group ? group.atoms : [atom], group);
+			if (ways.length !== 2) return null;
+			const back = previous === null ? 0 : ways.findIndex(({ from, to }) => from === atom && to === previous), enter = ways[back], leave = ways[1 - back];
+			if (group && enter.from === leave.from) return null;
+			beads.push(group ? { group, enter: enter.from, leave: leave.from } : { atom });
+			previous = leave.from;
+			atom = leave.to;
+		}
+		const count = beads.reduce((sum, { group }) => sum + (group ? group.atoms.length : 1), 0);
+		return count === system.atoms.length ? beads : null;
+	}
+	function inscribedRadius(sides) {
+		const turn = (radius) => sides.reduce((sum, side) => sum + 2 * Math.asin(Math.min(1, side / (2 * radius))), 0);
+		let low = Math.max(...sides) / 2, high = sides.reduce((sum, side) => sum + side, 0);
+		for (let step = 0; step < 50; step++) {
+			const middle = (low + high) / 2;
+			if (turn(middle) > TAU) low = middle;
+			else high = middle;
+		}
+		return high;
+	}
+	function drawNecklace({ p }, beads, shapes, inward) {
+		const sides = beads.flatMap(
+			({ group, enter, leave }, k) => group ? [distance(shapes[k].get(enter), shapes[k].get(leave)), 1] : [1]
+		), radius = inscribedRadius(sides);
+		let angle = 0, side = 0;
+		const next = () => {
+			const at = { x: radius * Math.cos(angle), y: radius * Math.sin(angle) };
+			angle += 2 * Math.asin(Math.min(1, sides[side++] / (2 * radius)));
+			return at;
+		};
+		beads.forEach(({ atom, group, enter, leave }, k) => {
+			if (!group) {
+				p[atom] = next();
+				return;
+			}
+			const shape = shapes[k], from = next(), to = next(), origin = shape.get(enter), turn = bearing(from, to) - bearing(origin, shape.get(leave)), c = Math.cos(turn), s = Math.sin(turn), placed2 = group.atoms.map((i) => {
+				const { x, y } = shape.get(i), dx = x - origin.x, dy = y - origin.y;
+				return { x: from.x + dx * c - dy * s, y: from.y + dx * s + dy * c };
+			});
+			const isInward = placed2.reduce((sum, q) => sum + cross(from, to, q), 0) > 0;
+			group.atoms.forEach(
+				(i, j) => p[i] = isInward === inward[k] ? placed2[j] : reflected(placed2[j], from, to)
+			);
+		});
+	}
+	function bestNecklace(drawing, system, beads, shapes, settle3, better) {
+		const settled = (inward) => {
+			drawNecklace(drawing, beads, shapes, inward);
+			const drawn = { ...settle3(), inward };
+			for (const i of system.atoms) drawing.p[i] = null;
+			return drawn;
+		};
+		let best = [false, true].map((side) => settled(beads.map(() => side))).reduce((a, b) => better(b.quality, a.quality) ? b : a);
+		for (let round = 0; round < MACROCYCLE.rounds; round++) {
+			const next = beads.flatMap(
+				({ group }, k) => group ? [settled(best.inward.map((side, j) => j === k ? !side : side))] : []
+			).reduce((a, b) => better(b.quality, a.quality) ? b : a);
+			if (!better({ ...next.quality, energy: next.quality.energy + MACROCYCLE.flipGain }, best.quality)) break;
+			best = next;
+		}
+		return best;
 	}
 
 	// src/modules/layout2d/rings.js
@@ -3464,6 +3592,8 @@ Es 252:830
 		}
 		const [flat] = ranked, bridged = isBridged(system, drawing.bonds), { hidden, crossed } = bridged ? {} : selfOverlap(system, drawing, flat.points);
 		const folded = drawing.perspective ? hidden || crossed : hidden;
+		const necklace = bridged ? regularNecklace(drawing, system, flat) : null;
+		if (necklace) return [necklace];
 		if (drawing.perspective && bridged || folded && drawing.isOrdered) {
 			const cages = cageTemplates(drawing, system, flat.points, hidden), viewed = bridged && !cages?.needed && flat.quality.defects ? bestViewed(drawing, system, flat) : null, templates = viewed ? [viewed] : cages?.templates;
 			if (templates) return drawing.perspective ? templates : templates.map(flattened);
@@ -3473,6 +3603,36 @@ Es 252:830
 			exits: null,
 			folded
 		}));
+	}
+	function regularNecklace(drawing, system, flat) {
+		if (!flat.quality.defects && smallRingDistortion(system, flat.points) <= MACROCYCLE.distortion) return null;
+		const beads = necklaceOf(drawing, system);
+		if (!beads || beads.filter(({ group }) => group).length > MACROCYCLE.maxGroups) return null;
+		const { p, energy } = drawing;
+		const shapes = beads.map(({ group }) => {
+			if (!group) return null;
+			drawFusedFrom(drawing, group, startingRings(drawing, group)[0]);
+			refine(drawing, group.atoms);
+			const shape = new Map(group.atoms.map((i) => [i, p[i]]));
+			for (const i of group.atoms) p[i] = null;
+			return shape;
+		});
+		const longBranches = longBranchAtoms(drawing, system), roomy = new Map(
+			system.rings.filter((ring) => ring.length > RIGID_RING_SIZE).map((ring) => [ring, longBranches])
+		);
+		drawing.energy = createEnergyModel({ ...drawing, roomyRings: roomy });
+		const best = bestNecklace(drawing, system, beads, shapes, () => settle(drawing, system), betterQuality);
+		for (const [i, q] of flat.points) p[i] = q;
+		const flatQuality = evaluateQuality(
+			drawing.energy,
+			p,
+			new Set([...flat.points.keys()].filter((i) => !system.member.has(i)))
+		);
+		for (const i of flat.points.keys()) p[i] = null;
+		drawing.energy = energy;
+		const { quality, points } = betterQuality(flatQuality, best.quality) ? { quality: flatQuality, points: flat.points } : best;
+		if (quality.defects || smallRingDistortion(system, points) > MACROCYCLE.distortion) return null;
+		return { points: new Map(system.atoms.map((i) => [i, points.get(i)])), exits: null, roomy };
 	}
 	function bestViewed(drawing, system, flat) {
 		if (system.atoms.length > CAGE.maxAtoms) return null;
@@ -3606,6 +3766,8 @@ Es 252:830
 			// Gaiolas em perspectiva: as de cada átomo e, nos átomos já desenhados, o lugar dos seus substituintes.
 			cagesOf: new Map(),
 			exits: new Map(),
+			// Anéis grandes que podem ter substituintes do lado de dentro: os átomos dos ramos longos, que não podem.
+			roomyRings: new Map(),
 			p: new Array(n).fill(null)
 		};
 		if (!rings.length) {
@@ -3683,7 +3845,9 @@ Es 252:830
 			if (templates[system.index].exits)
 				for (const i of cageMembers(drawing, system))
 					drawing.cagesOf.set(i, [...drawing.cagesOf.get(i) ?? [], system.index]);
-		if (drawing.cagesOf.size) drawing.energy = createEnergyModel(drawing);
+		for (const { roomy = [] } of templates)
+			for (const [ring, longBranches] of roomy) drawing.roomyRings.set(ring, longBranches);
+		if (drawing.cagesOf.size || drawing.roomyRings.size) drawing.energy = createEnergyModel(drawing);
 		const accepted = templates.reduce((sum, { crossings = 0 }) => sum + crossings, 0), hasDefects = () => bestQuality.defects > accepted;
 		const root = ringSystems.systems.reduce(
 			(largest2, system) => !largest2 || system.atoms.length > largest2.atoms.length || system.atoms.length === largest2.atoms.length && system.rings.length > largest2.rings.length ? system : largest2,
@@ -4447,6 +4611,7 @@ Es 252:830
 	var ENERGY2 = {
 		overlap: 0.5,
 		planarity: 0.6,
+		curvedPlanarity: 0.1,
 		ringBond: 1.4,
 		linear: 4,
 		stereo: 0.3,
@@ -4488,6 +4653,15 @@ Es 252:830
 		}
 	};
 	var YIELD_INTERVAL = 12;
+	var MACROCYCLE2 = {
+		shortest: 15,
+		longest: 22,
+		corner: { around: 252, beside: 126, convex: 120, reflex: 240 },
+		weight: { around: 100, beside: 10, convex: 1, reflex: 1 },
+		closure: 60,
+		length: { "C-C": 1.388, "C-N": 1.343 },
+		shortening: { "C-C": 0.33, "C-N": 0.14 }
+	};
 
 	// src/modules/geometry3d/constraints.js
 	var DEG = PI / 180;
@@ -5336,12 +5510,74 @@ Es 252:830
 	}
 
 	// src/modules/geometry3d/pi-orders.js
-	var NITROGEN = 0.5;
-	function piBondOrders(bonds, el) {
-		const atoms = [...new Set(bonds.flat())], index = new Map(atoms.map((atom, i) => [atom, i])), A = atoms.map((a) => atoms.map((b) => a === b && el[a] === "N" ? NITROGEN : 0));
+	var NITROGEN = { double: 0.5, single: 1.5, bound: 1 };
+	function piBondOrders(bonds, el, { electrons = null, isBound = () => false } = {}) {
+		const atoms = [...new Set(bonds.flat())], index = new Map(atoms.map((atom, i) => [atom, i])), given = (atom) => electrons?.get(atom) ?? 1, attraction = (atom) => {
+			if (el[atom] !== "N") return 0;
+			if (isBound(atom)) return NITROGEN.bound;
+			return given(atom) === 2 ? NITROGEN.single : NITROGEN.double;
+		}, A = atoms.map((a) => atoms.map((b) => a === b ? attraction(a) : 0));
 		for (const [a, b] of bonds) A[index.get(a)][index.get(b)] = A[index.get(b)][index.get(a)] = 1;
-		const { values, vectors } = symmetricEigen(A), occupied = values.map((value, i) => ({ value, i })).sort((x, y) => y.value - x.value).slice(0, atoms.length / 2).map(({ i }) => vectors[i]);
+		const { values, vectors } = symmetricEigen(A), occupied = values.map((value, i) => ({ value, i })).sort((x, y) => y.value - x.value).slice(0, atoms.reduce((sum, atom) => sum + given(atom), 0) / 2).map(({ i }) => vectors[i]);
 		return bonds.map(([a, b]) => occupied.reduce((sum, v) => sum + 2 * v[index.get(a)] * v[index.get(b)], 0));
+	}
+
+	// src/modules/geometry3d/macrocycles.js
+	var bondsOf = (ring) => ring.map((atom, k) => [atom, ring[(k + 1) % ring.length]]);
+	function piElectrons({ el, nb }, key, atoms, bonds) {
+		const electrons = new Map();
+		for (const atom of atoms) {
+			const isDouble = nb[atom].some((e) => e.o === 2 && bonds.has(key(atom, e.n)));
+			if (!isDouble && (el[atom] !== "N" || nb[atom].some((e) => e.o > 1))) return null;
+			electrons.set(atom, isDouble ? 1 : 2);
+		}
+		return electrons;
+	}
+	function cornersOf({ A }, ring, planar) {
+		const n = ring.length, point2 = (k) => A[ring[(k + n) % n]], turn = (k) => {
+			const [p, c, q] = [point2(k - 1), point2(k), point2(k + 1)];
+			return (c.x - p.x) * (q.y - c.y) - (c.y - p.y) * (q.x - c.x);
+		}, area = ring.reduce((sum, _, k) => sum + point2(k).x * point2(k + 1).y - point2(k + 1).x * point2(k).y, 0);
+		return ring.map((atom, k) => {
+			const ends = [ring[(k + n - 1) % n], ring[(k + 1) % n]], shared = Math.max(
+				0,
+				...planar.filter((r) => r.includes(atom)).map((r) => ends.filter((end) => r.includes(end)).length)
+			);
+			if (shared) return shared === 2 ? "around" : "beside";
+			return turn(k) * area < 0 ? "reflex" : "convex";
+		});
+	}
+	function aromaticMacrocycles(structure, key, planar, planarBonds) {
+		const { n0, bonds, el, hyb } = structure, joins = (i) => i < n0 && hyb[i] === 2 && !EL[el[i]]?.metal, edges = bonds.filter(({ a, b }) => joins(a) && joins(b)).map(({ a, b }) => [a, b]);
+		if (edges.length < MACROCYCLE2.shortest) return [];
+		return findRings(n0, edges, MACROCYCLE2.longest).filter((ring) => ring.length >= MACROCYCLE2.shortest && ring.every((i) => el[i] === "C" || el[i] === "N")).map((ring) => ({ ring, corners: cornersOf(structure, ring, planar) })).filter(({ ring, corners }) => {
+			if (planar.some((r) => r.length > 5 && r.filter((i) => ring.includes(i)).length > 2)) return false;
+			const own = new Set([...planarBonds, ...bondsOf(ring).map(([a, b]) => key(a, b))]), electrons = piElectrons(structure, key, ring, own);
+			if (!electrons || [...electrons.values()].reduce((s, v) => s + v, 0) % 4 !== 2) return false;
+			const sum = corners.reduce((total, corner) => total + MACROCYCLE2.corner[corner], 0);
+			return Math.abs(sum - 180 * (ring.length - 2)) <= MACROCYCLE2.closure;
+		});
+	}
+	function macrocycleOrders(structure, key, planar, macrocycles) {
+		const { el, nb } = structure, orders = new Map();
+		for (const { ring } of macrocycles) {
+			const group = [ring];
+			let electrons = null;
+			for (const member of group)
+				for (const other of planar) {
+					if (group.includes(other) || other.some((i) => el[i] !== "C" && el[i] !== "N")) continue;
+					if (other.filter((i) => member.includes(i)).length < 2) continue;
+					const own = new Set([...group, other].flatMap(bondsOf).map(([a, b]) => key(a, b)));
+					if (piElectrons(structure, key, other, own)) group.push(other);
+				}
+			const bonds = new Map(group.flatMap(bondsOf).map(([a, b]) => [key(a, b), [a, b]]));
+			electrons = piElectrons(structure, key, new Set(group.flat()), new Set(bonds.keys()));
+			if (!electrons) continue;
+			const isBound = (i) => nb[i].some(({ n }) => EL[el[n]]?.metal);
+			const values = piBondOrders([...bonds.values()], el, { electrons, isBound });
+			[...bonds.keys()].forEach((bond, k) => orders.set(bond, values[k]));
+		}
+		return orders;
 	}
 
 	// src/modules/geometry3d/reference-values.js
@@ -5407,6 +5643,30 @@ Es 252:830
 		"B-O": 1.365,
 		"B-F": 1.307,
 		"B-Cl": 1.742,
+		"B-Br": 1.893,
+		"B-I": 2.11,
+		// no cristal (Albert e Schmitt, 2001)
+		"Be-Cl": 1.75,
+		"Cl-Mg": 2.18,
+		"Al-F": 1.63,
+		"Al-Cl": 2.06,
+		"Al-Br": 2.211,
+		"Br-Si": 2.183,
+		"Br-P": 2.22,
+		"As-H": 1.511,
+		"H-Se": 1.46,
+		"H-Te": 1.651,
+		"H-Sb": 1.7,
+		"As-F": 1.706,
+		"As-Cl": 2.166,
+		"As-Br": 2.324,
+		"Cl-Sb": 2.333,
+		"Cl-Se": 2.177,
+		// *
+		"Cl-Te": 2.35,
+		// *
+		"Cl-Ti": 2.17,
+		"F-O": 1.405,
 		"Cl-F": 1.65
 	};
 	var OXIDIZED_SINGLE = { "N-S": 1.658, "N-P": 1.666, "O-P": 1.601 };
@@ -5438,7 +5698,14 @@ Es 252:830
 	var AROMATIC = { "C-C": 1.397, "C-N": 1.339 };
 	var PI_ORDER = { benzene: 2 / 3, shortening: 0.275 };
 	var HETEROAROMATIC = {
-		single: { "C-C": 1.424, "C-N": 1.372, "C-O": 1.362, "C-S": 1.714 },
+		single: {
+			"C-C": 1.424,
+			"C-N": 1.372,
+			"C-O": 1.362,
+			"C-S": 1.714,
+			"C-Se": 1.87
+			/* * */
+		},
 		double: { "C-C": 1.368, "C-N": 1.316 }
 	};
 	var TRIGONAL = {
@@ -5453,13 +5720,20 @@ Es 252:830
 		N: [111, 109, 106.7, 104],
 		O: [111.5, 108, 104.5, 101.5],
 		S: [99, 97.5, 92.1, 103],
-		P: [98.8, 96.5, 93.4, 100]
+		P: [98.8, 96.5, 93.4, 100],
+		// * Os de Se, As, Te e Sb com carbono e o de Se e Te com halogênio.
+		Se: [97.4, 95.3, 90.9, 102.2],
+		As: [97.4, 95.4, 92.1, 98.6],
+		Te: [95, 93.7, 90.3, 100.1],
+		Sb: [95, 94.1, 91.6, 97.2]
 	};
 	var SILOXANE = { one: 121, two: 150 };
 	var BENT = {
 		N: { polar: 110, other: 116 },
 		O: { hydrogen: 107, polar: 102, other: 115.5 },
-		S: { hydrogen: 97, other: 98 }
+		S: { hydrogen: 97, other: 98 },
+		Se: { hydrogen: 95.3, other: 97.4 },
+		Te: { hydrogen: 93.7, other: 95 }
 	};
 	var SULFUR_DIOXIDE = 119.5;
 	var UNPAIRED = { N: 134.1, acyl: 126, vinyl: 138 };
@@ -5476,9 +5750,21 @@ Es 252:830
 		sulfinyl: { double: 106.7, single: 97 }
 	};
 	var EXOCYCLIC = { base: 109.5, slope: 0.105 };
-	var FIVE_RING = { sp3: 104.5, sp2: 110, S: 93 };
+	var FIVE_RING = {
+		sp3: 104.5,
+		sp2: 110,
+		S: 93,
+		Se: 89.6
+		/* * */
+	};
 	var LEAN_TO_HETEROATOM = { 5: { N: 4.5, S: 4.5, O: 9 }, 6: { N: 1.5 } };
-	var PLANAR_RING_ANGLE = { S: 91, O: 106.5, N: { two: 104.5, three: 109 }, six: { N: 116.5 } };
+	var PLANAR_RING_ANGLE = {
+		S: 91,
+		Se: 87.1,
+		O: 106.5,
+		N: { two: 104.5, three: 109 },
+		six: { N: 116.5 }
+	};
 
 	// src/modules/geometry3d/ideal-geometry.js
 	var DEG2 = Math.PI / 180;
@@ -5539,7 +5825,7 @@ Es 252:830
 		}
 		return bonds;
 	}
-	function idealLengths(structure, key, rings, planar, planarBonds) {
+	function idealLengths(structure, key, { rings, planar, planarBonds, macrocycles }) {
 		const { el, hyb, nb, steric, formalQ } = structure;
 		const { aromaticRings, bondClass } = structure.equivalence;
 		const { bonds: delocalized, orders: piOrders } = delocalizedBonds(
@@ -5548,7 +5834,7 @@ Es 252:830
 			planar,
 			planarBonds,
 			aromaticRings
-		), heteroaromatic = heteroaromaticBonds(structure, key, planar, planarBonds);
+		), heteroaromatic = heteroaromaticBonds(structure, key, planar, planarBonds), macrocycleOrder = macrocycleOrders(structure, key, planar, macrocycles);
 		const isTerminalOxygen = (i) => el[i] === "O" && nb[i].length === 1;
 		const isNitro = (i) => el[i] === "N" && nb[i].filter((e) => isTerminalOxygen(e.n)).length > 1;
 		const sharesCharge = (i) => nb[i].some((e) => e.o === 2 && isTerminalOxygen(e.n)) && nb[i].some((e) => e.o === 1 && isTerminalOxygen(e.n) && formalQ[e.n] === -1);
@@ -5617,6 +5903,8 @@ Es 252:830
 			if (pair === "C-C" && piOrders.has(bond))
 				return AROMATIC[pair] - PI_ORDER.shortening * (piOrders.get(bond) - PI_ORDER.benzene);
 			if (delocalized.has(bond)) return AROMATIC[pair] ?? halfway();
+			if (macrocycleOrder.has(bond) && AROMATIC[pair])
+				return MACROCYCLE2.length[pair] - MACROCYCLE2.shortening[pair] * (macrocycleOrder.get(bond) - PI_ORDER.benzene);
 			if (heteroaromatic.has(bond)) {
 				const length = HETEROAROMATIC[o === 2 ? "double" : "single"][pair];
 				if (length) return length;
@@ -5683,7 +5971,8 @@ Es 252:830
 			);
 			const change = Math.max(...next.map((v, k) => Math.abs(v - angles[k])));
 			angles = next;
-			if (change < 1e-7) return angles.every((v) => v > 0.3 && v < Math.PI) ? angles : null;
+			if (change < 1e-7)
+				return angles.every((v, k) => v > 0.3 && v < (targets[k] > Math.PI ? 2 : 1) * Math.PI) ? angles : null;
 		}
 		return null;
 	}
@@ -5722,7 +6011,7 @@ Es 252:830
 			return Math.acos(Math.max(-1, Math.min(1, cos))) / DEG2;
 		});
 	}
-	function idealAngles(structure, rings, planar, length) {
+	function idealAngles(structure, { rings, planar, macrocycles }, length) {
 		const { N, el, hyb, nb, arranged } = structure;
 		const { angleClass } = structure.equivalence;
 		const table = Array.from({ length: N }, () => new Map()), pairOf = (a, b) => a < b ? `${a}:${b}` : `${b}:${a}`;
@@ -5733,20 +6022,27 @@ Es 252:830
 			if (!inRing[c].has(k)) inRing[c].set(k, degrees);
 		};
 		const isPlanar = new Set(planar), inPlanarRing = Array.from({ length: N }, () => 0);
-		for (const ring of planar) for (const i of ring) inPlanarRing[i] = ring.length;
+		const cornersOf2 = new Map(macrocycles.map(({ ring, corners }) => [ring, corners]));
+		for (const ring of planar) for (const i of ring) if (!cornersOf2.has(ring)) inPlanarRing[i] = ring.length;
 		for (const ring of [...rings].sort((r, s) => r.length - s.length)) {
 			const n = ring.length;
 			if (n > 5 && !isPlanar.has(ring)) continue;
 			const at = (k) => ring[(k + n) % n];
 			if (n === 5 && !isPlanar.has(ring)) {
 				ring.forEach((c, k) => {
-					const degrees = el[c] === "S" ? FIVE_RING.S : hyb[c] === 2 ? FIVE_RING.sp2 : FIVE_RING.sp3;
+					const degrees = FIVE_RING[el[c]] ?? (hyb[c] === 2 ? FIVE_RING.sp2 : FIVE_RING.sp3);
 					setRingAngle(c, at(k - 1), at(k + 1), degrees);
 				});
 				continue;
 			}
 			const sides = ring.map((c, k) => length(c, at(k + 1))), regular = 180 - 360 / n;
-			const targets = ring.map((c) => {
+			const corners = cornersOf2.get(ring);
+			const targets = ring.map((c, k) => {
+				if (corners) {
+					const small = [...inRing[c].values()][0];
+					if (corners[k] === "around") return 360 - small;
+					return corners[k] === "beside" ? (360 - small) / 2 : MACROCYCLE2.corner[corners[k]];
+				}
 				if (n === 5) {
 					const special = PLANAR_RING_ANGLE[el[c]];
 					if (el[c] === "N") return nb[c].length === 3 ? special.three : special.two;
@@ -5754,13 +6050,17 @@ Es 252:830
 				}
 				return n === 6 && nb[c].length === 2 && PLANAR_RING_ANGLE.six[el[c]] || regular;
 			});
-			const weights = ring.map((c, k) => targets[k] === regular ? 1 : 4);
+			const weights = ring.map(
+				(c, k) => corners ? MACROCYCLE2.weight[corners[k]] : targets[k] === regular ? 1 : 4
+			);
 			const angles = polygonAngles(
 				sides,
 				targets.map((t) => t * DEG2),
 				weights
 			) ?? ring.map(() => regular * DEG2);
-			ring.forEach((c, k) => setRingAngle(c, at(k - 1), at(k + 1), angles[k] / DEG2));
+			ring.forEach(
+				(c, k) => setRingAngle(c, at(k - 1), at(k + 1), Math.min(angles[k], 2 * Math.PI - angles[k]) / DEG2)
+			);
 			if (isPlanar.has(ring)) polygons.push({ ring, points: polygonPoints(sides, angles) });
 		}
 		for (let c = 0; c < N; c++) {
@@ -5797,7 +6097,13 @@ Es 252:830
 			}
 			for (const { a, b, angle } of pairs) table[c].set(pairOf(edges[a].n, edges[b].n), angle);
 		}
-		return { angle: (c, a, b) => table[c].get(pairOf(a, b)), polygons };
+		const curved = new Set(
+			nb.flatMap((list, c) => {
+				const angles = [...inRing[c].values()];
+				return list.length === 3 && angles.length === 3 && angles.reduce((s, v) => s + v, 0) < 355 ? [c] : [];
+			})
+		);
+		return { angle: (c, a, b) => table[c].get(pairOf(a, b)), polygons, curved };
 	}
 	function polygonPoints(sides, angles) {
 		let x = 0, y = 0, direction2 = 0;
@@ -5829,7 +6135,7 @@ Es 252:830
 				}
 				if (center === "S" && doubles) return SULFUR_DIOXIDE;
 				const bent = BENT[center];
-				if (!bent) return 120;
+				if (!bent || doubles && center !== "N") return 120;
 				if (center === "N") return p === "C" && q === "C" ? bent.other : bent.polar;
 				if (!hydrogens) return bent.other;
 				return bent.polar && [p, q].some((e) => isPolar(e) || e === "N") ? bent.polar : bent.hydrogen;
@@ -6122,14 +6428,15 @@ Es 252:830
 		repulsion,
 		lowerBounds,
 		localPlanarity,
+		curved,
 		planarRings: planarRings2,
 		linearAxes,
 		stereo,
 		torsions
 	}) {
-		const springs = packPairs(distances), spacing = packPairs(lowerBounds), contacts = packPairs(repulsion, () => ENERGY2.overlap), tetrahedra = [
+		const planarity = (atoms) => atoms.some((i) => curved.has(i)) ? ENERGY2.curvedPlanarity : ENERGY2.planarity, springs = packPairs(distances), spacing = packPairs(lowerBounds), contacts = packPairs(repulsion, () => ENERGY2.overlap), tetrahedra = [
 			...localPlanarity.map(
-				({ center, refs, scale }) => tetrahedron([center, ...refs], scale, ENERGY2.planarity)
+				({ center, refs, scale }) => tetrahedron([center, ...refs], scale, planarity([center]))
 			),
 			// Num anel plano, cada quatro átomos seguidos estão no mesmo plano.
 			...planarRings2.filter((ring) => ring.length > 3).flatMap(
@@ -6137,7 +6444,7 @@ Es 252:830
 					(_, i) => tetrahedron(
 						[0, 1, 2, 3].map((k) => ring[(i + k) % ring.length]),
 						ENERGY2.ringBond,
-						ENERGY2.planarity
+						planarity(ring)
 					)
 				)
 			),
@@ -6243,7 +6550,7 @@ Es 252:830
 		return el.map((e, i) => {
 			const total = nbh[i].length + hc[i];
 			const conjugated = nbh[i].some((x) => multi(x.n) || e === "N" && el[x.n] === "B" && steric[x.n] === 3);
-			if (conjugated && (e === "N" && total <= 3 || e === "C" && total === 3 || (e === "O" || e === "S") && total === 2))
+			if (conjugated && (e === "N" && total <= 3 || e === "C" && total === 3 || ["O", "S", "Se", "Te"].includes(e) && total === 2))
 				return steric[i] === 2 ? 1 : 2;
 			return steric[i] === 2 ? 1 : steric[i] === 3 ? 2 : 3;
 		});
@@ -6481,7 +6788,8 @@ Es 252:830
 
 	// src/modules/geometry3d/topology.js
 	var pairKey = (N) => (i, j) => i < j ? i * N + j : j * N + i;
-	function planarRings({ n0, bonds, hyb }, key) {
+	function planarRings(structure, key) {
+		const { n0, bonds, hyb } = structure;
 		const rings = findRings(
 			n0,
 			bonds.filter((b) => b.a < n0 && b.b < n0).map((b) => [b.a, b.b])
@@ -6489,10 +6797,11 @@ Es 252:830
 		const planar = rings.filter(
 			(r) => r.length >= 5 && r.length <= 7 && r.every((i) => geometryOf(hyb[i]).planar && hyb[i] === 2)
 		);
-		const planarBonds = new Set();
-		for (const r of planar)
-			for (let k = 0; k < r.length; k++) planarBonds.add(key(r[k], r[(k + 1) % r.length]));
-		return { rings, planar, planarBonds };
+		const planarBonds = new Set(), addBonds = (r) => r.forEach((atom, k) => planarBonds.add(key(atom, r[(k + 1) % r.length])));
+		planar.forEach(addBonds);
+		const macrocycles = aromaticMacrocycles(structure, key, planar, planarBonds), large = macrocycles.map(({ ring }) => ring);
+		large.forEach(addBonds);
+		return { rings: [...rings, ...large], planar: [...planar, ...large], planarBonds, macrocycles };
 	}
 	function findBridges({ N, nb }, key) {
 		const bridges = new Set(), visitOrder = new Int16Array(N).fill(-1);
@@ -6996,11 +7305,11 @@ Es 252:830
 	function buildProblem(structure) {
 		const { N, bonds } = structure;
 		const key = pairKey(N);
-		const { rings, planar, planarBonds } = planarRings(structure, key);
+		const found = planarRings(structure, key), { rings, planar, planarBonds } = found;
 		const constraints = createConstraints(key);
-		const lengthOf = idealLengths(structure, key, rings, planar, planarBonds);
+		const lengthOf = idealLengths(structure, key, found);
 		for (const b of bonds) constraints.set(b.a, b.b, lengthOf(b), STIFFNESS.bond);
-		const angles = idealAngles(structure, rings, planar, constraints.length);
+		const angles = idealAngles(structure, found, constraints.length);
 		const bridges = findBridges(structure, key);
 		const { linear, axes: linearAxes } = linearChains(structure, key, bridges, constraints.length);
 		linearAxes.push(...oppositeAxes(structure, key, bridges, constraints.length));
@@ -7025,6 +7334,7 @@ Es 252:830
 			repulsion,
 			lowerBounds,
 			localPlanarity,
+			curved: angles.curved,
 			stereo: stereoConstraints(structure),
 			linearAxes,
 			planarRings: planar,
@@ -7951,7 +8261,7 @@ Es 252:830
 	}
 
 	// src/modules/graph.js
-	function findRings(n, edges) {
+	function findRings(n, edges, longest = 12) {
 		const neighbors = Array.from({ length: n }, () => []);
 		for (const [a, b] of edges) {
 			neighbors[a].push(b);
@@ -7985,7 +8295,7 @@ Es 252:830
 				ring.push(current);
 				current = previous[current];
 			}
-			if (ring.length > 12) continue;
+			if (ring.length > longest) continue;
 			const key = [...ring].sort((x, y) => x - y).join(",");
 			if (!seen.has(key)) {
 				seen.add(key);
@@ -12450,6 +12760,12 @@ Es 252:830
 		arsonato: "arsonato",
 		sulfinato: "sulfinato",
 		sulfino: "sulfino",
+		selenono: "selenono",
+		selenino: "selenino",
+		telurono: "telurono",
+		tellurono: "telurono",
+		telurino: "telurino",
+		tellurino: "telurino",
 		hidroperoxi: "hidroperoxi",
 		hydroperoxy: "hidroperoxi",
 		carbonoperoxoil: "carbonoperoxoil",
@@ -12546,6 +12862,10 @@ Es 252:830
 		"telanil",
 		"sulfo",
 		"sulfino",
+		"selenono",
+		"selenino",
+		"telurono",
+		"telurino",
 		"oxido",
 		"sulfido",
 		"carboxilato",
@@ -12931,7 +13251,7 @@ Es 252:830
 		[/sodio\b/g, "sódio"],
 		[/^ion (?=\S)/, "íon "],
 		[/^oxido$/, "óxido"],
-		[/^peroxido(?= |$)/, "peróxido"],
+		[/^(hidro)?peroxido(?= |$)/, "$1peróxido"],
 		[/silicico$/, "silícico"],
 		// Mononuclear hydrides with a common name (mononuclear.js).
 		// The letters of the atoms of a suffix: metano-SO-tioperoxol.
@@ -12949,6 +13269,8 @@ Es 252:830
 		[/magnesio\b/g, "magnésio"],
 		[/calcio\b/g, "cálcio"],
 		[/estroncio\b/g, "estrôncio"],
+		[/antimonio\b/g, "antimônio"],
+		[/germanio\b/g, "germânio"],
 		[/bario\b/g, "bário"],
 		[
 			/\b((?:(?:di|tri|tetra)r?)?)(alumin|gal|escand|lantan|titan|vanad|crom|palad|cer|tal|rad)io(?=$|[ ,(])/g,
@@ -13436,6 +13758,7 @@ Es 252:830
 		}
 		return left.length - right.length;
 	}
+	var beginsWithLocant = (text) => /^(?:[\dλ]|a?s-indacen)/.test(text);
 
 	// src/modules/nomenclature/heteromonocycles.js
 	var GROUP_6A = Object.freeze(["O", "S", "Se", "Te", "Bi"]);
@@ -16819,10 +17142,19 @@ Es 252:830
 		return !(sizes.length === 2 ? inBicyclicFusionScope : inPolycyclicFusionScope)(sizes, elements);
 	}
 	var simpleBridgeValences = (cited) => cited.flatMap((bridge) => bridge.valences ?? [[2, 2]]).map(([valence, bonds]) => valence * 100 + bonds).sort((a, b) => b - a);
+	function isFullereneCage(atoms, neighbors) {
+		const cage = new Set(atoms), within = (atom) => neighbors(atom).filter((other2) => cage.has(other2)), loose = atoms.filter((atom) => within(atom).length < 3);
+		for (const atom of loose) {
+			if (!cage.delete(atom)) continue;
+			loose.push(...within(atom).filter((other2) => within(other2).length < 3));
+		}
+		return cage.size >= MIN_FULLERENE;
+	}
+	var MIN_FULLERENE = 20;
 	var MAX_BRIDGE_SETS = 5e4;
 	function chooseBridgedFusion(systemAtoms, neighbors, orderOf, elementOf, context) {
 		const atoms = [...systemAtoms];
-		if (mayHaveFusionName(atoms, neighbors, elementOf)) return null;
+		if (isFullereneCage(atoms, neighbors) || mayHaveFusionName(atoms, neighbors, elementOf)) return null;
 		const pieces = piecesOf2(atoms, neighbors), named = [], unnamed = [];
 		let bestRank = 2, bestAtoms = 0, examined = 0;
 		const evaluate = (kept2) => {
@@ -17900,25 +18232,25 @@ Es 252:830
 				if (cyclic.has(ring2[p], edge.i) && !ring2.includes(edge.i)) ring2.push(edge.i);
 		return ring2;
 	}
+	function elementsAround(ring2, adj, atoms) {
+		const order = [ring2[0]];
+		for (const atom of order) {
+			const next = adj[atom].find((edge) => ring2.includes(edge.i) && !order.includes(edge.i));
+			if (next) order.push(next.i);
+		}
+		const elements = order.map((i) => atoms[i].el);
+		return [elements, elements.slice().reverse()].flatMap((list) => list.map((_, k) => [...list.slice(k), ...list.slice(0, k)].join())).sort()[0];
+	}
 	function monocycleSignature(ring2, adj, atoms) {
 		const ringSet = new Set(ring2), bonds = ring2.flatMap((i) => adj[i].filter((edge) => ringSet.has(edge.i) && i < edge.i).map((edge) => edge.o)).sort();
-		return ring2.length + "|" + ring2.map((i) => atoms[i].el).sort().join("") + "|" + (isAromaticCarbocycle(ring2, adj, atoms) ? "ar" : bonds.join(","));
+		return ring2.length + "|" + elementsAround(ring2, adj, atoms) + "|" + (isAromaticCarbocycle(ring2, adj, atoms) ? "ar" : bonds.join(","));
 	}
 	function joinsRingOfSameAtoms(root, ring2, adj, atoms) {
-		const ringSet = new Set(ring2), sequence = (members) => {
-			const order = [members[0]];
-			for (let k = 0; k < order.length; k++) {
-				const next = adj[order[k]].find((edge) => members.includes(edge.i) && !order.includes(edge.i));
-				if (next) order.push(next.i);
-			}
-			return order.map((i) => atoms[i].el);
-		}, turns = (elements) => [elements, elements.slice().reverse()].flatMap(
-			(list) => list.map((_, k) => [...list.slice(k), ...list.slice(0, k)].join())
-		), own = turns(sequence(ring2));
+		const ringSet = new Set(ring2), own = elementsAround(ring2, adj, atoms);
 		return adj[root].some((edge) => {
 			if (ringSet.has(edge.i)) return false;
 			const other2 = monocycleOf(edge.i, ringSet, adj, atoms);
-			return other2?.length === ring2.length && own.includes(sequence(other2).join());
+			return other2?.length === ring2.length && elementsAround(other2, adj, atoms) === own;
 		});
 	}
 	function joinsIdenticalRing(ringAtom, otherAtom, adj, atoms) {
@@ -17935,6 +18267,14 @@ Es 252:830
 		const others = adj[sulfur].filter((edge) => edge.i !== from && atoms[edge.i].el !== "H"), oxo = others.filter((edge) => atoms[edge.i].el === "O" && edge.o === 2);
 		return (oxo.length === 1 || oxo.length === 2) && others.length === oxo.length + 1 && others.some((edge) => edge.o === 1 && atoms[edge.i].el === "C");
 	}
+	function isSulfurAcylAnalogue(sulfur, from, adj, atoms) {
+		if (atoms[sulfur].el !== "S" || atoms[sulfur].q || isRingAtom(sulfur, adj, atoms)) return false;
+		const others = heavyEdges(sulfur, adj, atoms).filter((edge) => edge.i !== from), doubles = others.filter((edge) => edge.o === 2);
+		return (doubles.length === 1 || doubles.length === 2) && others.length === doubles.length + 1 && others.some((edge) => edge.o === 1 && atoms[edge.i].el === "C") && doubles.some((edge) => atoms[edge.i].el !== "O") && doubles.every(
+			(edge) => atoms[edge.i].el === "N" ? !atoms[edge.i].q && !isRingAtom(edge.i, adj, atoms) : isDoubleChalcogen(edge, adj, atoms)
+		);
+	}
+	var isAmideSulfur = (sulfur, nitrogen, adj, atoms) => isSulfurAcyl(sulfur, nitrogen, adj, atoms) || isSulfurAcylAnalogue(sulfur, nitrogen, adj, atoms) && adj[sulfur].some((edge) => edge.o === 2 && atoms[edge.i].el === "N");
 	function isSulfamoylGroup(sulfur, from, adj, atoms) {
 		if (atoms[sulfur].el !== "S" || atoms[sulfur].q) return false;
 		const others = adj[sulfur].filter((edge) => edge.i !== from && atoms[edge.i].el !== "H"), oxo = others.filter((edge) => atoms[edge.i].el === "O" && edge.o === 2), [amino, ...rest] = others.filter((edge) => !oxo.includes(edge));
@@ -17958,9 +18298,10 @@ Es 252:830
 		const others = adj[chalcogen].filter((edge) => edge.i !== nitrogen && atoms[edge.i].el !== "H");
 		if (others.length > 1 || others.some((edge) => edge.o !== 1)) return false;
 		return others.every(
-			({ i }) => atoms[i].el === "C" && !hasHeteroMultipleBond(i, adj, atoms) || isAminoNitrogen(i, chalcogen, adj, atoms) || isOximeAcyl(i, chalcogen, nitrogen, adj, atoms) || isPeroxyCarbonGroup(i, chalcogen, adj, atoms)
+			({ i }) => atoms[i].el === "C" && !hasHeteroMultipleBond(i, adj, atoms) || isAminoNitrogen(i, chalcogen, adj, atoms) || isOximeAcyl(i, chalcogen, nitrogen, adj, atoms) || isOximeSulfonyl(i, chalcogen, nitrogen, adj, atoms) || isPeroxyCarbonGroup(i, chalcogen, adj, atoms)
 		);
 	}
+	var isOximeSulfonyl = (sulfur, oxygen, nitrogen, adj, atoms) => atoms[oxygen].el === "O" && adj[nitrogen].some((edge) => edge.o === 2 && atoms[edge.i].el === "C") && isSulfurAcyl(sulfur, oxygen, adj, atoms) && adj[sulfur].every((edge) => edge.o === 2 || edge.i === oxygen || atoms[edge.i].el === "C");
 	function isOximeAcyl(carbon, oxygen, nitrogen, adj, atoms) {
 		if (atoms[oxygen].el !== "O" || atoms[carbon].el !== "C" || atoms[carbon].q) return false;
 		const others = heavyEdges(carbon, adj, atoms).filter((edge) => edge.i !== oxygen);
@@ -17984,6 +18325,12 @@ Es 252:830
 		if (atoms[i].el !== "C") return false;
 		const others = adj[i].filter((edge) => atoms[edge.i].el !== "H" && !blocked.has(edge.i));
 		return others.some((edge) => isDoubleChalcogen(edge, adj, atoms)) && others.every((edge) => atoms[edge.i].el === "C" || isDoubleChalcogen(edge, adj, atoms));
+	}
+	function isAmidoCarbon(i, blocked, adj, atoms) {
+		if (isAcylCarbon(i, blocked, adj, atoms)) return true;
+		if (atoms[i].el !== "C" || atoms[i].q || isRingAtom(i, adj, atoms)) return false;
+		const others = heavyEdges(i, adj, atoms).filter((edge) => !blocked.has(edge.i)), nitrogen = others.find((edge) => edge.o === 1 && atoms[edge.i].el === "N" && !atoms[edge.i].q);
+		return others.length === 2 && others.some((edge) => isDoubleChalcogen(edge, adj, atoms)) && Boolean(nitrogen) && isRingAtom(nitrogen.i, adj, atoms);
 	}
 	function isHydrazideCarbon(carbon, nitrogen, adj, atoms) {
 		if (atoms[carbon].el !== "C" || atoms[carbon].q || isRingAtom(carbon, adj, atoms)) return false;
@@ -19595,7 +19942,7 @@ Es 252:830
 		const named = fusedHydrideName(template, indicated), hydroText = saturated && hydro.length ? IUPAC_MULTIPLIERS[hydro.length] + "hidro" : hydroPrefix(hydro);
 		if (typeof hydroText !== "string") return null;
 		return {
-			base: hydroText + (hydroText && /^\d/.test(named.base) ? "-" : "") + named.base,
+			base: hydroText + (hydroText && beginsWithLocant(named.base) ? "-" : "") + named.base,
 			vowel: named.vowel,
 			closing: named.closing
 		};
@@ -19822,7 +20169,7 @@ Es 252:830
 	}
 
 	// src/modules/graph.js
-	function findRings2(n, edges) {
+	function findRings2(n, edges, longest = 12) {
 		const neighbors = Array.from({ length: n }, () => []);
 		for (const [a, b] of edges) {
 			neighbors[a].push(b);
@@ -19856,7 +20203,7 @@ Es 252:830
 				ring2.push(current);
 				current = previous[current];
 			}
-			if (ring2.length > 12) continue;
+			if (ring2.length > longest) continue;
 			const key2 = [...ring2].sort((x, y) => x - y).join(",");
 			if (!seen.has(key2)) {
 				seen.add(key2);
@@ -21008,7 +21355,7 @@ Es 252:830
 	var chalcogenOfKind = (kind) => REPLACEMENT.exec(kind ?? "")[1] ?? "O";
 	var acidAtomOfKind = (kind) => REPLACEMENT.exec(kind ?? "")[2] ?? "O";
 	function acidClassWord(kind, count2 = 1) {
-		const pattern = IUPAC_SUFFIX_FORMS[kind]?.pattern, located3 = pattern ? new Set(patternChalcogens(pattern)).size > 1 && Boolean(kind.match(/[/-]/)) : kind !== oxygenKind(kind) && chalcogenOfKind(kind) !== acidAtomOfKind(kind);
+		const pattern = IUPAC_SUFFIX_FORMS[kind]?.pattern, located3 = pattern ? new Set(patternChalcogens(pattern)).size > 1 && Boolean(kind.match(/[/-]/)) : oxygenKind(kind) !== "peroxyAcid" && oxygenKind(kind) !== "carboperoxoicAcid" && kind !== oxygenKind(kind) && chalcogenOfKind(kind) !== acidAtomOfKind(kind);
 		return (located3 ? Array(count2).fill(acidAtomOfKind(kind)).join(",") + "-" : "") + "ácido ";
 	}
 	var CHALCOGEN_SUFFIXES = Object.freeze({
@@ -21020,6 +21367,9 @@ Es 252:830
 		// P-66.6.3, Table 6.4: carbotialdeído, carbosselenaldeído, carboteluraldeído.
 		carbaldehyde: ({ infix }) => ({ suffix: "carbo" + infix.slice(0, -1) + "aldeido" }),
 		ketone: ({ ketone }) => ({ suffix: ketone }),
+		// P-65.1.5.3: etanoperoxotioico, naftaleno-2-carboperoxotioico (-CS-OOH).
+		peroxyAcid: ({ infix }) => ({ suffix: "peroxo" + infix.slice(0, -1) + "oico", enclosedMultiple: true }),
+		carboperoxoicAcid: ({ infix }) => ({ suffix: "carboperoxo" + infix.slice(0, -1) + "oico" }),
 		urea: ({ infix }) => ({
 			suffix: infix + "ureia",
 			retainedChain: [{ length: 1, count: 1, name: infix + "ureia", substitution: "nitrogen" }]
@@ -21042,21 +21392,21 @@ Es 252:830
 			}
 		for (const base of ["acid", "carboxylicAcid"])
 			for (const [element, { infix }] of Object.entries(REPLACEMENT_CHALCOGENS))
-				for (const replacement of ["=" + element, "-" + element, "=" + element + "-" + element]) {
-					const entry = { ...OXYGEN_SUFFIX_FORMS[base] }, both = replacement.length > element.length + 1, suffix = (both ? "di" : "") + infix.slice(0, -1) + "oico";
+				for (const acidAtom of ["O", null, ...Object.keys(REPLACEMENT_CHALCOGENS)]) {
+					const entry = { ...OXYGEN_SUFFIX_FORMS[base] }, [double2, single2] = acidAtom === null ? ["O", element] : [element, acidAtom], replacement = (double2 === "O" ? "" : "=" + double2) + (single2 === "O" ? "" : "-" + single2), both = double2 !== "O" && single2 !== "O", suffix = (both && double2 === single2 ? "di" + infix : both ? [infix, REPLACEMENT_CHALCOGENS[single2].infix].sort().join("") : infix).slice(0, -1) + "oico";
 					delete entry.retainedBenzene;
 					delete entry.retainedChain;
 					forms[base + replacement] = {
 						...entry,
 						class: entry.class + replacement,
 						...base === "acid" ? {
-							suffix: both ? "(" + suffix + ")" : suffix,
+							suffix: both && double2 === single2 ? "(" + suffix + ")" : suffix,
 							multiplied: suffix,
 							enclosedMultiple: true,
 							attachedForm: entry.attachedForm + replacement
 						} : { suffix: "carbo" + suffix },
 						structure: entry.structure.map(
-							(atom) => atom[0] === "O" && replacement.includes((atom[2] === 2 ? "=" : "-") + element) ? [element, ...atom.slice(1)] : atom
+							(atom) => atom[0] === "O" ? [atom[2] === 2 ? double2 : single2, ...atom.slice(1)] : atom
 						)
 					};
 				}
@@ -21184,7 +21534,7 @@ Es 252:830
 		OXYGEN_SENIORITY.flatMap(
 			(group) => group === "acid" ? [group] : [
 				group,
-				...group === "peroxyAcid" ? analogueClasses("acid").sort((a, b) => a.length - b.length) : analogueClasses(group)
+				...group === "peroxyAcid" ? [...analogueClasses(group), ...analogueClasses("acid").sort((a, b) => a.length - b.length)] : analogueClasses(group)
 			]
 		)
 	);
@@ -21209,6 +21559,7 @@ Es 252:830
 			})
 		)
 	);
+	var SKELETAL_ION_KINDS = Object.freeze(["ium", "ylium", "ide", "uide"]);
 	function suffixNeedsLinkingVowel(suffix) {
 		return !/^[aeiou]/i.test(suffix) || isLetteredSuffix(suffix);
 	}
@@ -22041,6 +22392,12 @@ Es 252:830
 		}
 		return 0;
 	}
+	var CITED_LOCANT = `(?:N${NITROGEN_POSITION_PATTERN}|\\d+′*)`;
+	var LOCANT_SET = new RegExp(`${CITED_LOCANT}(?:,${CITED_LOCANT})*-`, "g");
+	function compareNamesAlphanumerically(left, right) {
+		const letters5 = (name) => name.replace(LOCANT_SET, "");
+		return comparePrefixNames(letters5(left), letters5(right)) || comparePrefixNames(left, right);
+	}
 	function comparePrefixes(a, b) {
 		return comparePrefixNames(a.text, b.text);
 	}
@@ -22153,8 +22510,8 @@ Es 252:830
 				node.hetero.mancude
 			), own = name && citeOwnPrefixes(node.prefixes, node.hetero.elements.length), hydro = hydroPrefix(node.hetero.hydro);
 			if (!name || own === null || hydro === null) return null;
-			const base = hydro + (hydro && /^\d/.test(name.base) ? "-" : "") + name.base;
-			return citeStereodescriptors(node.stereo) + own + (own && /^\d/.test(base) ? "-" : "") + base + "-" + citeLocant(node.attachment) + citeAddedHydrogen(node.hetero.added) + freeValenceEnding(node);
+			const base = hydro + (hydro && beginsWithLocant(name.base) ? "-" : "") + name.base;
+			return citeStereodescriptors(node.stereo) + own + (own && beginsWithLocant(base) ? "-" : "") + base + "-" + citeLocant(node.attachment) + citeAddedHydrogen(node.hetero.added) + freeValenceEnding(node);
 		},
 		// P-29.3, P-25: the name of the fused system (hydro prefixes, indicated hydrogen) without its
 		// final vowel, the locant of the free valence with its added hydrogen, "il": naftalen-2-il,
@@ -22162,7 +22519,7 @@ Es 252:830
 		fusedRing: (node) => {
 			const name = fusedHydrideSpelling(node.fused), own = name && citeOwnPrefixes(node.prefixes, 0);
 			if (!name || own === null) return null;
-			return citeStereodescriptors(node.stereo) + own + (own && /^\d/.test(name.base) ? "-" : "") + name.base + (name.closing ?? "") + "-" + citeLocant(node.attachment) + citeAddedHydrogen(node.fused.added) + freeValenceEnding(node);
+			return citeStereodescriptors(node.stereo) + own + (own && beginsWithLocant(name.base) ? "-" : "") + name.base + (name.closing ?? "") + "-" + citeLocant(node.attachment) + citeAddedHydrogen(node.fused.added) + freeValenceEnding(node);
 		},
 		// P-23, P-24, P-29.3, P-32.1.3: the von Baeyer or spiro name with its unsaturation endings, the
 		// locant of the free valence, "il": biciclo[2.2.1]heptan-2-il, 7-oxabiciclo[2.2.1]hept-5-en-2-il.
@@ -22170,7 +22527,7 @@ Es 252:830
 			const { size, stem, replacement } = node.system, base = unsaturatedHydrideBase(stem, node.doubles, node.triples, { highestLocant: size }), own = base && citeOwnPrefixes(node.prefixes, size);
 			if (!base || own === null) return null;
 			const name = replacement + base;
-			return citeStereodescriptors(node.stereo) + own + (own && /^\d/.test(name) ? "-" : "") + name + "-" + citeLocant(node.attachment) + freeValenceEnding(node);
+			return citeStereodescriptors(node.stereo) + own + (own && beginsWithLocant(name) ? "-" : "") + name + "-" + citeLocant(node.attachment) + freeValenceEnding(node);
 		},
 		// P-28, P-29.3: the assembly name in brackets (its indicated hydrogen before them), then the
 		// locant of the free valence: [1,1′-bifenil]-4-il, [2,2′-bipiridin]-5-il,
@@ -22178,14 +22535,14 @@ Es 252:830
 		ringAssembly: (node) => {
 			const name = ringAssemblyName(node.assembly, true), own = name && citeOwnPrefixes(node.prefixes, 0);
 			if (!name || own === null) return null;
-			return citeStereodescriptors(node.stereo) + own + (own && /^\d/.test(name.base) ? "-" : "") + name.base + name.closing + "-" + citeLocant(node.attachment) + "-il";
+			return citeStereodescriptors(node.stereo) + own + (own && beginsWithLocant(name.base) ? "-" : "") + name.base + name.closing + "-" + citeLocant(node.attachment) + "-il";
 		},
 		// P-26, P-29.3: the phane, then the locant of the free valence: 1,7(1),3,5(1,4)-tetrabenzena-
 		// heptafan-7⁴-il.
 		phane: (node) => {
 			const name = phaneName(node.phane, node.doubles, node.triples), own = name && citeOwnPrefixes(node.prefixes, 0);
 			if (!name || own === null) return null;
-			return citeStereodescriptors(node.stereo) + own + (own && /^\d/.test(name.base) ? "-" : "") + name.base + "-" + citeLocant(node.attachment) + "-il";
+			return citeStereodescriptors(node.stereo) + own + (own && beginsWithLocant(name.base) ? "-" : "") + name.base + "-" + citeLocant(node.attachment) + "-il";
 		},
 		chalcogenyl: (node) => {
 			if (isPhenoxy(node)) {
@@ -22238,7 +22595,7 @@ Es 252:830
 					...node.imino.map((prefix) => ({ prefix, loc: "N′" }))
 				])
 			);
-			return own === null ? null : own + "carbamimidoil";
+			return own === null ? null : citeStereodescriptors(node.stereo ?? NO_STEREO, true) + own + "carbamimidoil";
 		},
 		acyl: (node) => node.name,
 		acyloxy: (node) => citeInComposite(node.acyl) + "oxi",
@@ -22442,7 +22799,7 @@ Es 252:830
 		}
 		return intern(node);
 	}
-	var NITROGEN_GROUP_KINDS = new Set(["amino", "hydrazinyl", "heteroChainyl"]);
+	var NITROGEN_GROUP_KINDS = new Set(["amino", "hydrazinyl", "heteroChainyl", "carbamimidoyl"]);
 	function withStereodescriptors(prefix, stereo) {
 		if (!stereo.length) return prefix;
 		if (prefix?.kind === "chalcogenyl" && isContractedAlkoxy(prefix))
@@ -22669,13 +23026,16 @@ Es 252:830
 		...RING_PREFIX_KINDS
 	]);
 	var OXALIC_PREFIXES = Object.freeze(["oxalo", "oxamoil"]);
-	var CARBONIC_GROUP_NAMES = Object.freeze([
-		"carboxi",
-		"ditiocarboxi",
+	var CARBONOHALIDOYL_NAMES = Object.freeze([
 		"carbonofluoridoil",
 		"carbonocloridoil",
 		"carbonobromidoil",
-		"carbonoiodidoil",
+		"carbonoiodidoil"
+	]);
+	var CARBONIC_GROUP_NAMES = Object.freeze([
+		"carboxi",
+		"ditiocarboxi",
+		...CARBONOHALIDOYL_NAMES,
 		"carbonocianidoil",
 		"carbonocianidotioil"
 	]);
@@ -22692,12 +23052,18 @@ Es 252:830
 		"fosfonato",
 		"arsonato"
 	].some((name) => isPrefix(group, name));
+	var CHALCOGEN_ACID_PREFIXES = Object.freeze({
+		S: { 2: "sulfo", 1: "sulfino" },
+		Se: { 2: "selenono", 1: "selenino" },
+		Te: { 2: "telurono", 1: "telurino" }
+	});
+	var isChalcogenylGroup = (group) => group?.kind === "chalcogenyl" && ["sulfanil", "selanil", "telanil"].includes(group.ending);
 	var isNitroGroupPrefix = (group) => ["nitro", "nitroso"].some((name) => isPrefix(group, name));
 	function oxyPrefix(group) {
 		if (!group) return null;
 		if (group.kind === "acyl") return acyloxyPrefix(group);
 		return OXY_GROUP_KINDS.has(group.kind) || isOxoacylGroup(group) || isNitroGroupPrefix(group) || isCarbonicGroup(group) || // P-63.3.2: (metilsulfanil)oxi, not of two oxygen atoms (metilperoxi).
-		group.kind === "chalcogenyl" && ["sulfanil", "selanil", "telanil"].includes(group.ending) || ["ciano", "amino", ...OXALIC_PREFIXES].some((name) => isPrefix(group, name)) ? chalcogenylPrefix(group, "oxi") : null;
+		isChalcogenylGroup(group) || ["ciano", "amino", ...OXALIC_PREFIXES].some((name) => isPrefix(group, name)) ? chalcogenylPrefix(group, "oxi") : null;
 	}
 	var CARBONYL_NAMES = Object.freeze({
 		O: "carbonil",
@@ -22870,17 +23236,14 @@ Es 252:830
 				]
 			])
 		),
-		sulfo: [
-			["S", -1, 1],
-			["O", 0, 2],
-			["O", 0, 2],
-			["O", 0, 1]
-		],
-		sulfino: [
-			["S", -1, 1],
-			["O", 0, 2],
-			["O", 0, 1]
-		],
+		...Object.fromEntries(
+			Object.entries(CHALCOGEN_ACID_PREFIXES).flatMap(
+				([element, names]) => Object.entries(names).map(([oxo, name]) => [
+					name,
+					[[element, -1, 1], ...Array.from({ length: +oxo }, () => ["O", 0, 2]), ["O", 0, 1]]
+				])
+			)
+		),
 		carbamimidoil: [
 			["C", -1, 1],
 			["N", 0, 1],
@@ -23274,17 +23637,13 @@ Es 252:830
 			return { name: body.slice(0, -"ico".length) + "il", count: multiplied("oico") };
 		return null;
 	}
-	var ACID_CENTER_ENDINGS = [
-		[/sulf[io]nico$/, "S"],
-		[/selen[io]nico$/, "Se"],
-		[/telur[io]nico$/, "Te"]
-	];
-	var acidCenterElement = (acidName) => ACID_CENTER_ENDINGS.find(([ending]) => ending.test(acidName))?.[1] ?? "C";
+	var CENTER_OF_STEM = { sulf: "S", sele: "Se", telu: "Te" };
+	var acidCenterElement = (acidName) => CENTER_OF_STEM[CHALCOGEN_ACID_ENDING.exec(acidName)?.[0].slice(0, 4)] ?? "C";
 	function acylPrefixFromAcidName(acidName) {
 		const acyl = acylGroupFromAcidName(acidName);
 		return acyl?.count === 1 ? acylPrefix(acyl.name, !isSimplePrefixName(acyl.name)) : null;
 	}
-	var COMPOUND_AMIDO = /(?:sulf[io]n|tio|seleno|teluro|hidrazon)amido$|(?:imido|carbo|sulf[io]no)hidrazido$/;
+	var COMPOUND_AMIDO = /(?:hidrazinacarbox|sulf[io]n(?:o?(?:di)?imid)?|tio|seleno|teluro|hidrazon)amido$|(?:imido|carbo|sulf[io]no)hidrazido$/;
 	function acylaminoPrefixNamed(name) {
 		return acylaminoPrefix(name, !/^[a-z]+(amido|hidrazido)$/.test(name) || COMPOUND_AMIDO.test(name));
 	}
@@ -23448,8 +23807,9 @@ Es 252:830
 			adj[b.b].push({ i: b.a, o: b.o });
 		}
 		const isAcylAtom2 = (atom) => ["C", "S"].includes(graph.atoms[atom].el) && adj[atom].some((x) => x.o >= 1.75 && ACYL_HETEROATOMS.has(graph.atoms[x.i].el));
+		const isHeteroGroup = (atom) => graph.atoms[atom].el === "N" && adj[atom].length === 3 || graph.atoms[atom].el === "O";
 		const nitrogens = graph.atoms.flatMap(
-			(atom, i) => atom.el === "N" && (atom.q || 0) === 0 && adj[i].length <= 2 && adj[i].every((e) => e.o === 1 && ["C", "S"].includes(graph.atoms[e.i].el)) && adj[i].some((e) => isAcylAtom2(e.i)) ? [i] : []
+			(atom, i) => atom.el === "N" && (atom.q || 0) === 0 && adj[i].length <= 2 && adj[i].every((e) => e.o === 1 && (["C", "S"].includes(graph.atoms[e.i].el) || isHeteroGroup(e.i))) && adj[i].some((e) => isAcylAtom2(e.i)) ? [i] : []
 		);
 		const [nitrogen, other2] = nitrogens.length > 1 ? nitrogens.filter((atom) => suffixAtoms(graph, "N").includes(atom)) : nitrogens;
 		return nitrogen !== void 0 && other2 === void 0 ? { graph: readAs(graph, text), nitrogen } : null;
@@ -23726,12 +24086,17 @@ Es 252:830
 			);
 			for (const substituent of substituents) addPrefix(g, nitrogen, substituent, parseName);
 		},
-		carbamimidoyl: (g, at, { amino, imino }, parseName) => {
+		carbamimidoyl: (g, at, { amino, imino, stereo = [] }, parseName) => {
 			const [, single2, double2] = addSuffixGroup(g, at, [
 				["C", -1, 1],
 				["N", 0, 1],
 				["N", 0, 2]
 			]);
+			if (stereo.length) recordPositions(g, () => double2);
+			addPrefixStereodescriptors(
+				g,
+				stereo.map(({ kind }) => ({ kind, doubleFrom: double2 }))
+			);
 			for (const substituent of amino) addPrefix(g, single2, substituent, parseName);
 			for (const substituent of imino) addPrefix(g, double2, substituent, parseName);
 		},
@@ -23875,12 +24240,13 @@ Es 252:830
 			if (at < 0) throw new NomenclatureError("Locante de substituinte fora da cadeia: " + p.loc + ".");
 			addPrefix(g, at, p.prefix, parseName);
 		}
-		for (const loc of parent.cations ?? []) {
-			const at = positionOf(loc);
-			if (at < 0) throw new NomenclatureError("Locante de centro catiônico fora do parente: " + loc + ".");
-			if (g.atoms[at].q) throw new NomenclatureError("Dois sufixos iônicos no mesmo átomo.");
-			ionize(g, at, IUPAC_SUFFIX_FORMS.ium);
-		}
+		for (const { kind, locants } of parent.skeletalIons ?? [])
+			for (const loc of locants) {
+				const at = positionOf(loc);
+				if (at < 0) throw new NomenclatureError("Locante de centro iônico fora do parente: " + loc + ".");
+				if (g.atoms[at].q) throw new NomenclatureError("Dois sufixos iônicos no mesmo átomo.");
+				ionize(g, at, IUPAC_SUFFIX_FORMS[kind]);
+			}
 		const positions = parent.locants && parent.locants.length ? parent.locants : [1], structure2 = IUPAC_SUFFIX_STRUCTURES[parent.kind] || [];
 		const groups = [];
 		for (const loc of positions) {
@@ -24008,9 +24374,9 @@ Es 252:830
 		if (pattern) return placeAcidAtomOfPattern(g, pattern, letter);
 		if (elements[0] === elements[1] || oxygenKind(IUPAC_SUFFIX_FORMS[suffix.kind].class) !== "acid")
 			return letter === null || letter === "any";
-		const replacing = elements.find((element) => element !== "O"), single2 = letter === "any" ? replacing : letter;
+		const replacing = elements.filter((element) => element !== "O"), single2 = letter === "any" && replacing.length === 1 ? replacing[0] : letter;
 		if (!elements.includes(single2)) return false;
-		const double2 = single2 === "O" ? replacing : "O";
+		const double2 = elements.find((element) => element !== single2);
 		for (const { atoms } of suffixGroupsOf(g)) {
 			const chalcogens = atoms.filter((atom) => g.atoms[atom].el !== "C");
 			for (const atom of chalcogens)
@@ -24175,7 +24541,7 @@ Es 252:830
 			doubles: hetero ? hetero.doubles : parent.aromatic ? [1, 3, 5] : parent.doubles,
 			triples: parent.triples,
 			locants: suffix.locants,
-			cations: suffix.cations
+			skeletalIons: suffix.skeletalIons
 		};
 		return completeNamedStructure(
 			makeNamedChain(
@@ -24201,7 +24567,7 @@ Es 252:830
 			addNameBond(g, a, b, doubles.has(Math.min(a, b) + "," + Math.max(a, b)) ? 2 : 1);
 		attachNamedGroups(
 			g,
-			{ kind: suffix.kind, locants: suffix.locants, cations: suffix.cations },
+			{ kind: suffix.kind, locants: suffix.locants, skeletalIons: suffix.skeletalIons },
 			prefixes,
 			(loc) => template.locants.indexOf(loc),
 			parseName
@@ -24215,7 +24581,7 @@ Es 252:830
 		for (const [a, b] of system.bonds) addNameBond(g, a, b, order.get(ringSystemBondLocant(a + 1, b + 1)) ?? 1);
 		attachNamedGroups(
 			g,
-			{ kind: suffix.kind, locants: suffix.locants, cations: suffix.cations },
+			{ kind: suffix.kind, locants: suffix.locants, skeletalIons: suffix.skeletalIons },
 			prefixes,
 			(loc) => loc - 1,
 			parseName
@@ -24334,7 +24700,7 @@ Es 252:830
 			}
 		attachNamedGroups(
 			g,
-			{ kind: suffix.kind, locants: suffix.kind ? suffix.locants : [first], cations: suffix.cations },
+			{ kind: suffix.kind, locants: suffix.kind ? suffix.locants : [first], skeletalIons: suffix.skeletalIons },
 			prefixes,
 			position,
 			parseName
@@ -24474,7 +24840,7 @@ Es 252:830
 		const { phane, doubles, triples } = parent, g = { atoms: [], bonds: [] }, exo = suffixDoubleBonded(suffix.kind) ? mancudeLocants(phane, suffix.locants) : [], { position, size, first, doubleBonds } = addPhaneAtoms(g, phane, { doubles, triples, exo });
 		attachNamedGroups(
 			g,
-			{ kind: suffix.kind, locants: suffix.kind ? suffix.locants : [first], cations: suffix.cations },
+			{ kind: suffix.kind, locants: suffix.kind ? suffix.locants : [first], skeletalIons: suffix.skeletalIons },
 			prefixes,
 			position,
 			parseName
@@ -24597,7 +24963,7 @@ Es 252:830
 	var suffixFillsPair = (kind, locants, { length, cyclic, doubles = [] }) => oxygenKind(kind) === "ketone" && !cyclic && length === 2 && locants?.length === 2 && !doubles.length;
 	function lonePrefixPositions(description) {
 		const { parent, suffix, prefixes, stereo = [] } = description, organyls = new Set((suffix.esterOrganyls ?? []).map(({ prefix }) => prefix.text));
-		if (prefixes.length !== 1 || stereo.length || suffix.cations?.length || suffix.acidHydrogens || organyls.size > 1 || organyls.size && suffix.esterOrganyls.length !== suffix.locants.length || suffix.kind && (parent.cyclic || IUPAC_SUFFIX_FORMS[suffix.kind]?.form !== "chainEnd") || nameHasLocants(parent))
+		if (prefixes.length !== 1 || stereo.length || suffix.skeletalIons?.length || suffix.acidHydrogens || organyls.size > 1 || organyls.size && suffix.esterOrganyls.length !== suffix.locants.length || suffix.kind && (parent.cyclic || IUPAC_SUFFIX_FORMS[suffix.kind]?.form !== "chainEnd") || nameHasLocants(parent))
 			return null;
 		return equivalentPositions(description);
 	}
@@ -25885,7 +26251,7 @@ Es 252:830
 	}
 	function heteroChainParent(view, groups, containing, chosen = null, tieIndex = 0) {
 		const { atoms, adj, heavy } = view, azido = chargeSeparatedPrefixAtoms(view), nitrogens = heavy.filter((atom) => atoms[atom].el === "N" && !azido.has(atom));
-		if (nitrogens.some((atom) => groups.cyclicAtoms.has(atom))) return void 0;
+		if (!chosen && nitrogens.some((atom) => groups.cyclicAtoms.has(atom))) return void 0;
 		if (!chosen) {
 			const units = nitrogenUnits(view, groups, nitrogens);
 			if (!units?.length) return units && void 0;
@@ -26520,10 +26886,17 @@ Es 252:830
 			const stereoScore = stereochemicalDescriptorScore(pathStereoDescriptors(path));
 			if (attachments2.some((i) => !path.includes(i) && atoms[i].el === "C")) return [[Infinity]];
 			const onPath = attachments2.map((i) => path.includes(i) ? i : adj[i].find((edge) => path.includes(edge.i))?.i).filter((i) => i !== void 0), valences = onPath.map((i) => locant(path.indexOf(i))).sort(byValue);
-			const skeletalCations2 = (principal.skeletalCations ?? []).filter((i) => path.includes(i)).map((i) => locant(path.indexOf(i))).sort(byValue), ionic = !skeletalCations2.length ? [suffix] : (
+			const ionCharge = (kind) => suffixForm(kind)?.charge ?? 0, ions = (principal.skeletalIons ?? []).filter(({ atom }) => path.includes(atom)).map(({ kind, atom }) => ({ sign: Math.sign(ionCharge(kind)), loc: locant(path.indexOf(atom)) })), ionLocants = (test) => ions.filter(test).map(({ loc }) => loc).sort(byValue), ownSign = Math.sign(ionCharge(principal.kind)), ionic = !ions.length ? [suffix] : view.input.asSubstituent ? (
 				// P-73.6: the suffix stands for a free valence, which comes first (piperazin-4-io-1-il).
-				suffixForm(principal.kind)?.skeletal || view.input.asSubstituent ? [suffix, skeletalCations2] : [skeletalCations2, suffix]
-			), principalAndValences = attachments2.length ? [...ionic, valences] : ionic, valenceOrder = onPath.map((i) => locant(path.indexOf(i)));
+				[suffix, ionLocants(() => true)]
+			) : suffixForm(principal.kind)?.skeletal ? (
+				// P-73.5.2, P-72.5.2: the centers of one sign together, then those of the last suffix.
+				[
+					[...suffix, ...ionLocants(({ sign }) => sign === ownSign)].sort(byValue),
+					suffix,
+					ionLocants(({ sign }) => sign !== ownSign)
+				]
+			) : [ionLocants(() => true), suffix], principalAndValences = attachments2.length ? [...ionic, valences] : ionic, valenceOrder = onPath.map((i) => locant(path.indexOf(i)));
 			const withNames = (key2) => Object.assign(key2, { prefixNames: namesOf(constitution), spelledNames: namesOf(spelled) });
 			if (!namesHydrogenation(parent))
 				return withNames([
@@ -26720,7 +27093,7 @@ Es 252:830
 			const at = suffixStart + (/^-?(?:[^a-z]*-)?/.exec(body.slice(suffixStart))?.[0].length ?? 0);
 			text = body.slice(0, at) + `(${suffix})` + body.slice(at);
 		}
-		const leading = prefix && /^[\dλ]/.test(text) ? "-" : "";
+		const leading = prefix && beginsWithLocant(text) ? "-" : "";
 		if (!parent) return leading + text;
 		const hydro = /^(?:\d[^-]*-)?[a-z]+hidro/.exec(text)?.[0] ?? "", rest = text.slice(hydro.length);
 		return (hydro && leading) + hydro + `(${parent})` + (/^\d/.test(rest) ? "-" : "") + rest;
@@ -26800,7 +27173,7 @@ Es 252:830
 			body = OXAMIC_NAMES.get(prefix + body);
 			prefix = "";
 		}
-		const start = prefix.length + (prefix && /^[\dλ]/.test(body) ? 1 : 0), end = start + body.length;
+		const start = prefix.length + (prefix && beginsWithLocant(body) ? 1 : 0), end = start + body.length;
 		if (retainedWord) spans?.push({ part: "whole", included, start, end });
 		else
 			spans?.push(
@@ -26949,12 +27322,12 @@ Es 252:830
 			spans?.push({ part: "whole", start: cited.length, end: acid.length });
 			return withLeadingWords(acid, "ácido ", [], (d) => d.kind, spans);
 		}
-		const base = parent.mononuclear ? kind === "ium" ? MONONUCLEAR_CATION_STEMS[parent.mononuclear] : kind === "ylium" ? MONONUCLEAR_YLIUM_STEMS[parent.mononuclear] : MONONUCLEAR_ANION_STEMS[kind]?.[parent.mononuclear] ?? mononuclearParentStem(parent.mononuclear) : named ? hydro + (hydro && /^\d/.test(named.base) ? "-" : "") + named.base : parentBase(length, cyclic, aromatic, doubles, triples, omitSimpleUnsaturationLocant);
+		const base = parent.mononuclear ? kind === "ium" ? MONONUCLEAR_CATION_STEMS[parent.mononuclear] : kind === "ylium" ? MONONUCLEAR_YLIUM_STEMS[parent.mononuclear] : MONONUCLEAR_ANION_STEMS[kind]?.[parent.mononuclear] ?? mononuclearParentStem(parent.mononuclear) : named ? hydro + (hydro && beginsWithLocant(named.base) ? "-" : "") + named.base : parentBase(length, cyclic, aromatic, doubles, triples, omitSimpleUnsaturationLocant);
 		if (!base) return null;
-		const cations = suffix.cations ?? [], cationSpelling = cations.length && IUPAC_SUFFIX_BY_KIND.ium[cations.length];
-		if (cations.length && !cationSpelling) return null;
+		const ions = suffix.skeletalIons ?? [], ionSpellings = ions.map((ion) => IUPAC_SUFFIX_BY_KIND[ion.kind][ion.locants.length]);
+		if (ionSpellings.some((spelling2) => !spelling2)) return null;
 		const vowel = named ? named.vowel : "o", closing = named?.closing ?? "";
-		const ionBase = cations.length ? base + (suffixNeedsLinkingVowel(cationSpelling) ? vowel : "") + closing + "-" + cations.map(citeLocant).join(",") + "-" + cationSpelling : base;
+		const ionBase = ions.length ? base + (suffixNeedsLinkingVowel(ionSpellings[0]) ? vowel : "") + closing + ions.map(({ locants }, k) => `-${locants.map(citeLocant).join(",")}-${ionSpellings[k]}`).join("") : base;
 		const name = renderName(
 			prefixes,
 			ionBase,
@@ -26969,18 +27342,19 @@ Es 252:830
 			{
 				spans,
 				isotopes,
-				vowel: cations.length ? "" : vowel,
-				closing: cations.length ? "" : closing,
-				positionsEquivalent: !named && !freeValences && !cations.length,
+				vowel: ions.length ? "" : vowel,
+				closing: ions.length ? "" : closing,
+				positionsEquivalent: !named && !freeValences && !ions.length,
 				addedHydrogen: hydrogenation?.added ?? [],
 				// P-62.3.1.3: the numeral for an atom with its standard bonding number (1-metilfosfanimina).
 				centerLocant: kind === "imine" && parent.mononuclear && lambdaOf(parent.mononuclear) !== null ? baseElement(parent.mononuclear) : null,
 				nitrogenLocantsImplied: !freeValences && (iminesFillParent(parent, suffix) || full && IUPAC_N_SUBSTITUTABLE_SUFFIX_KINDS.includes(kind) || !stereo.length && !isotopes && Boolean(ureaPrefixLocants(kind, suffix.nitrogenPrefixes ?? [], samePrefix))),
 				// P-14.3.4.3, P-14.3.4.5: ácido pirazinacarboxílico, benzeno-hexol, difeniletanodiona.
-				suffixPlacesImplied: Boolean(kind) && !freeValences && !stereo.length && !cations.length && !hydrogenation?.added?.length && !/\d-/.test(isotopes?.parent ?? "") && (suffixFillsPair(kind, suffix.locants, parent) || // P-14.3.4.5: pentafluoroetanol, pentafluorobenzenotiol.
+				suffixPlacesImplied: Boolean(kind) && !freeValences && !stereo.length && !ions.length && !hydrogenation?.added?.length && !/\d-/.test(isotopes?.parent ?? "") && (suffixFillsPair(kind, suffix.locants, parent) || // P-14.3.4.5: pentafluoroetanol, pentafluorobenzenotiol.
 				full && !named && canOmitSuffixLocantForSymmetry(length, cyclic, doubles, triples, suffix.locants) || !prefixes.length && !suffix.nitrogenPrefixes?.length && (suffixFillsRing(suffix.locants.length, parent, triples) || suffix.locants.length === 1 && !suffixDoubleBonded(kind) && loneSuffixLocant(parent) !== null)),
-				// P-65.1.2.1: a chain named by skeletal replacement cites the locants of its suffix.
-				suffixLocantsCited: Boolean(parent.system),
+				// P-65.1.2.1, P-72.5.3: a chain named by skeletal replacement, or with a charged atom, cites the locants of its
+				// suffix (pent-1-in-1-eto-5-oato).
+				suffixLocantsCited: Boolean(parent.system) || ions.length > 0,
 				prefixLocantsImplied: prefixLocantsImplied(
 					{ parent, suffix, prefixes, stereo, attachmentLocants },
 					samePrefix
@@ -27533,9 +27907,32 @@ Es 252:830
 		return found ? { linking, locants, spelling: text, ...found } : null;
 	}
 	var spellingPattern = (test) => "(" + [...SUFFIX_SPELLINGS].filter(([, { kind }]) => test(kind)).map(([spelling2]) => spelling2).sort((a, b) => b.length - a.length).map((spelling2) => spelling2.replace(/[()]/g, "\\$&")).join("|") + ")";
-	var CATIONIC_SKELETAL_PART = new RegExp(
-		`^([aeiou]?)-(${LOCANTS})-${spellingPattern((kind) => kind === "ium")}-(${LOCANTS})-${spellingPattern((kind) => suffixForm(kind).charge === -1)}$`
+	var CITED_SKELETAL_ION = new RegExp(
+		`^-(${LOCANTS})-${spellingPattern((kind) => Boolean(suffixForm(kind).skeletal))}(?=-${LOCANTS}-)`
 	);
+	var LAST_IONIC_SUFFIX = new RegExp(
+		`^-(${LOCANTS})-${spellingPattern((kind) => Boolean(suffixForm(kind).charge))}$`
+	);
+	function readIonicSuffixes(text, finalVowel) {
+		const linking = /^[aeiou]?/.exec(text)[0], skeletalIons2 = [];
+		let rest = text.slice(linking.length), first = null;
+		const suffixAt = (pattern) => {
+			const [whole, locants, spelling2] = pattern.exec(rest) ?? [];
+			if (!whole) return null;
+			first ??= spelling2;
+			rest = rest.slice(whole.length);
+			const { kind, count: count2 } = SUFFIX_SPELLINGS.get(spelling2);
+			return { kind, locants: readLocants(locants, count2) };
+		};
+		for (let ion = suffixAt(CITED_SKELETAL_ION); ion; ion = suffixAt(CITED_SKELETAL_ION))
+			skeletalIons2.push(ion);
+		const last = skeletalIons2.length ? suffixAt(LAST_IONIC_SUFFIX) : null;
+		if (!last) return void 0;
+		const all = [...skeletalIons2, last], order = all.map(({ kind }) => SKELETAL_ION_KINDS.indexOf(kind));
+		if (linking !== (suffixNeedsLinkingVowel(first) ? finalVowel : "") || all.some(({ locants }) => !locants) || order.some((rank, k) => k && rank >= 0 && rank <= order[k - 1]))
+			return null;
+		return { ...last, skeletalIons: skeletalIons2 };
+	}
 	function readLocants(text, count2) {
 		const locants = text.split(",").map(readLocant);
 		return locants.length === count2 && locants.every((loc) => loc >= 1) ? locants : null;
@@ -27611,15 +28008,11 @@ Es 252:830
 			rest = closed[1] + rest.slice(closed[0].length);
 		}
 		if (rest === finalVowel) return { kind: null, doubles, triples, locants: [] };
-		const zwitterion = CATIONIC_SKELETAL_PART.exec(rest);
-		if (zwitterion && !unsaturation.implied) {
-			const [, linking2, cationLocants, cationSpelling, anionLocants, anionSpelling] = zwitterion, cation = SUFFIX_SPELLINGS.get(cationSpelling), anion = SUFFIX_SPELLINGS.get(anionSpelling);
-			if (cation?.kind !== "ium" || suffixForm(anion?.kind)?.charge !== -1 || linking2 !== (suffixNeedsLinkingVowel(cationSpelling) ? finalVowel : "") || !hydride.cyclic)
-				return null;
-			const cations = readLocants(cationLocants, cation.count), locants2 = readLocants(anionLocants, anion.count);
-			if (!cations || !locants2 || suffixForm(anion.kind).form === "chainEnd") return null;
-			if (hydride.aromatic && suffixDoubleBonded(anion.kind)) return null;
-			return { kind: anion.kind, doubles, triples, locants: locants2, cations };
+		const ionic = unsaturation.implied ? void 0 : readIonicSuffixes(rest, finalVowel);
+		if (ionic !== void 0) {
+			if (!ionic || hydride.cyclic && suffixForm(ionic.kind).form === "chainEnd") return null;
+			if (hydride.aromatic && suffixDoubleBonded(ionic.kind)) return null;
+			return { doubles, triples, ...ionic };
 		}
 		const suffixPart = readSuffixPart(rest);
 		if (!suffixPart || unsaturation.implied && (hydride.cyclic || hydride.length !== 2)) return null;
@@ -28325,7 +28718,7 @@ Es 252:830
 				if (prefix.kind === "acyl") return parseAcylPrefixName(name, parseName) && acylPrefix(name, true);
 				return parseAcylaminoPrefixName(name, parseName) && acylaminoPrefix(name, true);
 			}
-			const single2 = ["alkyl", "alkylidene"].includes(prefix.kind) && prefix.length === 1 || ["amino", "hydrazinyl"].includes(prefix.kind);
+			const single2 = ["alkyl", "alkylidene"].includes(prefix.kind) && prefix.length === 1 || ["amino", "hydrazinyl", "carbamimidoyl"].includes(prefix.kind);
 			if (described.stereo.some(({ loc }) => loc === null) && !(single2 && described.stereo.length === 1))
 				return null;
 			return withStereodescriptors(
@@ -28386,12 +28779,12 @@ Es 252:830
 			if (groups) return sulfamoylPrefix(groups);
 		}
 		for (const ending of ["sulfonil", "sulfinil"]) {
-			if (!text.endsWith(ending) || !/(?:oxi|fluoro|cloro|bromo|iodo|ciano|azido|isocianato|isotiocianato)\)?$/.test(
+			if (!text.endsWith(ending) || !/(?:oxi|(?:sulf|sel|tel)anil|fluoro|cloro|bromo|iodo|ciano|azido|isocianato|isotiocianato)\)?$/.test(
 				text.slice(0, -ending.length)
 			))
 				continue;
 			const group = readPrefixTree(unenclose(text.slice(0, -ending.length)), parseName);
-			if (group?.ending === "oxi" || group?.kind === "acyloxy" || ["fluoro", "cloro", "bromo", "iodo", "ciano", "azido", "isocianato", "isotiocianato"].some(
+			if (group?.ending === "oxi" || isChalcogenylGroup(group) || group?.kind === "acyloxy" || ["fluoro", "cloro", "bromo", "iodo", "ciano", "azido", "isocianato", "isotiocianato"].some(
 				(name) => isPrefix(group, name)
 			))
 				return chalcogenylPrefix(group, ending);
@@ -28405,7 +28798,7 @@ Es 252:830
 		for (const ending of ["azanililideno", "imino"])
 			if (text.endsWith(ending) && text.length > ending.length) {
 				const group = readPrefixTree(unenclose(text.slice(0, -ending.length)), parseName);
-				if (group && (IMINO_GROUP_KINDS.has(group.kind) || isPrefix(group, "hidroxi")))
+				if (group && (IMINO_GROUP_KINDS.has(group.kind) || ["hidroxi", ...OXALIC_PREFIXES].some((name) => isPrefix(group, name))))
 					return chalcogenylPrefix(group, "imino");
 			}
 		if (parseAcylaminoPrefixName(text, parseName)) return acylaminoPrefixNamed(text);
@@ -28492,7 +28885,7 @@ Es 252:830
 	function readNitrogenGroups(text, parseName) {
 		const read = parsePrefixNames(text, parseName, true);
 		return read?.every(
-			({ unlocated, prefix }) => unlocated && (prefix.kind === "alkyl" || prefix.kind === "acyl" || isCarbonicGroup(prefix) || RING_PREFIX_KINDS.has(prefix.kind))
+			({ unlocated, prefix }) => unlocated && (prefix.kind === "alkyl" || prefix.kind === "acyl" || isPrefix(prefix, "hidroxi") || prefix.kind === "chalcogenyl" && prefix.ending === "oxi" || isCarbonicGroup(prefix) || RING_PREFIX_KINDS.has(prefix.kind))
 		) ? read.map((entry) => entry.prefix) : null;
 	}
 	function readAnilinoPrefix(text, parseName) {
@@ -28545,6 +28938,7 @@ Es 252:830
 		...Object.values(CARBAMOYL_NAMES),
 		"carbamimidoil",
 		"carboxi",
+		...CARBONOHALIDOYL_NAMES,
 		...OXALIC_PREFIXES,
 		...Object.values(IMIDIC_PREFIXES)
 	].some((name) => isPrefix(prefix, name));
@@ -28859,16 +29253,31 @@ Es 252:830
 				dirFrom: bond.dirFrom === bond.a ? map.get(a) : bond.dirFrom === bond.b ? map.get(b) : void 0
 			});
 		}
-		if (link) fragment.bonds.push({ a: map.get(link.carbonyl), b: hydroxyl, o: 1 });
+		if (link) {
+			const [carbonyl, outer] = [link.carbonyl, link.linkOxygen].map((i) => input.atoms[i].id ?? i), replaced = input.bonds.find(
+				({ a, b }) => a === carbonyl && b === outer || a === outer && b === carbonyl
+			);
+			fragment.bonds.push({
+				a: map.get(link.carbonyl),
+				b: hydroxyl,
+				o: 1,
+				...replaced?.dir && {
+					dir: replaced.dir,
+					dirFrom: replaced.dirFrom === carbonyl ? map.get(link.carbonyl) : hydroxyl
+				}
+			});
+		}
 		return fragment;
 	}
+	var isSulfuricEster = (sulfur, adj, atoms) => atoms[sulfur].el === "S" && adj[sulfur].every((edge) => atoms[edge.i].el === "O") && adj[sulfur].some((edge) => edge.o === 1 && adj[edge.i].some((next) => atoms[next.i].el === "C"));
 	function hasClassSeniorToEster(atoms, adj) {
 		for (let center = 0; center < atoms.length; center++) {
 			if (!["C", "S", "P"].includes(atoms[center].el)) continue;
 			const oxo = adj[center].some(
 				(edge) => CHALCOGENS.includes(atoms[edge.i].el) && edge.o >= 1.75 && heavyEdges(edge.i, adj, atoms).length === 1
 			);
-			if (!oxo || phosphorylGroups(center, adj, atoms)?.links.length) continue;
+			if (!oxo || phosphorylGroups(center, adj, atoms)?.links.length || isSulfuricEster(center, adj, atoms))
+				continue;
 			for (const edge of adj[center]) {
 				if (!CHALCOGENS.includes(atoms[edge.i].el) || edge.o !== 1 || (atoms[edge.i].q || 0) !== 0) continue;
 				const others = heavyEdges(edge.i, adj, atoms).filter((item) => item.i !== center);
@@ -29171,7 +29580,7 @@ Es 252:830
 		const kind = stereodescriptorsOf(atoms).double(nitrogen, root);
 		return withStereodescriptors(aminoPrefix([ylidene]), kind ? [{ loc: 1, kind }] : []);
 	}
-	function describeNitrogenChainGroup(first, from, order, blocked, adj, atoms, namer) {
+	function describeNitrogenChainGroup(first, from, order, blocked, adj, atoms, namer, { asHydrazine = false } = {}) {
 		if (atoms[first].el !== "N" || atoms[first].q || isRingAtom(first, adj, atoms)) return void 0;
 		const chain = [first], orders = [], beyond2 = () => adj[chain.at(-1)].filter(
 			(edge) => edge.i !== from && !chain.includes(edge.i) && atoms[edge.i].el === "N" && !isNitroOrNitroso(edge.i, chain.at(-1), adj, atoms)
@@ -29188,7 +29597,7 @@ Es 252:830
 		if (atoms[from].el === "N") return null;
 		const named = nitrogenChain(orders, { group: true });
 		if (!named || order > (chain.length > 2 || orders[0] === 2 ? 1 : 2)) return null;
-		if (chain.length === 2 && order === 1 && orders[0] === 1 && chain.every((nitrogen) => heavyEdges(nitrogen, adj, atoms).length === 2) && heavyEdges(chain[1], adj, atoms).some(
+		if (!asHydrazine && chain.length === 2 && order === 1 && orders[0] === 1 && chain.every((nitrogen) => heavyEdges(nitrogen, adj, atoms).length === 2) && heavyEdges(chain[1], adj, atoms).some(
 			(edge) => edge.i !== first && edge.o === 1 && isHydrazideCarbon(edge.i, chain[1], adj, atoms)
 		)) {
 			const hydrazido = describeAcylhydrazidoGroup(first, from, atoms, adj, namer);
@@ -29201,7 +29610,7 @@ Es 252:830
 			for (const edge of adj[atom]) {
 				if (edge.i === from || chain.includes(edge.i) || atoms[edge.i].el === "H") continue;
 				if (blocked.has(edge.i)) return null;
-				if (k === chain.length - 1 && order === 1 && orders[k - 1] === 1 && isAcylCarbon(edge.i, new Set([atom]), adj, atoms))
+				if (!asHydrazine && k === chain.length - 1 && order === 1 && orders[k - 1] === 1 && isAcylCarbon(edge.i, new Set([atom]), adj, atoms))
 					return chain.length === 2 && orders[0] === 1 && !prefixes.length ? describeAcylhydrazidoGroup(first, from, atoms, adj, namer) : null;
 				const side = collectConnectedAtoms(edge.i, inner, adj, atoms), prefix = describeNitrogenSubstituent(atom, edge.i, adj, atoms, namer, inner);
 				if (!prefix || reached.some((other2) => side.some((i) => other2.has(i)))) return null;
@@ -29213,6 +29622,21 @@ Es 252:830
 		}
 		const group = chain.length === 2 ? hydrazinylPrefix(named.base, order, prefixes) : heteroChainylPrefix(named.name, 1, prefixes);
 		return group && withStereodescriptors(group, stereo);
+	}
+	function hydrazineAcylPrefix(first, from, ending, blocked, adj, atoms, namer) {
+		const text = describeNitrogenChainGroup(first, from, 1, blocked, adj, atoms, namer, {
+			asHydrazine: true
+		})?.text;
+		if (text === "hidrazinil")
+			return ending === "carbonil" ? simplePrefix("hidrazinacarbonil") : acylPrefix("hidrazina" + ending, true);
+		if (text?.endsWith("hidrazin-1-il"))
+			return acylPrefix(text.slice(0, -"-1-il".length) + "a-1-" + ending, true);
+		const ylidene = text?.match(/^(?:\(([EZ])\)-)?(.+hidrazin)il$/);
+		return ylidene ? acylPrefix(`${ylidene[1] ? `(2${ylidene[1]})-` : ""}2-${ylidene[2]}a-1-${ending}`, true) : null;
+	}
+	function aminoGroupPrefix(groups) {
+		const [, hydrazine, ending] = groups.length === 1 && /^(.*hidrazina(?:-1-)?)(carbonil|carbotioil)$/.exec(groups[0].text) || [];
+		return hydrazine ? acylaminoPrefixNamed(hydrazine + (ending === "carbonil" ? "carboxamido" : "carbotioamido")) : aminoPrefix(groups);
 	}
 	function describeAcylhydrazidoGroup(first, from, atoms, adj, namer) {
 		const structure2 = structureOf(atoms), side = new Set(collectConnectedAtoms(first, new Set([from]), adj, atoms)), fragment = structure2 && !side.has(from) && extractSubstructure(structure2.input, structure2.idx, side);
@@ -29243,7 +29667,7 @@ Es 252:830
 			return heteroSubstituentPrefix(nitrogen, edge, inner, adj, atoms, namer);
 		if (edge.o === 1 && atoms[root].el === "N" && isRingAtom(root, adj, atoms))
 			return describeRingSubstituent(root, inner, adj, atoms, namer);
-		return edge.o === 1 && (isNitrogenChalcogenGroup(root, nitrogen, adj, atoms) || isSulfurAcyl(root, nitrogen, adj, atoms) || isSulfamoylGroup(root, nitrogen, adj, atoms) || isNitroOrNitroso(root, nitrogen, adj, atoms)) ? heteroSubstituentPrefix(nitrogen, edge, inner, adj, atoms, namer) : null;
+		return edge.o === 1 && (isNitrogenChalcogenGroup(root, nitrogen, adj, atoms) || isAmideSulfur(root, nitrogen, adj, atoms) || isSulfamoylGroup(root, nitrogen, adj, atoms) || isNitroOrNitroso(root, nitrogen, adj, atoms)) ? heteroSubstituentPrefix(nitrogen, edge, inner, adj, atoms, namer) : null;
 	}
 	function describeYlidene(root, from, blocked, adj, atoms, namer) {
 		return substituentRingAtoms(root, blocked, adj, atoms).has(root) ? describeRingSubstituent(root, blocked, adj, atoms, namer, null, 2) : describeAlkylidene(root, from, blocked, adj, atoms, namer);
@@ -29263,11 +29687,14 @@ Es 252:830
 	var isCyano = (carbon, from, adj, atoms) => halideGroup(carbon, from, adj, atoms)?.group === "cyanide";
 	function describeSulfurGroup(sulfur, from, blocked, adj, atoms, namer) {
 		const heavy = (i) => heavyEdges(i, adj, atoms), others = heavy(sulfur).filter((edge) => edge.i !== from), oxo = others.filter((edge) => atoms[edge.i].el === "O" && edge.o === 2 && !atoms[edge.i].q), rest = others.filter((edge) => !oxo.includes(edge));
+		if (isSulfurAcylAnalogue(sulfur, from, adj, atoms))
+			return others.some((edge) => blocked.has(edge.i)) ? null : describeAcylSubstituent(sulfur, new Set([...blocked, from]), adj, atoms, namer);
 		if (atoms[sulfur].q || oxo.length !== 1 && oxo.length !== 2 || rest.length !== 1) return void 0;
 		const [{ i: hetero, o: order }] = rest, beyond2 = heavy(hetero).filter((edge) => edge.i !== sulfur);
 		if (order !== 1 || atoms[hetero].q) return void 0;
+		if (atoms[hetero].el === "O" && !beyond2.length)
+			return simplePrefix(CHALCOGEN_ACID_PREFIXES[atoms[sulfur].el][oxo.length]);
 		if (atoms[sulfur].el !== "S" && atoms[hetero].el !== "C") return void 0;
-		if (atoms[hetero].el === "O" && !beyond2.length) return simplePrefix(oxo.length === 2 ? "sulfo" : "sulfino");
 		if (atoms[hetero].el === "C" && !isCyano(hetero, sulfur, adj, atoms) || atoms[hetero].el === "N" && isRingAtom(hetero, adj, atoms))
 			return blocked.has(hetero) ? null : withDescriptorOf(
 				sulfur,
@@ -29292,20 +29719,16 @@ Es 252:830
 				oxo.length === 2 ? "sulfonil" : "sulfinil"
 			);
 		}
+		if (REPLACEMENT_CHALCOGENS[atoms[hetero].el] && beyond2.length === 1 && atoms[beyond2[0].i].el === "C") {
+			const link = heteroSubstituentPrefix(sulfur, rest[0], new Set([...blocked, from]), adj, atoms, namer);
+			return isChalcogenylGroup(link) ? chalcogenylPrefix(link, oxo.length === 2 ? "sulfonil" : "sulfinil") : null;
+		}
 		if (atoms[hetero].el !== "N") return void 0;
 		if (beyond2.some(
 			(edge) => edge.o === 1 && atoms[edge.i].el === "N" && !isNitroOrNitroso(edge.i, hetero, adj, atoms)
 		)) {
-			const hydrazinyl = heteroSubstituentPrefix(
-				sulfur,
-				rest[0],
-				new Set([...blocked, from]),
-				adj,
-				atoms,
-				namer
-			)?.text, acyl = oxo.length === 2 ? "sulfonil" : "sulfinil";
-			if (hydrazinyl === "hidrazinil") return acylPrefix("hidrazina" + acyl, true);
-			return hydrazinyl?.endsWith("hidrazin-1-il") ? acylPrefix(hydrazinyl.slice(0, -"-1-il".length) + "a-1-" + acyl, true) : null;
+			const acyl = oxo.length === 2 ? "sulfonil" : "sulfinil";
+			return hydrazineAcylPrefix(hetero, sulfur, acyl, new Set([...blocked, from]), adj, atoms, namer);
 		}
 		const inner = new Set([...blocked, from, sulfur, hetero]);
 		if (beyond2.some((edge) => edge.o !== 1 || atoms[edge.i].el !== "C" || inner.has(edge.i))) return null;
@@ -29384,14 +29807,17 @@ Es 252:830
 			const ylidene = describeYlidene(others[0].i, edge.i, new Set([...blocked, edge.i]), adj, atoms, namer);
 			return ylidene && ylideneaminoPrefix(ylidene, edge.i, others[0].i, atoms);
 		}
-		if (atom.el === "N" && others.length === 1 && isSulfurAcyl(others[0].i, edge.i, adj, atoms)) {
+		if (atom.el === "N" && others.length === 1 && isAmideSulfur(others[0].i, edge.i, adj, atoms)) {
 			if (blocked.has(others[0].i)) return null;
 			const acyl = describeSulfurGroup(others[0].i, edge.i, blocked, adj, atoms, namer);
 			return acyl?.kind === "acyl" ? acylaminoPrefixFromAcyl(acyl, namer) : null;
 		}
-		if (atom.el === "N" && others.length === 2 && others.every((x) => x.o === 1 && atoms[x.i].el === "C" || isSulfurAcyl(x.i, edge.i, adj, atoms))) {
+		if (atom.el === "N" && others.length === 2 && others.every(
+			(x) => x.o === 1 && (atoms[x.i].el === "C" || atoms[x.i].el === "N" && isRingAtom(x.i, adj, atoms) || isNitrogenChalcogenGroup(x.i, edge.i, adj, atoms)) || isAmideSulfur(x.i, edge.i, adj, atoms)
+		)) {
 			const acyl = others.find(
-				(x) => isSulfurAcyl(x.i, edge.i, adj, atoms) || isAcylCarbon(x.i, new Set([edge.i]), adj, atoms) && !oxalicPrefix(x.i, new Set([edge.i]), adj, atoms)
+				(x) => isAmideSulfur(x.i, edge.i, adj, atoms) || isAmidoCarbon(x.i, new Set([edge.i]), adj, atoms) && !oxalicPrefix(x.i, new Set([edge.i]), adj, atoms) || // N,N′-dimetiletanimidamido.
+				isImidoylCarbon(x.i, new Set([edge.i]), adj, atoms)
 			);
 			if (acyl) {
 				const side = new Set(collectConnectedAtoms(edge.i, new Set([carbon]), adj, atoms));
@@ -29403,11 +29829,12 @@ Es 252:830
 			const side = new Set(collectConnectedAtoms(edge.i, new Set([carbon]), adj, atoms)), amido = !side.has(carbon) && ![...side].some((i) => blocked.has(i)) && describeSubstitutedAcylamino(side, hydrazonoyl.i, atoms, namer);
 			if (amido && isHydrazonamido(amido)) return amido;
 		}
+		const isRingNitrogen = (item) => atoms[item.i].el === "N" && !atoms[item.i].q && isRingAtom(item.i, adj, atoms);
 		const isGroupCenter = (i) => atoms[i].el === "C" || isMononuclearyl(i, adj, atoms) && (!ACID_FORMERS.includes(atoms[i].el) || atom.el === "N" && atoms[i].el === "B");
 		const isAdmitted = (item) => isGroupCenter(item.i) || // [cloro(metil)amino], clorossulfanil.
 		["N", "S"].includes(atom.el) && HALOGENS.includes(atoms[item.i].el) || // P-65.3.2.2.2, P-67.1.4.1.3, P-67.1.4.4.2: (metanossulfonil)oxi, sulfooxi, (dimetoxifosforil)amino,
 		// (metoxissulfonil)amino.
-		atom.el === "O" && isSulfurAcyl(item.i, edge.i, adj, atoms) || atom.el === "N" && (isOxoacidAcyl(item.i, edge.i, adj, atoms) || isNitroOrNitroso(item.i, edge.i, adj, atoms)) || CHALCOGENS.includes(atom.el) && isInorganicAcyl(item.i, edge.i, adj, atoms) || ["O", "S", "N"].includes(atom.el) && isOxoanionAcyl(item.i, edge.i, adj, atoms) || (atom.el === "N" ? isNitrogenChalcogenGroup(item.i, edge.i, adj, atoms) : ["O", "S"].includes(atom.el) && isOxyNitrogen(item.i, edge.i, adj, atoms));
+		atom.el === "O" && isSulfurAcyl(item.i, edge.i, adj, atoms) || atom.el === "N" && (isOxoacidAcyl(item.i, edge.i, adj, atoms) || isNitroOrNitroso(item.i, edge.i, adj, atoms) || isRingNitrogen(item)) || CHALCOGENS.includes(atom.el) && isInorganicAcyl(item.i, edge.i, adj, atoms) || ["O", "S", "N"].includes(atom.el) && isOxoanionAcyl(item.i, edge.i, adj, atoms) || (atom.el === "N" ? isNitrogenChalcogenGroup(item.i, edge.i, adj, atoms) : ["O", "S"].includes(atom.el) && isOxyNitrogen(item.i, edge.i, adj, atoms));
 		if (others.some((item) => blocked.has(item.i) || item.o !== 1 || !isAdmitted(item))) return null;
 		const inner = new Set([...blocked, edge.i]), names = others.map(
 			(item) => isOxoanionAcyl(item.i, edge.i, adj, atoms) ? simplePrefix(anionicGroup(item.i, edge.i, adj, atoms).name) : describeGroup(item.i, edge.i, inner, adj, atoms, namer)
@@ -29426,10 +29853,10 @@ Es 252:830
 		if (chalcogenyl)
 			return others.length === 0 ? simplePrefix(chalcogenyl) : others.length === 1 ? chalcogenylPrefix(names[0], chalcogenyl) : null;
 		if (atom.el === "N") {
-			const acyl = others.filter((item) => isAcylCarbon(item.i, inner, adj, atoms));
+			const acyl = others.filter((item) => isAmidoCarbon(item.i, inner, adj, atoms));
 			if (acyl.length || others.some((item) => isImidoylCarbon(item.i, inner, adj, atoms)))
 				return names.some(isOxalicPrefix) ? aminoPrefix(names) : others.length === 1 ? acylaminoPrefixFromAcyl(names[0], namer) : null;
-			return aminoPrefix(names);
+			return aminoGroupPrefix(names);
 		}
 		return null;
 	}
@@ -29481,7 +29908,7 @@ Es 252:830
 					ring2.push(edge.i);
 				}
 		if (ring2.some(
-			(i) => !(atoms[i].el === "C" || HANTZSCH_ELEMENTS.includes(atoms[i].el)) || (atoms[i].q || 0) !== 0
+			(i) => !(atoms[i].el === "C" || HANTZSCH_ELEMENTS.includes(baseElement(atoms[i].el))) || (atoms[i].q || 0) !== 0
 		))
 			return null;
 		if (bond === 1) {
@@ -29755,8 +30182,17 @@ Es 252:830
 		members.forEach((old, i) => {
 			if (!atoms[old].stereo || isCenter(old)) fragment.atoms[i].stereo = null;
 		});
-		if (!sameStereodescriptors(fragment, (i) => isCenter(members[i]) ? void 0 : members[i], atoms))
-			return null;
+		const agrees = () => sameStereodescriptors(fragment, (i) => isCenter(members[i]) ? void 0 : members[i], atoms);
+		if (!agrees()) {
+			const at = members.indexOf(suffixAt), imino = fragment.bonds.find(
+				({ a, b, o }) => o === 2 && [a, b].includes(at) && fragment.atoms[a === at ? b : a].el === "N"
+			), nitrogen = imino && (imino.a === at ? imino.b : imino.a);
+			if (!imino) return null;
+			for (const bond of fragment.bonds)
+				if (bond.dir && bond.o === 1 && [bond.a, bond.b].includes(nitrogen))
+					bond.dir = bond.dir === "/" ? "\\" : "/";
+			if (!agrees()) return null;
+		}
 		return suffixAt === null ? namer.nameFragment(fragment) : namer.nameSuffixedFragment(fragment, members.indexOf(suffixAt));
 	}
 	function sameStereodescriptors(fragment, original, atoms) {
@@ -29789,7 +30225,8 @@ Es 252:830
 	function isImidoylCarbon(carbon, blocked, adj, atoms) {
 		if (atoms[carbon].el !== "C" || atoms[carbon].q || isRingAtom(carbon, adj, atoms)) return false;
 		const others = adj[carbon].filter((edge) => atoms[edge.i].el !== "H" && !blocked.has(edge.i)), imino = others.filter((edge) => edge.o === 2 && atoms[edge.i].el === "N");
-		if (imino.length !== 1 || others.some((edge) => edge !== imino[0] && atoms[edge.i].el !== "C")) return false;
+		const isBearer2 = ({ i }) => atoms[i].el === "C" || atoms[i].el === "N" && !atoms[i].q && isRingAtom(i, adj, atoms);
+		if (imino.length !== 1 || others.some((edge) => edge !== imino[0] && !isBearer2(edge))) return false;
 		const nitrogen = imino[0].i, beyond2 = adj[nitrogen].filter((edge) => edge.i !== carbon && atoms[edge.i].el !== "H");
 		return !atoms[nitrogen].q && beyond2.length <= 1 && beyond2.every(
 			(edge) => edge.o === 1 && (atoms[edge.i].el === "C" || isOxyNeighbor(edge.i, nitrogen, adj, atoms))
@@ -29825,13 +30262,16 @@ Es 252:830
 		if (amino === void 0 || imino === void 0) return void 0;
 		const inner = new Set([...blocked, start]);
 		if (atoms[imino].q === 1 && !atoms[amino].q) return void 0;
+		if (isImidoylCarbon(start, blocked, adj, atoms)) return void 0;
 		if ([amino, imino].some((atom) => atoms[atom].q || isRingAtom(atom, adj, atoms))) return null;
 		const groups = [amino, imino].map(
 			(nitrogen) => adj[nitrogen].filter((edge) => edge.i !== start && atoms[edge.i].el !== "H").map(
 				(edge) => edge.o === 1 ? describeNitrogenSubstituent(nitrogen, edge.i, adj, atoms, namer, inner) : null
 			)
 		);
-		return groups.flat().every(Boolean) ? carbamimidoylPrefix(...groups) : null;
+		if (!groups.flat().every(Boolean)) return null;
+		const kind = stereodescriptorsOf(atoms).double(start, imino), prefix = carbamimidoylPrefix(...groups);
+		return prefix && withStereodescriptors(prefix, kind ? [{ loc: 1, kind }] : []);
 	}
 	var CARBONOHALIDOYL = Object.freeze({
 		F: "carbonofluoridoil",
@@ -29852,22 +30292,30 @@ Es 252:830
 		if (element === "C" || order !== 1) return void 0;
 		if ((atoms[hetero].q || 0) !== 0) return null;
 		const chalcogen = atoms[oxo[0].i].el;
+		if (element === "N" && isRingAtom(hetero, adj, atoms))
+			return blocked.has(hetero) ? null : describeAcylSubstituent(start, blocked, adj, atoms, namer);
 		const inner = new Set([...blocked, start, hetero]), beyond2 = heavy(hetero).filter((edge) => edge.i !== start);
-		if (element === "N" && beyond2.some((edge) => atoms[edge.i].el === "N"))
-			return chalcogen === "O" && beyond2.length === 1 && beyond2[0].o === 1 && !atoms[beyond2[0].i].q && heavy(beyond2[0].i).length === 1 ? simplePrefix("hidrazinacarbonil") : null;
+		if (chalcogen === "O" && element === "N" && isAzidoGroup(hetero, start, adj, atoms))
+			return simplePrefix("carbonazidoil");
+		if (element === "N" && beyond2.some((edge) => atoms[edge.i].el === "N" && !isNitroOrNitroso(edge.i, hetero, adj, atoms))) {
+			const ending = { O: "carbonil", S: "carbotioil" }[chalcogen];
+			return ending ? hydrazineAcylPrefix(hetero, start, ending, blocked, adj, atoms, namer) : null;
+		}
 		if (element === "O" && chalcogen === "O" && beyond2.length === 1 && beyond2[0].o === 1 && isAcylCarbon(beyond2[0].i, inner, adj, atoms)) {
 			const acyl = describeAlkyl(beyond2[0].i, inner, adj, atoms, namer);
 			return acyl && oxycarbonylPrefix(oxyPrefix(acyl));
 		}
+		const isRingNitrogen = (i) => atoms[i].el === "N" && !atoms[i].q && isRingAtom(i, adj, atoms);
 		if (beyond2.some(
-			(edge) => edge.o !== 1 || (element === "N" ? atoms[edge.i].el !== "C" && !isSulfurAcyl(edge.i, hetero, adj, atoms) : (
-				// P-65.7.6.4.2: (acetilsulfanil)carbonil.
-				atoms[edge.i].el !== "C" || element === "O" && isAcylCarbon(edge.i, inner, adj, atoms)
+			(edge) => edge.o !== 1 || (element === "N" ? atoms[edge.i].el !== "C" && !isSulfurAcyl(edge.i, hetero, adj, atoms) && // Hidroxicarbamoil, metoxicarbamoil.
+			!isNitrogenChalcogenGroup(edge.i, hetero, adj, atoms) : (
+				// P-65.7.6.4.2: (acetilsulfanil)carbonil. {[(2,5-dioxopirrolidin-1-il)oxi]carbonil}.
+				atoms[edge.i].el !== "C" && !(element === "O" && isRingNitrogen(edge.i)) || element === "O" && isAcylCarbon(edge.i, inner, adj, atoms)
 			))
 		))
 			return null;
 		const groups = beyond2.map(
-			(edge) => atoms[edge.i].el === "C" ? describeAlkyl(edge.i, inner, adj, atoms, namer) : describeNitrogenSubstituent(hetero, edge.i, adj, atoms, namer, inner)
+			(edge) => atoms[edge.i].el === "C" ? describeAlkyl(edge.i, inner, adj, atoms, namer) : element === "O" ? describeRingSubstituent(edge.i, inner, adj, atoms, namer) : describeNitrogenSubstituent(hetero, edge.i, adj, atoms, namer, inner)
 		);
 		if (groups.some((group) => !group)) return null;
 		if (element === "O" && chalcogen === "O")
@@ -30177,7 +30625,7 @@ Es 252:830
 			members,
 			[root],
 			{ atoms, adj },
-			{ asSubstituent: true, containing: [root] }
+			{ asSubstituent: true, containing: [root], citesStereo: true }
 		);
 		const phane = description?.parent.phane;
 		if (!phane) return void 0;
@@ -30207,7 +30655,7 @@ Es 252:830
 			members,
 			[root],
 			{ atoms, adj },
-			{ asSubstituent: true, containing: [root] }
+			{ asSubstituent: true, containing: [root], citesStereo: true }
 		);
 		if (!description) return null;
 		if (!description.parent.assembly) return void 0;
@@ -30557,10 +31005,10 @@ Es 252:830
 		if (suffixForm(kind)?.skeletal && !centers.every((center) => markNamedGroup(ringOxide === null ? [center] : [center, ringOxide])))
 			return false;
 		if (ringOxide !== null) chargeExpressed.add(ringOxide);
-		for (const atom of skeletalCations(principal, positions)) chargeExpressed.add(atom);
+		for (const { atom } of citedSkeletalIons(principal, positions)) chargeExpressed.add(atom);
 		return true;
 	}
-	var skeletalCations = (principal, positions) => (principal.skeletalCations ?? []).filter((atom) => positions.has(atom));
+	var citedSkeletalIons = (principal, positions) => (principal.skeletalIons ?? []).filter(({ atom }) => positions.has(atom));
 	function markImines({ principal, markSubstitutedGroup }, { imines }) {
 		return principal.kind !== "imine" || imines.filter(({ c }) => principal.centers.includes(c)).every(({ c, n, nSubRoots }) => markSubstitutedGroup(c, [c, n], [{ nitrogen: n, roots: nSubRoots }]));
 	}
@@ -30602,8 +31050,13 @@ Es 252:830
 			// P-72.2.2.2, P-73.1.2: the suffix of the anion or cation of the principal groups.
 			kind: ringOxide === null ? ionicSuffixKind(kind, charge) : null,
 			locants: ringOxide === null ? locants : [],
-			// P-74.1.1, P-74.1.2: the locants of the cationic skeletal atoms (-io) cited before it.
-			cations: skeletalCations(principal, positions).map((atom) => positions.get(atom)).sort((a, b) => a - b),
+			// P-73.5, P-74.1: the charged skeletal atoms cited before it: [{kind, locants}], in the order of citation.
+			skeletalIons: SKELETAL_ION_KINDS.map((own) => ({
+				kind: own,
+				locants: locantsOf2(
+					citedSkeletalIons(principal, positions).filter((ion) => ion.kind === own).map(({ atom }) => atom)
+				)
+			})).filter((ion) => ion.locants.length),
 			nitrogenPrefixes: nitrogenPrefixLocants(nitrogenGroups, oneAtom),
 			// P-62.5: the N locant of the nitrogen that bears the oxide (N-óxido), or that of a ring nitrogen.
 			oxide: oxide ? nitrogenLocants.get(oxide.nitrogen) ?? null : ringOxide === null ? null : locants[0],
@@ -30848,7 +31301,12 @@ Es 252:830
 				(x) => x.c ?? x.carbonyl,
 				(x) => "acid" + x.replacement
 			),
-			peroxyAcid: carbonyls.filter((x) => x.isPeroxyAcid && neutral(x)).map((x) => x.c),
+			// P-65.1.5.3: also the acids -CS-OOH, -CSe-OOH and -CTe-OOH.
+			...analogueCandidates(
+				"peroxyAcid",
+				carbonyls.filter((x) => x.isPeroxyAcid && neutral(x)),
+				(x) => x.c
+			),
 			// P-67.1.1, P-67.1.3.2: the acids of phosphorus are functional parent compounds, themselves or
 			// as their esters; their center is the phosphorus.
 			...phosphorusCandidates(phosphorusAcids),
@@ -30926,7 +31384,7 @@ Es 252:830
 		if ([...ACYL_HALIDE_CLASSES, ...CARBONIC_CLASSES, "polycarbonicAmide"].includes(kind))
 			return {
 				...{ kind, charge, centers, acids: [], amides: [], acidHalides: [], aldehydes: [], amineGroups: [] },
-				...{ oxide: null, ringOxide: null, skeletalCations: [], esters: [], attachedGroups: [] }
+				...{ oxide: null, ringOxide: null, skeletalIons: [], esters: [], attachedGroups: [] }
 			};
 		if (IUPAC_FUNCTIONAL_GROUP_SENIORITY.indexOf(suffixForm(kind)?.class ?? kind) >= IUPAC_FUNCTIONAL_GROUP_SENIORITY.indexOf("polycarbonicAmide") && nitrogenAnalogues.some(
 			(group, k) => ["urea", "guanidine"].includes(oxygenKind(group.kind)) && nitrogenAnalogues.some(
@@ -30952,8 +31410,8 @@ Es 252:830
 			oxide: ions?.oxide ?? null,
 			// The O⁻ of a ring nitrogen oxide, whose nitrogen is the center.
 			ringOxide: ions?.ringOxide ?? null,
-			// P-74.1.1, P-74.1.2: the cationic skeletal atoms (-io) of a zwitterion, in the parent.
-			skeletalCations: ions?.skeletalCations ?? [],
+			// P-73.5, P-74.1: the charged skeletal atoms of the parent cited before the suffix, [{kind, atom}].
+			skeletalIons: ions?.skeletalIons ?? [],
 			// Those of the senior class only: beside an ester, a thioester is a prefix.
 			esters: derived ?? esters.filter((link) => "acid" + link.replacement === (suffixForm(kind)?.class ?? kind)),
 			attachedGroups
@@ -30975,7 +31433,7 @@ Es 252:830
 	function ionicCandidates(view, groups, olateCarbons) {
 		const { carbonyls, oxoacidGroups, thiols, peroxols, amineGroups } = groups, charged = (group) => (group.charge ?? 0) !== 0, anions = {
 			acid: carbonyls.filter((x) => x.isAcid && charged(x)).map((x) => x.c),
-			peroxyAcid: carbonyls.filter((x) => x.isPeroxyAcid && charged(x)).map((x) => x.c),
+			peroxyAcid: carbonyls.filter((x) => x.isPeroxyAcid && x.chalcogen === "O" && charged(x)).map((x) => x.c),
 			sulfonicAcid: oxoacidGroups.filter((x) => x.kind === "sulfonicAcid" && charged(x)).map((x) => x.center),
 			sulfinicAcid: oxoacidGroups.filter((x) => x.kind === "sulfinicAcid" && charged(x)).map((x) => x.center),
 			// An O⁻ on a carbonyl carbon belongs to a carboxylate.
@@ -31017,15 +31475,25 @@ Es 252:830
 			};
 		}
 		const present = (table2) => Object.keys(table2).filter((kind) => table2[kind].length), anionKinds = present(anions), cationKinds = present(cations);
-		let skeletalCations2 = [];
+		const skeletal = [], citeInParent = (kind, atoms2) => skeletal.push(...atoms2.map((atom) => ({ kind, atom })));
 		if (anionKinds.length && cationKinds.length) {
-			if (!cationKinds.every((kind) => ["amine", "imine", "ium"].includes(kind))) return null;
-			skeletalCations2 = cations.ium.filter((atom) => groups.cyclicAtoms.has(atom));
+			if (!cationKinds.every((kind) => ["amine", "imine", "ium", "ylium"].includes(kind))) return null;
+			citeInParent(
+				"ium",
+				cations.ium.filter((atom) => groups.cyclicAtoms.has(atom))
+			);
+			citeInParent("ylium", cations.ylium);
 			cationKinds.length = 0;
 		}
 		if (!anionKinds.length && cationKinds.includes("ium")) {
 			const acyclic = cations.ium.filter((atom) => !groups.cyclicAtoms.has(atom));
-			if (cationKinds.length > 1) {
+			if (cationKinds.length > 1 && !acyclic.length) {
+				const parent = cationKinds.length === 2 ? ringCationParent(view, cations, cationKinds) : null;
+				if (!parent) return null;
+				citeInParent("ium", parent.cited);
+				cationKinds.splice(0, cationKinds.length, parent.kind);
+				cations[parent.kind] = parent.centers;
+			} else if (cationKinds.length > 1) {
 				if (!cationKinds.every((kind) => kind === "amine" || kind === "ium") || acyclic.length !== cations.ium.length)
 					return null;
 				cationKinds.splice(0, cationKinds.length, "amine");
@@ -31049,9 +31517,37 @@ Es 252:830
 		}
 		const [table, kinds, charge] = anionKinds.length ? [anions, anionKinds, -1] : [cations, cationKinds, 1];
 		if (!kinds.length) return void 0;
+		if (charge < 0 && kinds.length > 1)
+			for (const kind of ["ide", "uide"]) {
+				if (!kinds.includes(kind) || kinds.length === 1) continue;
+				citeInParent(kind, anions[kind]);
+				kinds.splice(kinds.indexOf(kind), 1);
+			}
 		if (kinds.length > 1 && (charge > 0 || !kinds.slice(1).every((kind) => ANIONIC_PREFIX_KINDS.has(kind))))
 			return null;
-		return { kind: kinds[0], charge, centers: table[kinds[0]].slice(), skeletalCations: skeletalCations2 };
+		return { kind: kinds[0], charge, centers: table[kinds[0]].slice(), skeletalIons: skeletal };
+	}
+	function ringCationParent(view, cations, kinds) {
+		const other2 = kinds.find((kind) => kind !== "ium");
+		if (!["amine", "ylium"].includes(other2)) return null;
+		const { adj, heavy } = view, { isRingBond } = perceiveRings(new Set(heavy), adj), units = new Map(), unitOf = (start) => {
+			if (units.has(start)) return units.get(start);
+			const cyclic = adj[start].some((edge) => isRingBond(start, edge.i)), members = [start];
+			for (const atom of members)
+				for (const edge of adj[atom])
+					if (isRingBond(atom, edge.i) === cyclic && !members.includes(edge.i) && (cyclic || view.atoms[edge.i].el === "C" && !adj[edge.i].some((next) => isRingBond(edge.i, next.i))))
+						members.push(edge.i);
+			const unit = { cyclic, ium: [], others: [] };
+			for (const atom of members) units.set(atom, unit);
+			return unit;
+		};
+		for (const atom of cations.ium) unitOf(atom).ium.push(atom);
+		for (const atom of cations[other2]) unitOf(atom).others.push(atom);
+		const all = [...new Set([...cations.ium, ...cations[other2]].map(unitOf))], size = (unit) => unit.ium.length + unit.others.length, most = Math.max(...all.map(size)), sure = all.filter((unit) => size(unit) === most && (unit.cyclic || size(unit) <= 2)), senior = sure.filter((unit) => unit.others.length === Math.max(...sure.map((item) => item.others.length)));
+		if (sure.length !== all.filter((unit) => size(unit) === most).length) return null;
+		const centers = senior.flatMap((unit) => unit.others);
+		if (centers.length) return { kind: other2, centers, cited: senior.flatMap((unit) => unit.ium) };
+		return { kind: "ium", centers: senior.flatMap((unit) => unit.ium), cited: [] };
 	}
 	var HETEROATOM_GROUP_CLASSES = Object.freeze({
 		O: { P: "phosphonicAcid", As: "phosphonicAcid", Sb: "phosphonicAcid", B: "boronicAcid" },
@@ -31274,7 +31770,7 @@ Es 252:830
 		};
 	}
 	function carbonylGroup(c, bonds, isHydrazide, view, context) {
-		const { atoms, adj, hydrogenCount } = view, { heavyNs, carbonCount, dbO, chalcogen, allSingleO, singleO, singleX, nSingle, halides, oneGroup } = bonds, replacedAcid = oneGroup && singleX.length === 1 && (chalcogen === "O" || chalcogen === atoms[singleX[0].i].el), beyondX = singleX.flatMap((e) => adj[e.i].filter((x) => x.i !== c && atoms[x.i].el !== "H")), isThioester = replacedAcid && beyondX.length === 1 && beyondX[0].o === 1 && atoms[beyondX[0].i].el === "C" && !adj[beyondX[0].i].some((x) => isDoubleChalcogen(x, adj, atoms)), esterO = esterOxygens(c, allSingleO, chalcogen, view, context), peroxyOxygens = peroxyAcidOxygens(c, allSingleO, view), acidCharge = singleO.length === 1 ? atoms[singleO[0].i].q || 0 : 0, isAcid2 = replacedAcid && !beyondX.length || oneGroup && singleO.length === 1 && (acidCharge === 0 || acidCharge === -1) && !atoms[dbO[0].i].q, isPeroxyAcid = oneGroup && chalcogen === "O" && allSingleO.length === 1 && peroxyOxygens.length === 2, isAmide = !isHydrazide && nSingle.length === 1 && (oneGroup && !allSingleO.length || isOximeCarbamate(c, bonds, view, context)), alone = dbO.length === 1 && heavyNs.length === carbonCount + 1, isPseudoketone = oneGroup && !nSingle.length && carbonCount === 1 && linksPseudoketone(c, view, context);
+		const { atoms, adj, hydrogenCount } = view, { heavyNs, carbonCount, dbO, chalcogen, allSingleO, singleO, singleX, nSingle, halides, oneGroup } = bonds, replacedAcid = oneGroup && singleX.length === 1, beyondX = singleX.flatMap((e) => adj[e.i].filter((x) => x.i !== c && atoms[x.i].el !== "H")), isThioester = replacedAcid && beyondX.length === 1 && beyondX[0].o === 1 && atoms[beyondX[0].i].el === "C" && !adj[beyondX[0].i].some((x) => isDoubleChalcogen(x, adj, atoms)), esterO = esterOxygens(c, allSingleO, chalcogen, view, context), peroxyOxygens = peroxyAcidOxygens(c, allSingleO, view), acidCharge = singleO.length === 1 ? atoms[singleO[0].i].q || 0 : 0, isAcid2 = replacedAcid && !beyondX.length || oneGroup && singleO.length === 1 && (acidCharge === 0 || acidCharge === -1) && !atoms[dbO[0].i].q, isPeroxyAcid = oneGroup && allSingleO.length === 1 && peroxyOxygens.length === 2, isAmide = !isHydrazide && nSingle.length === 1 && (oneGroup && !allSingleO.length || isOximeCarbamate(c, bonds, view, context)), alone = dbO.length === 1 && heavyNs.length === carbonCount + 1, isPseudoketone = oneGroup && !nSingle.length && carbonCount === 1 && linksPseudoketone(c, view, context);
 		return {
 			c,
 			chalcogen,
@@ -31351,9 +31847,12 @@ Es 252:830
 		if (atoms[proximal].q || atoms[terminal].q) return null;
 		const roots = (nitrogen, other2) => adj[nitrogen].filter((edge) => edge.i !== other2 && atoms[edge.i].el !== "H");
 		const proximalRoots = roots(proximal, terminal).filter((edge) => edge.i !== c), terminalRoots = roots(terminal, proximal);
-		const acylLike = (edge) => adj[edge.i].some((x) => x.i !== terminal && x.o >= 1.75 && atoms[x.i].el !== "C"), isAcyl = (edge) => adj[edge.i].filter((x) => x.o >= 1.75 && atoms[x.i].el !== "C").length === 1 && adj[edge.i].some((x) => isDoubleChalcogen(x, adj, atoms));
-		if ([...proximalRoots, ...terminalRoots].some((edge) => atoms[edge.i].el !== "C") || proximalRoots.some((edge) => edge.o !== 1) || // P-66.3.3: an "-ilideno" group on N′ (N′-benzilidenoaceto-hidrazida).
-		terminalRoots.some((edge) => edge.o > 2) || proximalRoots.some(acylLike) || terminalRoots.some((edge) => acylLike(edge) && !isAcyl(edge)) || [proximal, terminal].some((nitrogen) => adj[nitrogen].some((edge) => isRingBond(nitrogen, edge.i))) || proximalRoots.length > 1 || terminalRoots.length > 2)
+		const acylLike = (edge) => adj[edge.i].some(
+			(x) => x.i !== terminal && x.o >= 1.75 && atoms[x.i].el !== "C" && !isRingBond(edge.i, x.i)
+		), isAcyl = (edge) => adj[edge.i].filter((x) => x.o >= 1.75 && atoms[x.i].el !== "C").length === 1 && adj[edge.i].some((x) => isDoubleChalcogen(x, adj, atoms));
+		if (proximalRoots.some((edge) => atoms[edge.i].el !== "C") || // N′-(benzenossulfonil)benzo-hidrazida.
+		terminalRoots.some((edge) => atoms[edge.i].el !== "C" && !isSulfurAcyl(edge.i, terminal, adj, atoms)) || proximalRoots.some((edge) => edge.o !== 1) || // P-66.3.3: an "-ilideno" group on N′ (N′-benzilidenoaceto-hidrazida).
+		terminalRoots.some((edge) => edge.o > 2) || proximalRoots.some(acylLike) || terminalRoots.some((edge) => atoms[edge.i].el === "C" && acylLike(edge) && !isAcyl(edge)) || [proximal, terminal].some((nitrogen) => adj[nitrogen].some((edge) => isRingBond(nitrogen, edge.i))) || proximalRoots.length > 1 || terminalRoots.length > 2)
 			return null;
 		return {
 			carbonyl: c,
@@ -31385,7 +31884,7 @@ Es 252:830
 			// P-68.4.3: also λ⁴-sulfanilideno, λ⁵-fosfanilideno.
 			["C", "S", "Se", "Te", "P", "As", "Sb"].includes(atoms[root.i].el)
 		) : root.o === 1 && (atoms[root.i].el === "C" || isNitrogenChalcogenGroup(root.i, nitrogen, adj, atoms) || isNitroOrNitroso(root.i, nitrogen, adj, atoms) || // P-66.1.1.3.2: N-cloroacetamida.
-		HALOGENS.includes(atoms[root.i].el) || isSulfurAcyl(root.i, nitrogen, adj, atoms) || isSulfamoylGroup(root.i, nitrogen, adj, atoms) || isRingNitrogen(root.i)), isRingNitrogen = (atom) => atoms[atom].el === "N" && !atoms[atom].q && inRing2(atom), neutral = (nitrogen) => atoms[nitrogen].el === "N" && !atoms[nitrogen].q && !inRing2(nitrogen);
+		HALOGENS.includes(atoms[root.i].el) || isAmideSulfur(root.i, nitrogen, adj, atoms) || isSulfamoylGroup(root.i, nitrogen, adj, atoms) || isRingNitrogen(root.i)), isRingNitrogen = (atom) => atoms[atom].el === "N" && !atoms[atom].q && inRing2(atom), neutral = (nitrogen) => atoms[nitrogen].el === "N" && !atoms[nitrogen].q && !inRing2(nitrogen);
 		if (!neutral(first) || edge.o !== 1 && edge.o !== 2) return null;
 		const others = heavyEdges(first, adj, atoms).filter((x) => x.i !== center), nitrogens = others.filter(
 			(x) => atoms[x.i].el === "N" && !isRingNitrogen(x.i) && !isNitroOrNitroso(x.i, first, adj, atoms)
@@ -31395,7 +31894,10 @@ Es 252:830
 		const [{ i: second, o: order }] = nitrogens;
 		if (nitrogens.length > 1 || order !== 1 || !neutral(second)) return null;
 		const beyond2 = heavyEdges(second, adj, atoms).filter((x) => x.i !== first);
-		if (!beyond2.every((root) => atoms[root.i].el === "C" && allowed(root, second))) return null;
+		if (!beyond2.every(
+			(root) => (atoms[root.i].el === "C" || isSulfurAcyl(root.i, second, adj, atoms)) && allowed(root, second)
+		))
+			return null;
 		if (roots.some((root) => atoms[root.i].el !== "C" || hasHeteroMultipleBond(root.i, adj, atoms))) return null;
 		return {
 			item: "NN",
@@ -31838,7 +32340,9 @@ Es 252:830
 			namer
 		} = labeling;
 		if (e.o === 1) {
-			const peroxyAcid = carbonyls.find((group) => group.c === e.i && group.isPeroxyAcid);
+			const peroxyAcid = carbonyls.find(
+				(group) => group.c === e.i && group.isPeroxyAcid && group.chalcogen === "O"
+			);
 			const otherCarbonNeighbors = adj[c].filter(
 				(edge) => edge.i !== e.i && atoms[edge.i].el === "C" && edge.o === 1
 			).length;
@@ -31892,13 +32396,16 @@ Es 252:830
 		if (e.o === 1 && isNitrosoGroup(e.i, c, adj, atoms)) return simplePrefix("nitroso");
 		const isocyanate = e.o === 1 && isocyanatePrefixName(e.i, c, adj, atoms);
 		if (isocyanate) return simplePrefix(isocyanate);
-		if (adj[e.i].some((x) => x.i !== c && atoms[x.i].el === "N" && !isNitroOrNitroso(x.i, e.i, adj, atoms)))
+		const isRingNitrogen = (x) => x.o === 1 && atoms[x.i].el === "N" && !atoms[x.i].q && isRingAtom(x.i, adj, atoms), nitrogens = adj[e.i].filter(
+			(x) => x.i !== c && atoms[x.i].el === "N" && !isNitroOrNitroso(x.i, e.i, adj, atoms)
+		);
+		if (nitrogens.length && (nitrogens.length > 1 || !isRingNitrogen(nitrogens[0])))
 			return hydrazinylLabel(labeling, c, e, path);
 		const ns = heavyEdges(e.i, adj, atoms), carbon = ns.filter((x) => atoms[x.i].el === "C");
 		if (e.o === 2) return iminoPrefix(e.i, c, new Set(path), adj, atoms, namer);
 		if (e.o === 1 && isNitroGroup(e.i, c, adj, atoms)) return simplePrefix("nitro");
 		const acylN = ns.find(
-			(x) => x.i !== c && x.o === 1 && (isAcylCarbon(x.i, new Set([e.i]), adj, atoms) || isSulfurAcyl(x.i, e.i, adj, atoms) || isImidoylCarbon(x.i, new Set([e.i]), adj, atoms) || isHydrazonoylCenter(x.i, e.i, adj, atoms))
+			(x) => x.i !== c && x.o === 1 && (isAmidoCarbon(x.i, new Set([e.i]), adj, atoms) || isAmideSulfur(x.i, e.i, adj, atoms) || isImidoylCarbon(x.i, new Set([e.i]), adj, atoms) || isHydrazonoylCenter(x.i, e.i, adj, atoms))
 		);
 		const ylidene = ns.find((x) => x.i !== c && x.o === 2);
 		if (ylidene) {
@@ -31915,11 +32422,11 @@ Es 252:830
 			return amido;
 		if (atom.q === 0 && e.o === 1 && // P-62.2.1.3: the parent atom may be the nitrogen of a ring (1-aminopiperidina).
 		ns.every(
-			(x) => x.o === 1 && (x.i === c || atoms[x.i].el === "C" || isMononuclearyl(x.i, adj, atoms) && !["P", "As", "Sb"].includes(atoms[x.i].el) || isNitrogenChalcogenGroup(x.i, e.i, adj, atoms) || isOxoacidAcyl(x.i, e.i, adj, atoms) || isNitroOrNitroso(x.i, e.i, adj, atoms) || HALOGENS.includes(atoms[x.i].el))
+			(x) => x.o === 1 && (x.i === c || atoms[x.i].el === "C" || nitrogens.includes(x) || isMononuclearyl(x.i, adj, atoms) && !["P", "As", "Sb"].includes(atoms[x.i].el) || isNitrogenChalcogenGroup(x.i, e.i, adj, atoms) || isOxoacidAcyl(x.i, e.i, adj, atoms) || isNitroOrNitroso(x.i, e.i, adj, atoms) || HALOGENS.includes(atoms[x.i].el))
 		) && ns.filter((x) => x.i === c).length === 1) {
-			if (carbon.some((x) => x.i !== c && isAcylCarbon(x.i, new Set([e.i]), adj, atoms))) return null;
+			if (carbon.some((x) => x.i !== c && isAmidoCarbon(x.i, new Set([e.i]), adj, atoms))) return null;
 			const otherGroups = ns.filter((x) => x.i !== c).map((x) => describeGroup(x.i, e.i, new Set([e.i]), adj, atoms, namer));
-			if (otherGroups.every(Boolean)) return aminoPrefix(otherGroups);
+			if (otherGroups.every(Boolean)) return aminoGroupPrefix(otherGroups);
 		}
 		return null;
 	}
@@ -31934,7 +32441,10 @@ Es 252:830
 			});
 		}
 		const otherN = ns.filter((x) => x !== parentN && x !== acylN);
-		if (atom.q === 0 && e.o === 1 && ns.length === 3 && parentN?.o === 1 && acylN?.o === 1 && otherN.every((x) => x.o === 1 && atoms[x.i].el === "C")) {
+		if (atom.q === 0 && e.o === 1 && ns.length === 3 && parentN?.o === 1 && acylN?.o === 1 && otherN.every(
+			(x) => x.o === 1 && (atoms[x.i].el === "C" || atoms[x.i].el === "N" && isRingAtom(x.i, adj, atoms) || // N-hidroxiacetamido.
+			isNitrogenChalcogenGroup(x.i, e.i, adj, atoms))
+		)) {
 			const side = new Set(collectConnectedAtoms(e.i, new Set([c]), adj, atoms));
 			if (side.has(c) || path.some((i) => side.has(i))) return null;
 			return amidoPrefix(
@@ -31966,11 +32476,14 @@ Es 252:830
 			return collectConnectedAtoms(first, new Set([c]), adj, atoms).some((atom) => path.includes(atom)) ? null : describeNitrogenChainGroup(first, c, e.o, new Set(path), adj, atoms, namer);
 		if (!principal.kind && !parent.parentPath.some((atom) => atoms[atom].el === "N")) return null;
 		const multiple = adj[c].filter(
-			(x) => x.i !== first && x.o >= 2 && atoms[x.i].el !== "C" && atoms[x.i].el !== "H" && // The bonds of the ring are of the parent (2-hidrazinilpiridina).
-			!parent.parentPath?.includes(x.i) && // P-68.3.1.3.5.2: (fenildiazenil)(fenil-hidrazinilideno).
+			(x) => x.i !== first && x.o >= 2 && atoms[x.i].el !== "C" && atoms[x.i].el !== "H" && // The bonds of the ring are of the parent (2-hidrazinilpiridina) or of a ring group.
+			!parent.parentPath?.includes(x.i) && !(groups.cyclicAtoms.has(c) && groups.cyclicAtoms.has(x.i)) && // P-68.3.1.3.5.2: (fenildiazenil)(fenil-hidrazinilideno).
 			!(unit === "diazen" && atoms[x.i].el === "N" && x.o === 2 && adj[x.i].some((y) => atoms[y.i].el === "N" && y.o === 1))
 		);
-		if (atoms[c].el === "C" && multiple.length && (principalCenters.has(c) || e.o !== 1 || multiple.some((x) => !isDoubleChalcogen(x, adj, atoms))))
+		if (atoms[c].el === "C" && multiple.length && (principalCenters.has(c) || e.o !== 1 || multiple.some(
+			(x) => !isDoubleChalcogen(x, adj, atoms) && // P-66.4.2.3.2, P-66.4.3.4: so are the hydrazidines and the imidohydrazides, 3-hidrazinil-3-iminopropanoico.
+			!(principalCenters.size && unit === "hidrazin" && atoms[x.i].el === "N" && x.o === 2 && !atoms[x.i].q)
+		)))
 			return null;
 		if (e.o === 2 && !principalCenters.size && adj[c].some((x) => x.i !== first && x.o === 1 && ["N", "O", "S", "Se", "Te"].includes(atoms[x.i].el)))
 			return null;
@@ -31979,7 +32492,7 @@ Es 252:830
 		))
 			return null;
 		const acylated = adj[second].filter(
-			(x) => x.i !== first && x.o === 1 && (isAcylCarbon(x.i, new Set([second]), adj, atoms) || // The nitrogen atoms with other groups make a hydrazinyl group.
+			(x) => x.i !== first && x.o === 1 && (isAmidoCarbon(x.i, new Set([second]), adj, atoms) || // The nitrogen atoms with other groups make a hydrazinyl group.
 			unit === "hidrazin" && [first, second].every((atom) => heavyEdges(atom, adj, atoms).length === 2) && isHydrazideCarbon(x.i, second, adj, atoms))
 		);
 		if (acylated.length && e.o === 1) {
@@ -32020,14 +32533,14 @@ Es 252:830
 			for (const x of adj[nitrogen]) {
 				if (blocked.has(x.i) || atoms[x.i].el === "H") continue;
 				const chalcogen = unit === "hidrazin" && isNitrogenChalcogenGroup(x.i, nitrogen, adj, atoms);
-				if (atoms[x.i].el !== "C" && !chalcogen || loc === 2 && unit === "hidrazin" && e.o === 1 && isAcylCarbon(x.i, new Set([nitrogen]), adj, atoms))
+				if (atoms[x.i].el !== "C" && !chalcogen || loc === 2 && unit === "hidrazin" && e.o === 1 && isAmidoCarbon(x.i, new Set([nitrogen]), adj, atoms))
 					return null;
 				const leaving = x.o === 2 && descriptors.double(nitrogen, x.i);
 				if (leaving) stereo.push({ loc, kind: leaving });
 				const side = collectConnectedAtoms(x.i, blocked, adj, atoms);
 				if (reached.some((other2) => side.some((atom) => other2.has(atom)))) return null;
 				reached.push(new Set(side));
-				const ring2 = parent.sideRingCore?.includes(x.i), prefix = x.o === 1 ? ring2 ? describeRingGroup(labeling, x.i, [...blocked]) : describeGroup(x.i, nitrogen, blocked, adj, atoms, namer) : x.o === 2 ? ring2 ? describeRingGroup(labeling, x.i, [...blocked], 2) : describeAlkylidene(x.i, nitrogen, blocked, adj, atoms, namer) : null;
+				const ring2 = parent.sideRingCore?.includes(x.i), prefix = x.o === 1 ? ring2 ? describeRingGroup(labeling, x.i, [...blocked]) : describeGroup(x.i, nitrogen, blocked, adj, atoms, namer) : x.o === 2 ? ring2 ? describeRingGroup(labeling, x.i, [...blocked], 2) : describeYlidene(x.i, nitrogen, blocked, adj, atoms, namer) : null;
 				if (!prefix) return null;
 				prefixes.push({ loc, prefix });
 			}
@@ -32128,15 +32641,18 @@ Es 252:830
 		const analysis = analyzeCharacteristicGroups(view), group = analysis?.groups.carbonyls.find((item) => item.c === carbon && (item.isAcid || item.isAmide)), amidine = analysis?.groups.nitrogenAnalogues.find(
 			(item) => item.center === carbon && ["guanidine", "imidamide"].includes(item.kind)
 		);
-		if (!(group ?? amidine) || group?.charge) return void 0;
+		const sulfonamide = analysis?.groups.oxoacidGroups.find(
+			(item) => item.sulfur === carbon && ["sulfonamide", "sulfinamide"].includes(item.kind)
+		);
+		if (!(group ?? amidine ?? sulfonamide) || group?.charge) return void 0;
 		if (view.adj[carbon].some((edge) => isCarboxyCarbon(edge.i, view.adj, view.atoms))) return null;
-		const kind = amidine ? amidine.kind : (group.isAcid ? "acid" : "amide") + group.replacement, { groups, principal } = analysis;
+		const kind = (amidine ?? sulfonamide)?.kind ?? (group.isAcid ? "acid" : "amide") + group.replacement, { groups, principal } = analysis;
 		if (principal.kind === kind && principal.centers.length === 1 && principal.centers[0] === carbon)
 			return void 0;
 		const chosen = {
 			...principal,
 			kind,
-			centers: [carbon],
+			centers: [sulfonamide?.center ?? carbon],
 			attachedGroups: [],
 			amineGroups: [],
 			esters: [],
@@ -32310,12 +32826,6 @@ Es 252:830
 				return [0, 0, 0, substituents];
 		}
 	}
-	var CITED_LOCANT = `(?:N${NITROGEN_POSITION_PATTERN}|\\d+′*)`;
-	var LOCANT_SET = new RegExp(`${CITED_LOCANT}(?:,${CITED_LOCANT})*-`, "g");
-	function compareNamesAlphanumerically(left, right) {
-		const letters5 = (name) => name.replace(LOCANT_SET, "");
-		return comparePrefixNames(letters5(left), letters5(right)) || comparePrefixNames(left, right);
-	}
 	function selectNumberedParents(view, groups, principal, namer, attachments2 = [], containing = null) {
 		let best = [], ties = 1;
 		for (let tieIndex = 0; tieIndex < ties; tieIndex++) {
@@ -32383,7 +32893,7 @@ Es 252:830
 			stereo
 		};
 	}
-	function tetrahedralDescriptors({ atoms, cipGraph }, positions) {
+	function tetrahedralDescriptors({ atoms, cipGraph, citesStereo }, positions) {
 		const tetraDescriptors = [];
 		for (let i = 0; i < atoms.length; i++)
 			if (atoms[i].stereo) {
@@ -32400,13 +32910,24 @@ Es 252:830
 				}
 				if (positions.has(i)) tetraDescriptors.push({ loc: positions.get(i), kind: descriptor });
 			}
+		if (citesStereo)
+			for (const [i, loc] of positions) {
+				const kind = stereodescriptorsOf(atoms).tetra(i);
+				if (kind === void 0) return null;
+				if (kind) tetraDescriptors.push({ loc, kind });
+			}
 		return tetraDescriptors;
 	}
+	var isSeniorToHalides = (kind) => {
+		const at = (name) => IUPAC_FUNCTIONAL_GROUP_SENIORITY.indexOf(name), rank = at(suffixForm(kind)?.class ?? kind);
+		return rank >= 0 && rank < at("acidHalide");
+	};
 	function hasUnnamedCarbonyl({ atoms, adj }, groups, principal, { mononuclear, parentPath }) {
 		return groups.carbonyls.some(
 			(d) => !d.isAcid && !d.isPeroxyAcid && !principal.esters?.some((link) => link.carbonyl === d.c) && !d.isEster && !d.isAmide && !d.isHydrazide && !d.isAldehyde && !d.isKetone && !d.isAcidHalide && !d.isUrea && // P-65.7.6.4.2: a thioanhydride below the principal group (5-(acetilsulfanil)-5-oxopentanoico).
 			!isThioanhydrideCarbon(d.c, adj, atoms) && // P-65.2.1.6: carboxiamino, (metoxicarbonil)oxi, carbamoiloxi.
-			!groups.carbonicAcids.some((group) => group.center === d.c) && // P-73.1.2.1: an acyl group on a mononuclear cation (benzoildi(metil)sulfânio).
+			!groups.carbonicAcids.some((group) => group.center === d.c) && // P-65.2.1.5: (carbonocloridoil)amino, beside a class senior to the halide of carbamic acid.
+			!(isSeniorToHalides(principal.kind) && d.halides.length === 1 && d.nSingle.length === 1) && // P-73.1.2.1: an acyl group on a mononuclear cation (benzoildi(metil)sulfânio).
 			!(mononuclear && adj[d.c].some((edge) => edge.i === parentPath[0]))
 		);
 	}
@@ -32456,6 +32977,14 @@ Es 252:830
 				group.prefixes = group.prefixes.map((prefix) => withYlideneDescriptor(prefix, descriptor));
 				if (group.prefixes.some((prefix) => !prefix)) return null;
 			}
+		const onSuffix = cipGraph.bonds.flatMap((bond) => {
+			const carbon = [bond.a, bond.b].find((i) => groupCarbons.includes(i) && !positions.has(i)), nitrogen = nitrogenGroups.some((group) => [bond.a, bond.b].includes(group.nitrogen));
+			return bond.o === 2 && carbon !== void 0 && nitrogen && cipDoubleDescriptor(cipGraphContext(cipGraph), bond) || [];
+		});
+		if (onSuffix.length) {
+			if (onSuffix.length > 1 || stereo.length || onNitrogen.length) return null;
+			stereo.push({ loc: null, kind: onSuffix[0] });
+		}
 		stereo.sort((a, b) => a.loc - b.loc || a.kind.localeCompare(b.kind));
 		return stereo;
 	}
@@ -32482,11 +33011,12 @@ Es 252:830
 		}
 		return { fragment, map };
 	}
-	function describeFragment(atomIndices, valences, view, namer, { asSubstituent = false, containing = null, ketone = false } = {}) {
+	function describeFragment(atomIndices, valences, view, namer, { asSubstituent = false, containing = null, ketone = false, citesStereo = false } = {}) {
 		const { fragment, map } = fragmentOf(atomIndices, view), fragmentView = createMoleculeView(fragment, {
 			stereo: fragmentStereodescriptors(view.atoms, (index) => atomIndices[index])
 		});
 		if (!fragmentView) return null;
+		fragmentView.citesStereo = citesStereo;
 		fragmentView.freeValences = new Set(valences.map((atom) => map.get(atom)));
 		if (ketone) fragmentView.ketoneValences = fragmentView.freeValences;
 		const analysis = analyzeCharacteristicGroups(fragmentView);
@@ -33158,7 +33688,9 @@ Es 252:830
 			const unitNitrogen = (center) => (analysis.principal.amineGroups ?? []).some(
 				(group) => group.roots.includes(center) && units.some((unit) => unit.side.has(group.nitrogen))
 			);
-			if (centers.some((center) => central.includes(center) && !unitNitrogen(center))) continue;
+			const isJoiningKetone = (center) => suffixClass(kind) === "ketone" && isCarbonyl(center, view) && units.every((unit) => centers.some((other2) => unit.side.has(other2)));
+			if (centers.some((center) => central.includes(center) && !unitNitrogen(center) && !isJoiningKetone(center)))
+				continue;
 			parents ??= substitutiveParentAtoms(view, analysis, namer);
 			if (!parents) return null;
 			const parentAtoms = parents.find((path) => units.some((unit) => path.every((atom) => unit.side.has(atom))));
@@ -34684,6 +35216,218 @@ Es 252:830
 		return functionalName(completePrefixStereodescriptors(validateNamedGraph(graph)));
 	}
 
+	// src/modules/nomenclature/heteroatom-ions.js
+	var KINDS2 = SKELETAL_ION_KINDS;
+	var LONGEST_RUN = 6;
+	var ATOM_STEMS = { ...MONONUCLEAR_PARENT_STEMS, ...MONONUCLEAR_CATION_STEMS };
+	var NITROGEN_RUNS = [
+		"hidrazina",
+		"diazeno",
+		"triazano",
+		"triaz-1-eno",
+		"triaz-2-eno",
+		"tetraazano",
+		"tetraaz-1-eno",
+		"tetraaz-2-eno",
+		"tetraaz-3-eno"
+	].map(heteroChainNamed);
+	var HALOGEN_SET = new Set(HALOGENS);
+	var isCation = (kind) => IUPAC_SUFFIX_FORMS[kind].charge > 0;
+	function ionOf({ el, q }, bonds) {
+		const count2 = Math.abs(q), change = bonds - STANDARD_BONDING_NUMBERS[el], kind = KINDS2.find((own) => {
+			const { charge, bondChange } = IUPAC_SUFFIX_FORMS[own];
+			return charge * count2 === q && bondChange * count2 === change;
+		});
+		return kind && count2 <= 2 ? { kind, count: count2 } : null;
+	}
+	function nameHeteroatomIon(input, namer) {
+		const view = createMoleculeView(input);
+		if (!view) return void 0;
+		const { atoms, adj, heavy, hydrogenCount } = view, separated = chargeSeparatedPrefixAtoms(view), charged = heavy.filter((atom) => atoms[atom].q && !separated.has(atom));
+		if (!charged.length) return void 0;
+		const { el } = atoms[charged[0]], run = runOf(charged[0]);
+		if (!ATOM_STEMS[el] || !run || !charged.every((atom) => run.includes(atom))) return void 0;
+		if (run.some((atom) => separated.has(atom) || isRingAtom(atom, adj, atoms))) return void 0;
+		const outer = (atom) => heavyEdges(atom, adj, atoms).filter((edge) => !run.includes(edge.i)), bondsOf = (atom) => adj[atom].reduce((sum, edge) => sum + edge.o, 0) + hydrogenCount(atom), orders = run.slice(1).map((atom, k) => adj[atom].find((edge) => edge.i === run[k]).o);
+		if (run.some((atom) => outer(atom).some((edge) => !isPlainNeighbor(atom, edge)))) return void 0;
+		const ions = run.map((atom) => atoms[atom].q ? ionOf(atoms[atom], bondsOf(atom)) : void 0);
+		if (ions.includes(null)) return void 0;
+		if (run.some((atom, k) => !ions[k] && bondsOf(atom) !== STANDARD_BONDING_NUMBERS[el])) return void 0;
+		if (hasSuffixOfItsOwn()) return void 0;
+		const readings = [false, true].map((reversed) => describe2(reversed)).filter(Boolean);
+		if (!readings.length) return void 0;
+		const { text } = readings.reduce((low, item) => compareNumberingKeys(item.key, low.key) < 0 ? item : low);
+		return text ?? void 0;
+		function runOf(start) {
+			const links = (atom) => adj[atom].filter((edge) => atoms[edge.i].el === el).map((edge) => edge.i), members = [start];
+			for (const atom of members)
+				for (const next of links(atom)) if (!members.includes(next)) members.push(next);
+			if (members.length > LONGEST_RUN || members.some((atom) => links(atom).length > 2)) return null;
+			const end = members.find((atom) => links(atom).length < 2);
+			if (end === void 0) return null;
+			const path = [end];
+			for (const atom of path) for (const next of links(atom)) if (!path.includes(next)) path.push(next);
+			return path;
+		}
+		function isPlainNeighbor(atom, { i, o }) {
+			if (atoms[i].el === "C") return o <= 3;
+			if (o !== 1) return false;
+			if (HALOGEN_SET.has(atoms[i].el) || separated.has(i)) return true;
+			return [...CHALCOGENS, "N"].includes(atoms[i].el) && heavyEdges(i, adj, atoms).every((edge) => edge.i === atom || edge.o === 1 && atoms[edge.i].el === "C");
+		}
+		function hasSuffixOfItsOwn() {
+			const kinds = new Set(ions.filter(Boolean).map(({ kind }) => kind)), cationic = [...kinds].every(isCation), anionic = ![...kinds].some(isCation);
+			if (el === "N" && kinds.has("ium") && cationic) {
+				if (run.some((atom) => outer(atom).some(({ i }) => isAcylAtom(i, view) || hasNitrogen(i, atom))))
+					return true;
+			}
+			if (run.length === 1) {
+				const [{ i: carbon, o } = {}] = outer(run[0]).filter((edge) => edge.o > 1);
+				if (kinds.has("ylium")) return ions[0].count === 1;
+				if (el !== "N") return o !== 3;
+				return !(kinds.has("ium") && o === 2 && heavyEdges(carbon, adj, atoms).some((edge) => edge.o === 1 && CHALCOGENS.includes(atoms[edge.i].el)));
+			}
+			return run.length === 2 && CHALCOGENS.includes(el) && (anionic || kinds.has("ylium"));
+		}
+		function hasNitrogen(carbon, from) {
+			return adj[carbon].some((edge) => edge.i !== from && atoms[edge.i].el === "N");
+		}
+		function describe2(reversed) {
+			const path = reversed ? run.slice().reverse() : run, own = reversed ? ions.slice().reverse() : ions, base = runBase(el, reversed ? orders.slice().reverse() : orders);
+			if (!base) return null;
+			const entries = path.flatMap(
+				(atom, k) => outer(atom).map((edge) => ({ prefix: describeEdge(atom, edge), loc: k + 1 }))
+			);
+			if (!entries.every(({ prefix }) => prefix?.text)) return null;
+			const locantsOf2 = (kinds) => own.flatMap((ion, k) => kinds.includes(ion?.kind) ? Array(ion.count).fill(k + 1) : []), parts = KINDS2.map((kind) => ({ kind, locants: locantsOf2([kind]) })).filter(
+				({ locants }) => locants.length
+			), zwitterion = new Set(parts.map(({ kind }) => isCation(kind))).size > 1, triple = path.flatMap(
+				(atom, k) => outer(atom).filter((edge) => edge.o === 3).map(() => k + 1)
+			), hydrogens = path.reduce((sum, atom) => sum + hydrogenCount(atom), 0), unlocated = path.length === 1 || !zwitterion && !hydrogens && new Set(entries.map(({ prefix }) => prefix)).size === 1;
+			if (triple.length > 1 || triple.length && entries.filter(({ prefix }) => /ilideno$/.test(prefix.text)).length > 1)
+				return null;
+			const sorted2 = entries.slice().sort((a, b) => comparePrefixes(a.prefix, b.prefix) || a.loc - b.loc), cited = citePrefixGroups(groupPrefixLocants(entries), unlocated), ending = suffixesText(base, parts, path.length > 1);
+			if (cited === null || ending === null) return null;
+			return {
+				// P-73.5.2, P-72.5.2, P-74.1.1: the lowest locants to the anionic centers of a zwitterion, else to all; then to
+				// those cited last; then to the prefixes.
+				key: [
+					zwitterion ? locantsOf2(["ide", "uide"]) : locantsOf2(KINDS2),
+					locantsOf2([parts.at(-1).kind]),
+					locantsOf2(KINDS2),
+					base.doubles,
+					entries.map(({ loc }) => loc).sort((a, b) => a - b),
+					sorted2.map(({ loc }) => loc)
+				],
+				text: (triple.length ? cited.replace("ilideno", "ilidino") : cited) + (cited && !unlocated && /^\d/.test(ending) ? "-" : "") + ending
+			};
+		}
+		function describeEdge(atom, { i, o }) {
+			const from = new Set([atom]);
+			if (o === 1) return describeGroup(i, atom, from, adj, atoms, namer);
+			if (o === 2) return describeAlkylidene(i, atom, from, adj, atoms, namer);
+			const doubled = adj.slice();
+			doubled[i] = adj[i].map((edge) => edge.i === atom ? { ...edge, o: 2 } : edge);
+			return describeAlkylidene(i, atom, from, doubled, atoms, namer);
+		}
+	}
+	function runBase(el, orders) {
+		if (el === "N" && orders.length) {
+			const chain = nitrogenChain(orders, { group: true });
+			return NITROGEN_RUNS.includes(chain) ? chain : null;
+		}
+		const stem = ATOM_STEMS[el];
+		if (!stem || orders.some((order) => order !== 1)) return null;
+		return {
+			base: (orders.length ? IUPAC_MULTIPLIERS[orders.length + 1] : "") + stem,
+			vowel: "o",
+			doubles: []
+		};
+	}
+	function suffixesText({ base, vowel }, parts, located3) {
+		let text = base;
+		for (const [k, { kind, locants }] of parts.entries()) {
+			const spelling2 = IUPAC_SUFFIX_BY_KIND[kind][locants.length];
+			if (!spelling2) return null;
+			if (!k && suffixNeedsLinkingVowel(spelling2)) text += vowel;
+			text += located3 ? `-${locants.join(",")}-${spelling2}` : spelling2;
+		}
+		return text;
+	}
+	var RUNS = [
+		...Object.keys(ATOM_STEMS).flatMap(
+			(el) => Array.from({ length: LONGEST_RUN }, (_, k) => ({
+				el,
+				orders: Array(k).fill(1),
+				...runBase(el, Array(k).fill(1))
+			}))
+		),
+		...NITROGEN_RUNS.map((chain) => ({
+			el: "N",
+			orders: chain.elements.slice(1).map((_, k) => chain.doubles.includes(k + 1) ? 2 : 1),
+			base: chain.base,
+			vowel: chain.vowel
+		}))
+	].filter(({ base }) => base);
+	var SPELLINGS = new Map(
+		KINDS2.flatMap(
+			(kind) => [1, 2, 3, 4].map((count2) => [IUPAC_SUFFIX_BY_KIND[kind][count2], { kind, count: count2 }]).filter(([word]) => word)
+		)
+	);
+	var escaped = (word) => word.replace(/[()]/g, "\\$&");
+	var anyOf = (words) => [...new Set(words)].sort((a, b) => b.length - a.length).map(escaped).join("|");
+	var SPELLING = `(${anyOf(SPELLINGS.keys())})`;
+	var NAME5 = new RegExp(
+		`^(|.*?[a-z)\\]}-])(${anyOf(RUNS.map(({ base }) => base))})([ao]?)(?:-([\\d,]+)-)?${SPELLING}(?:-([\\d,]+)-${SPELLING})?$`
+	);
+	function readHeteroatomIon(source, parseName) {
+		const text = normalizeEnclosingMarks(internalSpelling(norm(protectStereodescriptors(source.trim())))), [, groups, base, vowel, firstLocants, first, secondLocants, second] = NAME5.exec(text) ?? [];
+		if (!first) return void 0;
+		const run = RUNS.find((item) => item.base === base), size = run.orders.length + 1, parts = [[first, firstLocants], ...second ? [[second, secondLocants]] : []].map(([word, locants]) => ({
+			...SPELLINGS.get(word),
+			locants: locants ? locants.split(",").map(Number) : size === 1 ? Array(SPELLINGS.get(word).count).fill(1) : []
+		}));
+		if (vowel !== (suffixNeedsLinkingVowel(first) ? run.vowel : "") || Boolean(firstLocants) !== size > 1)
+			return void 0;
+		if (parts.some(({ count: count2, locants }) => locants.length !== count2 || locants.some((loc) => loc < 1 || loc > size)))
+			return void 0;
+		const triple = groups.includes("ilidino"), prefixes = groups ? parsePrefixNames(groups.replace("ilidino", "ilideno").replace(/-$/, ""), parseName, true) : [];
+		if (!prefixes) return void 0;
+		const graph = { atoms: [], bonds: [] }, bonds = run.orders.map((order, k) => order + (run.orders[k - 1] ?? 0)), rooms = Array.from(
+			{ length: size },
+			(_, k) => STANDARD_BONDING_NUMBERS[run.el] - (bonds[k] ?? run.orders[k - 1] ?? 0)
+		);
+		for (let k = 0; k < size; k++) addNameAtom(graph, run.el);
+		run.orders.forEach((order, k) => addNameBond(graph, k, k + 1, order));
+		for (const { kind, locants } of parts)
+			for (const loc of locants) {
+				const { charge, bondChange } = IUPAC_SUFFIX_FORMS[kind], atom = graph.atoms[loc - 1];
+				if (atom.q * charge < 0) return void 0;
+				atom.q += charge;
+				rooms[loc - 1] += bondChange;
+			}
+		if (rooms.some((room) => room < 0)) return void 0;
+		const places = locatedPrefixes(prefixes, rooms);
+		if (!places) return void 0;
+		for (const { prefix, loc } of places) addPrefix(graph, loc - 1, prefix, parseName);
+		if (triple) {
+			const bond = graph.bonds.find(({ a, b, o }) => o === 2 && a < size !== b < size);
+			if (!bond) return void 0;
+			bond.o = 3;
+		}
+		rooms.forEach((room, k) => {
+			if (graph.atoms[k].q) setBondingNumber(graph, k, room + (bonds[k] ?? run.orders[k - 1] ?? 0));
+		});
+		return functionalName(completePrefixStereodescriptors(validateNamedGraph(graph)));
+	}
+	function locatedPrefixes(prefixes, rooms) {
+		if (!prefixes.hasUnlocated || rooms.length === 1) return prefixes;
+		const places = rooms.flatMap((room, k) => Array(room).fill(k + 1));
+		if (new Set(prefixes.map(({ prefix }) => prefix)).size !== 1 || prefixes.length !== places.length)
+			return null;
+		return prefixes.map(({ prefix }, k) => ({ prefix, loc: places[k] }));
+	}
+
 	// src/modules/nomenclature/organometallics.js
 	var METALS = Object.freeze({
 		...{ Li: "litio", Na: "sodio", K: "potassio", Rb: "rubidio", Cs: "cesio" },
@@ -35221,6 +35965,7 @@ Es 252:830
 	}
 	var HALIDE = "(" + Object.values(IUPAC_MULTIPLIERS).join("|") + ")?(" + Object.values(HALIDE_WORDS).join("|") + ")";
 	var HALIDE_NAME = new RegExp(`^(${HALIDE}(?:e${HALIDE})*)de(.+)$`);
+	var isAcylHalideName = (s) => /a\)?$/.test(HALIDE_NAME.exec(s)?.at(-1) ?? "");
 	function readAcylHalideName({ s, stereo }, parseName) {
 		if (s === CARBONOCHLORIDIC_AMIDE.replace(" ", "")) {
 			const graph2 = readAcylHalideName({ s: CARBAMOYL_CHLORIDE.replaceAll(" ", ""), stereo }, parseName), isNitrogen = ({ el }) => el === "N", atomsWhere = (test) => graph2.atoms.flatMap((atom, i) => test(atom) ? [i] : []);
@@ -35229,8 +35974,8 @@ Es 252:830
 				{ text: "carbonocloridica", atoms: atomsWhere((atom) => !isNitrogen(atom)) }
 			]);
 		}
+		if (!isAcylHalideName(s)) return void 0;
 		const match = HALIDE_NAME.exec(s);
-		if (!match || !/a\)?$/.test(match.at(-1))) return void 0;
 		if (stereo.length) return null;
 		const words = [...match[1].matchAll(new RegExp("(?:^|e)" + HALIDE + "(?=e|$)", "g"))].map(
 			([, multiplier, word]) => ({
@@ -35563,11 +36308,11 @@ Es 252:830
 		return heavy.some((atom) => {
 			if (!CHALCOGENS.includes(atoms[atom].el)) return false;
 			const acyl = adj[atom].filter((edge) => edge.o === 1 && isAcyl(edge.i));
-			return acyl.length > 1 || acyl.some((edge) => ["S", "Se", "Te"].includes(atoms[edge.i].el));
+			return acyl.length > 1 || acyl.some((edge) => ["S", "Se", "Te"].includes(atoms[edge.i].el) && !isSulfuricEster(edge.i, adj, atoms));
 		});
 	}
 	function nameCarbonicAcid(view, namer, ions = 0) {
-		const { atoms, adj, heavy } = view, groups = perceiveCharacteristicGroups(view), acids = groups.carbonicAcids;
+		const { atoms } = view, groups = perceiveCharacteristicGroups(view), acids = groups.carbonicAcids;
 		if (!acids.length) return void 0;
 		const kind = selectPrincipalCharacteristicGroup(view, groups)?.kind;
 		if (!CARBONIC_CLASSES.includes(kind))
@@ -35577,7 +36322,22 @@ Es 252:830
 		const chains = groups.polycarbonic;
 		if (chains.length) return chains.length === 1 ? namePolycarbonicChain(chains[0], view, namer) : null;
 		if (acids.length > 1 || hasUnnamedSeniorClass(view)) return null;
-		const [acid] = acids;
+		return nameByCarbonicCenter(acids[0], view, namer, ions)?.name ?? null;
+	}
+	function nameSeniorCarbonicAcid(view, namer) {
+		const groups = perceiveCharacteristicGroups(view), kind = selectPrincipalCharacteristicGroup(view, groups)?.kind, freeHydroxyls = ({ hydroxyls }) => hydroxyls.filter((item) => item.root === null).length, ofClass = groups.carbonicAcids.filter((acid) => kind !== "carbonicAcid" || freeHydroxyls(acid)), carbonic = ofClass.filter((acid) => acidOf(acid).adjective === "carbonico"), acids = carbonic.length ? carbonic : ofClass;
+		if (groups.carbonicAcids.length < 2 || !CARBONIC_CLASSES.includes(kind)) return null;
+		if (groups.polycarbonic.length || hasUnnamedSeniorClass(view)) return null;
+		if (new Set(acids.map((acid) => acidOf(acid).adjective + freeHydroxyls(acid))).size > 1) return null;
+		const names = acids.map((acid) => nameByCarbonicCenter(acid, view, namer));
+		if (!names.every(Boolean)) return null;
+		const [first] = names.sort(
+			(a, b) => b.count - a.count || compareNamesAlphanumerically(a.acid, b.acid) || compareNamesAlphanumerically(a.name, b.name)
+		);
+		return first.name;
+	}
+	function nameByCarbonicCenter(acid, view, namer, ions = 0) {
+		const { atoms, adj, heavy } = view;
 		if (acid.hydroxyls.some(({ root }) => root !== null && !isOrganylRoot2(root, adj, atoms))) return null;
 		const covered = new Set([acid.center, acid.double.atom, ...acid.hydroxyls.flatMap((item) => item.atoms)]);
 		if (acid.amino) covered.add(acid.amino.atom);
@@ -35603,9 +36363,10 @@ Es 252:830
 		if (ions) {
 			if (acid.hydroxyls.filter((item) => item.root === null).length !== ions || acid.hydroxyls.some((item) => item.peroxy))
 				return null;
-			if (!organyls.length) return anionName(prefixes + adjective);
+			if (!organyls.length) return { name: anionName(prefixes + adjective) };
 		}
-		return esterOrAcidName(prefixes + adjective, acid.hydroxyls, organyls, lettered, ions);
+		const name = esterOrAcidName(prefixes + adjective, acid.hydroxyls, organyls, lettered, ions);
+		return name && { name, acid: prefixes + adjective, count: amino.length + imino.length };
 	}
 	function nameCarbonateAnion(structure2, viewOf, namer) {
 		const charged = structure2.atoms.filter((atom) => atom.q);
@@ -35832,10 +36593,11 @@ Es 252:830
 		if (!principal || principal.kind) return void 0;
 		if (skeletalRingHeteroatoms(view).some((atom) => atoms[atom].el === "N") || hydrazineParentAtoms(view) || heavy.some((atom) => atoms[atom].el === "N" && adj[atom].some((edge) => atoms[edge.i].el === "N")))
 			return void 0;
-		if (groups.length > 1 || others.length > 1 || others[0].o !== 1 || atoms[others[0].i].el !== "C")
+		const sulfonyl = others.length === 1 && isSulfurAcyl(others[0].i, chalcogen, adj, atoms);
+		if (groups.length > 1 || others.length > 1 || others[0].o !== 1 || atoms[others[0].i].el !== "C" && !(sulfonyl && atoms[chalcogen].el === "O"))
 			return null;
-		if (adj[others[0].i].some((edge) => edge.o > 1 && atoms[edge.i].el !== "C")) return null;
-		const group = describeAlkyl(others[0].i, new Set([chalcogen, nitrogen]), adj, atoms, namer);
+		if (!sulfonyl && adj[others[0].i].some((edge) => edge.o > 1 && atoms[edge.i].el !== "C")) return null;
+		const blocked = new Set([chalcogen, nitrogen]), group = sulfonyl ? describeGroup(others[0].i, chalcogen, blocked, adj, atoms, namer) : describeAlkyl(others[0].i, blocked, adj, atoms, namer);
 		if (!group) return null;
 		const cited = group.compound || /\d/.test(group.text) ? enclose(group.text) : group.text;
 		return atoms[chalcogen].el === "O" ? `O-${cited}${PARENTS3.O}` : `S-${cited}(${PARENTS3.S})`;
@@ -36124,13 +36886,13 @@ Es 252:830
 		return words.every(Boolean) ? located3 + anion + " de " + words.join(", ").replace(/, (?=[^ ]+$)/, " e ") : null;
 	}
 	var normalized2 = (text) => normalizeEnclosingMarks(internalSpelling(norm(text)));
-	var NAME5 = new RegExp(
+	var NAME6 = new RegExp(
 		`^(?:(?:(\\d+(?:,\\d+)*)-)?(${Object.values(IUPAC_MULTIPLIERS).join("|")})?-?hidrogeno)?-?(hipo)?(di|tri|tetra)(${ACIDS2.flatMap(({ stem, anion }) => [stem, anion]).join("|")})$`
 	);
 	function readPolynuclearOxoacid(source, parseName) {
 		const [, isAcid2, body, organylText] = /^([áa]cido\s+)?(\S+)(\s+de\s+\S.*)?$/i.exec(source.trim()) ?? [];
 		if (!body) return void 0;
-		const [, hydrogenLocants, multiplier, hypo, count2, word] = NAME5.exec(normalized2(body)) ?? [];
+		const [, hydrogenLocants, multiplier, hypo, count2, word] = NAME6.exec(normalized2(body)) ?? [];
 		if (!word) return void 0;
 		const acid = ACIDS2.find((entry) => entry[isAcid2 ? "stem" : "anion"] === word);
 		if (!acid || (!acid.chain || hypo) && count2 !== "di" || hypo && acid.element === "S") return void 0;
@@ -36480,10 +37242,15 @@ Es 252:830
 	function divided(graph, groups, word) {
 		const atoms = graph.atoms.map((_, i) => i), pieces = [{ text: word, atoms: atoms.slice(0, 3) }];
 		if (groups) pieces.push({ text: groups, atoms: atoms.slice(3) });
-		return composedOf(validateNamedGraph(graph), word === "cianamida" ? pieces.reverse() : pieces);
+		return composedOf(
+			completePrefixStereodescriptors(validateNamedGraph(graph)),
+			word === "cianamida" ? pieces.reverse() : pieces
+		);
 	}
 	function readCyanamide(source, parseName) {
-		const [, prefixText] = /^(\S*)cianamida$/.exec(normalizeEnclosingMarks(internalSpelling(norm(source.trim())))) ?? [];
+		const [, prefixText] = /^(\S*)cianamida$/.exec(
+			normalizeEnclosingMarks(internalSpelling(norm(protectStereodescriptors(source.trim()))))
+		) ?? [];
 		if (prefixText === void 0) return void 0;
 		const prefixes = prefixText ? parsePrefixNames(prefixText, parseName, true) : [];
 		if (!prefixes || prefixes.length > 2 || !prefixes.every((entry) => entry.unlocated)) return void 0;
@@ -36599,7 +37366,8 @@ Es 252:830
 			), ending = endingOf(name);
 			return ending ? [name.slice(0, -ending.length) + ENDINGS3[ending]] : [];
 		});
-		return names.sort(compareLocants2)[0] ?? null;
+		const isMarked = (name) => Number(/^\([EZ]\)-/.test(name));
+		return names.sort((a, b) => isMarked(a) - isMarked(b) || compareLocants2(a, b))[0] ?? null;
 	}
 	var idOf = ({ atoms }, i) => atoms[i].id ?? i;
 	function hydronsOf(structure2, i) {
@@ -36652,7 +37420,7 @@ Es 252:830
 		["Ti", "titanio", "titanium", [2, 3, 4]],
 		["V", "vanadio", "vanadium", [2, 3]],
 		["Cr", "cromio", "chromium", [2, 3], "cromo"],
-		["Mn", "manganes", "manganese", [2, 3]],
+		["Mn", "manganes", "manganese", [2, 3, 4]],
 		["Fe", "ferro", "iron", [2, 3]],
 		["Co", "cobalto", "cobalt", [2, 3]],
 		["Ni", "niquel", "nickel", [2]],
@@ -36665,7 +37433,9 @@ Es 252:830
 		["Hg", "mercurio", "mercury", [2]],
 		["Tl", "talio", "thallium", [1, 3]],
 		["Pb", "chumbo", "lead", [2, 4]],
-		["Bi", "bismuto", "bismuth", [3]]
+		["Bi", "bismuto", "bismuth", [3]],
+		["Sb", "antimonio", "antimony", [3]],
+		["Ge", "germanio", "germanium", [4]]
 	];
 	var OXIDATION_NUMBERS = ["", "I", "II", "III", "IV"];
 	var MONATOMIC_IONS = Object.freeze([
@@ -36748,6 +37518,16 @@ Es 252:830
 	var INORGANIC_IONS = Object.freeze([
 		inorganicIon("amonio", "ammonium", [["N", 1]]),
 		inorganicIon("hidroxido", "hydroxide", [["O", -1]]),
+		// P-72.2.2.2.2.
+		inorganicIon(
+			"hidroperoxido",
+			"hydroperoxide",
+			[
+				["O", 0],
+				["O", -1]
+			],
+			[1]
+		),
 		inorganicIon("amideto", "amide", [["N", -1]]),
 		inorganicIon("hidrogenossulfeto", "hydrogensulfide", [["S", -1]]),
 		inorganicIon("carbonato", "carbonate", CARBONATE, [2, 1, 1]),
@@ -37268,10 +38048,10 @@ Es 252:830
 		const salts = charges.map((charge) => [charge, readAs2(word, charge)]).filter(([, graph]) => graph);
 		if (!salts.length) return null;
 		if (admitted.length === 1) return salts[0][1];
-		const cited = salts.map(([charge]) => `${EL[el].name.toLowerCase()}(${charge}+)`);
+		const usual = salts.filter(([charge]) => !(el === "Mn" && charge === 4)), cited = usual.map(([charge]) => `${EL[el].name.toLowerCase()}(${charge}+)`);
 		throw new NomenclatureError(
 			`Falta a carga do metal: ${[cited.slice(0, -1).join(", "), cited.at(-1)].filter(Boolean).join(" ou ")}.`,
-			salts.map(([, graph]) => graph)
+			usual.map(([, graph]) => graph)
 		);
 	}
 
@@ -37289,9 +38069,14 @@ Es 252:830
 	var HALIDE_COUNTS = Object.freeze({
 		...{ Be: [2], B: [3], Al: [3], C: [4], Si: [4], Ge: [4], Sn: [2, 4], N: [3], O: [2] },
 		...{ P: [3, 5], As: [3, 5], Sb: [3, 5], S: [2, 4, 6], Se: [2, 4, 6], Te: [2, 4, 6] },
-		...{ Cl: [1, 3, 5], Br: [1, 3, 5], I: [1, 3, 5, 7], Kr: [2], Xe: [2, 4, 6] }
+		...{ Cl: [1, 3, 5], Br: [1, 3, 5], I: [1, 3, 5, 7], Kr: [2], Xe: [2, 4, 6] },
+		...{ Mo: [5, 6], W: [5, 6], U: [4, 6] }
 	});
-	var OXIDE_COUNTS = Object.freeze({ C: [2], S: [2, 3], Se: [2, 3], Te: [2, 3], Xe: [3, 4] });
+	var OXIDE_COUNTS = Object.freeze({
+		...{ C: [2], S: [2, 3], Se: [2, 3], Te: [2, 3], Xe: [3, 4] },
+		// Os metais em cargas que não são de íons: trióxido de crômio, tetraóxido de ósmio.
+		...{ Cr: [3], Mo: [3], W: [3], Ru: [4], Os: [4] }
+	});
 	var RADICAL_OXIDES = Object.freeze({
 		N1: ["monóxido", "nitrogênio"],
 		N2: ["dióxido", "nitrogênio"],
@@ -37322,9 +38107,23 @@ Es 252:830
 			iodine: "I",
 			krypton: "Kr",
 			xenon: "Xe"
+		},
+		...{
+			chromium: "Cr",
+			molybdenum: "Mo",
+			tungsten: "W",
+			uranium: "U",
+			ruthenium: "Ru",
+			osmium: "Os"
 		}
 	};
-	var ELEMENTS = Object.fromEntries(Object.keys(HALIDE_COUNTS).map((el) => [norm(EL[el].name), el]));
+	var ELEMENTS = {
+		...Object.fromEntries(
+			Object.keys({ ...HALIDE_COUNTS, ...OXIDE_COUNTS }).map((el) => [norm(EL[el].name), el])
+		),
+		cromo: "Cr"
+	};
+	var OTHER_OXIDES = new Set(["Cr", "Mo", "W", "Ru", "Os"]);
 	var MULTIPLIER2 = "(mono|di|tri|tetra|penta|hexa|hepta)?";
 	var PORTUGUESE = new RegExp(`^${MULTIPLIER2}(${Object.keys(BINARY_HALIDES).join("|")}|oxido) de ([a-z]+)$`);
 	var ENGLISH = new RegExp(`^([a-z]+) ${MULTIPLIER2}(${Object.keys(ENGLISH_ANIONS).join("|")})$`);
@@ -37343,7 +38142,7 @@ Es 252:830
 		}
 		const allowed = center && (ligand === "O" ? OXIDE_COUNTS : HALIDE_COUNTS)[center];
 		if (!allowed || ligand === center) return null;
-		const count2 = multiplier ? BINARY_MULTIPLIERS[multiplier] : allowed.length === 1 ? allowed[0] : 0;
+		const count2 = multiplier ? BINARY_MULTIPLIERS[multiplier] : allowed.length === 1 && !OTHER_OXIDES.has(center) ? allowed[0] : 0;
 		if (!allowed.includes(count2)) return null;
 		const graph = { atoms: [], bonds: [] }, at = addNameAtom(graph, center);
 		for (let k = 0; k < count2; k++) addNameBond(graph, at, addNameAtom(graph, ligand), ligand === "O" ? 2 : 1);
@@ -37378,12 +38177,12 @@ Es 252:830
 			groupWith: (methyl) => chalcogenylPrefix(methyl, "oxi")
 		}
 	};
-	var NAME6 = new RegExp(`^(.+)(${Object.keys(PARENTS4).join("|")})$`);
+	var NAME7 = new RegExp(`^(.+)(${Object.keys(PARENTS4).join("|")})$`);
 	function divisions(graph, parentName) {
 		const { description } = substitutiveOrigin(graph) ?? {};
 		if (!description) return [];
 		const { parent, suffix, prefixes } = description, isBenzene = parent.aromatic && parent.length === RING_SIZE && !parent.hetero && !parent.fused && !parent.system && !parent.phane && !parent.assembly;
-		if (!isBenzene || suffix.kind || suffix.cations.length) return [];
+		if (!isBenzene || suffix.kind || suffix.skeletalIons.length) return [];
 		return prefixes.flatMap((entry, k) => {
 			const methyl = PARENTS4[parentName].methylOf(entry.prefix);
 			if (!methyl) return [];
@@ -37392,7 +38191,7 @@ Es 252:830
 		});
 	}
 	function readTolueneOrAnisole(text, parseName) {
-		const [, cited, parentName] = NAME6.exec(text) ?? [];
+		const [, cited, parentName] = NAME7.exec(text) ?? [];
 		if (!cited) return void 0;
 		if (/(?:^|[-,])1[-,]/.test(cited)) return null;
 		const prefixes = parsePrefixNames(cited.replace(WRITTEN_ALPHA, "1"), parseName);
@@ -37886,7 +38685,9 @@ Es 252:830
   teluro:telluro oico:oic oato:oate oil:oyl oila:oyl   carboxilico:carboxylic
   carboxilato:carboxylate carbonila:carbonyl carbonil:carbonyl carboxamida:carboxamide carboxamido
   carbonitrila:carbonitrile carbaldeido:carbaldehyde carbohidrazida:carbohydrazide ohidrazida:ohydrazide
-  hidrazida:hydrazide hidrazido:hydrazido carboperoxoico:carboperoxoic carboperoxoato:carboperoxoate
+  hidrazida:hydrazide hidrazido:hydrazido carboperoxoico:carboperoxoic carboperoxotioico:carboperoxothioic carboperoxoselenoico:carboperoxoselenoic
+  peroxotioico:peroxothioic peroxoselenoico:peroxoselenoic carboselenotioico:carboselenothioic carboselenotioato:carboselenothioate
+  carboperoxoato:carboperoxoate
   peroxoico:peroxoic peroxoato:peroxoate carboximidamida:carboximidamide imidamida:imidamide
   carboximidamido imidamido carboximidico:carboximidic imidico:imidic carboximidoil:carboximidoyl
   imidoil:imidoyl imidoila:imidoyl carbotioico:carbothioic carbotioato:carbothioate
@@ -37932,7 +38733,7 @@ Es 252:830
   aluminio:aluminium galio:gallium escandio:scandium lantanio:lanthanum prata:silver radio:radium
   titanio:titanium vanadio:vanadium cromio:chromium manganes:manganese ferro:iron cobalto:cobalt
   niquel:nickel cobre:copper paladio:palladium estanho:tin cerio:cerium platina:platinum ouro:gold
-  talio:thallium chumbo:lead bismuto:bismuth
+  talio:thallium chumbo:lead bismuto:bismuth antimonio:antimony germanio:germanium
   magnesio:magnesium calcio:calcium estroncio:strontium bario:barium ciclo:cyclo biciclo:bicyclo
   espiro:spiro bi ter hidro:hydro oxa tia:thia aza selena telura:tellura benzeno:benzene benzen
   fenil:phenyl fenila:phenyl fenol:phenol fenolato:phenolate metoxido:methoxide etoxido:ethoxide propoxido:propoxide isopropoxido:isopropoxide
@@ -38020,7 +38821,7 @@ Es 252:830
   arsin arsino arson arsono arsor arsoro estibin:stibin estibino:stibino estibon:stibon estibono:stibono
   estibor:stibor estiboro:stiboro borin borono boronamid boron bor boro borico:boric nitr nitrito:nitrite nitrato:nitrate
   nitrico:nitric azin nitrid cianogenio:cyanogen sulfur sulfuro sulfuril:sulfuryl sulfato:sulfate sulfito:sulfite sulfon sulfono sulfin
-  sulfino selenon selenono selenin seleninil:seleninyl selenonil:selenonyl hipoclor:hypochlor
+  sulfino selenon selenono selenin selenino telurono:tellurono telurino:tellurino seleninil:seleninyl selenonil:selenonyl hipoclor:hypochlor
   hipobrom:hypobrom hipoiod:hypoiod hipofluor:hypofluor clor:chlor cloro:chloro brom iod nitroso:nitroso nitrosa:nitrous ico:ic oso:ous iodosil:iodosyl bromosil:bromosyl clorosil:chlorosyl iodil:iodyl percloril:perchloryl enoato:enoate
   fluorid clorid:chlorid bromid iodid azid cianid:cyanid isocianid:isocyanid
   cianatid:cyanatid isocianatid:isocyanatid tiocianatid:thiocyanatid isotiocianatid:isothiocyanatid
@@ -38031,7 +38832,7 @@ Es 252:830
   cianamida:cyanamide nitramida:nitramide nitramido tiocianato:thiocyanato cianato:cyanato cianeto:cyanide azida:azide
   isocianato:isocyanate isotiocianato:isothiocyanate amonio:ammonium uronio:uronium hidroxido:hydroxide permanganato:permanganate cromato:chromate triazano:triazane
   triaz triazan formazano:formazan guanidinio:guanidinium ueto:uide guanidina:guanidine etenona:ethenone
-  trioxidano:trioxidane trioxidan plumbano:plumbane plumban plumbil:plumbyl estibano:stibane estiban:stiban
+  trioxidano:trioxidane trioxidan dioxidano:dioxidane dioxidan plumbano:plumbane plumban plumbil:plumbyl estibano:stibane estiban:stiban
   estibanil:stibanyl arsano:arsane arsan arsanil:arsanyl bismutano:bismuthane bismutan:bismuthan
   bismutanil:bismuthanyl germil:germyl estanil:stannyl estanan:stannan estana:stanna germa plumba estiba:stiba
   bisma iodano:iodane iodan bromano:bromane broman clorano:chlorane cloran:chloran fluorano:fluorane fluoran
@@ -38203,7 +39004,7 @@ Es 252:830
 		return head && words.every(Boolean) ? `${head} de ${joined4(words)}` : null;
 	}
 	function portugueseFromEnglish(name) {
-		const words = name.trim().replace(/[’']/g, "′").replace(/[A-Z](?=[a-z]{2})/g, (letter) => letter.toLowerCase()).replace(/(?<=^|[-,])alpha(?=[-,])/gi, "α").replace(/N(\d+)(?=′)/g, (_, digits) => "N" + [...digits].map((digit) => "⁰¹²³⁴⁵⁶⁷⁸⁹"[digit]).join("")).replace(
+		const words = name.trim().replace(/[’']/g, "′").replace(/-id(?=-\d)/g, "-ide").replace(/[A-Z](?=[a-z]{2})/g, (letter) => letter.toLowerCase()).replace(/(?<=^|[-,])alpha(?=[-,])/gi, "α").replace(/N(\d+)(?=′)/g, (_, digits) => "N" + [...digits].map((digit) => "⁰¹²³⁴⁵⁶⁷⁸⁹"[digit]).join("")).replace(
 			/\[[\d.,⁰¹²³⁴⁵⁶⁷⁸⁹]+\]/g,
 			(descriptor) => descriptor.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+(?:,[⁰¹²³⁴⁵⁶⁷⁸⁹]+)*/g, (digits) => "^" + digits.normalize("NFKD"))
 		).split(/\s+/);
@@ -38700,14 +39501,17 @@ Es 252:830
 	function parseIUPACName(name) {
 		let refusal = null;
 		try {
-			const graph2 = parseWholeName(name);
-			if (graph2) return graph2;
+			const graph = parseWholeName(name);
+			if (graph) return graph;
 		} catch (error) {
 			rethrowUnlessRefusal(error);
 			refusal = error;
 		}
-		const graph = typeof name === "string" ? readHeteroatomCenter(internalOrder(name.trim()), parseIUPACName) : null;
-		if (graph) return graph;
+		if (typeof name === "string") {
+			const graph = readHeteroatomCenter(internalOrder(name.trim()), parseIUPACName) ?? // P-74.1.1: 1,2,2-trimetil-hidrazin-2-io-1-eto.
+			readHeteroatomIon(name, parseIUPACName);
+			if (graph) return graph;
+		}
 		if (refusal) throw refusal;
 		return null;
 	}
@@ -38803,7 +39607,7 @@ Es 252:830
 		raw = raw.replace(/^acido/i, "");
 		let s = norm(raw);
 		if (!s) return null;
-		const extracted = extractNitrogenLocatedPrefixes(s, parseIUPACName);
+		const extracted = isAcylHalideName(s) ? { rest: s, nitrogen: [] } : extractNitrogenLocatedPrefixes(s, parseIUPACName);
 		if (!extracted) return null;
 		s = expandOxamic(expandRetainedYlium(extracted.rest));
 		const nitrogenPrefixes = extracted.nitrogen.map(({ loc, name: name2 }) => ({
@@ -38843,7 +39647,7 @@ Es 252:830
 			suffix: {
 				kind: parent.kind ?? null,
 				locants: parent.locants || [],
-				cations: parent.cations ?? [],
+				skeletalIons: parent.skeletalIons ?? [],
 				acidHydrogens: parent.acidHydrogens ?? 0,
 				nitrogenPrefixes,
 				esterOrganyls,
@@ -38919,9 +39723,16 @@ Es 252:830
 	}
 
 	// src/modules/spellings.js
-	var IONIC_METALS = { Li: 1, Na: 1, K: 1, Rb: 1, Cs: 1, Mg: 2, Ca: 2, Sr: 2, Ba: 2 };
-	var ANION_CENTERS = new Set(["F", "Cl", "Br", "I", "O", "S", "Se", "N"]);
+	var IONIC_METALS = {
+		...{ Li: [1], Na: [1], K: [1], Rb: [1], Cs: [1], Mg: [2], Ca: [2], Sr: [2], Ba: [2] },
+		...{ Al: [3], Zn: [2], Cd: [2], Ag: [1], Hg: [2], Cu: [1, 2], Au: [1, 3], Pd: [2], Pt: [2, 4] },
+		...{ Ti: [2, 3, 4], V: [2, 3], Cr: [2, 3], Mn: [2, 3, 4], Fe: [2, 3], Co: [2, 3], Ni: [2], Ce: [3, 4] },
+		...{ Sn: [2], Pb: [2] }
+	};
+	var HALOGENS2 = new Set(["F", "Cl", "Br", "I"]);
+	var ANION_CENTERS = new Set([...HALOGENS2, "O", "S", "Se"]);
 	var NEUTRAL_OXIDES = new Set(["P", "As", "S", "Se", "Te"]);
+	var isMainGroup = (el) => ["Li", "Na", "K", "Rb", "Cs", "Mg", "Ca", "Sr", "Ba"].includes(el);
 	var other = (bond, atom) => bond.a === atom ? bond.b : bond.a;
 	var explicit = (atom) => Number.isInteger(atom.hx) ? atom.hx : 0;
 	function chargedEndOfNitrogen(id, atoms, bonds, last = null) {
@@ -38935,7 +39746,7 @@ Es 252:830
 		)[0];
 	}
 	function normalizeSpellings(graph) {
-		const idOf2 = (atom, i) => atom.id ?? i, atoms = new Map(graph.atoms.map((atom, i) => [idOf2(atom, i), { ...atom }])), bonds = graph.bonds.map((bond) => ({ ...bond })), changed = new Set();
+		const idOf2 = (atom, i) => atom.id ?? i, atoms = new Map(graph.atoms.map((atom, i) => [idOf2(atom, i), { ...atom }])), bonds = graph.bonds.map((bond) => ({ ...bond })), changed = new Set(), separated = new Set();
 		const bondsOf = (id) => bonds.filter((bond) => bond.a === id || bond.b === id);
 		const charge = (id, change) => {
 			const atom = atoms.get(id);
@@ -38943,14 +39754,20 @@ Es 252:830
 			changed.add(id);
 		};
 		for (const [id, atom] of atoms) {
-			if (IONIC_METALS[atom.el] && !atom.q) {
-				const own = bondsOf(id);
-				if (own.length === IONIC_METALS[atom.el] && !explicit(atom) && own.every((bond) => bond.o === 1 && ANION_CENTERS.has(atoms.get(other(bond, id)).el)) && own.every((bond) => !atoms.get(other(bond, id)).q))
+			if (IONIC_METALS[atom.el] && !atom.q && !explicit(atom)) {
+				const own = bondsOf(id), isAnionCenter = (bond) => {
+					const end = atoms.get(other(bond, id));
+					return (ANION_CENTERS.has(end.el) || end.el === "N" && isMainGroup(atom.el)) && // Só o próprio metal, ou outro já separado (O=[Fe]O[Fe]=O), deu carga a ele.
+					(!end.q || separated.has(other(bond, id))) && (bond.o === 1 || bond.o === 2 && end.el !== "N" && bondsOf(other(bond, id)).length === 1);
+				};
+				if (IONIC_METALS[atom.el].includes(own.reduce((sum, bond) => sum + bond.o, 0)) && own.every(isAnionCenter) && // O AlCl₃ é uma molécula: tricloreto de alumínio, pelas ligações.
+				!(atom.el === "Al" && own.every((bond) => HALOGENS2.has(atoms.get(other(bond, id)).el))))
 					for (const bond of own) {
 						const anion = other(bond, id);
 						bonds.splice(bonds.indexOf(bond), 1);
-						charge(id, 1);
-						charge(anion, -1);
+						charge(id, bond.o);
+						charge(anion, -bond.o);
+						separated.add(anion);
 					}
 			}
 			const terminal = atom.el === "N" && !atom.q && chargedEndOfNitrogen(id, atoms, bonds);
@@ -39258,7 +40075,8 @@ Es 252:830
 		parseName: parseIUPACName
 	});
 	function nameStructureIUPACInternal(input) {
-		return readBack(input, () => nameStructureIUPACCandidate(input)) || readBack(input, () => nameHeteroatomCenter(input, nameStructureIUPACInternal, enclose)) || null;
+		return readBack(input, () => nameStructureIUPACCandidate(input)) || readBack(input, () => nameHeteroatomCenter(input, nameStructureIUPACInternal, enclose)) || // P-74.1.1, P-73.1.1.2: 1,2,2-trimetil-hidrazin-2-io-1-eto, 1,2,3-trimetiltrissulfan-2-io.
+		readBack(input, () => nameHeteroatomIon(input, NAMER)) || null;
 	}
 	var nameWithoutMultiplying = (input) => readBack(input, () => nameByOperations(input, { multiplied: false }));
 	function readBack(input, makeName) {
@@ -39426,7 +40244,7 @@ Es 252:830
 		if (hydroxylamineName !== void 0) return hydroxylamineName;
 		const carbonicName = nameCarbonicAcid(view, NAMER);
 		if (carbonicName !== void 0)
-			return carbonicName || multiplied && (nameMultipliedCarbamicAcid(view, NAMER) || namePolyolEster(view, NAMER) || nameMultiplicativeEster(view, NAMER)) || null;
+			return carbonicName || multiplied && (nameMultipliedCarbamicAcid(view, NAMER) || namePolyolEster(view, NAMER) || nameMultiplicativeEster(view, NAMER)) || nameSeniorCarbonicAcid(view, NAMER);
 		const replacementName = nameReplacementChain(view, NAMER);
 		if (replacementName !== void 0) return replacementName;
 		const name = multiplied && (namePolyolEster(view, NAMER) || nameBridgedEster(view, NAMER) || nameMultiplicativeEster(view, NAMER) || nameMultiplicative(view, NAMER)) || nameWithChosenHydrazine(input, view);
@@ -40102,10 +40920,12 @@ Es 252:830
 		return painting;
 	}
 	function paintParent(painting, graph, start, end, { parent, suffix }, atoms) {
-		const atomAt = (loc) => parentAtomAt(graph, loc), cations = suffix.cations?.length ? /-([^-]+-[a-z]*io)$/.exec(painting.text.slice(start, end)) : null, own = addPart(painting, atoms), ring2 = dividedHydride(parent);
-		if (cations) {
-			paint(painting, end - cations[1].length, end, addPart(painting, suffix.cations.map(atomAt)));
-			end -= cations[0].length;
+		const atomAt = (loc) => parentAtomAt(graph, loc), own = addPart(painting, atoms), ring2 = dividedHydride(parent);
+		for (const { locants } of [...suffix.skeletalIons ?? []].reverse()) {
+			const cited = /-([^-]+-(?:di-|tri-|tetra-)?[^-]+)$/.exec(painting.text.slice(start, end));
+			if (!cited) break;
+			paint(painting, end - cited[1].length, end, addPart(painting, locants.map(atomAt)));
+			end -= cited[0].length;
 		}
 		painting.hydride = own;
 		if (ring2) paintHydride(painting, start, end, ring2, [atomAt], own);
@@ -42201,6 +43021,13 @@ Es 252:830
 		maxAtoms: 120
   };
 	var DEGENERATE_SIDE = [Math.cos(1), Math.sin(1)];
+	var MACROCYCLE = {
+		distortion: Math.PI / 12,
+		flipGain: 0.25,
+		rounds: 4,
+		maxGroups: 10,
+		shortBranch: 3
+  };
 	var ION_ARRANGEMENT = {
 		gap: { labeled: 1.75, hidden: 1.5 },
 		wall: 20,
@@ -42285,7 +43112,7 @@ Es 252:830
 		for (let i = 0; i < source.length; i++) hash = Math.imul(hash ^ source.charCodeAt(i), 16777619);
 		return hash >>> 0 || 1;
   }
-	function findRings(n, edges) {
+	function findRings(n, edges, longest = 12) {
 		const neighbors = Array.from({ length: n }, () => []);
 		for (const [a, b] of edges) {
 			neighbors[a].push(b);
@@ -42319,7 +43146,7 @@ Es 252:830
 				ring.push(current);
 				current = previous[current];
 			}
-			if (ring.length > 12) continue;
+			if (ring.length > longest) continue;
 			const key = [...ring].sort((x, y) => x - y).join(",");
 			if (!seen.has(key)) {
 				seen.add(key);
@@ -43845,6 +44672,14 @@ Es 252:830
   }
 
 	// src/modules/spellings.js
+	var IONIC_METALS = {
+		...{ Li: [1], Na: [1], K: [1], Rb: [1], Cs: [1], Mg: [2], Ca: [2], Sr: [2], Ba: [2] },
+		...{ Al: [3], Zn: [2], Cd: [2], Ag: [1], Hg: [2], Cu: [1, 2], Au: [1, 3], Pd: [2], Pt: [2, 4] },
+		...{ Ti: [2, 3, 4], V: [2, 3], Cr: [2, 3], Mn: [2, 3, 4], Fe: [2, 3], Co: [2, 3], Ni: [2], Ce: [3, 4] },
+		...{ Sn: [2], Pb: [2] }
+  };
+	var HALOGENS2 = new Set(["F", "Cl", "Br", "I"]);
+	var ANION_CENTERS = new Set([...HALOGENS2, "O", "S", "Se"]);
 	var other = (bond, atom) => bond.a === atom ? bond.b : bond.a;
 	var explicit = (atom) => Number.isInteger(atom.hx) ? atom.hx : 0;
 	function chargedEndOfNitrogen(id, atoms, bonds, last = null) {
@@ -45024,9 +45859,14 @@ Es 252:830
 	var HALIDE_COUNTS = Object.freeze({
 		...{ Be: [2], B: [3], Al: [3], C: [4], Si: [4], Ge: [4], Sn: [2, 4], N: [3], O: [2] },
 		...{ P: [3, 5], As: [3, 5], Sb: [3, 5], S: [2, 4, 6], Se: [2, 4, 6], Te: [2, 4, 6] },
-		...{ Cl: [1, 3, 5], Br: [1, 3, 5], I: [1, 3, 5, 7], Kr: [2], Xe: [2, 4, 6] }
+		...{ Cl: [1, 3, 5], Br: [1, 3, 5], I: [1, 3, 5, 7], Kr: [2], Xe: [2, 4, 6] },
+		...{ Mo: [5, 6], W: [5, 6], U: [4, 6] }
   });
-	var OXIDE_COUNTS = Object.freeze({ C: [2], S: [2, 3], Se: [2, 3], Te: [2, 3], Xe: [3, 4] });
+	var OXIDE_COUNTS = Object.freeze({
+		...{ C: [2], S: [2, 3], Se: [2, 3], Te: [2, 3], Xe: [3, 4] },
+		// Os metais em cargas que não são de íons: trióxido de crômio, tetraóxido de ósmio.
+		...{ Cr: [3], Mo: [3], W: [3], Ru: [4], Os: [4] }
+  });
 	var RADICAL_OXIDES = Object.freeze({
 		N1: ["monóxido", "nitrogênio"],
 		N2: ["dióxido", "nitrogênio"],
@@ -45034,7 +45874,7 @@ Es 252:830
   });
 	var MULTIPLIER_OF = Object.fromEntries(Object.entries(BINARY_MULTIPLIERS).map(([word, n]) => [n, word]));
 	var HALIDE_OF = Object.fromEntries(Object.entries(BINARY_HALIDES).map(([word, el]) => [el, word]));
-	var HALOGENS2 = ["I", "Br", "Cl", "F"];
+	var HALOGENS3 = ["I", "Br", "Cl", "F"];
 	var MAX_LIGANDS = 7;
 	function multiplied(count, word) {
 		const multiplier = MULTIPLIER_OF[count];
@@ -45073,7 +45913,7 @@ Es 252:830
 		const ligandCount = atoms.length - 1;
 		if (ligandCount < 1 || ligandCount > MAX_LIGANDS || bonds.length !== ligandCount) return null;
 		if (atoms.some((atom) => atom.q || atom.isotope || atom.el === "C" || atom.el === "H")) return null;
-		const idOf = (i) => atoms[i].id ?? i, ends = atoms.map((_, i) => bonds.filter(({ a, b }) => a === idOf(i) || b === idOf(i))), center = ligandCount > 1 ? ends.findIndex((own) => own.length === ligandCount) : HALOGENS2.indexOf(atoms[0].el) <= HALOGENS2.indexOf(atoms[1].el) ? 0 : 1;
+		const idOf = (i) => atoms[i].id ?? i, ends = atoms.map((_, i) => bonds.filter(({ a, b }) => a === idOf(i) || b === idOf(i))), center = ligandCount > 1 ? ends.findIndex((own) => own.length === ligandCount) : HALOGENS3.indexOf(atoms[0].el) <= HALOGENS3.indexOf(atoms[1].el) ? 0 : 1;
 		if (center < 0) return null;
 		const ligands = atoms.flatMap((_, i) => i === center ? [] : [i]), { el } = atoms[center], ligand = atoms[ligands[0]].el, isOxide = ligand === "O", counts = (isOxide ? OXIDE_COUNTS : HALIDE_COUNTS)[el], word = isOxide ? "óxido" : HALIDE_OF[ligand];
 		if (!word || ligand === el || !counts?.includes(ligandCount)) return null;

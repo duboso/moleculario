@@ -9,7 +9,14 @@ import {
 } from './graph-builder.js';
 import { IUPAC_MULTIPLIERS, anionName, hydrogenPrefix } from './lexicon.js';
 import { functionalName } from './name-composition.js';
-import { citeOrganylGroup, comparePrefixes, enclose, groupPrefixLocants } from './name-tree.js';
+import {
+  citeOrganylGroup,
+  compareNamesAlphanumerically,
+  comparePrefixes,
+  enclose,
+  groupPrefixLocants
+} from './name-tree.js';
+import { isSulfuricEster } from './functional-class.js';
 import { HALIDE_STRUCTURES } from './acyl-halide-groups.js';
 import { CARBONIC_CLASSES, HALIDE_KEYS } from './carbonic-centers.js';
 import { collectSubstituentAtoms, isDoubleChalcogen, isEsterRoot } from './perception.js';
@@ -82,7 +89,7 @@ function acidOf({ double, hydroxyls, amino, halogen }) {
   };
 }
 /* P-41: the classes senior to these esters that no other name provides, so that the principal group is
-   not theirs: another ester of an acid of sulfur (P-65.6.3.2) and an anhydride (P-65.7). */
+   not theirs: another ester of a sulfonic or sulfinic acid (P-65.6.3.2) and an anhydride (P-65.7). */
 function hasUnnamedSeniorClass({ atoms, adj, heavy }) {
   const isAcyl = atom =>
     ['C', 'S', 'P', 'Se', 'Te'].includes(atoms[atom].el) &&
@@ -90,13 +97,16 @@ function hasUnnamedSeniorClass({ atoms, adj, heavy }) {
   return heavy.some(atom => {
     if (!CHALCOGENS.includes(atoms[atom].el)) return false;
     const acyl = adj[atom].filter(edge => edge.o === 1 && isAcyl(edge.i));
-    return acyl.length > 1 || acyl.some(edge => ['S', 'Se', 'Te'].includes(atoms[edge.i].el));
+    return (
+      acyl.length > 1 ||
+      acyl.some(edge => ['S', 'Se', 'Te'].includes(atoms[edge.i].el) && !isSulfuricEster(edge.i, adj, atoms))
+    );
   });
 }
 /* The name of a compound whose senior class is such an acid or its ester: null when it cannot be named
    here (two of them: multiplicative names), undefined when it is not one. */
 export function nameCarbonicAcid(view, namer, ions = 0) {
-  const { atoms, adj, heavy } = view,
+  const { atoms } = view,
     groups = perceiveCharacteristicGroups(view),
     acids = groups.carbonicAcids;
   if (!acids.length) return undefined;
@@ -118,7 +128,36 @@ export function nameCarbonicAcid(view, namer, ions = 0) {
   const chains = groups.polycarbonic;
   if (chains.length) return chains.length === 1 ? namePolycarbonicChain(chains[0], view, namer) : null;
   if (acids.length > 1 || hasUnnamedSeniorClass(view)) return null;
-  const [acid] = acids;
+  return nameByCarbonicCenter(acids[0], view, namer, ions)?.name ?? null;
+}
+/* P-45.2.1, P-45.5, P-65.6.3.3.4.2: the name of a compound with several acids of this kind, or their esters, that no
+   polyvalent group joins: the parent is the acid with the most prefixes and, among equals, the first in alphanumerical
+   order; the others are prefixes ({1-[(benziloxicarbonil)amino]propan-2-il}carbamato de terc-butila). null when their
+   classes differ. */
+export function nameSeniorCarbonicAcid(view, namer) {
+  const groups = perceiveCharacteristicGroups(view),
+    kind = selectPrincipalCharacteristicGroup(view, groups)?.kind,
+    freeHydroxyls = ({ hydroxyls }) => hydroxyls.filter(item => item.root === null).length,
+    ofClass = groups.carbonicAcids.filter(acid => kind !== 'carbonicAcid' || freeHydroxyls(acid)),
+    // P-43, P-65.6.3.3.4.2: an acid is senior to those modified from it, a carbonate to a carbamate.
+    carbonic = ofClass.filter(acid => acidOf(acid).adjective === 'carbonico'),
+    acids = carbonic.length ? carbonic : ofClass;
+  if (groups.carbonicAcids.length < 2 || !CARBONIC_CLASSES.includes(kind)) return null;
+  if (groups.polycarbonic.length || hasUnnamedSeniorClass(view)) return null;
+  if (new Set(acids.map(acid => acidOf(acid).adjective + freeHydroxyls(acid))).size > 1) return null;
+  const names = acids.map(acid => nameByCarbonicCenter(acid, view, namer));
+  if (!names.every(Boolean)) return null;
+  const [first] = names.sort(
+    (a, b) =>
+      b.count - a.count ||
+      compareNamesAlphanumerically(a.acid, b.acid) ||
+      compareNamesAlphanumerically(a.name, b.name)
+  );
+  return first.name;
+}
+/* The name on the acid of one center: {name, acid (its adjective with the prefixes), count (of prefixes)}, or null. */
+function nameByCarbonicCenter(acid, view, namer, ions = 0) {
+  const { atoms, adj, heavy } = view;
   if (acid.hydroxyls.some(({ root }) => root !== null && !isOrganylRoot(root, adj, atoms))) return null;
   const covered = new Set([acid.center, acid.double.atom, ...acid.hydroxyls.flatMap(item => item.atoms)]);
   if (acid.amino) covered.add(acid.amino.atom);
@@ -155,9 +194,10 @@ export function nameCarbonicAcid(view, namer, ions = 0) {
       acid.hydroxyls.some(item => item.peroxy)
     )
       return null;
-    if (!organyls.length) return anionName(prefixes + adjective);
+    if (!organyls.length) return { name: anionName(prefixes + adjective) };
   }
-  return esterOrAcidName(prefixes + adjective, acid.hydroxyls, organyls, lettered, ions);
+  const name = esterOrAcidName(prefixes + adjective, acid.hydroxyls, organyls, lettered, ions);
+  return name && { name, acid: prefixes + adjective, count: amino.length + imino.length };
 }
 /* P-65.6.3.3.5, P-72.2.2.2.1.1: the anions of the partial esters of these acids, carbonato de metila,
    carbonoditioato de O-etila (xanthate), and those without esters, carbonotritioato; null for another

@@ -150,6 +150,8 @@ export function portugueseFromEnglish(name) {
   const words = name
     .trim()
     .replace(/[’']/g, '′')
+    // P-74.1.1: the elided "-ide" of pent-1-yn-1-id-5-oate.
+    .replace(/-id(?=-\d)/g, '-ide')
     // Capitals that begin words, not symbols or descriptors.
     .replace(/[A-Z](?=[a-z]{2})/g, letter => letter.toLowerCase())
     // The position of a side chain: alpha-chlorotoluene.

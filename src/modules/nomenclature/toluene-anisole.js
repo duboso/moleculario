@@ -72,7 +72,7 @@ function divisions(graph, parentName) {
       !parent.system &&
       !parent.phane &&
       !parent.assembly;
-  if (!isBenzene || suffix.kind || suffix.cations.length) return [];
+  if (!isBenzene || suffix.kind || suffix.skeletalIons.length) return [];
   return prefixes.flatMap((entry, k) => {
     const methyl = PARENTS[parentName].methylOf(entry.prefix);
     if (!methyl) return [];

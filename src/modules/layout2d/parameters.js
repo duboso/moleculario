@@ -106,6 +106,19 @@ export const RING_SYSTEM = {
   alternatives: 4
 };
 
+// Anéis pequenos presos num anel grande (macrocycle.js): o desenho em colar só é tentado se algum ângulo dos pequenos se
+// desvia do regular mais que `distortion` ou se há erro de leitura, e só serve se acaba com os dois; `flipGain`, quanto a
+// energia precisa baixar para um grupo ficar do lado contrário ao dos outros; `rounds`, quantas vezes um grupo pode trocar
+// de lado; `maxGroups`, quantos grupos o colar pode ter;
+// `shortBranch`, quantos átomos, no máximo, tem um substituinte que pode ficar dentro do anel grande.
+export const MACROCYCLE = {
+  distortion: Math.PI / 12,
+  flipGain: 0.25,
+  rounds: 4,
+  maxGroups: 10,
+  shortBranch: 3
+};
+
 // Arranjo de várias moléculas (íons, misturas): espaço entre os desenhos e largura
 // das linhas em relação a um quadrado de mesma área.
 export const COMPONENT_MARGIN = 1.75;

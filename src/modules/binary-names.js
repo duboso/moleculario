@@ -18,9 +18,14 @@ export const BINARY_HALIDES = Object.freeze({ fluoreto: 'F', cloreto: 'Cl', brom
 export const HALIDE_COUNTS = Object.freeze({
     ...{ Be: [2], B: [3], Al: [3], C: [4], Si: [4], Ge: [4], Sn: [2, 4], N: [3], O: [2] },
     ...{ P: [3, 5], As: [3, 5], Sb: [3, 5], S: [2, 4, 6], Se: [2, 4, 6], Te: [2, 4, 6] },
-    ...{ Cl: [1, 3, 5], Br: [1, 3, 5], I: [1, 3, 5, 7], Kr: [2], Xe: [2, 4, 6] }
+    ...{ Cl: [1, 3, 5], Br: [1, 3, 5], I: [1, 3, 5, 7], Kr: [2], Xe: [2, 4, 6] },
+    ...{ Mo: [5, 6], W: [5, 6], U: [4, 6] }
   }),
-  OXIDE_COUNTS = Object.freeze({ C: [2], S: [2, 3], Se: [2, 3], Te: [2, 3], Xe: [3, 4] });
+  OXIDE_COUNTS = Object.freeze({
+    ...{ C: [2], S: [2, 3], Se: [2, 3], Te: [2, 3], Xe: [3, 4] },
+    // Os metais em cargas que não são de íons: trióxido de crômio, tetraóxido de ósmio.
+    ...{ Cr: [3], Mo: [3], W: [3], Ru: [4], Os: [4] }
+  });
 /* Os óxidos que são radicais, pelo átomo central e pelo número de oxigênios. No Red Book (tabela IX), o cloro vem depois do
    oxigênio: dioxygen chloride. */
 const RADICAL_OXIDES = Object.freeze({

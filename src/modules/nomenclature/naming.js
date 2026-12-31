@@ -19,7 +19,7 @@ import { nameRadical, nameYlium } from './radicals.js';
 import { nameOxoacid } from './oxoacids.js';
 import { namePolynuclearOxoacid } from './polynuclear-oxoacids.js';
 import { nameSimpleCyclicReplacement } from './replacement.js';
-import { nameCarbonateAnion, nameCarbonicAcid } from './carbonic-acids.js';
+import { nameCarbonateAnion, nameCarbonicAcid, nameSeniorCarbonicAcid } from './carbonic-acids.js';
 import { namePolycarbonicDerivative } from './polycarbonic-acids.js';
 import { nameAdduct } from './adducts.js';
 import { nameHydroxylamine } from './hydroxylamine.js';
@@ -32,6 +32,7 @@ import { nameChalcogenChain } from './chalcogen-chains.js';
 import { nameMultipliedIon } from './multiplied-ions.js';
 import { nameUronium } from './uronium.js';
 import { nameLambdaIon } from './lambda-ions.js';
+import { nameHeteroatomIon } from './heteroatom-ions.js';
 import { nameThioateAnion } from './thioate-anions.js';
 import { countsPhosphates, withPhosphatePrefixes } from './replacement-chains.js';
 import { nameInorganicIon, nameSalt } from './salts.js';
@@ -70,6 +71,8 @@ export function nameStructureIUPACInternal(input) {
   return (
     readBack(input, () => nameStructureIUPACCandidate(input)) ||
     readBack(input, () => nameHeteroatomCenter(input, nameStructureIUPACInternal, enclose)) ||
+    // P-74.1.1, P-73.1.1.2: 1,2,2-trimetil-hidrazin-2-io-1-eto, 1,2,3-trimetiltrissulfan-2-io.
+    readBack(input, () => nameHeteroatomIon(input, NAMER)) ||
     null
   );
 }
@@ -308,7 +311,7 @@ function nameByOperations(input, { multiplied = true } = {}) {
         (nameMultipliedCarbamicAcid(view, NAMER) ||
           namePolyolEster(view, NAMER) ||
           nameMultiplicativeEster(view, NAMER))) ||
-      null
+      nameSeniorCarbonicAcid(view, NAMER)
     );
   // P-51.1.3, P-51.1.4: skeletal replacement in a chain is preferred to both.
   const replacementName = nameReplacementChain(view, NAMER);

@@ -149,7 +149,12 @@ function findPrincipalCharacteristicGroup(view, groups, suffixesOnly) {
       x => x.c ?? x.carbonyl,
       x => 'acid' + x.replacement
     ),
-    peroxyAcid: carbonyls.filter(x => x.isPeroxyAcid && neutral(x)).map(x => x.c),
+    // P-65.1.5.3: also the acids -CS-OOH, -CSe-OOH and -CTe-OOH.
+    ...analogueCandidates(
+      'peroxyAcid',
+      carbonyls.filter(x => x.isPeroxyAcid && neutral(x)),
+      x => x.c
+    ),
     // P-67.1.1, P-67.1.3.2: the acids of phosphorus are functional parent compounds, themselves or
     // as their esters; their center is the phosphorus.
     ...phosphorusCandidates(phosphorusAcids),
@@ -239,7 +244,7 @@ function findPrincipalCharacteristicGroup(view, groups, suffixesOnly) {
   if ([...ACYL_HALIDE_CLASSES, ...CARBONIC_CLASSES, 'polycarbonicAmide'].includes(kind))
     return {
       ...{ kind, charge, centers, acids: [], amides: [], acidHalides: [], aldehydes: [], amineGroups: [] },
-      ...{ oxide: null, ringOxide: null, skeletalCations: [], esters: [], attachedGroups: [] }
+      ...{ oxide: null, ringOxide: null, skeletalIons: [], esters: [], attachedGroups: [] }
     };
   // P-66.1.6.1.4, P-66.4.1.2.2: condensed ureas and guanidines outside those chains, as principal
   // groups: two of one kind may not share a nitrogen.
@@ -294,8 +299,8 @@ function findPrincipalCharacteristicGroup(view, groups, suffixesOnly) {
     oxide: ions?.oxide ?? null,
     // The O⁻ of a ring nitrogen oxide, whose nitrogen is the center.
     ringOxide: ions?.ringOxide ?? null,
-    // P-74.1.1, P-74.1.2: the cationic skeletal atoms (-io) of a zwitterion, in the parent.
-    skeletalCations: ions?.skeletalCations ?? [],
+    // P-73.5, P-74.1: the charged skeletal atoms of the parent cited before the suffix, [{kind, atom}].
+    skeletalIons: ions?.skeletalIons ?? [],
     // Those of the senior class only: beside an ester, a thioester is a prefix.
     esters: derived ?? esters.filter(link => 'acid' + link.replacement === (suffixForm(kind)?.class ?? kind)),
     attachedGroups
@@ -330,7 +335,7 @@ function ionicCandidates(view, groups, olateCarbons) {
     charged = group => (group.charge ?? 0) !== 0,
     anions = {
       acid: carbonyls.filter(x => x.isAcid && charged(x)).map(x => x.c),
-      peroxyAcid: carbonyls.filter(x => x.isPeroxyAcid && charged(x)).map(x => x.c),
+      peroxyAcid: carbonyls.filter(x => x.isPeroxyAcid && x.chalcogen === 'O' && charged(x)).map(x => x.c),
       sulfonicAcid: oxoacidGroups.filter(x => x.kind === 'sulfonicAcid' && charged(x)).map(x => x.center),
       sulfinicAcid: oxoacidGroups.filter(x => x.kind === 'sulfinicAcid' && charged(x)).map(x => x.center),
       // An O⁻ on a carbonyl carbon belongs to a carboxylate.
@@ -389,24 +394,34 @@ function ionicCandidates(view, groups, olateCarbons) {
   // (azanioil, (N,N-dimetilmetanaminioil)acetato, 2-(trimetilfosfanioil)propan-2-eto). Provided
   // for cationic centers outside rings that are named as aminium or mononuclear cations. P-74.1.1,
   // P-74.1.2: a cationic ring atom (-io) is cited in the parent before the anionic suffix
-  // (piridin-1-io-2-carboxilato), so it must be in the parent (substitutive.js). A carbocation is
-  // not provided.
-  let skeletalCations = [];
+  // (piridin-1-io-2-carboxilato), so it must be in the parent (substitutive.js); so must a carbocation.
+  const skeletal = [],
+    citeInParent = (kind, atoms) => skeletal.push(...atoms.map(atom => ({ kind, atom })));
   if (anionKinds.length && cationKinds.length) {
-    if (!cationKinds.every(kind => ['amine', 'imine', 'ium'].includes(kind))) return null;
-    skeletalCations = cations.ium.filter(atom => groups.cyclicAtoms.has(atom));
+    if (!cationKinds.every(kind => ['amine', 'imine', 'ium', 'ylium'].includes(kind))) return null;
+    citeInParent(
+      'ium',
+      cations.ium.filter(atom => groups.cyclicAtoms.has(atom))
+    );
+    citeInParent('ylium', cations.ylium);
     cationKinds.length = 0;
   }
   // P-73.7: with cationic centers that cannot all be in one parent, the parent cation has (a) the
   // most cationic centers, then (c) the senior element (N > P > As > Sb > O > S > Se > Te); the
   // others are cationic prefixes (P-73.6: 6-(dimetilsulfanioil)-N,N,N-trimetil-hexan-1-amínio,
   // [6-(dimetilsulfanioil)hexil]tri(metil)fosfânio). Provided for aminium and mononuclear
-  // cations outside rings: an aminium parent holds at least as many centers as a mononuclear one
+  // cations outside rings, and in rings by ringCationParent: an aminium parent holds at least as many centers as a mononuclear one
   // (one) and its nitrogen is the senior element. Two mononuclear centers of the senior element
   // make a multiplicative name (P-73.5.1.1), not provided.
   if (!anionKinds.length && cationKinds.includes('ium')) {
     const acyclic = cations.ium.filter(atom => !groups.cyclicAtoms.has(atom));
-    if (cationKinds.length > 1) {
+    if (cationKinds.length > 1 && !acyclic.length) {
+      const parent = cationKinds.length === 2 ? ringCationParent(view, cations, cationKinds) : null;
+      if (!parent) return null;
+      citeInParent('ium', parent.cited);
+      cationKinds.splice(0, cationKinds.length, parent.kind);
+      cations[parent.kind] = parent.centers;
+    } else if (cationKinds.length > 1) {
       if (
         !cationKinds.every(kind => kind === 'amine' || kind === 'ium') ||
         acyclic.length !== cations.ium.length
@@ -447,11 +462,59 @@ function ionicCandidates(view, groups, olateCarbons) {
   }
   const [table, kinds, charge] = anionKinds.length ? [anions, anionKinds, -1] : [cations, cationKinds, 1];
   if (!kinds.length) return undefined;
+  // P-72.5.2, P-72.5.3: the carbanions and hydride adducts of the parent are cited before its other anionic
+  // suffix (ciclo-hexan-1-eto-4-sulfonato), "-ueto" after "-eto".
+  if (charge < 0 && kinds.length > 1)
+    for (const kind of ['ide', 'uide']) {
+      if (!kinds.includes(kind) || kinds.length === 1) continue;
+      citeInParent(kind, anions[kind]);
+      kinds.splice(kinds.indexOf(kind), 1);
+    }
   // P-72.6: the senior anion is the parent; the others are prefixes (4-oxidobenzoato), provided for
   // those of ANIONIC_PREFIX_KINDS. The keys of the table are in the order of the classes (P-41).
   if (kinds.length > 1 && (charge > 0 || !kinds.slice(1).every(kind => ANIONIC_PREFIX_KINDS.has(kind))))
     return null;
-  return { kind: kinds[0], charge, centers: table[kinds[0]].slice(), skeletalCations };
+  return { kind: kinds[0], charge, centers: table[kinds[0]].slice(), skeletalIons: skeletal };
+}
+/* P-73.7: the parent of the cations of rings beside aminium groups or carbocations: {kind, centers, cited (the
+   ring atoms that may be cited before the suffix)}, or null. (a) The ring system or the chain with the most
+   centers; then (b) that of the carbocations, and (d) that of the suffix, aminium. */
+function ringCationParent(view, cations, kinds) {
+  const other = kinds.find(kind => kind !== 'ium');
+  if (!['amine', 'ylium'].includes(other)) return null;
+  const { adj, heavy } = view,
+    { isRingBond } = perceiveRings(new Set(heavy), adj),
+    units = new Map(),
+    // The atoms joined to this one by ring bonds only, or by bonds outside rings only.
+    unitOf = start => {
+      if (units.has(start)) return units.get(start);
+      const cyclic = adj[start].some(edge => isRingBond(start, edge.i)),
+        members = [start];
+      for (const atom of members)
+        for (const edge of adj[atom])
+          if (
+            isRingBond(atom, edge.i) === cyclic &&
+            !members.includes(edge.i) &&
+            (cyclic ||
+              (view.atoms[edge.i].el === 'C' && !adj[edge.i].some(next => isRingBond(edge.i, next.i))))
+          )
+            members.push(edge.i);
+      const unit = { cyclic, ium: [], others: [] };
+      for (const atom of members) units.set(atom, unit);
+      return unit;
+    };
+  for (const atom of cations.ium) unitOf(atom).ium.push(atom);
+  for (const atom of cations[other]) unitOf(atom).others.push(atom);
+  const all = [...new Set([...cations.ium, ...cations[other]].map(unitOf))],
+    size = unit => unit.ium.length + unit.others.length,
+    most = Math.max(...all.map(size)),
+    // Two centers of an acyclic group are always in one chain; more may not be.
+    sure = all.filter(unit => size(unit) === most && (unit.cyclic || size(unit) <= 2)),
+    senior = sure.filter(unit => unit.others.length === Math.max(...sure.map(item => item.others.length)));
+  if (sure.length !== all.filter(unit => size(unit) === most).length) return null;
+  const centers = senior.flatMap(unit => unit.others);
+  if (centers.length) return { kind: other, centers, cited: senior.flatMap(unit => unit.ium) };
+  return { kind: 'ium', centers: senior.flatMap(unit => unit.ium), cited: [] };
 }
 /* P-41, P-67.1, P-68.1: hydroxy groups on boron or phosphorus and amino groups on phosphorus make
    acids and amides of their own (ácido dimetilfosfinoso, ácido metilborônico), not provided here
@@ -654,7 +717,7 @@ function skeletalIons(view, groups, charge, { carbocation = false, hydrideAdded 
       return false;
     // An acyclic heteroatom cation is a mononuclear parent (P-73.1.1.1: trimetilsulfânio), unless
     // it is a nitrogen bonded to carbon (an aminium, P-73.1.2) or bonded to an atom of its own
-    // element (a chain: trimetiltrissulfan-2-io, not provided).
+    // element (a chain: trimetiltrissulfan-2-io, heteroatom-ions.js).
     if (!carbon && !groups.cyclicAtoms.has(i)) {
       const stems =
         charge > 0 ? MONONUCLEAR_CATION_STEMS : MONONUCLEAR_ANION_STEMS[hydrideAdded ? 'uide' : 'ide'];

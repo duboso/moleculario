@@ -1,5 +1,16 @@
-import { addNameAtom, addNameBond, addPrefix, validateNamedGraph } from './graph-builder.js';
-import { internalSpelling, normalizeEnclosingMarks, organylWord } from './lexicon.js';
+import {
+  addNameAtom,
+  addNameBond,
+  addPrefix,
+  completePrefixStereodescriptors,
+  validateNamedGraph
+} from './graph-builder.js';
+import {
+  internalSpelling,
+  normalizeEnclosingMarks,
+  organylWord,
+  protectStereodescriptors
+} from './lexicon.js';
 import { IUPAC_FUNCTIONAL_GROUP_SENIORITY } from './suffixes.js';
 import { groupPrefixLocants } from './name-tree.js';
 import { citeNamePrefixes } from './render.js';
@@ -150,11 +161,16 @@ function divided(graph, groups, word) {
   const atoms = graph.atoms.map((_, i) => i),
     pieces = [{ text: word, atoms: atoms.slice(0, 3) }];
   if (groups) pieces.push({ text: groups, atoms: atoms.slice(3) });
-  return composedOf(validateNamedGraph(graph), word === 'cianamida' ? pieces.reverse() : pieces);
+  return composedOf(
+    completePrefixStereodescriptors(validateNamedGraph(graph)),
+    word === 'cianamida' ? pieces.reverse() : pieces
+  );
 }
 export function readCyanamide(source, parseName) {
   const [, prefixText] =
-    /^(\S*)cianamida$/.exec(normalizeEnclosingMarks(internalSpelling(norm(source.trim())))) ?? [];
+    /^(\S*)cianamida$/.exec(
+      normalizeEnclosingMarks(internalSpelling(norm(protectStereodescriptors(source.trim()))))
+    ) ?? [];
   if (prefixText === undefined) return undefined;
   const prefixes = prefixText ? parsePrefixNames(prefixText, parseName, true) : [];
   if (!prefixes || prefixes.length > 2 || !prefixes.every(entry => entry.unlocated)) return undefined;

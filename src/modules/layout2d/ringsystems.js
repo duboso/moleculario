@@ -15,11 +15,13 @@
 //                          dentro.
 // Cada candidato é refinado com os substituintes em posições provisórias, e fica o
 // de menor energia: a mesma energia do resto do layout decide entre as regras. Um sistema
-// com pontes que fica muito deformado no plano é desenhado em perspectiva (cages.js).
+// com pontes que fica muito deformado no plano é desenhado em perspectiva (cages.js), e o que tem anéis pequenos presos num
+// anel grande, em colar (macrocycle.js).
 import { bestViewedDrawing, cageTemplates, flattened, isPolyhedral, selfOverlap } from './cages.js';
-import { betterQuality } from './energy.js';
+import { betterQuality, createEnergyModel, evaluateQuality } from './energy.js';
+import { bestNecklace, longBranchAtoms, necklaceOf, smallRingDistortion } from './macrocycle.js';
 import { markedSide } from './molecule.js';
-import { CAGE, RING_ORDER_SIZE_WEIGHT, RING_SYSTEM } from './parameters.js';
+import { CAGE, MACROCYCLE, RIGID_RING_SIZE, RING_ORDER_SIZE_WEIGHT, RING_SYSTEM } from './parameters.js';
 import { TAU, bearing, cross, gapAfter, point, reflected, sortedBearings } from './plane.js';
 import { placeProvisionalSubstituents, refine } from './relaxation.js';
 import { drawRing } from './rings.js';
@@ -321,7 +323,7 @@ function settle(drawing, system) {
 // locais dos seus átomos (Map átomo → ponto) e `exits` as dos substituintes, nas gaiolas em
 // perspectiva, ou null; `crossings`, se existe, é o número de cruzamentos que a
 // profundidade mostra e que não precisam ser desfeitos; `folded`, se o sistema passa sobre
-// si mesmo e ficou plano. Os que têm a mesma energia são o mesmo desenho e entram uma vez.
+// si mesmo e ficou plano; `roomy`, os anéis grandes que podem ter substituintes dentro (drawing.roomyRings). Os que têm a mesma energia são o mesmo desenho e entram uma vez.
 export function ringSystemTemplates(drawing, system) {
   const { p } = drawing;
   const clear = () => system.atoms.forEach(i => (p[i] = null));
@@ -368,6 +370,8 @@ export function ringSystemTemplates(drawing, system) {
     bridged = isBridged(system, drawing.bonds),
     { hidden, crossed } = bridged ? {} : selfOverlap(system, drawing, flat.points);
   const folded = drawing.perspective ? hidden || crossed : hidden;
+  const necklace = bridged ? regularNecklace(drawing, system, flat) : null;
+  if (necklace) return [necklace];
   if ((drawing.perspective && bridged) || (folded && drawing.isOrdered)) {
     const cages = cageTemplates(drawing, system, flat.points, hidden),
       viewed = bridged && !cages?.needed && flat.quality.defects ? bestViewed(drawing, system, flat) : null,
@@ -379,6 +383,43 @@ export function ringSystemTemplates(drawing, system) {
     exits: null,
     folded
   }));
+}
+
+// O desenho em colar (macrocycle.js) de um sistema cujos anéis pequenos ficaram amassados em `flat`, o melhor desenho plano,
+// ou null se o sistema não é um colar ou se o desenho não é melhor. Nele, os substituintes
+// curtos podem ficar dentro do anel grande.
+function regularNecklace(drawing, system, flat) {
+  if (!flat.quality.defects && smallRingDistortion(system, flat.points) <= MACROCYCLE.distortion) return null;
+  const beads = necklaceOf(drawing, system);
+  if (!beads || beads.filter(({ group }) => group).length > MACROCYCLE.maxGroups) return null;
+  const { p, energy } = drawing;
+  const shapes = beads.map(({ group }) => {
+    if (!group) return null;
+    drawFusedFrom(drawing, group, startingRings(drawing, group)[0]);
+    refine(drawing, group.atoms);
+    const shape = new Map(group.atoms.map(i => [i, p[i]]));
+    for (const i of group.atoms) p[i] = null;
+    return shape;
+  });
+  const longBranches = longBranchAtoms(drawing, system),
+    roomy = new Map(
+      system.rings.filter(ring => ring.length > RIGID_RING_SIZE).map(ring => [ring, longBranches])
+    );
+  drawing.energy = createEnergyModel({ ...drawing, roomyRings: roomy });
+  const best = bestNecklace(drawing, system, beads, shapes, () => settle(drawing, system), betterQuality);
+  for (const [i, q] of flat.points) p[i] = q;
+  const flatQuality = evaluateQuality(
+    drawing.energy,
+    p,
+    new Set([...flat.points.keys()].filter(i => !system.member.has(i)))
+  );
+  for (const i of flat.points.keys()) p[i] = null;
+  drawing.energy = energy;
+  const { quality, points } = betterQuality(flatQuality, best.quality)
+    ? { quality: flatQuality, points: flat.points }
+    : best;
+  if (quality.defects || smallRingDistortion(system, points) > MACROCYCLE.distortion) return null;
+  return { points: new Map(system.atoms.map(i => [i, points.get(i)])), exits: null, roomy };
 }
 
 // O melhor desenho plano com profundidade (bestViewedDrawing), ou null se `flat`, o melhor sem

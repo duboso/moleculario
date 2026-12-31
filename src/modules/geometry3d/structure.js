@@ -39,7 +39,9 @@ function hybridizations(el, hc, nbh, steric) {
     const conjugated = nbh[i].some(x => multi(x.n) || (e === 'N' && el[x.n] === 'B' && steric[x.n] === 3));
     if (
       conjugated &&
-      ((e === 'N' && total <= 3) || (e === 'C' && total === 3) || ((e === 'O' || e === 'S') && total === 2))
+      ((e === 'N' && total <= 3) ||
+        (e === 'C' && total === 3) ||
+        (['O', 'S', 'Se', 'Te'].includes(e) && total === 2))
     )
       return steric[i] === 2 ? 1 : 2;
     return steric[i] === 2 ? 1 : steric[i] === 3 ? 2 : 3;

@@ -47,7 +47,9 @@ const WORDS = `
   teluro:telluro oico:oic oato:oate oil:oyl oila:oyl   carboxilico:carboxylic
   carboxilato:carboxylate carbonila:carbonyl carbonil:carbonyl carboxamida:carboxamide carboxamido
   carbonitrila:carbonitrile carbaldeido:carbaldehyde carbohidrazida:carbohydrazide ohidrazida:ohydrazide
-  hidrazida:hydrazide hidrazido:hydrazido carboperoxoico:carboperoxoic carboperoxoato:carboperoxoate
+  hidrazida:hydrazide hidrazido:hydrazido carboperoxoico:carboperoxoic carboperoxotioico:carboperoxothioic carboperoxoselenoico:carboperoxoselenoic
+  peroxotioico:peroxothioic peroxoselenoico:peroxoselenoic carboselenotioico:carboselenothioic carboselenotioato:carboselenothioate
+  carboperoxoato:carboperoxoate
   peroxoico:peroxoic peroxoato:peroxoate carboximidamida:carboximidamide imidamida:imidamide
   carboximidamido imidamido carboximidico:carboximidic imidico:imidic carboximidoil:carboximidoyl
   imidoil:imidoyl imidoila:imidoyl carbotioico:carbothioic carbotioato:carbothioate
@@ -93,7 +95,7 @@ const WORDS = `
   aluminio:aluminium galio:gallium escandio:scandium lantanio:lanthanum prata:silver radio:radium
   titanio:titanium vanadio:vanadium cromio:chromium manganes:manganese ferro:iron cobalto:cobalt
   niquel:nickel cobre:copper paladio:palladium estanho:tin cerio:cerium platina:platinum ouro:gold
-  talio:thallium chumbo:lead bismuto:bismuth
+  talio:thallium chumbo:lead bismuto:bismuth antimonio:antimony germanio:germanium
   magnesio:magnesium calcio:calcium estroncio:strontium bario:barium ciclo:cyclo biciclo:bicyclo
   espiro:spiro bi ter hidro:hydro oxa tia:thia aza selena telura:tellura benzeno:benzene benzen
   fenil:phenyl fenila:phenyl fenol:phenol fenolato:phenolate metoxido:methoxide etoxido:ethoxide propoxido:propoxide isopropoxido:isopropoxide
@@ -181,7 +183,7 @@ const WORDS = `
   arsin arsino arson arsono arsor arsoro estibin:stibin estibino:stibino estibon:stibon estibono:stibono
   estibor:stibor estiboro:stiboro borin borono boronamid boron bor boro borico:boric nitr nitrito:nitrite nitrato:nitrate
   nitrico:nitric azin nitrid cianogenio:cyanogen sulfur sulfuro sulfuril:sulfuryl sulfato:sulfate sulfito:sulfite sulfon sulfono sulfin
-  sulfino selenon selenono selenin seleninil:seleninyl selenonil:selenonyl hipoclor:hypochlor
+  sulfino selenon selenono selenin selenino telurono:tellurono telurino:tellurino seleninil:seleninyl selenonil:selenonyl hipoclor:hypochlor
   hipobrom:hypobrom hipoiod:hypoiod hipofluor:hypofluor clor:chlor cloro:chloro brom iod nitroso:nitroso nitrosa:nitrous ico:ic oso:ous iodosil:iodosyl bromosil:bromosyl clorosil:chlorosyl iodil:iodyl percloril:perchloryl enoato:enoate
   fluorid clorid:chlorid bromid iodid azid cianid:cyanid isocianid:isocyanid
   cianatid:cyanatid isocianatid:isocyanatid tiocianatid:thiocyanatid isotiocianatid:isothiocyanatid
@@ -192,7 +194,7 @@ const WORDS = `
   cianamida:cyanamide nitramida:nitramide nitramido tiocianato:thiocyanato cianato:cyanato cianeto:cyanide azida:azide
   isocianato:isocyanate isotiocianato:isothiocyanate amonio:ammonium uronio:uronium hidroxido:hydroxide permanganato:permanganate cromato:chromate triazano:triazane
   triaz triazan formazano:formazan guanidinio:guanidinium ueto:uide guanidina:guanidine etenona:ethenone
-  trioxidano:trioxidane trioxidan plumbano:plumbane plumban plumbil:plumbyl estibano:stibane estiban:stiban
+  trioxidano:trioxidane trioxidan dioxidano:dioxidane dioxidan plumbano:plumbane plumban plumbil:plumbyl estibano:stibane estiban:stiban
   estibanil:stibanyl arsano:arsane arsan arsanil:arsanyl bismutano:bismuthane bismutan:bismuthan
   bismutanil:bismuthanyl germil:germyl estanil:stannyl estanan:stannan estana:stanna germa plumba estiba:stiba
   bisma iodano:iodane iodan bromano:bromane broman clorano:chlorane cloran:chloran fluorano:fluorane fluoran

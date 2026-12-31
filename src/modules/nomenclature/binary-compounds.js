@@ -33,9 +33,24 @@ const ENGLISH_ANIONS = { fluoride: 'F', chloride: 'Cl', bromide: 'Br', iodide: '
       iodine: 'I',
       krypton: 'Kr',
       xenon: 'Xe'
+    },
+    ...{
+      chromium: 'Cr',
+      molybdenum: 'Mo',
+      tungsten: 'W',
+      uranium: 'U',
+      ruthenium: 'Ru',
+      osmium: 'Os'
     }
   },
-  ELEMENTS = Object.fromEntries(Object.keys(HALIDE_COUNTS).map(el => [norm(EL[el].name), el])),
+  ELEMENTS = {
+    ...Object.fromEntries(
+      Object.keys({ ...HALIDE_COUNTS, ...OXIDE_COUNTS }).map(el => [norm(EL[el].name), el])
+    ),
+    cromo: 'Cr'
+  },
+  // Metals with other oxides, of ions: óxido de cromo needs a charge or a multiplier.
+  OTHER_OXIDES = new Set(['Cr', 'Mo', 'W', 'Ru', 'Os']),
   MULTIPLIER = '(mono|di|tri|tetra|penta|hexa|hepta)?',
   PORTUGUESE = new RegExp(`^${MULTIPLIER}(${Object.keys(HALIDES).join('|')}|oxido) de ([a-z]+)$`),
   ENGLISH = new RegExp(`^([a-z]+) ${MULTIPLIER}(${Object.keys(ENGLISH_ANIONS).join('|')})$`);
@@ -62,7 +77,11 @@ export function readBinaryCompound(name) {
   }
   const allowed = center && (ligand === 'O' ? OXIDE_COUNTS : HALIDE_COUNTS)[center];
   if (!allowed || ligand === center) return null;
-  const count = multiplier ? MULTIPLIERS[multiplier] : allowed.length === 1 ? allowed[0] : 0;
+  const count = multiplier
+    ? MULTIPLIERS[multiplier]
+    : allowed.length === 1 && !OTHER_OXIDES.has(center)
+      ? allowed[0]
+      : 0;
   if (!allowed.includes(count)) return null;
   const graph = { atoms: [], bonds: [] },
     at = addNameAtom(graph, center);

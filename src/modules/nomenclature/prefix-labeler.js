@@ -2,6 +2,7 @@
    the parent, by the atom it leads to. What lies deeper in a group is described in substituents.js. */
 import { CHALCOGENS, HALOGENS } from '../elements.js';
 import {
+  aminoGroupPrefix,
   anionicGroup,
   cationicPrefix,
   isMononuclearyl,
@@ -41,6 +42,7 @@ import {
   isIsocyanoGroup,
   isDoubleChalcogen,
   isSulfurAcyl,
+  isAmideSulfur,
   isOxyNitrogen,
   isAzidoGroup,
   isDiazoGroup,
@@ -49,7 +51,7 @@ import {
   isAciNitroGroup,
   isNitroOrNitroso,
   isNitroGroup,
-  isAcylCarbon,
+  isAmidoCarbon,
   isHydrazideCarbon,
   isHydrazonoylCenter,
   isNitrogenChalcogenGroup,
@@ -58,6 +60,7 @@ import {
   isAminoNitrogen,
   heavyEdges
 } from './perception.js';
+import { isRingAtom } from './ring-perception.js';
 import { REPLACEMENT_CHALCOGENS, oxygenKind, suffixForm, chalcogenOfKind } from './suffixes.js';
 import { extractAcidFragment, extractSubstructure } from './functional-class.js';
 import {
@@ -166,7 +169,9 @@ function carbonLabel(labeling, c, e, path) {
     namer
   } = labeling;
   if (e.o === 1) {
-    const peroxyAcid = carbonyls.find(group => group.c === e.i && group.isPeroxyAcid);
+    const peroxyAcid = carbonyls.find(
+      group => group.c === e.i && group.isPeroxyAcid && group.chalcogen === 'O'
+    );
     const otherCarbonNeighbors = adj[c].filter(
       edge => edge.i !== e.i && atoms[edge.i].el === 'C' && edge.o === 1
     ).length;
@@ -256,7 +261,13 @@ function nitrogenLabel(labeling, c, e, path) {
   // P-61.8: isocianato, isotiocianato, isosselenocianato.
   const isocyanate = e.o === 1 && isocyanatePrefixName(e.i, c, adj, atoms);
   if (isocyanate) return simplePrefix(isocyanate);
-  if (adj[e.i].some(x => x.i !== c && atoms[x.i].el === 'N' && !isNitroOrNitroso(x.i, e.i, adj, atoms)))
+  // The amino group of a ring nitrogen is no hydrazine: (morfolin-4-il)amino.
+  const isRingNitrogen = x =>
+      x.o === 1 && atoms[x.i].el === 'N' && !atoms[x.i].q && isRingAtom(x.i, adj, atoms),
+    nitrogens = adj[e.i].filter(
+      x => x.i !== c && atoms[x.i].el === 'N' && !isNitroOrNitroso(x.i, e.i, adj, atoms)
+    );
+  if (nitrogens.length && (nitrogens.length > 1 || !isRingNitrogen(nitrogens[0])))
     return hydrazinylLabel(labeling, c, e, path);
   const ns = heavyEdges(e.i, adj, atoms),
     carbon = ns.filter(x => atoms[x.i].el === 'C');
@@ -268,8 +279,8 @@ function nitrogenLabel(labeling, c, e, path) {
     x =>
       x.i !== c &&
       x.o === 1 &&
-      (isAcylCarbon(x.i, new Set([e.i]), adj, atoms) ||
-        isSulfurAcyl(x.i, e.i, adj, atoms) ||
+      (isAmidoCarbon(x.i, new Set([e.i]), adj, atoms) ||
+        isAmideSulfur(x.i, e.i, adj, atoms) ||
         isImidoylCarbon(x.i, new Set([e.i]), adj, atoms) ||
         isHydrazonoylCenter(x.i, e.i, adj, atoms))
   );
@@ -299,6 +310,7 @@ function nitrogenLabel(labeling, c, e, path) {
         x.o === 1 &&
         (x.i === c ||
           atoms[x.i].el === 'C' ||
+          nitrogens.includes(x) ||
           (isMononuclearyl(x.i, adj, atoms) && !['P', 'As', 'Sb'].includes(atoms[x.i].el)) ||
           isNitrogenChalcogenGroup(x.i, e.i, adj, atoms) ||
           isOxoacidAcyl(x.i, e.i, adj, atoms) ||
@@ -308,11 +320,11 @@ function nitrogenLabel(labeling, c, e, path) {
     ns.filter(x => x.i === c).length === 1
   ) {
     // An acyl group on this nitrogen makes it an acylamido prefix (above).
-    if (carbon.some(x => x.i !== c && isAcylCarbon(x.i, new Set([e.i]), adj, atoms))) return null;
+    if (carbon.some(x => x.i !== c && isAmidoCarbon(x.i, new Set([e.i]), adj, atoms))) return null;
     const otherGroups = ns
       .filter(x => x.i !== c)
       .map(x => describeGroup(x.i, e.i, new Set([e.i]), adj, atoms, namer));
-    if (otherGroups.every(Boolean)) return aminoPrefix(otherGroups);
+    if (otherGroups.every(Boolean)) return aminoGroupPrefix(otherGroups);
   }
   return null;
 }
@@ -342,7 +354,14 @@ function acylamidoLabel(labeling, c, e, path, acylN) {
     ns.length === 3 &&
     parentN?.o === 1 &&
     acylN?.o === 1 &&
-    otherN.every(x => x.o === 1 && atoms[x.i].el === 'C')
+    otherN.every(
+      x =>
+        x.o === 1 &&
+        (atoms[x.i].el === 'C' ||
+          (atoms[x.i].el === 'N' && isRingAtom(x.i, adj, atoms)) ||
+          // N-hidroxiacetamido.
+          isNitrogenChalcogenGroup(x.i, e.i, adj, atoms))
+    )
   ) {
     const side = new Set(collectConnectedAtoms(e.i, new Set([c]), adj, atoms));
     if (side.has(c) || path.some(i => side.has(i))) return null;
@@ -401,8 +420,9 @@ function hydrazinylLabel(labeling, c, e, path) {
       x.o >= 2 &&
       atoms[x.i].el !== 'C' &&
       atoms[x.i].el !== 'H' &&
-      // The bonds of the ring are of the parent (2-hidrazinilpiridina).
+      // The bonds of the ring are of the parent (2-hidrazinilpiridina) or of a ring group.
       !parent.parentPath?.includes(x.i) &&
+      !(groups.cyclicAtoms.has(c) && groups.cyclicAtoms.has(x.i)) &&
       // P-68.3.1.3.5.2: (fenildiazenil)(fenil-hidrazinilideno).
       !(
         unit === 'diazen' &&
@@ -414,7 +434,20 @@ function hydrazinylLabel(labeling, c, e, path) {
   if (
     atoms[c].el === 'C' &&
     multiple.length &&
-    (principalCenters.has(c) || e.o !== 1 || multiple.some(x => !isDoubleChalcogen(x, adj, atoms)))
+    (principalCenters.has(c) ||
+      e.o !== 1 ||
+      multiple.some(
+        x =>
+          !isDoubleChalcogen(x, adj, atoms) &&
+          // P-66.4.2.3.2, P-66.4.3.4: so are the hydrazidines and the imidohydrazides, 3-hidrazinil-3-iminopropanoico.
+          !(
+            principalCenters.size &&
+            unit === 'hidrazin' &&
+            atoms[x.i].el === 'N' &&
+            x.o === 2 &&
+            !atoms[x.i].q
+          )
+      ))
   )
     return null;
   // P-65.1.3.2.2, P-66.4.2.3.2: at the end of a chain, beside a senior group, the hydrazonic acids and
@@ -439,7 +472,7 @@ function hydrazinylLabel(labeling, c, e, path) {
     x =>
       x.i !== first &&
       x.o === 1 &&
-      (isAcylCarbon(x.i, new Set([second]), adj, atoms) ||
+      (isAmidoCarbon(x.i, new Set([second]), adj, atoms) ||
         // The nitrogen atoms with other groups make a hydrazinyl group.
         (unit === 'hidrazin' &&
           [first, second].every(atom => heavyEdges(atom, adj, atoms).length === 2) &&
@@ -500,7 +533,7 @@ function hydrazinylGroup(labeling, c, e, path, unit, second) {
       const chalcogen = unit === 'hidrazin' && isNitrogenChalcogenGroup(x.i, nitrogen, adj, atoms);
       if (
         (atoms[x.i].el !== 'C' && !chalcogen) ||
-        (loc === 2 && unit === 'hidrazin' && e.o === 1 && isAcylCarbon(x.i, new Set([nitrogen]), adj, atoms))
+        (loc === 2 && unit === 'hidrazin' && e.o === 1 && isAmidoCarbon(x.i, new Set([nitrogen]), adj, atoms))
       )
         return null;
       const leaving = x.o === 2 && descriptors.double(nitrogen, x.i);
@@ -517,7 +550,7 @@ function hydrazinylGroup(labeling, c, e, path, unit, second) {
             : x.o === 2
               ? ring
                 ? describeRingGroup(labeling, x.i, [...blocked], 2)
-                : describeAlkylidene(x.i, nitrogen, blocked, adj, atoms, namer)
+                : describeYlidene(x.i, nitrogen, blocked, adj, atoms, namer)
               : null;
       if (!prefix) return null;
       prefixes.push({ loc, prefix });

@@ -2,9 +2,15 @@ import { norm } from '../constants.js';
 import { addNameAtom, addNameBond, addPrefix, validateNamedGraph } from './graph-builder.js';
 import { internalSpelling } from './lexicon.js';
 import { composedOf } from './name-composition.js';
-import { isAminoNitrogen, hydrazineParentAtoms, skeletalRingHeteroatoms, heavyEdges } from './perception.js';
+import {
+  isAminoNitrogen,
+  isSulfurAcyl,
+  hydrazineParentAtoms,
+  skeletalRingHeteroatoms,
+  heavyEdges
+} from './perception.js';
 import { analyzeCharacteristicGroups } from './substitutive.js';
-import { describeAlkyl } from './substituents.js';
+import { describeAlkyl, describeGroup } from './substituents.js';
 import { enclose } from './name-tree.js';
 import { parsePrefixNames } from './prefixes.js';
 /* P-68.3.1.1.1: hydroxylamine, H2N-OH, a functional parent compound that is substituted on its
@@ -110,11 +116,21 @@ export function nameHydroxylamine(view, namer) {
     heavy.some(atom => atoms[atom].el === 'N' && adj[atom].some(edge => atoms[edge.i].el === 'N'))
   )
     return undefined;
-  if (groups.length > 1 || others.length > 1 || others[0].o !== 1 || atoms[others[0].i].el !== 'C')
+  // P-68.3.1.1.1.2: O-(metanossulfonil)hidroxilamina.
+  const sulfonyl = others.length === 1 && isSulfurAcyl(others[0].i, chalcogen, adj, atoms);
+  if (
+    groups.length > 1 ||
+    others.length > 1 ||
+    others[0].o !== 1 ||
+    (atoms[others[0].i].el !== 'C' && !(sulfonyl && atoms[chalcogen].el === 'O'))
+  )
     return null;
   // An acyl group makes a pseudoketone: (amino-oxi)(fenil)metanona, not O-benzoilhidroxilamina.
-  if (adj[others[0].i].some(edge => edge.o > 1 && atoms[edge.i].el !== 'C')) return null;
-  const group = describeAlkyl(others[0].i, new Set([chalcogen, nitrogen]), adj, atoms, namer);
+  if (!sulfonyl && adj[others[0].i].some(edge => edge.o > 1 && atoms[edge.i].el !== 'C')) return null;
+  const blocked = new Set([chalcogen, nitrogen]),
+    group = sulfonyl
+      ? describeGroup(others[0].i, chalcogen, blocked, adj, atoms, namer)
+      : describeAlkyl(others[0].i, blocked, adj, atoms, namer);
   if (!group) return null;
   const cited = group.compound || /\d/.test(group.text) ? enclose(group.text) : group.text;
   return atoms[chalcogen].el === 'O' ? `O-${cited}${PARENTS.O}` : `S-${cited}(${PARENTS.S})`;

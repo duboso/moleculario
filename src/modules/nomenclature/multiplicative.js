@@ -903,13 +903,20 @@ export function nameMultiplicative(view, namer) {
   // there are units to compare with it.
   let parents;
   for (const { units, central } of partitions) {
-    // No principal group on the central group; a carbon of it bonded to an amine nitrogen of a
+    // No principal group on the central group, with two exceptions. A carbon of it bonded to an amine nitrogen of a
     // unit is that nitrogen's substituent (N1,N1′-methylenedi(benzene-1,4-diamine)).
     const unitNitrogen = center =>
       (analysis.principal.amineGroups ?? []).some(
         group => group.roots.includes(center) && units.some(unit => unit.side.has(group.nitrogen))
       );
-    if (centers.some(center => central.includes(center) && !unitNitrogen(center))) continue;
+    // And the units may be the senior ketones, rings beside its carbonyl groups (P-44.1.2):
+    // 1,1′-(benzeno-1,3-dicarbonil)di(piperidin-4-ona).
+    const isJoiningKetone = center =>
+      suffixClass(kind) === 'ketone' &&
+      isCarbonyl(center, view) &&
+      units.every(unit => centers.some(other => unit.side.has(other)));
+    if (centers.some(center => central.includes(center) && !unitNitrogen(center) && !isJoiningKetone(center)))
+      continue;
     parents ??= substitutiveParentAtoms(view, analysis, namer);
     if (!parents) return null;
     const parentAtoms = parents.find(path => units.some(unit => path.every(atom => unit.side.has(atom))));

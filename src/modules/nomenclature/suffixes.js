@@ -643,7 +643,10 @@ export function acidClassWord(kind, count = 1) {
     // chalcogen atoms are not all alike.
     located = pattern
       ? new Set(patternChalcogens(pattern)).size > 1 && Boolean(kind.match(/[/-]/))
-      : kind !== oxygenKind(kind) && chalcogenOfKind(kind) !== acidAtomOfKind(kind);
+      : oxygenKind(kind) !== 'peroxyAcid' &&
+        oxygenKind(kind) !== 'carboperoxoicAcid' &&
+        kind !== oxygenKind(kind) &&
+        chalcogenOfKind(kind) !== acidAtomOfKind(kind);
   return (located ? Array(count).fill(acidAtomOfKind(kind)).join(',') + '-' : '') + 'ácido ';
 }
 const CHALCOGEN_SUFFIXES = Object.freeze({
@@ -655,6 +658,9 @@ const CHALCOGEN_SUFFIXES = Object.freeze({
   // P-66.6.3, Table 6.4: carbotialdeído, carbosselenaldeído, carboteluraldeído.
   carbaldehyde: ({ infix }) => ({ suffix: 'carbo' + infix.slice(0, -1) + 'aldeido' }),
   ketone: ({ ketone }) => ({ suffix: ketone }),
+  // P-65.1.5.3: etanoperoxotioico, naftaleno-2-carboperoxotioico (-CS-OOH).
+  peroxyAcid: ({ infix }) => ({ suffix: 'peroxo' + infix.slice(0, -1) + 'oico', enclosedMultiple: true }),
+  carboperoxoicAcid: ({ infix }) => ({ suffix: 'carboperoxo' + infix.slice(0, -1) + 'oico' }),
   urea: ({ infix }) => ({
     suffix: infix + 'ureia',
     retainedChain: [{ length: 1, count: 1, name: infix + 'ureia', substitution: 'nitrogen' }]
@@ -677,10 +683,20 @@ function chalcogenSuffixForms() {
     }
   for (const base of ['acid', 'carboxylicAcid'])
     for (const [element, { infix }] of Object.entries(REPLACEMENT_CHALCOGENS))
-      for (const replacement of ['=' + element, '-' + element, '=' + element + '-' + element]) {
+      for (const acidAtom of ['O', null, ...Object.keys(REPLACEMENT_CHALCOGENS)]) {
+        // The atoms in place of =O and of -OH: "=S" and "-S" have the other one kept.
         const entry = { ...OXYGEN_SUFFIX_FORMS[base] },
-          both = replacement.length > element.length + 1,
-          suffix = (both ? 'di' : '') + infix.slice(0, -1) + 'oico';
+          [double, single] = acidAtom === null ? ['O', element] : [element, acidAtom],
+          replacement = (double === 'O' ? '' : '=' + double) + (single === 'O' ? '' : '-' + single),
+          both = double !== 'O' && single !== 'O',
+          // P-65.1.5.1: the infixes in alphabetical order, selenotioico.
+          suffix =
+            (both && double === single
+              ? 'di' + infix
+              : both
+                ? [infix, REPLACEMENT_CHALCOGENS[single].infix].sort().join('')
+                : infix
+            ).slice(0, -1) + 'oico';
         delete entry.retainedBenzene;
         delete entry.retainedChain;
         forms[base + replacement] = {
@@ -688,16 +704,14 @@ function chalcogenSuffixForms() {
           class: entry.class + replacement,
           ...(base === 'acid'
             ? {
-                suffix: both ? '(' + suffix + ')' : suffix,
+                suffix: both && double === single ? '(' + suffix + ')' : suffix,
                 multiplied: suffix,
                 enclosedMultiple: true,
                 attachedForm: entry.attachedForm + replacement
               }
             : { suffix: 'carbo' + suffix }),
           structure: entry.structure.map(atom =>
-            atom[0] === 'O' && replacement.includes((atom[2] === 2 ? '=' : '-') + element)
-              ? [element, ...atom.slice(1)]
-              : atom
+            atom[0] === 'O' ? [atom[2] === 2 ? double : single, ...atom.slice(1)] : atom
           )
         };
       }
@@ -843,7 +857,7 @@ export const IUPAC_FUNCTIONAL_GROUP_SENIORITY = Object.freeze(
       : [
           group,
           ...(group === 'peroxyAcid'
-            ? analogueClasses('acid').sort((a, b) => a.length - b.length)
+            ? [...analogueClasses(group), ...analogueClasses('acid').sort((a, b) => a.length - b.length)]
             : analogueClasses(group))
         ]
   )
@@ -879,6 +893,8 @@ export const IUPAC_SUFFIX_BY_KIND = Object.freeze(
     })
   )
 );
+/* P-74.1.1: the suffixes of charged skeletal atoms, in the order of citation. */
+export const SKELETAL_ION_KINDS = Object.freeze(['ium', 'ylium', 'ide', 'uide']);
 export function suffixNeedsLinkingVowel(suffix) {
   return !/^[aeiou]/i.test(suffix) || isLetteredSuffix(suffix);
 }

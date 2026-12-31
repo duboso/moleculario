@@ -1,14 +1,16 @@
 // Topologia da estrutura 3D: chave de pares, anéis planos, pontes (ligações cuja
 // remoção separa a molécula), cadeias de átomos lineares e distâncias topológicas.
 import { findRings } from '../graph.js';
+import { aromaticMacrocycles } from './macrocycles.js';
 import { geometryOf } from './structure.js';
 
 // Chave única de um par de átomos (sem ordem).
 export const pairKey = N => (i, j) => (i < j ? i * N + j : j * N + i);
 
-// Anéis de 5 a 7 átomos, todos sp² (aromáticos e conjugados), mantidos planos, e o
-// conjunto das suas ligações.
-export function planarRings({ n0, bonds, hyb }, key) {
+// Anéis mantidos planos, e o conjunto das suas ligações: os de 5 a 7 átomos, todos sp² (aromáticos e conjugados), e os
+// grandes aromáticos (`macrocycles`), que também entram em `rings` e em `planar`.
+export function planarRings(structure, key) {
+  const { n0, bonds, hyb } = structure;
   const rings = findRings(
     n0,
     bonds.filter(b => b.a < n0 && b.b < n0).map(b => [b.a, b.b])
@@ -16,10 +18,13 @@ export function planarRings({ n0, bonds, hyb }, key) {
   const planar = rings.filter(
     r => r.length >= 5 && r.length <= 7 && r.every(i => geometryOf(hyb[i]).planar && hyb[i] === 2)
   );
-  const planarBonds = new Set();
-  for (const r of planar)
-    for (let k = 0; k < r.length; k++) planarBonds.add(key(r[k], r[(k + 1) % r.length]));
-  return { rings, planar, planarBonds };
+  const planarBonds = new Set(),
+    addBonds = r => r.forEach((atom, k) => planarBonds.add(key(atom, r[(k + 1) % r.length])));
+  planar.forEach(addBonds);
+  const macrocycles = aromaticMacrocycles(structure, key, planar, planarBonds),
+    large = macrocycles.map(({ ring }) => ring);
+  large.forEach(addBonds);
+  return { rings: [...rings, ...large], planar: [...planar, ...large], planarBonds, macrocycles };
 }
 
 // Pontes do grafo (busca em profundidade com o menor tempo de visita alcançável). Uma

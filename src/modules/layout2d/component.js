@@ -40,6 +40,8 @@ export function createDrawing(molecule, component) {
     // Gaiolas em perspectiva: as de cada átomo e, nos átomos já desenhados, o lugar dos seus substituintes.
     cagesOf: new Map(),
     exits: new Map(),
+    // Anéis grandes que podem ter substituintes do lado de dentro: os átomos dos ramos longos, que não podem.
+    roomyRings: new Map(),
     p: new Array(n).fill(null)
   };
   // Sem anéis, a cadeia principal é desenhada primeiro, em zigue-zague.
@@ -150,7 +152,9 @@ export function drawComponent(molecule, component) {
     if (templates[system.index].exits)
       for (const i of cageMembers(drawing, system))
         drawing.cagesOf.set(i, [...(drawing.cagesOf.get(i) ?? []), system.index]);
-  if (drawing.cagesOf.size) drawing.energy = createEnergyModel(drawing);
+  for (const { roomy = [] } of templates)
+    for (const [ring, longBranches] of roomy) drawing.roomyRings.set(ring, longBranches);
+  if (drawing.cagesOf.size || drawing.roomyRings.size) drawing.energy = createEnergyModel(drawing);
   // Os cruzamentos que a profundidade já mostra não são defeitos a corrigir.
   const accepted = templates.reduce((sum, { crossings = 0 }) => sum + crossings, 0),
     hasDefects = () => bestQuality.defects > accepted;

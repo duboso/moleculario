@@ -15,7 +15,7 @@ import {
   lambdaMark,
   markedElement
 } from './bonding-numbers.js';
-import { compareNumberingKeys } from './locants.js';
+import { compareNumberingKeys, beginsWithLocant } from './locants.js';
 import {
   HANTZSCH_PREFIXES,
   heteromonocycleComponentName,
@@ -740,7 +740,7 @@ export function fusedHydrideSpelling({ name, indicated, hydro, saturated }) {
     hydroText = saturated && hydro.length ? IUPAC_MULTIPLIERS[hydro.length] + 'hidro' : hydroPrefix(hydro);
   if (typeof hydroText !== 'string') return null;
   return {
-    base: hydroText + (hydroText && /^\d/.test(named.base) ? '-' : '') + named.base,
+    base: hydroText + (hydroText && beginsWithLocant(named.base) ? '-' : '') + named.base,
     vowel: named.vowel,
     closing: named.closing
   };

@@ -405,15 +405,17 @@ function paintBareHydride(graph, hydride, text) {
   paintHydride(painting, cited?.[0].length ?? 0, text.length, dividedHydride(hydride), [atomAt], own);
   return painting;
 }
-/* Paints the parent hydride at [start, end) of the name, its cationic atoms apart (P-74.1.1). */
+/* Paints the parent hydride at [start, end) of the name, its charged atoms apart (P-74.1.1). */
 function paintParent(painting, graph, start, end, { parent, suffix }, atoms) {
   const atomAt = loc => parentAtomAt(graph, loc),
-    cations = suffix.cations?.length ? /-([^-]+-[a-z]*io)$/.exec(painting.text.slice(start, end)) : null,
     own = addPart(painting, atoms),
     ring = dividedHydride(parent);
-  if (cations) {
-    paint(painting, end - cations[1].length, end, addPart(painting, suffix.cations.map(atomAt)));
-    end -= cations[0].length;
+  // Each suffix with its locants: -1-io, -1,4-di-io, -1,2-bis(ílio).
+  for (const { locants } of [...(suffix.skeletalIons ?? [])].reverse()) {
+    const cited = /-([^-]+-(?:di-|tri-|tetra-)?[^-]+)$/.exec(painting.text.slice(start, end));
+    if (!cited) break;
+    paint(painting, end - cited[1].length, end, addPart(painting, locants.map(atomAt)));
+    end -= cited[0].length;
   }
   painting.hydride = own;
   if (ring) paintHydride(painting, start, end, ring, [atomAt], own);

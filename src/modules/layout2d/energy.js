@@ -193,6 +193,7 @@ export function createEnergyModel(drawing) {
     zigzags,
     byAtom,
     cagesOf,
+    roomyRings: drawing.roomyRings,
     distance: (i, j) => drawing.distances[i * n + j]
   };
 }
@@ -634,13 +635,15 @@ export function evaluateEnergy(model, p, fresh = null, tally = null, provisional
     }
   }
 
-  // Substituinte dentro de um anel completo.
+  // Substituinte dentro de um anel completo. Num anel grande com espaço para isso, só os ramos longos não podem ficar.
   const completeRings = model.rings.filter(ring => placed(p, ring));
   for (const ring of completeRings) {
     const ringIsNew = ring.some(isFresh),
-      polygon = ring.map(i => p[i]);
+      polygon = ring.map(i => p[i]),
+      longBranches = model.roomyRings.get(ring),
+      mayNotEnter = q => (longBranches ? longBranches.has(q) : !ringAtoms.has(q));
     for (const q of ringIsNew ? placedAtoms : focus)
-      if (!ringAtoms.has(q) && !isRigid(q, ring[0]) && insidePolygon(p[q], polygon))
+      if (mayNotEnter(q) && !isRigid(q, ring[0]) && insidePolygon(p[q], polygon))
         energy += defect(ENERGY.insideRing);
   }
   return energy;

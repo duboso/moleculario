@@ -75,7 +75,8 @@ import {
   suffixForm,
   suffixNeedsLinkingVowel,
   isLetteredSuffix,
-  oxygenKind
+  oxygenKind,
+  SKELETAL_ION_KINDS
 } from './suffixes.js';
 
 const BENZENE = Object.freeze({ length: 6, cyclic: true, aromatic: true, namedSaturation: true });
@@ -179,10 +180,43 @@ const spellingPattern = test =>
     .map(spelling => spelling.replace(/[()]/g, '\\$&'))
     .join('|') +
   ')';
-const CATIONIC_SKELETAL_PART = new RegExp(
-  `^([aeiou]?)-(${LOCANTS})-${spellingPattern(kind => kind === 'ium')}-(${LOCANTS})-` +
-    `${spellingPattern(kind => suffixForm(kind).charge === -1)}$`
-);
+// P-73.5, P-74.1: the suffix of charged skeletal atoms, before another; the last one of such a name.
+const CITED_SKELETAL_ION = new RegExp(
+    `^-(${LOCANTS})-${spellingPattern(kind => Boolean(suffixForm(kind).skeletal))}(?=-${LOCANTS}-)`
+  ),
+  LAST_IONIC_SUFFIX = new RegExp(
+    `^-(${LOCANTS})-${spellingPattern(kind => Boolean(suffixForm(kind).charge))}$`
+  );
+/* The ionic suffixes of a name with several, cited unelided, each with its locants (piridin-1-io-2-carboxilato,
+   piperazin-4-io-1-ilio): {kind, locants, skeletalIons: [{kind, locants}]}; null when they are not valid,
+   undefined for another ending. */
+function readIonicSuffixes(text, finalVowel) {
+  const linking = /^[aeiou]?/.exec(text)[0],
+    skeletalIons = [];
+  let rest = text.slice(linking.length),
+    first = null;
+  const suffixAt = pattern => {
+    const [whole, locants, spelling] = pattern.exec(rest) ?? [];
+    if (!whole) return null;
+    first ??= spelling;
+    rest = rest.slice(whole.length);
+    const { kind, count } = SUFFIX_SPELLINGS.get(spelling);
+    return { kind, locants: readLocants(locants, count) };
+  };
+  for (let ion = suffixAt(CITED_SKELETAL_ION); ion; ion = suffixAt(CITED_SKELETAL_ION))
+    skeletalIons.push(ion);
+  const last = skeletalIons.length ? suffixAt(LAST_IONIC_SUFFIX) : null;
+  if (!last) return undefined;
+  const all = [...skeletalIons, last],
+    order = all.map(({ kind }) => SKELETAL_ION_KINDS.indexOf(kind));
+  if (
+    linking !== (suffixNeedsLinkingVowel(first) ? finalVowel : '') ||
+    all.some(({ locants }) => !locants) ||
+    order.some((rank, k) => k && rank >= 0 && rank <= order[k - 1])
+  )
+    return null;
+  return { ...last, skeletalIons };
+}
 
 function readLocants(text, count) {
   const locants = text.split(',').map(readLocant);
@@ -275,25 +309,11 @@ export function readHydrideEnding(text, hydride) {
     rest = closed[1] + rest.slice(closed[0].length);
   }
   if (rest === finalVowel) return { kind: null, doubles, triples, locants: [] };
-  // P-74.1.1, P-74.1.2: a zwitterion cites its cationic skeletal atoms first, then the anionic
-  // suffix with its locants, unelided (piridin-1-io-2-carboxilato, -1-io-3-olato).
-  const zwitterion = CATIONIC_SKELETAL_PART.exec(rest);
-  if (zwitterion && !unsaturation.implied) {
-    const [, linking, cationLocants, cationSpelling, anionLocants, anionSpelling] = zwitterion,
-      cation = SUFFIX_SPELLINGS.get(cationSpelling),
-      anion = SUFFIX_SPELLINGS.get(anionSpelling);
-    if (
-      cation?.kind !== 'ium' ||
-      suffixForm(anion?.kind)?.charge !== -1 ||
-      linking !== (suffixNeedsLinkingVowel(cationSpelling) ? finalVowel : '') ||
-      !hydride.cyclic
-    )
-      return null;
-    const cations = readLocants(cationLocants, cation.count),
-      locants = readLocants(anionLocants, anion.count);
-    if (!cations || !locants || suffixForm(anion.kind).form === 'chainEnd') return null;
-    if (hydride.aromatic && suffixDoubleBonded(anion.kind)) return null;
-    return { kind: anion.kind, doubles, triples, locants, cations };
+  const ionic = unsaturation.implied ? undefined : readIonicSuffixes(rest, finalVowel);
+  if (ionic !== undefined) {
+    if (!ionic || (hydride.cyclic && suffixForm(ionic.kind).form === 'chainEnd')) return null;
+    if (hydride.aromatic && suffixDoubleBonded(ionic.kind)) return null;
+    return { doubles, triples, ...ionic };
   }
   const suffixPart = readSuffixPart(rest);
   // An implied multiple-bond locant takes a suffix only in a dinuclear chain (P-14.3.4.2 (d):

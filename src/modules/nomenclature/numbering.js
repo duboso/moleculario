@@ -380,16 +380,29 @@ export function createOrientationScorer(view, principal, parent, labeler, attach
       valences = onPath.map(i => locant(path.indexOf(i))).sort(byValue);
     // P-74.1.2, P-73.5.3.2: the ionic centers of the skeleton before the suffix locants; P-74.1.1:
     // with both in the skeleton, the anionic centers (-ide) first, then the cationic ones (-ium).
-    const skeletalCations = (principal.skeletalCations ?? [])
-        .filter(i => path.includes(i))
-        .map(i => locant(path.indexOf(i)))
-        .sort(byValue),
-      ionic = !skeletalCations.length
+    const ionCharge = kind => suffixForm(kind)?.charge ?? 0,
+      ions = (principal.skeletalIons ?? [])
+        .filter(({ atom }) => path.includes(atom))
+        .map(({ kind, atom }) => ({ sign: Math.sign(ionCharge(kind)), loc: locant(path.indexOf(atom)) })),
+      ionLocants = test =>
+        ions
+          .filter(test)
+          .map(({ loc }) => loc)
+          .sort(byValue),
+      ownSign = Math.sign(ionCharge(principal.kind)),
+      ionic = !ions.length
         ? [suffix]
-        : // P-73.6: the suffix stands for a free valence, which comes first (piperazin-4-io-1-il).
-          suffixForm(principal.kind)?.skeletal || view.input.asSubstituent
-          ? [suffix, skeletalCations]
-          : [skeletalCations, suffix],
+        : view.input.asSubstituent
+          ? // P-73.6: the suffix stands for a free valence, which comes first (piperazin-4-io-1-il).
+            [suffix, ionLocants(() => true)]
+          : suffixForm(principal.kind)?.skeletal
+            ? // P-73.5.2, P-72.5.2: the centers of one sign together, then those of the last suffix.
+              [
+                [...suffix, ...ionLocants(({ sign }) => sign === ownSign)].sort(byValue),
+                suffix,
+                ionLocants(({ sign }) => sign !== ownSign)
+              ]
+            : [ionLocants(() => true), suffix],
       principalAndValences = attachments.length ? [...ionic, valences] : ionic,
       // Last, between numberings still tied, the free valences in the order given: the first takes
       // the lower locant (the arms of a composite central group are numbered from the unit side,

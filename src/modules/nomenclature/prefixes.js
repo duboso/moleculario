@@ -27,6 +27,7 @@ import {
   RING_PREFIX_KINDS,
   isPrefix,
   acylPrefix,
+  CARBONOHALIDOYL_NAMES,
   acylaminoPrefix,
   acyloxyPrefix,
   alkylPrefix,
@@ -58,6 +59,7 @@ import {
   mononuclearylPrefix,
   isNitroGroupPrefix,
   isOxoacylGroup,
+  isChalcogenylGroup,
   phosphorylPrefix,
   isCarbonicGroup,
   oxyPrefix,
@@ -410,7 +412,7 @@ const prefixTreeOf = rememberByText((text, parseName) => {
     }
     const single =
       (['alkyl', 'alkylidene'].includes(prefix.kind) && prefix.length === 1) ||
-      ['amino', 'hydrazinyl'].includes(prefix.kind);
+      ['amino', 'hydrazinyl', 'carbamimidoyl'].includes(prefix.kind);
     if (described.stereo.some(({ loc }) => loc === null) && !(single && described.stereo.length === 1))
       return null;
     return withStereodescriptors(
@@ -487,7 +489,7 @@ const prefixTreeOf = rememberByText((text, parseName) => {
   for (const ending of ['sulfonil', 'sulfinil']) {
     if (
       !text.endsWith(ending) ||
-      !/(?:oxi|fluoro|cloro|bromo|iodo|ciano|azido|isocianato|isotiocianato)\)?$/.test(
+      !/(?:oxi|(?:sulf|sel|tel)anil|fluoro|cloro|bromo|iodo|ciano|azido|isocianato|isotiocianato)\)?$/.test(
         text.slice(0, -ending.length)
       )
     )
@@ -495,6 +497,7 @@ const prefixTreeOf = rememberByText((text, parseName) => {
     const group = readPrefixTree(unenclose(text.slice(0, -ending.length)), parseName);
     if (
       group?.ending === 'oxi' ||
+      isChalcogenylGroup(group) ||
       group?.kind === 'acyloxy' ||
       ['fluoro', 'cloro', 'bromo', 'iodo', 'ciano', 'azido', 'isocianato', 'isotiocianato'].some(name =>
         isPrefix(group, name)
@@ -514,7 +517,11 @@ const prefixTreeOf = rememberByText((text, parseName) => {
   for (const ending of ['azanililideno', 'imino'])
     if (text.endsWith(ending) && text.length > ending.length) {
       const group = readPrefixTree(unenclose(text.slice(0, -ending.length)), parseName);
-      if (group && (IMINO_GROUP_KINDS.has(group.kind) || isPrefix(group, 'hidroxi')))
+      if (
+        group &&
+        (IMINO_GROUP_KINDS.has(group.kind) ||
+          ['hidroxi', ...OXALIC_PREFIXES].some(name => isPrefix(group, name)))
+      )
         return chalcogenylPrefix(group, 'imino');
     }
   if (parseAcylaminoPrefixName(text, parseName)) return acylaminoPrefixNamed(text);
@@ -617,8 +624,8 @@ const prefixTreeOf = rememberByText((text, parseName) => {
 const CHALCOGEN_ENDINGS = Object.freeze(['oxi', 'sulfanil', 'selanil', 'telanil']);
 /* The groups before "imino" on its nitrogen. */
 const IMINO_GROUP_KINDS = new Set(['alkyl', 'acyl', 'acyloxy', 'chalcogenyl', ...RING_PREFIX_KINDS]);
-/* The carbon groups cited without locants on the nitrogen of a carbamoyl or sulfamoyl group:
-   "ciclo-hexil", "etil(fenil)". */
+/* The groups cited without locants on the nitrogen of a carbamoyl or sulfamoyl group: "ciclo-hexil",
+   "etil(fenil)", "hidroxi", "metil(metoxi)". */
 function readNitrogenGroups(text, parseName) {
   const read = parsePrefixNames(text, parseName, true);
   return read?.every(
@@ -626,6 +633,8 @@ function readNitrogenGroups(text, parseName) {
       unlocated &&
       (prefix.kind === 'alkyl' ||
         prefix.kind === 'acyl' ||
+        isPrefix(prefix, 'hidroxi') ||
+        (prefix.kind === 'chalcogenyl' && prefix.ending === 'oxi') ||
         isCarbonicGroup(prefix) ||
         RING_PREFIX_KINDS.has(prefix.kind))
   )
@@ -698,6 +707,7 @@ const isAminoGroup = prefix =>
     ...Object.values(CARBAMOYL_NAMES),
     'carbamimidoil',
     'carboxi',
+    ...CARBONOHALIDOYL_NAMES,
     ...OXALIC_PREFIXES,
     ...Object.values(IMIDIC_PREFIXES)
   ].some(name => isPrefix(prefix, name));

@@ -2,7 +2,7 @@
    esters, amides, hydrazides, acyl halides, aldehydes and ketones. The classes with each of these atoms are
    named alike. */
 import { HALOGENS } from '../elements.js';
-import { isDoubleChalcogen, isEsterRoot, isNitroOrNitroso, heavyEdges } from './perception.js';
+import { heavyEdges, isDoubleChalcogen, isEsterRoot, isNitroOrNitroso, isSulfurAcyl } from './perception.js';
 import { REPLACEMENT_CHALCOGENS } from './suffixes.js';
 /* The carbonyl groups and the hydrazides of a structure. `context` tells the skeleton from its groups
    (characteristic-groups.js); `analogueCenters` are the carbon atoms of urea and the like. */
@@ -59,8 +59,7 @@ function carbonylGroup(c, bonds, isHydrazide, view, context) {
       bonds,
     // P-65.1.5: -SH or -SR (Se, Te) on the acyl carbon, as in S-acids, dithioic acids and their
     // esters; a group with another acyl group beyond it (a thioanhydride) is neither.
-    replacedAcid =
-      oneGroup && singleX.length === 1 && (chalcogen === 'O' || chalcogen === atoms[singleX[0].i].el),
+    replacedAcid = oneGroup && singleX.length === 1,
     beyondX = singleX.flatMap(e => adj[e.i].filter(x => x.i !== c && atoms[x.i].el !== 'H')),
     isThioester =
       replacedAcid &&
@@ -75,7 +74,7 @@ function carbonylGroup(c, bonds, isHydrazide, view, context) {
     isAcid =
       (replacedAcid && !beyondX.length) ||
       (oneGroup && singleO.length === 1 && (acidCharge === 0 || acidCharge === -1) && !atoms[dbO[0].i].q),
-    isPeroxyAcid = oneGroup && chalcogen === 'O' && allSingleO.length === 1 && peroxyOxygens.length === 2,
+    isPeroxyAcid = oneGroup && allSingleO.length === 1 && peroxyOxygens.length === 2,
     isAmide =
       !isHydrazide &&
       nSingle.length === 1 &&
@@ -196,7 +195,7 @@ function peroxyEsterLink(proximal, center, { atoms, adj }, { inRing, organylBeyo
 }
 /* P-66.3.1: a hydrazide, -CO-NH-NH2, is an amide whose nitrogen bears a second nitrogen; the carbonyl carbon is the
    center, in the chain (-hidrazida) or attached to a ring (-carbohidrazida), as for amides. Its N-substituents are
-   carbon groups on the proximal (N) and terminal (N′) nitrogens; other atoms there are not provided. Null for
+   carbon groups on the proximal (N) and terminal (N′) nitrogens, or a sulfonyl group on the latter; other atoms there are not provided. Null for
    another group. */
 function hydrazideAt(c, { dbO, chalcogen, nSingle, oneGroup, carbonCount }, { atoms, adj }, { isRingBond }) {
   if (!oneGroup || nSingle.length !== 1 || nSingle[0].o !== 1 || carbonCount > 1) return null;
@@ -214,17 +213,22 @@ function hydrazideAt(c, { dbO, chalcogen, nSingle, oneGroup, carbonCount }, { at
   // P-66.3.3.3: an acyl group on N′ is a prefix (N′-benzoilbenzo-hidrazida); a carbon with
   // another multiple bond to a heteroatom, an acyl group on N or a nitrogen in a ring is
   // not provided.
-  const acylLike = edge => adj[edge.i].some(x => x.i !== terminal && x.o >= 1.75 && atoms[x.i].el !== 'C'),
+  const acylLike = edge =>
+      adj[edge.i].some(
+        x => x.i !== terminal && x.o >= 1.75 && atoms[x.i].el !== 'C' && !isRingBond(edge.i, x.i)
+      ),
     isAcyl = edge =>
       adj[edge.i].filter(x => x.o >= 1.75 && atoms[x.i].el !== 'C').length === 1 &&
       adj[edge.i].some(x => isDoubleChalcogen(x, adj, atoms));
   if (
-    [...proximalRoots, ...terminalRoots].some(edge => atoms[edge.i].el !== 'C') ||
+    proximalRoots.some(edge => atoms[edge.i].el !== 'C') ||
+    // N′-(benzenossulfonil)benzo-hidrazida.
+    terminalRoots.some(edge => atoms[edge.i].el !== 'C' && !isSulfurAcyl(edge.i, terminal, adj, atoms)) ||
     proximalRoots.some(edge => edge.o !== 1) ||
     // P-66.3.3: an "-ilideno" group on N′ (N′-benzilidenoaceto-hidrazida).
     terminalRoots.some(edge => edge.o > 2) ||
     proximalRoots.some(acylLike) ||
-    terminalRoots.some(edge => acylLike(edge) && !isAcyl(edge)) ||
+    terminalRoots.some(edge => atoms[edge.i].el === 'C' && acylLike(edge) && !isAcyl(edge)) ||
     [proximal, terminal].some(nitrogen => adj[nitrogen].some(edge => isRingBond(nitrogen, edge.i))) ||
     proximalRoots.length > 1 ||
     terminalRoots.length > 2

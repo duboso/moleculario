@@ -110,20 +110,17 @@ export function acylGroupFromAcidName(acidName) {
 /* The substituent prefix of a monocarboxylic acid's acyl group (acetil, 3-cloropropanoil); it is
    simple when the acid is unsubstituted. */
 /* P-65.3.2.2.2: the element of the central atom of an acid named by a suffix, by its ending. */
-const ACID_CENTER_ENDINGS = [
-  [/sulf[io]nico$/, 'S'],
-  [/selen[io]nico$/, 'Se'],
-  [/telur[io]nico$/, 'Te']
-];
+const CENTER_OF_STEM = { sulf: 'S', sele: 'Se', telu: 'Te' };
 export const acidCenterElement = acidName =>
-  ACID_CENTER_ENDINGS.find(([ending]) => ending.test(acidName))?.[1] ?? 'C';
+  CENTER_OF_STEM[CHALCOGEN_ACID_ENDING.exec(acidName)?.[0].slice(0, 4)] ?? 'C';
 export function acylPrefixFromAcidName(acidName) {
   const acyl = acylGroupFromAcidName(acidName);
   return acyl?.count === 1 ? acylPrefix(acyl.name, !isSimplePrefixName(acyl.name)) : null;
 }
-/* The ends of an amide or hydrazide name of two parts: (metanosulfonamido), (etanohidrazonamido),
-   (metanimidohidrazido), (hidrazinacarbohidrazido). */
-const COMPOUND_AMIDO = /(?:sulf[io]n|tio|seleno|teluro|hidrazon)amido$|(?:imido|carbo|sulf[io]no)hidrazido$/;
+/* The ends of an amide or hydrazide name of two parts: (metanosulfonamido), (etanosulfonodiimidamido), (etanohidrazonamido),
+   (metanimidohidrazido), (hidrazinacarbohidrazido), (hidrazinacarboxamido). */
+const COMPOUND_AMIDO =
+  /(?:hidrazinacarbox|sulf[io]n(?:o?(?:di)?imid)?|tio|seleno|teluro|hidrazon)amido$|(?:imido|carbo|sulf[io]no)hidrazido$/;
 /* An acylamido or acylhydrazido prefix; it is compound when its amide is substituted, and enclosed
    too on a sulfonamide, whose name has two parts ((metanosulfonamido), P-66.1.1.4.4). */
 export function acylaminoPrefixNamed(name) {

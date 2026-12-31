@@ -129,10 +129,12 @@ export const RELAX = {
 
 // Peso, na energia da relaxação, do que não tem rigidez própria (a de uma ligação é 1): sobreposição de átomos afastados na
 // topologia, coplanaridade, eixos retos, configuração dos centros quirais, ângulo dos rotores e torção das ligações duplas e das conjugadas. `ringBond`: comprimento típico,
-// em Å, das ligações de um anel plano.
+// em Å, das ligações de um anel plano. `curvedPlanarity`: a coplanaridade onde três anéis não cabem num plano (`curved`, em
+// ideal-geometry.js), ajustada à profundidade medida das cuias do coranuleno e do sumaneno.
 export const ENERGY = {
   overlap: 0.5,
   planarity: 0.6,
+  curvedPlanarity: 0.1,
   ringBond: 1.4,
   linear: 4,
   stereo: 0.3,
@@ -181,3 +183,16 @@ export const ASSEMBLY = {
 
 // Intervalo, em ms, entre devoluções do controle ao laço de eventos.
 export const YIELD_INTERVAL = 12;
+
+// Anéis grandes aromáticos (macrocycles.js): tamanhos, em átomos; ângulo típico, em graus, de cada tipo de canto (`cornersOf`)
+// e o quanto ele resiste a mudar; a maior diferença, em graus, entre a soma deles e a de um polígono fechado; comprimento, em Å,
+// de uma ligação com a ordem π do benzeno e quanto ela encurta por unidade de ordem a mais, ajustados à porfina calculada com B3LYP/6-31G*.
+export const MACROCYCLE = {
+  shortest: 15,
+  longest: 22,
+  corner: { around: 252, beside: 126, convex: 120, reflex: 240 },
+  weight: { around: 100, beside: 10, convex: 1, reflex: 1 },
+  closure: 60,
+  length: { 'C-C': 1.388, 'C-N': 1.343 },
+  shortening: { 'C-C': 0.33, 'C-N': 0.14 }
+};

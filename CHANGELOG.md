@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.14.4
+
+### Nomes
+
+- Mais compostos recebem nome:
+  - carbonila ligada ao N de um anel e sulfonas cíclicas como grupo: `ácido 4-(piperidina-1-carbonil)benzoico`;
+  - hidrazidas, hidrazonas, oximas e amidoximas em mais posições, também com E ou Z: `4-[(1Z)-N-hidroxietanimidoil]fenol`;
+  - sulfonatos de oximas, ácidos hidroxâmicos, azidas de acila, amidinas e guanidinas ao lado de outro grupo;
+  - vários carbamatos ou carbonatos na mesma molécula;
+  - ácidos com S, Se ou Te no lugar do O, peroxiácidos como o `ácido etanoperoxotioico` e grupos sulfonimidoíla;
+  - mais íons com várias cargas e cadeias de heteroátomos com carga.
+- Compostos de metais desenhados com ligações, como TiCl₄ e FeCl₃, têm o mesmo nome do sal: `cloreto de titânio(4+)`.
+- Alguns nomes com indaceno saíam com um "s" fora do lugar: `2-metils-indaceno` agora é `2-metil-s-indaceno`.
+
+### Visualizador 3D
+
+- A porfina e outros anéis grandes aromáticos são planos. O coranuleno e o sumaneno formam uma cuia.
+- Ângulos e comprimentos das ligações do Se, As, Te e Sb com par livre seguem os medidos ou calculados: no H₂Se, 90,9° em vez de 109,5°.
+- Comprimentos corrigidos em ligações de halogênios com B, Al, Be, Mg, Ti, Si, P, As e O, como as do BBr₃ e do TiCl₄.
+
+### Editor
+
+- Anéis pequenos dentro de um anel grande saem regulares e sem cruzamentos, como no calix[4]areno, na `α-ciclodextrina` e nas porfirinas sem metal.
+
+### Textos
+
+- "Sobre o app" com as fontes das medidas novas.
+
 ## 0.14.3
 
 ### Nomes

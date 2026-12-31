@@ -5,7 +5,7 @@ import { comparePrefixNameLists, comparePrefixNames } from './name-tree.js';
 import { nitrogenLocant } from './lexicon.js';
 import { chargeSeparatedPrefixAtoms, collectSubstituentAtoms, heavyEdges } from './perception.js';
 import { describeAlkyl, describeGroup, describeNitrogenSubstituent } from './substituents.js';
-import { ionicSuffixKind, oxygenKind, suffixForm } from './suffixes.js';
+import { ionicSuffixKind, oxygenKind, suffixForm, SKELETAL_ION_KINDS } from './suffixes.js';
 /* The account of a name: {positions, …} with
      positions        the parent atoms and their locants (Map)
      namedAtoms       the atoms represented by the parent, the suffix or a prefix
@@ -303,13 +303,13 @@ function markSkeletalCharges({ principal, positions, chargeExpressed, markNamedG
   )
     return false;
   if (ringOxide !== null) chargeExpressed.add(ringOxide);
-  for (const atom of skeletalCations(principal, positions)) chargeExpressed.add(atom);
+  for (const { atom } of citedSkeletalIons(principal, positions)) chargeExpressed.add(atom);
   return true;
 }
-/* P-74.1.1, P-74.1.2: the cationic skeletal atoms of a zwitterion, cited before the anionic suffix
-   (piridin-1-io-2-carboxilato); one outside the parent is in a prefix (P-73.6: (piridin-1-io-1-il)acetato). */
-const skeletalCations = (principal, positions) =>
-  (principal.skeletalCations ?? []).filter(atom => positions.has(atom));
+/* P-73.5, P-74.1: the charged skeletal atoms cited before the suffix (piridin-1-io-2-carboxilato); one outside
+   the parent is in a prefix (P-73.6: (piridin-1-io-1-il)acetato). */
+const citedSkeletalIons = (principal, positions) =>
+  (principal.skeletalIons ?? []).filter(({ atom }) => positions.has(atom));
 /* P-62.3.1.1, P-68.3.1.1.2: imines, with the group on the nitrogen of each (N-metiletanimina,
    N²,N³-di-hidroxibutano-2,3-di-imina). */
 function markImines({ principal, markSubstitutedGroup }, { imines }) {
@@ -387,10 +387,15 @@ export function describeSuffix({ principal, positions, nitrogenGroups, esterOrga
     // P-72.2.2.2, P-73.1.2: the suffix of the anion or cation of the principal groups.
     kind: ringOxide === null ? ionicSuffixKind(kind, charge) : null,
     locants: ringOxide === null ? locants : [],
-    // P-74.1.1, P-74.1.2: the locants of the cationic skeletal atoms (-io) cited before it.
-    cations: skeletalCations(principal, positions)
-      .map(atom => positions.get(atom))
-      .sort((a, b) => a - b),
+    // P-73.5, P-74.1: the charged skeletal atoms cited before it: [{kind, locants}], in the order of citation.
+    skeletalIons: SKELETAL_ION_KINDS.map(own => ({
+      kind: own,
+      locants: locantsOf(
+        citedSkeletalIons(principal, positions)
+          .filter(ion => ion.kind === own)
+          .map(({ atom }) => atom)
+      )
+    })).filter(ion => ion.locants.length),
     nitrogenPrefixes: nitrogenPrefixLocants(nitrogenGroups, oneAtom),
     // P-62.5: the N locant of the nitrogen that bears the oxide (N-óxido), or that of a ring nitrogen.
     oxide: oxide ? (nitrogenLocants.get(oxide.nitrogen) ?? null) : ringOxide === null ? null : locants[0],

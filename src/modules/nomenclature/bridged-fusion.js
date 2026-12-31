@@ -1427,6 +1427,20 @@ const simpleBridgeValences = cited =>
     .flatMap(bridge => bridge.valences ?? [[2, 2]])
     .map(([valence, bonds]) => valence * 100 + bonds)
     .sort((a, b) => b - a);
+/* P-27.1.1: whether a ring system has the closed cage of a fullerene, atoms bonded to three or more others of it, of
+   twenty at least; such cages have names of their own, not provided. In a fused system the atoms at the edge have two
+   ring bonds, and taking them off one after the other leaves nothing. */
+function isFullereneCage(atoms, neighbors) {
+  const cage = new Set(atoms),
+    within = atom => neighbors(atom).filter(other => cage.has(other)),
+    loose = atoms.filter(atom => within(atom).length < 3);
+  for (const atom of loose) {
+    if (!cage.delete(atom)) continue;
+    loose.push(...within(atom).filter(other => within(other).length < 3));
+  }
+  return cage.size >= MIN_FULLERENE;
+}
+const MIN_FULLERENE = 20;
 // Bound on the sets of bridge atoms examined for one ring system.
 const MAX_BRIDGE_SETS = 50000;
 /* P-25.4.3.4: the bridged fused system a ring system is named as, as bridgedSkeleton gives it, or
@@ -1456,7 +1470,7 @@ const MAX_BRIDGE_SETS = 50000;
  */
 export function chooseBridgedFusion(systemAtoms, neighbors, orderOf, elementOf, context) {
   const atoms = [...systemAtoms];
-  if (mayHaveFusionName(atoms, neighbors, elementOf)) return null;
+  if (isFullereneCage(atoms, neighbors) || mayHaveFusionName(atoms, neighbors, elementOf)) return null;
   const pieces = piecesOf(atoms, neighbors),
     named = [],
     unnamed = [];

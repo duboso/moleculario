@@ -149,17 +149,19 @@ export function createEnergy({
   repulsion,
   lowerBounds,
   localPlanarity,
+  curved,
   planarRings,
   linearAxes,
   stereo,
   torsions
 }) {
-  const springs = packPairs(distances),
+  const planarity = atoms => (atoms.some(i => curved.has(i)) ? ENERGY.curvedPlanarity : ENERGY.planarity),
+    springs = packPairs(distances),
     spacing = packPairs(lowerBounds),
     contacts = packPairs(repulsion, () => ENERGY.overlap),
     tetrahedra = [
       ...localPlanarity.map(({ center, refs, scale }) =>
-        tetrahedron([center, ...refs], scale, ENERGY.planarity)
+        tetrahedron([center, ...refs], scale, planarity([center]))
       ),
       // Num anel plano, cada quatro átomos seguidos estão no mesmo plano.
       ...planarRings
@@ -169,7 +171,7 @@ export function createEnergy({
             tetrahedron(
               [0, 1, 2, 3].map(k => ring[(i + k) % ring.length]),
               ENERGY.ringBond,
-              ENERGY.planarity
+              planarity(ring)
             )
           )
         ),

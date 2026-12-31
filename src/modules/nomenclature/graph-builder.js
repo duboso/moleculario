@@ -370,12 +370,17 @@ const BUILD_PREFIX = Object.freeze({
     );
     for (const substituent of substituents) addPrefix(g, nitrogen, substituent, parseName);
   },
-  carbamimidoyl: (g, at, { amino, imino }, parseName) => {
+  carbamimidoyl: (g, at, { amino, imino, stereo = [] }, parseName) => {
     const [, single, double] = addSuffixGroup(g, at, [
       ['C', -1, 1],
       ['N', 0, 1],
       ['N', 0, 2]
     ]);
+    if (stereo.length) recordPositions(g, () => double);
+    addPrefixStereodescriptors(
+      g,
+      stereo.map(({ kind }) => ({ kind, doubleFrom: double }))
+    );
     for (const substituent of amino) addPrefix(g, single, substituent, parseName);
     for (const substituent of imino) addPrefix(g, double, substituent, parseName);
   },
@@ -563,13 +568,14 @@ function attachNamedGroups(g, parent, prefixes, positionOf, parseName) {
     if (at < 0) throw new NomenclatureError('Locante de substituinte fora da cadeia: ' + p.loc + '.');
     addPrefix(g, at, p.prefix, parseName);
   }
-  // P-74.1.1, P-74.1.2: the cationic skeletal atoms of a zwitterion (-io before the suffix).
-  for (const loc of parent.cations ?? []) {
-    const at = positionOf(loc);
-    if (at < 0) throw new NomenclatureError('Locante de centro catiônico fora do parente: ' + loc + '.');
-    if (g.atoms[at].q) throw new NomenclatureError('Dois sufixos iônicos no mesmo átomo.');
-    ionize(g, at, IUPAC_SUFFIX_FORMS.ium);
-  }
+  // P-73.5, P-74.1: the charged skeletal atoms cited before the suffix (-io-2-carboxilato).
+  for (const { kind, locants } of parent.skeletalIons ?? [])
+    for (const loc of locants) {
+      const at = positionOf(loc);
+      if (at < 0) throw new NomenclatureError('Locante de centro iônico fora do parente: ' + loc + '.');
+      if (g.atoms[at].q) throw new NomenclatureError('Dois sufixos iônicos no mesmo átomo.');
+      ionize(g, at, IUPAC_SUFFIX_FORMS[kind]);
+    }
   const positions = parent.locants && parent.locants.length ? parent.locants : [1],
     structure = IUPAC_SUFFIX_STRUCTURES[parent.kind] || [];
   const groups = [];
@@ -740,10 +746,11 @@ function placeAcidAtom(g, suffix) {
   if (pattern) return placeAcidAtomOfPattern(g, pattern, letter);
   if (elements[0] === elements[1] || oxygenKind(IUPAC_SUFFIX_FORMS[suffix.kind].class) !== 'acid')
     return letter === null || letter === 'any';
-  const replacing = elements.find(element => element !== 'O'),
-    single = letter === 'any' ? replacing : letter;
+  // -CS-SeH and -CSe-SH, both selenotioico, need the letter.
+  const replacing = elements.filter(element => element !== 'O'),
+    single = letter === 'any' && replacing.length === 1 ? replacing[0] : letter;
   if (!elements.includes(single)) return false;
-  const double = single === 'O' ? replacing : 'O';
+  const double = elements.find(element => element !== single);
   for (const { atoms } of suffixGroupsOf(g)) {
     const chalcogens = atoms.filter(atom => g.atoms[atom].el !== 'C');
     for (const atom of chalcogens)
@@ -1002,7 +1009,7 @@ function buildParentStructure({ parent, suffix, prefixes, stereo }, parseName) {
     doubles: hetero ? hetero.doubles : parent.aromatic ? [1, 3, 5] : parent.doubles,
     triples: parent.triples,
     locants: suffix.locants,
-    cations: suffix.cations
+    skeletalIons: suffix.skeletalIons
   };
   return completeNamedStructure(
     makeNamedChain(
@@ -1035,7 +1042,7 @@ function buildFusedStructure({ parent, suffix, prefixes, stereo }, parseName) {
     addNameBond(g, a, b, doubles.has(Math.min(a, b) + ',' + Math.max(a, b)) ? 2 : 1);
   attachNamedGroups(
     g,
-    { kind: suffix.kind, locants: suffix.locants, cations: suffix.cations },
+    { kind: suffix.kind, locants: suffix.locants, skeletalIons: suffix.skeletalIons },
     prefixes,
     loc => template.locants.indexOf(loc),
     parseName
@@ -1055,7 +1062,7 @@ function buildRingSystemStructure({ parent, suffix, prefixes, stereo }, parseNam
   for (const [a, b] of system.bonds) addNameBond(g, a, b, order.get(ringSystemBondLocant(a + 1, b + 1)) ?? 1);
   attachNamedGroups(
     g,
-    { kind: suffix.kind, locants: suffix.locants, cations: suffix.cations },
+    { kind: suffix.kind, locants: suffix.locants, skeletalIons: suffix.skeletalIons },
     prefixes,
     loc => loc - 1,
     parseName
@@ -1220,7 +1227,7 @@ function buildRingAssemblyStructure({ parent, suffix, prefixes, stereo }, parseN
   // Without a suffix, no group is attached (the first position stands for the suffix locant).
   attachNamedGroups(
     g,
-    { kind: suffix.kind, locants: suffix.kind ? suffix.locants : [first], cations: suffix.cations },
+    { kind: suffix.kind, locants: suffix.kind ? suffix.locants : [first], skeletalIons: suffix.skeletalIons },
     prefixes,
     position,
     parseName
@@ -1403,7 +1410,7 @@ function buildPhaneStructure({ parent, suffix, prefixes, stereo }, parseName) {
     { position, size, first, doubleBonds } = addPhaneAtoms(g, phane, { doubles, triples, exo });
   attachNamedGroups(
     g,
-    { kind: suffix.kind, locants: suffix.kind ? suffix.locants : [first], cations: suffix.cations },
+    { kind: suffix.kind, locants: suffix.kind ? suffix.locants : [first], skeletalIons: suffix.skeletalIons },
     prefixes,
     position,
     parseName

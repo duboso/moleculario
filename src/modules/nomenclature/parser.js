@@ -72,9 +72,10 @@ import { readChalcogenChain } from './chalcogen-chains.js';
 import { readMultipliedIon } from './multiplied-ions.js';
 import { readUronium } from './uronium.js';
 import { readLambdaIon } from './lambda-ions.js';
+import { readHeteroatomIon } from './heteroatom-ions.js';
 import { readOrganometallicName } from './organometallics.js';
 import { readAnhydrideName } from './anhydrides.js';
-import { readAcylHalideName } from './acyl-halides.js';
+import { isAcylHalideName, readAcylHalideName } from './acyl-halides.js';
 import { readCarbonicAcid } from './carbonic-acids.js';
 import { readClassWords, readPolycarbonicAcid } from './polycarbonic-acids.js';
 import { readHydroxylamineName, readSuffixedHydroxylamine } from './hydroxylamine.js';
@@ -755,9 +756,13 @@ export function parseIUPACName(name) {
     refusal = error;
   }
   // P-93.2: a descriptor without a locant, of an atom outside the parent hydride.
-  const graph =
-    typeof name === 'string' ? readHeteroatomCenter(internalOrder(name.trim()), parseIUPACName) : null;
-  if (graph) return graph;
+  if (typeof name === 'string') {
+    const graph =
+      readHeteroatomCenter(internalOrder(name.trim()), parseIUPACName) ??
+      // P-74.1.1: 1,2,2-trimetil-hidrazin-2-io-1-eto.
+      readHeteroatomIon(name, parseIUPACName);
+    if (graph) return graph;
+  }
   if (refusal) throw refusal;
   return null;
 }
@@ -914,7 +919,11 @@ function parseWholeName(name) {
   raw = raw.replace(/^acido/i, '');
   let s = norm(raw);
   if (!s) return null;
-  const extracted = extractNitrogenLocatedPrefixes(s, parseIUPACName);
+  // The nitrogen atoms of an acyl halide are those of its acid, read on its own (cloreto de
+  // (1Z)-N-hidroxietanimidoíla).
+  const extracted = isAcylHalideName(s)
+    ? { rest: s, nitrogen: [] }
+    : extractNitrogenLocatedPrefixes(s, parseIUPACName);
   if (!extracted) return null;
   s = expandOxamic(expandRetainedYlium(extracted.rest));
   const nitrogenPrefixes = extracted.nitrogen.map(({ loc, name }) => ({
@@ -957,7 +966,7 @@ function parseWholeName(name) {
     suffix: {
       kind: parent.kind ?? null,
       locants: parent.locants || [],
-      cations: parent.cations ?? [],
+      skeletalIons: parent.skeletalIons ?? [],
       acidHydrogens: parent.acidHydrogens ?? 0,
       nitrogenPrefixes,
       esterOrganyls,

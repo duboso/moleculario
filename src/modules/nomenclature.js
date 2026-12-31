@@ -17,6 +17,7 @@
                     (parent-description) and its suffix (suffix-description)
      ring parents   heteromonocycles (P-22), von Baeyer (P-23) and fused systems (P-25)
      functional-class, replacement, hydroxylamine   other nomenclature operations
+     heteroatom-ions   ions of an acyclic heteroatom or of a chain of them (P-72 to P-74)
      render         assembly of the name from parent, suffixes and prefixes
      parser, graph-builder   reading a name back into a structure
      english-names, english-spellings   English names put in the Portuguese form for the reader

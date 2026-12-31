@@ -46,7 +46,7 @@ import {
   suffixNeedsLinkingVowel
 } from './suffixes.js';
 import { samePrefix } from './implied-locants.js';
-import { comparePrefixLocants } from './locants.js';
+import { comparePrefixLocants, beginsWithLocant } from './locants.js';
 function linkedSuffix(base, locants, suffix, vowel = 'o', cite = citeLocant, closing = '') {
   return (
     base +
@@ -147,7 +147,7 @@ function citeIsotopesIn(body, suffixStart, { parent, suffix }, prefix) {
     const at = suffixStart + (/^-?(?:[^a-z]*-)?/.exec(body.slice(suffixStart))?.[0].length ?? 0);
     text = body.slice(0, at) + `(${suffix})` + body.slice(at);
   }
-  const leading = prefix && /^[\dλ]/.test(text) ? '-' : '';
+  const leading = prefix && beginsWithLocant(text) ? '-' : '';
   if (!parent) return leading + text;
   const hydro = /^(?:\d[^-]*-)?[a-z]+hidro/.exec(text)?.[0] ?? '',
     rest = text.slice(hydro.length);
@@ -314,7 +314,7 @@ function renderName(
     prefix = '';
   }
   // A hydride name that begins with locants (1H-pirrol, 1,3-tiazol) is separated by a hyphen.
-  const start = prefix.length + (prefix && /^[\dλ]/.test(body) ? 1 : 0),
+  const start = prefix.length + (prefix && beginsWithLocant(body) ? 1 : 0),
     end = start + body.length;
   if (retainedWord) spans?.push({ part: 'whole', included, start, end });
   else
@@ -575,24 +575,21 @@ function renderSubstitutiveBody(
         ? MONONUCLEAR_YLIUM_STEMS[parent.mononuclear]
         : (MONONUCLEAR_ANION_STEMS[kind]?.[parent.mononuclear] ?? mononuclearParentStem(parent.mononuclear))
     : named
-      ? hydro + (hydro && /^\d/.test(named.base) ? '-' : '') + named.base
+      ? hydro + (hydro && beginsWithLocant(named.base) ? '-' : '') + named.base
       : parentBase(length, cyclic, aromatic, doubles, triples, omitSimpleUnsaturationLocant);
   if (!base) return null;
-  // P-74.1.1, P-74.1.2: the cationic skeletal atoms of a zwitterion are cited first, "-io" with
-  // its locants, and the anionic suffix follows it unelided (piridin-1-io-2-carboxilato).
-  const cations = suffix.cations ?? [],
-    cationSpelling = cations.length && IUPAC_SUFFIX_BY_KIND.ium[cations.length];
-  if (cations.length && !cationSpelling) return null;
+  // P-73.5, P-74.1: the charged skeletal atoms are cited first, each suffix with its locants, and the last
+  // suffix follows them unelided (piridin-1-io-2-carboxilato, piperazin-4-io-1-ilio).
+  const ions = suffix.skeletalIons ?? [],
+    ionSpellings = ions.map(ion => IUPAC_SUFFIX_BY_KIND[ion.kind][ion.locants.length]);
+  if (ionSpellings.some(spelling => !spelling)) return null;
   const vowel = named ? named.vowel : 'o',
     closing = named?.closing ?? '';
-  const ionBase = cations.length
+  const ionBase = ions.length
     ? base +
-      (suffixNeedsLinkingVowel(cationSpelling) ? vowel : '') +
+      (suffixNeedsLinkingVowel(ionSpellings[0]) ? vowel : '') +
       closing +
-      '-' +
-      cations.map(citeLocant).join(',') +
-      '-' +
-      cationSpelling
+      ions.map(({ locants }, k) => `-${locants.map(citeLocant).join(',')}-${ionSpellings[k]}`).join('')
     : base;
   const name = renderName(
     prefixes,
@@ -608,9 +605,9 @@ function renderSubstitutiveBody(
     {
       spans,
       isotopes,
-      vowel: cations.length ? '' : vowel,
-      closing: cations.length ? '' : closing,
-      positionsEquivalent: !named && !freeValences && !cations.length,
+      vowel: ions.length ? '' : vowel,
+      closing: ions.length ? '' : closing,
+      positionsEquivalent: !named && !freeValences && !ions.length,
       addedHydrogen: hydrogenation?.added ?? [],
       // P-62.3.1.3: the numeral for an atom with its standard bonding number (1-metilfosfanimina).
       centerLocant:
@@ -629,7 +626,7 @@ function renderSubstitutiveBody(
         Boolean(kind) &&
         !freeValences &&
         !stereo.length &&
-        !cations.length &&
+        !ions.length &&
         !hydrogenation?.added?.length &&
         !/\d-/.test(isotopes?.parent ?? '') &&
         (suffixFillsPair(kind, suffix.locants, parent) ||
@@ -643,8 +640,9 @@ function renderSubstitutiveBody(
               (suffix.locants.length === 1 &&
                 !suffixDoubleBonded(kind) &&
                 loneSuffixLocant(parent) !== null)))),
-      // P-65.1.2.1: a chain named by skeletal replacement cites the locants of its suffix.
-      suffixLocantsCited: Boolean(parent.system),
+      // P-65.1.2.1, P-72.5.3: a chain named by skeletal replacement, or with a charged atom, cites the locants of its
+      // suffix (pent-1-in-1-eto-5-oato).
+      suffixLocantsCited: Boolean(parent.system) || ions.length > 0,
       prefixLocantsImplied: prefixLocantsImplied(
         { parent, suffix, prefixes, stereo, attachmentLocants },
         samePrefix

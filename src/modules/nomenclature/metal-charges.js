@@ -44,9 +44,11 @@ export function readWithoutCharge(name, readName) {
   const salts = charges.map(charge => [charge, readAs(word, charge)]).filter(([, graph]) => graph);
   if (!salts.length) return null;
   if (admitted.length === 1) return salts[0][1];
-  const cited = salts.map(([charge]) => `${EL[el].name.toLowerCase()}(${charge}+)`);
+  // The usual salts of manganese have the other charges; Mn⁴⁺ is that of the dioxide, whose multiplier tells it.
+  const usual = salts.filter(([charge]) => !(el === 'Mn' && charge === 4)),
+    cited = usual.map(([charge]) => `${EL[el].name.toLowerCase()}(${charge}+)`);
   throw new NomenclatureError(
     `Falta a carga do metal: ${[cited.slice(0, -1).join(', '), cited.at(-1)].filter(Boolean).join(' ou ')}.`,
-    salts.map(([, graph]) => graph)
+    usual.map(([, graph]) => graph)
   );
 }

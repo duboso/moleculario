@@ -3,12 +3,22 @@
 // a nomenclatura usa, sem mexer no desenho do usuário.
 import { EL } from './elements.js';
 
-// Metais que só formam íons nos sais comuns, com a carga de cada um.
-const IONIC_METALS = { Li: 1, Na: 1, K: 1, Rb: 1, Cs: 1, Mg: 2, Ca: 2, Sr: 2, Ba: 2 };
+// Metais cujos compostos com os átomos abaixo têm nome de sal, com as cargas usuais de cada um. O Sn, o Pb e o Bi de mais
+// ligações são hidretos parentes (tetracloroestanano).
+const IONIC_METALS = {
+  ...{ Li: [1], Na: [1], K: [1], Rb: [1], Cs: [1], Mg: [2], Ca: [2], Sr: [2], Ba: [2] },
+  ...{ Al: [3], Zn: [2], Cd: [2], Ag: [1], Hg: [2], Cu: [1, 2], Au: [1, 3], Pd: [2], Pt: [2, 4] },
+  ...{ Ti: [2, 3, 4], V: [2, 3], Cr: [2, 3], Mn: [2, 3, 4], Fe: [2, 3], Co: [2, 3], Ni: [2], Ce: [3, 4] },
+  ...{ Sn: [2], Pb: [2] }
+};
 // Átomos que recebem a carga negativa quando a ligação com o metal se separa.
-const ANION_CENTERS = new Set(['F', 'Cl', 'Br', 'I', 'O', 'S', 'Se', 'N']);
+const HALOGENS = new Set(['F', 'Cl', 'Br', 'I']),
+  ANION_CENTERS = new Set([...HALOGENS, 'O', 'S', 'Se']);
 // Centros cuja ligação com O⁻ (ou S⁻, Se⁻) se escreve como dupla, sem cargas: P=O, S=O.
 const NEUTRAL_OXIDES = new Set(['P', 'As', 'S', 'Se', 'Te']);
+
+// Os que também se ligam assim ao N (amideto de sódio); nos de transição, ele é um ligante.
+const isMainGroup = el => ['Li', 'Na', 'K', 'Rb', 'Cs', 'Mg', 'Ca', 'Sr', 'Ba'].includes(el);
 
 const other = (bond, atom) => (bond.a === atom ? bond.b : bond.a);
 const explicit = atom => (Number.isInteger(atom.hx) ? atom.hx : 0);
@@ -79,7 +89,8 @@ export function normalizeSpellings(graph) {
   const idOf = (atom, i) => atom.id ?? i,
     atoms = new Map(graph.atoms.map((atom, i) => [idOf(atom, i), { ...atom }])),
     bonds = graph.bonds.map(bond => ({ ...bond })),
-    changed = new Set();
+    changed = new Set(),
+    separated = new Set();
   const bondsOf = id => bonds.filter(bond => bond.a === id || bond.b === id);
   const charge = (id, change) => {
     const atom = atoms.get(id);
@@ -88,21 +99,31 @@ export function normalizeSpellings(graph) {
   };
 
   for (const [id, atom] of atoms) {
-    // [Na]Cl, [Na]OC: só se todas as ligações do metal forem com átomos que levam a carga.
-    if (IONIC_METALS[atom.el] && !atom.q) {
-      const own = bondsOf(id);
+    // [Na]Cl, [Na]OC, O=[Zn]: só se todas as ligações do metal forem com átomos que levam a carga.
+    if (IONIC_METALS[atom.el] && !atom.q && !explicit(atom)) {
+      const own = bondsOf(id),
+        isAnionCenter = bond => {
+          const end = atoms.get(other(bond, id));
+          return (
+            (ANION_CENTERS.has(end.el) || (end.el === 'N' && isMainGroup(atom.el))) &&
+            // Só o próprio metal, ou outro já separado (O=[Fe]O[Fe]=O), deu carga a ele.
+            (!end.q || separated.has(other(bond, id))) &&
+            (bond.o === 1 || (bond.o === 2 && end.el !== 'N' && bondsOf(other(bond, id)).length === 1))
+          );
+        };
       if (
-        own.length === IONIC_METALS[atom.el] &&
-        !explicit(atom) &&
-        own.every(bond => bond.o === 1 && ANION_CENTERS.has(atoms.get(other(bond, id)).el)) &&
-        own.every(bond => !atoms.get(other(bond, id)).q)
+        IONIC_METALS[atom.el].includes(own.reduce((sum, bond) => sum + bond.o, 0)) &&
+        own.every(isAnionCenter) &&
+        // O AlCl₃ é uma molécula: tricloreto de alumínio, pelas ligações.
+        !(atom.el === 'Al' && own.every(bond => HALOGENS.has(atoms.get(other(bond, id)).el)))
       )
         for (const bond of own) {
           const anion = other(bond, id);
           // Os hidrogênios do ânion continuam os mesmos sem a ligação.
           bonds.splice(bonds.indexOf(bond), 1);
-          charge(id, 1);
-          charge(anion, -1);
+          charge(id, bond.o);
+          charge(anion, -bond.o);
+          separated.add(anion);
         }
     }
     const terminal = atom.el === 'N' && !atom.q && chargedEndOfNitrogen(id, atoms, bonds);

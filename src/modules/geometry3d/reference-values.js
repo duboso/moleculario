@@ -72,6 +72,27 @@ export const SINGLE = {
   'B-O': 1.365,
   'B-F': 1.307,
   'B-Cl': 1.742,
+  'B-Br': 1.893,
+  'B-I': 2.11, // no cristal (Albert e Schmitt, 2001)
+  'Be-Cl': 1.75,
+  'Cl-Mg': 2.18,
+  'Al-F': 1.63,
+  'Al-Cl': 2.06,
+  'Al-Br': 2.211,
+  'Br-Si': 2.183,
+  'Br-P': 2.22,
+  'As-H': 1.511,
+  'H-Se': 1.46,
+  'H-Te': 1.651,
+  'H-Sb': 1.7,
+  'As-F': 1.706,
+  'As-Cl': 2.166,
+  'As-Br': 2.324,
+  'Cl-Sb': 2.333,
+  'Cl-Se': 2.177, // *
+  'Cl-Te': 2.35, // *
+  'Cl-Ti': 2.17,
+  'F-O': 1.405,
   'Cl-F': 1.65
 };
 // * As mais curtas, com o S de três ligantes ou mais (sulfonamidas) e o P de quatro ou mais (fosfatos).
@@ -122,7 +143,7 @@ export const AROMATIC = { 'C-C': 1.397, 'C-N': 1.339 };
 export const PI_ORDER = { benzene: 2 / 3, shortening: 0.275 };
 // Anéis de cinco com um heteroátomo que cede o par isolado (furano, pirrol, tiofeno): simples e duplas ainda diferem.
 export const HETEROAROMATIC = {
-  single: { 'C-C': 1.424, 'C-N': 1.372, 'C-O': 1.362, 'C-S': 1.714 },
+  single: { 'C-C': 1.424, 'C-N': 1.372, 'C-O': 1.362, 'C-S': 1.714, 'C-Se': 1.87 /* * */ },
   double: { 'C-C': 1.368, 'C-N': 1.316 }
 };
 
@@ -142,7 +163,12 @@ export const LONE_PAIR = {
   N: [111, 109, 106.7, 104],
   O: [111.5, 108, 104.5, 101.5],
   S: [99, 97.5, 92.1, 103],
-  P: [98.8, 96.5, 93.4, 100]
+  P: [98.8, 96.5, 93.4, 100],
+  // * Os de Se, As, Te e Sb com carbono e o de Se e Te com halogênio.
+  Se: [97.4, 95.3, 90.9, 102.2],
+  As: [97.4, 95.4, 92.1, 98.6],
+  Te: [95, 93.7, 90.3, 100.1],
+  Sb: [95, 94.1, 91.6, 97.2]
 };
 // * O ligado a um ou a dois átomos de silício abre bastante o ângulo.
 export const SILOXANE = { one: 121, two: 150 };
@@ -150,7 +176,9 @@ export const SILOXANE = { one: 121, two: 150 };
 export const BENT = {
   N: { polar: 110, other: 116 },
   O: { hydrogen: 107, polar: 102, other: 115.5 },
-  S: { hydrogen: 97, other: 98 }
+  S: { hydrogen: 97, other: 98 },
+  Se: { hydrogen: 95.3, other: 97.4 },
+  Te: { hydrogen: 93.7, other: 95 }
 };
 export const SULFUR_DIOXIDE = 119.5;
 // Centros sp² com dois ligantes e um elétron sozinho no plano: o N do NO₂ e, * de cálculos B3LYP/6-31G*, o C dos radicais acila
@@ -172,8 +200,14 @@ export const TETRAHEDRAL = {
 // Ângulo entre os dois ligantes de fora de um anel pequeno: abre à medida que o do anel fecha (H–C–H do ciclopropano).
 export const EXOCYCLIC = { base: 109.5, slope: 0.105 };
 // Anel de cinco não plano: centros sp³, sp² e S.
-export const FIVE_RING = { sp3: 104.5, sp2: 110, S: 93 };
+export const FIVE_RING = { sp3: 104.5, sp2: 110, S: 93, Se: 89.6 /* * */ };
 // Fora de um anel plano, a ligação se inclina para o heteroátomo vizinho (H–C2 do pirrol e da piridina), em graus.
 export const LEAN_TO_HETEROATOM = { 5: { N: 4.5, S: 4.5, O: 9 }, 6: { N: 1.5 } };
 // Num anel plano de cinco, os heteroátomos fecham o ângulo ou o abrem: S 92°, O 106,6°, N sem H 105°, N com H 109°.
-export const PLANAR_RING_ANGLE = { S: 91, O: 106.5, N: { two: 104.5, three: 109 }, six: { N: 116.5 } };
+export const PLANAR_RING_ANGLE = {
+  S: 91,
+  Se: 87.1 /* * */,
+  O: 106.5,
+  N: { two: 104.5, three: 109 },
+  six: { N: 116.5 }
+};

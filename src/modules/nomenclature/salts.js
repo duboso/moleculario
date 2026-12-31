@@ -28,7 +28,7 @@ export const VARIABLE_METALS = [
     ['Ti', 'titanio', 'titanium', [2, 3, 4]],
     ['V', 'vanadio', 'vanadium', [2, 3]],
     ['Cr', 'cromio', 'chromium', [2, 3], 'cromo'],
-    ['Mn', 'manganes', 'manganese', [2, 3]],
+    ['Mn', 'manganes', 'manganese', [2, 3, 4]],
     ['Fe', 'ferro', 'iron', [2, 3]],
     ['Co', 'cobalto', 'cobalt', [2, 3]],
     ['Ni', 'niquel', 'nickel', [2]],
@@ -41,7 +41,9 @@ export const VARIABLE_METALS = [
     ['Hg', 'mercurio', 'mercury', [2]],
     ['Tl', 'talio', 'thallium', [1, 3]],
     ['Pb', 'chumbo', 'lead', [2, 4]],
-    ['Bi', 'bismuto', 'bismuth', [3]]
+    ['Bi', 'bismuto', 'bismuth', [3]],
+    ['Sb', 'antimonio', 'antimony', [3]],
+    ['Ge', 'germanio', 'germanium', [4]]
   ],
   OXIDATION_NUMBERS = ['', 'I', 'II', 'III', 'IV'];
 /* Monatomic ions with one charge only (IR-5.3.2, IR-5.3.3.2), as written in a salt name: the
@@ -132,6 +134,16 @@ const CARBONATE = [
 const INORGANIC_IONS = Object.freeze([
   inorganicIon('amonio', 'ammonium', [['N', 1]]),
   inorganicIon('hidroxido', 'hydroxide', [['O', -1]]),
+  // P-72.2.2.2.2.
+  inorganicIon(
+    'hidroperoxido',
+    'hydroperoxide',
+    [
+      ['O', 0],
+      ['O', -1]
+    ],
+    [1]
+  ),
   inorganicIon('amideto', 'amide', [['N', -1]]),
   inorganicIon('hidrogenossulfeto', 'hydrogensulfide', [['S', -1]]),
   inorganicIon('carbonato', 'carbonate', CARBONATE, [2, 1, 1]),

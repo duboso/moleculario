@@ -42,19 +42,20 @@ import {
 export function idealBondLengths(model) {
   const structure = prepareStructure(model, null, () => 0.5),
     key = pairKey(structure.N),
-    { rings, planar, planarBonds } = planarRings(structure, key);
-  return structure.bonds.map(idealLengths(structure, key, rings, planar, planarBonds));
+    found = planarRings(structure, key);
+  return structure.bonds.map(idealLengths(structure, key, found));
 }
 
 // Modelo pronto para a otimização: vínculos, projeções e rotores.
 function buildProblem(structure) {
   const { N, bonds } = structure;
   const key = pairKey(N);
-  const { rings, planar, planarBonds } = planarRings(structure, key);
+  const found = planarRings(structure, key),
+    { rings, planar, planarBonds } = found;
   const constraints = createConstraints(key);
-  const lengthOf = idealLengths(structure, key, rings, planar, planarBonds);
+  const lengthOf = idealLengths(structure, key, found);
   for (const b of bonds) constraints.set(b.a, b.b, lengthOf(b), STIFFNESS.bond);
-  const angles = idealAngles(structure, rings, planar, constraints.length);
+  const angles = idealAngles(structure, found, constraints.length);
   const bridges = findBridges(structure, key);
   const { linear, axes: linearAxes } = linearChains(structure, key, bridges, constraints.length);
   linearAxes.push(...oppositeAxes(structure, key, bridges, constraints.length));
@@ -79,6 +80,7 @@ function buildProblem(structure) {
     repulsion,
     lowerBounds,
     localPlanarity,
+    curved: angles.curved,
     stereo: stereoConstraints(structure),
     linearAxes,
     planarRings: planar,
