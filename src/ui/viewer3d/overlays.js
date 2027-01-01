@@ -1,12 +1,13 @@
 // O que se desenha por cima da imagem 3D: ângulos de ligação, vetores de dipolo, símbolos dos átomos e nome da geometria. `view` é a
 // vista do quadro (view.js), com as fatias dos ângulos em `angles`.
+import { isPlaceholder, symbolText } from '../../modules/elements.js';
 import { drawAngleLabels } from './bond-angles.js';
 import { drawBondDipoles } from './bond-dipoles.js';
 
 export function drawOverlays(V, ctx, view, dpr) {
   if (V.showDipoles) drawBondDipoles(V, ctx, view, dpr);
   if (V.showBondAngles) drawAngleLabels(ctx, view, view.angles, V.bg, dpr);
-  if (V.labels) drawAtomSymbols(ctx, view, dpr);
+  drawAtomSymbols(ctx, view, dpr, V.labels);
   if (V.showShapeName && V.shape) drawShapeName(V, ctx, view, dpr);
 }
 
@@ -40,7 +41,8 @@ function drawShapeName(
   }
 }
 
-function drawAtomSymbols(ctx, { P, project, visible, sc }, dpr) {
+/* Sem os rótulos, só os dos grupos quaisquer, que as esferas não identificam. */
+function drawAtomSymbols(ctx, { P, project, visible, sc }, dpr, all) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.font = `bold ${Math.max(10, Math.min(18, sc * 0.45))}px system-ui`;
   ctx.textAlign = 'center';
@@ -49,9 +51,9 @@ function drawAtomSymbols(ctx, { P, project, visible, sc }, dpr) {
   ctx.strokeStyle = 'rgba(0,0,0,.7)';
   ctx.fillStyle = '#fff';
   for (const p of P) {
-    if (!visible(p)) continue;
+    if (!visible(p) || !(all || isPlaceholder(p.a.el))) continue;
     const q = project(p);
-    ctx.strokeText(p.a.el, q.x, q.y);
-    ctx.fillText(p.a.el, q.x, q.y);
+    ctx.strokeText(symbolText(p.a.el), q.x, q.y);
+    ctx.fillText(symbolText(p.a.el), q.x, q.y);
   }
 }

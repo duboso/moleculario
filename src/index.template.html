@@ -188,11 +188,12 @@ dialog .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}
 .periodic-table button small{position:absolute;top:3px;left:4px;color:var(--ink-mute);font-size:9px;font-weight:500;line-height:1}
 .periodic-table button.on,.periodic-table button.on small{color:var(--on-accent)!important}
 .periodic-table span{display:flex;align-items:center;justify-content:center;color:var(--ink-mute);font-size:10px}
-#isotopesTitle{margin:12px 0 6px;color:var(--ink);font-size:14px}
-.isotopes,#isotopeList,#isotopeForm{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+#dlgElements h4{margin:12px 0 6px;color:var(--ink);font-size:14px}
+.isotopes,.choice-list,#isotopeForm{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
 .isotopes{gap:8px 14px}
-#isotopeList button{min-width:44px;padding:7px 6px;font-size:14px;font-weight:650}
+.choice-list button{min-width:44px;padding:7px 6px;font-size:14px;font-weight:650}
 #isotopeOther{width:76px;padding:7px 8px;border:1px solid var(--rule);border-radius:var(--r-item);background:var(--field);color:var(--ink);font:inherit}
+#groupsNote{margin:6px 0 0;color:var(--ink-mute);font-size:13px}
 #isotopeError{color:var(--danger);font-size:12px}
 @media(max-width:1120px){header{gap:9px;padding:10px 13px}.brand-word{height:23px}header button{padding:6px 8px}}
 @media(max-width:760px){header{flex-wrap:nowrap;gap:6px;padding:8px}.brand-word{display:none}.brand-mark{display:block;width:30px;height:30px}#searchForm{flex:1 1 auto;min-width:0;max-width:none;margin:0 4px;gap:2px}#search{min-width:0;padding:6px 2px;font-size:14px}#searchForm button{width:30px;min-width:30px;height:30px;padding:5px}#btnExport{width:34px;min-width:34px;height:32px;padding:6px}#btnTheme,#btnCredits{width:34px;min-width:34px;height:32px;padding:6px}}
@@ -267,13 +268,14 @@ section.panel-2d{border-right:1px solid var(--rule)}
 .panel-3d .view-panel .stereo-switch::before{position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:50%;background:var(--on-accent);box-shadow:0 1px 2px rgba(0,0,0,.18);content:"";transition:transform .16s}
 .panel-3d .view-panel .view-toggle-button[aria-pressed=true] .stereo-switch{background:var(--accent)}
 .panel-3d .view-panel .view-toggle-button[aria-pressed=true] .stereo-switch::before{transform:translateX(13px)}
+.options-box[hidden]{display:none}
 .panel-3d .viewer-popover .options-box{flex-direction:column;align-items:stretch;width:100%;padding:7px 9px;border:1px solid var(--rule);border-radius:var(--r-item);background:var(--field)}
 .panel-3d .viewer-popover .options-box label{min-height:0;padding:0;border:0;border-radius:0;background:transparent;cursor:default}
 @media(hover:hover) and (pointer:fine){.panel-3d .viewer-popover .options-box label:hover{border:0;background:transparent}}
 .panel-3d .viewer-popover .options-box .box-switch{cursor:pointer}
 .panel-3d .potential-panel #potScale{width:100%}
 .panel-3d .potential-panel #potScaleValue{align-self:flex-end;color:var(--ink-soft);font-size:var(--menu-text);font-weight:550}
-.panel-3d .potential-panel .view-style-toggle{background:var(--paper)}
+.panel-3d .options-box .view-style-toggle{background:var(--paper)}
 .panel-3d .vibration-panel{width:min(276px,calc(100vw - 84px))}
 .panel-3d .slider-row{display:grid;grid-template-columns:auto 1fr;gap:4px 6px;padding:2px 0}
 .panel-3d .slider-row span{color:var(--ink-soft);font-size:var(--menu-text);font-weight:550;font-variant-numeric:tabular-nums;text-align:right}
@@ -299,6 +301,8 @@ section.panel-2d{border-right:1px solid var(--rule)}
 .panel-3d .view-style-options button{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:31px;padding:4px 9px;border:1px solid var(--rule);border-radius:var(--r-item);background:var(--paper);color:var(--ink-soft);font-size:var(--menu-text);text-align:left}
 @media(hover:hover) and (pointer:fine){.panel-3d .view-style-options button:hover{background:var(--hover);border-color:var(--hover-rule)}}
 .panel-3d .view-style-options button[aria-pressed=true]{border-color:var(--hover-rule);background:var(--hover);color:var(--ink);font-weight:650}
+.panel-3d .view-style-options button:disabled{flex-wrap:wrap;color:var(--ink-off);cursor:not-allowed}
+.panel-3d .view-style-options .option-reason{padding-left:0}
 .panel-3d .view-style-options .style-check{visibility:hidden;color:var(--accent-ink)}
 .panel-3d .view-style-options button[aria-pressed=true] .style-check{visibility:visible}
 .panel-3d #btnCycleBackground svg{display:block;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
@@ -540,7 +544,7 @@ section.panel-2d{border-right:1px solid var(--rule)}
       </span>
       <span class="tool-cluster cluster-elements">
         <button data-el="H" aria-label="H, hidrogênio" title="Hidrogênio (H)" aria-pressed="false">H</button><button data-el="C" aria-label="C, carbono" title="Carbono (C)" aria-pressed="false">C</button><button data-el="N" aria-label="N, nitrogênio" title="Nitrogênio (N)" aria-pressed="false">N</button><button data-el="O" aria-label="O, oxigênio" title="Oxigênio (O)" aria-pressed="false">O</button>
-        <button class="icon-select" id="moreEl" title="Outros elementos e isótopos" aria-label="Outros elementos e isótopos" aria-haspopup="dialog"><svg class="periodic-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="2.5" width="4" height="4"></rect><rect x="2.5" y="7.5" width="4" height="4"></rect><rect x="7.5" y="7.5" width="4" height="4"></rect><rect x="2.5" y="12.5" width="4" height="4"></rect><rect x="7.5" y="12.5" width="4" height="4"></rect><rect x="2.5" y="17.5" width="4" height="4"></rect><rect x="7.5" y="17.5" width="4" height="4"></rect><rect x="12.5" y="17.5" width="4" height="4"></rect><rect x="17.5" y="17.5" width="4" height="4"></rect></svg><span id="moreElSymbol" class="selected-symbol" aria-hidden="true"></span></button>
+        <button class="icon-select" id="moreEl" title="Outros elementos, isótopos e grupos R" aria-label="Outros elementos, isótopos e grupos R" aria-haspopup="dialog"><svg class="periodic-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="2.5" width="4" height="4"></rect><rect x="2.5" y="7.5" width="4" height="4"></rect><rect x="7.5" y="7.5" width="4" height="4"></rect><rect x="2.5" y="12.5" width="4" height="4"></rect><rect x="7.5" y="12.5" width="4" height="4"></rect><rect x="2.5" y="17.5" width="4" height="4"></rect><rect x="7.5" y="17.5" width="4" height="4"></rect><rect x="12.5" y="17.5" width="4" height="4"></rect><rect x="17.5" y="17.5" width="4" height="4"></rect></svg><span id="moreElSymbol" class="selected-symbol" aria-hidden="true"></span></button>
       </span>
       <span class="tool-cluster cluster-charges">
         <button data-tool="charge+" title="Aumentar carga (+)" aria-label="Aumentar carga" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8"></circle><path d="M8.5 12h7M12 8.5v7"></path></svg></button>
@@ -574,7 +578,7 @@ section.panel-2d{border-right:1px solid var(--rule)}
         </div>
         <div class="extras-panel" id="extrasPanel" hidden>
           <label title="Mostrar todos os hidrogênios, com as ligações, também nas imagens 2D exportadas"><input autocomplete="off" type="checkbox" id="chkHydrogens"> Hidrogênios</label>
-          <label title="Mostrar por onde os elétrons das ligações conjugadas se espalham, também nas imagens exportadas: no 2D, com uma linha tracejada e a carga do conjunto em um círculo; no 3D, com uma nuvem"><input autocomplete="off" type="checkbox" id="chkResonance"> Deslocalização de e⁻</label>
+          <label title="Mostrar por onde os elétrons das ligações conjugadas se espalham, também nas imagens exportadas: com uma linha tracejada e, no 2D, a carga do conjunto em um círculo"><input autocomplete="off" type="checkbox" id="chkResonance"> Deslocalização de e⁻</label>
           <label title="Mostrar os pares de elétrons livres dos átomos, no 2D, no 3D e nas imagens exportadas"><input autocomplete="off" type="checkbox" id="chkLonePairs" checked> Pares livres</label>
           <label title="Desenhar com profundidade as gaiolas e os anéis com pontes que não cabem bem no plano, na busca, ao desenhar e ao reorganizar; a espessura das linhas toma o lugar das cunhas"><input autocomplete="off" type="checkbox" id="chkPerspective" checked> Perspectiva</label>
           <label title="Inferir algumas cargas formais automaticamente; desative para voltar à edição manual"><input autocomplete="off" type="checkbox" id="chkAutoCharge" checked> Cargas automáticas</label>
@@ -635,15 +639,32 @@ section.panel-2d{border-right:1px solid var(--rule)}
               </button>
               <div class="view-style-options" id="styleOptions" role="group" aria-label="Estilo de representação 3D" hidden>
                 <button type="button" data-style-choice="bs" aria-pressed="true">Bolas e bastões <span class="style-check" aria-hidden="true">✓</span></button>
+                <button type="button" data-style-choice="waves" aria-pressed="false" title="Mostrar os elétrons das ligações como uma nuvem em volta dos átomos, calculada de forma aproximada">Elétrons como ondas <span class="style-check" aria-hidden="true">✓</span><span class="option-reason"></span></button>
                 <button type="button" data-style-choice="sticks" aria-pressed="false">Bastões <span class="style-check" aria-hidden="true">✓</span></button>
                 <button type="button" data-style-choice="sf" aria-pressed="false">Esferas (CPK) <span class="style-check" aria-hidden="true">✓</span></button>
                 <button type="button" data-style-choice="wire" aria-pressed="false">Fios <span class="style-check" aria-hidden="true">✓</span></button>
               </div>
             </div>
+            <div class="options-box" id="cloudControls" role="group" aria-label="Opções da nuvem" hidden>
+              <div class="view-style-dropdown">
+                <button type="button" class="view-style-toggle" id="btnCloudColors" aria-expanded="false" aria-controls="cloudColorOptions">
+                  <span>Nuvem</span><span class="style-current" id="currentCloudColors">Uma só</span><span class="style-chevron" aria-hidden="true">⌄</span>
+                </button>
+                <div class="view-style-options" id="cloudColorOptions" role="group" aria-label="Cores da nuvem" hidden>
+                  <button type="button" data-cloud-colors="one" aria-pressed="true">Uma só <span class="style-check" aria-hidden="true">✓</span></button>
+                  <button type="button" data-cloud-colors="parts" aria-pressed="false">Parte π colorida <span class="style-check" aria-hidden="true">✓</span></button>
+                  <button type="button" data-cloud-colors="split" aria-pressed="false">σ e π separadas <span class="style-check" aria-hidden="true">✓</span></button>
+                </div>
+              </div>
+              <div class="slider-row">
+                <label for="cloudOpacity">Opacidade</label><span id="cloudOpacityValue">15%</span>
+                <input autocomplete="off" type="range" id="cloudOpacity" min="0.05" max="0.9" step="0.05" value="0.15">
+              </div>
+            </div>
             <label title="Mostrar ou ocultar hidrogênios"><input autocomplete="off" type="checkbox" id="chkH" checked> Hidrogênios</label>
             <label title="Mostrar os símbolos dos elementos"><input autocomplete="off" type="checkbox" id="chkLab"> Rótulos</label>
-            <label title="Mostrar por onde os elétrons das ligações conjugadas se espalham, também nas imagens exportadas: no 3D, com uma nuvem aproximada; no 2D, com uma linha tracejada"><input autocomplete="off" type="checkbox" id="chkResonance3D"> Deslocalização de e⁻</label>
-            <label title="Mostrar os pares de elétrons livres dos átomos no 3D e no 2D"><input autocomplete="off" type="checkbox" id="chkLonePairs3D" checked> Pares livres</label>
+            <label title="Mostrar por onde os elétrons das ligações conjugadas se espalham, com uma linha tracejada, no 3D e no 2D, também nas imagens exportadas"><input autocomplete="off" type="checkbox" id="chkResonance3D"> Deslocalização de e⁻<span class="option-reason"></span></label>
+            <label title="Mostrar os pares de elétrons livres dos átomos no 3D e no 2D. No estilo “Elétrons como ondas”, desligar esta opção põe os pares dentro da nuvem"><input autocomplete="off" type="checkbox" id="chkLonePairs3D" checked> Pares livres</label>
           </div>
           <div class="view-group" role="group" aria-labelledby="viewGroupView">
             <span class="view-group-title" id="viewGroupView">Vista</span>
@@ -689,10 +710,13 @@ section.panel-2d{border-right:1px solid var(--rule)}
 <div id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
 <dialog id="dlgElements" aria-labelledby="dlgElementsTitle">
-  <div class="dialog-head"><h3 id="dlgElementsTitle">Escolher elemento ou isótopo</h3><button class="close">Fechar</button></div>
+  <div class="dialog-head"><h3 id="dlgElementsTitle">Escolher elemento, isótopo ou grupo R</h3><button class="close">Fechar</button></div>
   <div class="periodic-scroll"><div class="periodic-table" id="periodicTable" role="group" aria-label="Tabela periódica"></div></div>
+  <h4 id="groupsTitle">Grupos R</h4>
+  <div class="choice-list" id="groupList" role="group" aria-labelledby="groupsTitle" aria-describedby="groupsNote"></div>
+  <p id="groupsNote">Cada R representa um substituinte qualquer. Use números para grupos que podem ser diferentes entre si.</p>
   <h4 id="isotopesTitle">Isótopos</h4>
-  <div class="isotopes"><div id="isotopeList" role="group" aria-labelledby="isotopesTitle"></div>
+  <div class="isotopes"><div class="choice-list" id="isotopeList" role="group" aria-labelledby="isotopesTitle"></div>
   <form id="isotopeForm"><label for="isotopeOther">Outro:</label><input id="isotopeOther" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="37Cl" aria-describedby="isotopeError"><button>Usar</button></form></div>
   <div id="isotopeError" role="alert"></div>
 </dialog>
@@ -719,6 +743,7 @@ section.panel-2d{border-right:1px solid var(--rule)}
       <tr><th scope="row"><kbd>Z</kbd></th><td>Cadeia carbônica</td></tr>
       <tr><th scope="row"><kbd>A</kbd></th><td>Anel (o último usado)</td></tr>
       <tr><th scope="row"><kbd>C</kbd> <kbd>N</kbd> <kbd>O</kbd> <kbd>S</kbd> <kbd>P</kbd> <kbd>F</kbd> <kbd>H</kbd> <kbd>B</kbd> <kbd>I</kbd> <kbd>L</kbd></th><td>Elemento: <kbd>B</kbd> é o bromo e <kbd>L</kbd>, o cloro</td></tr>
+      <tr><th scope="row"><kbd>R</kbd></th><td>Grupo R; de novo, R¹, R² e assim por diante</td></tr>
       <tr><th scope="row"><kbd>+</kbd> <kbd>−</kbd></th><td>Aumentar ou diminuir a carga</td></tr>
       <tr><th scope="row"><kbd>.</kbd></th><td>Radical</td></tr>
       <tr><th scope="row"><kbd>E</kbd></th><td>Apagar</td></tr>
@@ -748,8 +773,9 @@ section.panel-2d{border-right:1px solid var(--rule)}
     <ul>
       <li><b>Nomes:</b> a cobertura do Blue Book ainda é parcial. A forma em português não é uma tradução oficial.</li>
       <li><b>Misturas:</b> moléculas lado a lado recebem nome de hidrato ou aduto, mesmo que sejam só uma mistura. Racematos ficam sem nome.</li>
-      <li><b>Estereoquímica:</b> a quiralidade axial (alenos, bifenilas) e a geometria dos complexos não são representadas. No SMILES, a quiralidade não tetraédrica e os mapas de átomos são ignorados, com um aviso.</li>
-      <li><b>3D:</b> geometria, cargas, potencial e vibrações são aproximados. Compostos inorgânicos aparecem em arranjos prováveis, não nas estruturas medidas, e sem a rede cristalina.</li>
+      <li><b>Estereoquímica:</b> a quiralidade axial (alenos, bifenilas) e a geometria dos complexos não são representadas. No SMILES, a quiralidade não tetraédrica e os mapas de átomos são ignorados, com um aviso, menos os dos grupos R ([*:1] é o R¹).</li>
+      <li><b>Grupos R:</b> uma estrutura com eles não tem nome, massa, simetria, vibrações, mapa de potencial nem nuvem dos elétrons. No 3D, cada grupo é uma esfera do tamanho de um carbono.</li>
+      <li><b>3D:</b> geometria, cargas, potencial, nuvem dos elétrons e vibrações são aproximados. Compostos inorgânicos aparecem em arranjos prováveis, não nas estruturas medidas, e sem a rede cristalina.</li>
       <li><b>Tamanho:</b> até 300 átomos no desenho, sem os hidrogênios implícitos. Contando todos: 350 no 3D, 180 no mapa e 90 nas vibrações. O nome vai até 100 carbonos, e cada cálculo, até 15 segundos.</li>
       <li><b>Acessibilidade:</b> os recursos ainda não foram testados com usuários reais.</li>
     </ul>
@@ -780,8 +806,10 @@ section.panel-2d{border-right:1px solid var(--rule)}
       <li><b>Comprimentos e ângulos das ligações:</b> há um valor para cada tipo de ligação. A maioria vem, com arredondamento, de medidas reunidas pelo NIST no <i>Computational Chemistry Comparison and Benchmark Database</i>, SRD 101, versão 22 (2022), editada por Russell D. Johnson III (<a href="https://doi.org/10.18434/T47C7Z" target="_blank" rel="noopener noreferrer">DOI</a>). Os que não têm medida lá vêm de cálculos quânticos feitos para o app (B3LYP-D3(BJ)/def2-TZVP): as ligações S–N, P–N, P–O, Si–N e Si–O, as de C sp² com I, P, S e Si, o ângulo do O ligado a Si, os do Se, As, Te e Sb ligados a C, e as ligações e ângulos do SeCl₂, do TeCl₂ e do selenofeno. Nas de C sp², a medida do C sp³ foi corrigida pela diferença calculada entre os dois. O ângulo dos radicais acila e vinila vem de cálculos B3LYP/6-31G*, também feitos para o app. O comprimento da ligação B–I é o do BI₃ sólido, de Albert e Schmitt, <i>Z. Anorg. Allg. Chem.</i> 627 (2001), 809–810 (<a href="https://doi.org/10.1002/1521-3749(200105)627:5%3C809::AID-ZAAC809%3E3.0.CO;2-J" target="_blank" rel="noopener noreferrer">DOI</a>).</li>
       <li><b>Anéis fundidos que formam uma cuia:</b> a curvatura foi ajustada à profundidade medida do coranuleno, reunida em Solel et al., <i>Chem. Sci.</i> 11 (2020), 13015–13025 (<a href="https://doi.org/10.1039/d0sc04566g" target="_blank" rel="noopener noreferrer">DOI</a>), e do sumaneno, em Wu et al., <i>Pure Appl. Chem.</i> 86 (2014), 539–544 (<a href="https://doi.org/10.1515/pac-2013-1215" target="_blank" rel="noopener noreferrer">DOI</a>).</li>
       <li><b>Ligações dos anéis aromáticos fundidos:</b> no naftaleno e em outros anéis fundidos, as ligações C–C não são todas iguais. O app estima quanto cada uma tem de dupla pelo método de Hückel, <i>Z. Phys.</i> 70 (1931), 204–286 (<a href="https://doi.org/10.1007/BF01339530" target="_blank" rel="noopener noreferrer">DOI</a>), e daí o comprimento. A relação entre os dois foi ajustada a cálculos quânticos do naftaleno e do azuleno feitos para o app (B3LYP-D3(BJ)/def2-TZVP). Nos anéis grandes aromáticos, como o da porfina, ela foi ajustada a um cálculo da porfina (B3LYP/6-31G*).</li>
-      <li><b>Nuvem dos elétrons deslocalizados:</b> é a superfície em que a densidade aproximada dos elétrons π tem um certo valor. Eles se dividem entre os átomos pelo método de Hückel, com a correção de Wheland e Mann, <i>J. Chem. Phys.</i> 17 (1949), 264–268 (<a href="https://doi.org/10.1063/1.1747237" target="_blank" rel="noopener noreferrer">DOI</a>), para a carga de cada átomo. Os orbitais têm a forma dada por Slater, <i>Phys. Rev.</i> 36 (1930), 57–64 (<a href="https://doi.org/10.1103/PhysRev.36.57" target="_blank" rel="noopener noreferrer">DOI</a>), e a sobreposição deles entra como em Löwdin, <i>J. Chem. Phys.</i> 18 (1950), 365–375 (<a href="https://doi.org/10.1063/1.1747632" target="_blank" rel="noopener noreferrer">DOI</a>). Os parâmetros são próprios, ajustados a cálculos quânticos de 122 moléculas, radicais e íons planos feitos para o app (B3LYP/6-31G* e, no iodo, def2-SVP). Em volta de um átomo sem um plano, como o S do sulfato, a nuvem é só um esquema.</li>
+      <li><b>Elétrons como ondas:</b> a nuvem é a superfície em que a densidade aproximada dos elétrons das ligações vale 0,03 e/bohr³; com os pares livres desligados, a de todos os elétrons de valência. Ela é dividida em triângulos como a do mapa de potencial. Ela é calculada pelo método de Hückel estendido, de Hoffmann, <i>J. Chem. Phys.</i> 39 (1963), 1397–1412 (<a href="https://doi.org/10.1063/1.1734456" target="_blank" rel="noopener noreferrer">DOI</a>), com a interação entre orbitais de Wolfsberg e Helmholz, <i>J. Chem. Phys.</i> 20 (1952), 837–843 (<a href="https://doi.org/10.1063/1.1700580" target="_blank" rel="noopener noreferrer">DOI</a>). Os orbitais têm a forma dada por Slater, <i>Phys. Rev.</i> 36 (1930), 57–64 (<a href="https://doi.org/10.1103/PhysRev.36.57" target="_blank" rel="noopener noreferrer">DOI</a>), escrita como soma de gaussianas, como em Hehre, Stewart e Pople, <i>J. Chem. Phys.</i> 51 (1969), 2657–2664 (<a href="https://doi.org/10.1063/1.1672392" target="_blank" rel="noopener noreferrer">DOI</a>), e a sobreposição deles entra como em Löwdin, <i>J. Chem. Phys.</i> 18 (1950), 365–375 (<a href="https://doi.org/10.1063/1.1747632" target="_blank" rel="noopener noreferrer">DOI</a>). Os pares livres são separados das ligações como em Pipek e Mezey, <i>J. Chem. Phys.</i> 90 (1989), 4916–4926 (<a href="https://doi.org/10.1063/1.456588" target="_blank" rel="noopener noreferrer">DOI</a>). As energias e os orbitais (autovalores e autovetores) vêm das rotinas tred2 e tql2 do EISPACK (<a href="https://www.netlib.org/eispack/" target="_blank" rel="noopener noreferrer">registro</a>).</li>
+      <li><b>Parâmetros da nuvem:</b> partiram da tabela do YAeHMOP, de Greg Landrum, sob a licença BSD de 2 cláusulas, com o aviso abaixo (<a href="https://github.com/greglandrum/yaehmop" target="_blank" rel="noopener noreferrer">repositório</a>), e foram ajustados à densidade de moléculas e íons obtida por cálculos quânticos feitos para o app (B3LYP/def2-SVP). Hélio, neônio, argônio, ítrio, lantanídeos e os elementos a partir do polônio não têm parâmetros.</li>
       <li><b>Giro das ligações simples:</b> o ângulo preferido das ligações S–S, N–N, N–O, N–S e O–O vem de cálculos quânticos feitos para o app (ωB97X/def2-TZVP), assim como a preferência de dois flúores em carbonos vizinhos por ficarem próximos.</li>
+      <li><b>Ligações de hidrogênio dentro da molécula:</b> o H de um OH ou NH aponta para um par livre próximo, e um grupo plano ao lado dele num anel pode girar para recebê-lo. A regra é do app, conferida pela energia de cálculos quânticos feitos para ele (B3LYP/6-31G*), que também decidem para que lado fica um grupo ao lado de um halogênio, de um OCH₃ ou de um CH₃.</li>
       <li><b>Montagem do modelo 3D:</b> as distâncias entre os átomos são corrigidas aos poucos, como em Müller et al., <i>J. Vis. Commun. Image Represent.</i> 18 (2007), 109–118 (<a href="https://doi.org/10.1016/j.jvcir.2007.01.005" target="_blank" rel="noopener noreferrer">DOI</a>). Depois, na relaxação, o modelo desce até um mínimo de energia pelo método L-BFGS, Liu e Nocedal, <i>Math. Program.</i> 45 (1989), 503–528 (<a href="https://doi.org/10.1007/BF01589116" target="_blank" rel="noopener noreferrer">DOI</a>), com as fórmulas de Blondel e Karplus, <i>J. Comput. Chem.</i> 17 (1996), 1132–1141 (<a href="https://doi.org/10.1002/(SICI)1096-987X(19960715)17:9%3C1132::AID-JCC5%3E3.0.CO;2-T" target="_blank" rel="noopener noreferrer">DOI</a>) para o giro das ligações.</li>
       <li><b>Íons e moléculas separadas no 3D:</b> a posição deles vem da atração e da repulsão entre as cargas parciais dos átomos, calculadas como no mapa de potencial.</li>
       <li><b>Cargas do mapa de potencial:</b> o app calcula a carga parcial de cada átomo com parâmetros próprios. A carga passa de um átomo a outro pelas ligações até as eletronegatividades se igualarem, como em Mortier et al., <i>J. Am. Chem. Soc.</i> 108 (1986), 4315–4320 (<a href="https://doi.org/10.1021/ja00275a013" target="_blank" rel="noopener noreferrer">DOI</a>); Nistor et al., <i>J. Chem. Phys.</i> 125 (2006), 094108 (<a href="https://doi.org/10.1063/1.2346671" target="_blank" rel="noopener noreferrer">DOI</a>). O ponto de partida são as cargas formais, como em Schindler et al., <i>J. Cheminform.</i> 13 (2021), 45 (<a href="https://doi.org/10.1186/s13321-021-00528-w" target="_blank" rel="noopener noreferrer">DOI</a>). A repulsão entre cargas próximas é a de Ohno, <i>Theor. Chim. Acta</i> 2 (1964), 219–227 (<a href="https://doi.org/10.1007/BF00528281" target="_blank" rel="noopener noreferrer">DOI</a>). Cada átomo tem também um dipolo e um quadrupolo, como em Stone, <i>Chem. Phys. Lett.</i> 83 (1981), 233–239 (<a href="https://doi.org/10.1016/0009-2614(81)85452-8" target="_blank" rel="noopener noreferrer">DOI</a>). São eles que mostram a ponta positiva dos halogênios, descrita por Clark et al., <i>J. Mol. Model.</i> 13 (2007), 291–296 (<a href="https://doi.org/10.1007/s00894-006-0130-2" target="_blank" rel="noopener noreferrer">DOI</a>).</li>
@@ -826,6 +854,7 @@ section.panel-2d{border-right:1px solid var(--rule)}
     <summary>Validação da nomenclatura</summary>
     <ul>
       <li><b>OPSIN:</b> <a href="https://github.com/dan2097/opsin" target="_blank" rel="noopener noreferrer">programa de código aberto</a> que lê nomes químicos em inglês, de Lowe, Corbett, Murray-Rust e Glen, <i>J. Chem. Inf. Model.</i> 51 (2011), 739–753 (<a href="https://doi.org/10.1021/ci100384d" target="_blank" rel="noopener noreferrer">DOI</a>). Foi usado apenas na validação, fora do app: converteu em estruturas os nomes dos exemplos de teste e releu, em inglês, nomes gerados pelo <b><i>moleculário</i></b>. O algoritmo de nomenclatura do <b><i>moleculário</i></b> é independente: não usa nem copia o código do OPSIN, nem foi baseado ou inspirado nele.</li>
+      <li><b>PubChem:</b> base de dados pública de compostos do National Center for Biotechnology Information (NCBI), Kim et al., <i>Nucleic Acids Res.</i> 53 (2025), D1516–D1525 (<a href="https://doi.org/10.1093/nar/gkae1059" target="_blank" rel="noopener noreferrer">DOI</a>). Estruturas tiradas dela servem para testar o algoritmo, fora do app. Os nomes que o app mostra não vêm de lá.</li>
     </ul>
   </details>
   <h4>Licenças</h4>
@@ -846,6 +875,11 @@ section.panel-2d{border-right:1px solid var(--rule)}
   <details>
     <summary>Licença dos ícones Lucide e Feather (ISC e MIT)</summary>
     <!-- ICONS_LICENSE -->
+  </details>
+  <details>
+    <summary>Licença dos parâmetros do YAeHMOP (BSD de 2 cláusulas)</summary>
+    <!-- YAEHMOP_LICENSE -->
+    <p>Mudanças: as energias e os expoentes foram ajustados a cálculos quânticos feitos para o app, e só parte dos elementos foi usada.</p>
   </details>
 </dialog>
 

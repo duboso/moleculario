@@ -3,7 +3,8 @@
 //   molecule-surface.js   esferas e ligações
 //   potential-surface.js  superfície do potencial eletrostático
 //   lone-pairs.js         pares livres
-//   resonance.js          nuvem dos elétrons deslocalizados
+//   resonance.js          linha tracejada dos elétrons deslocalizados
+//   bonding-cloud.js      nuvem dos elétrons
 //   bond-angles.js        ângulos de ligação
 //   bond-dipoles.js       dipolos das ligações
 //   symmetry-planes.js    planos de simetria
@@ -13,13 +14,14 @@ import { rgb, rgbaToUint32 } from '../colors.js';
 import { drawEmptyHint } from '../empty-hint.js';
 import { anaglyphEyeContext } from './anaglyph.js';
 import { angleSectors, renderAngleSectors } from './bond-angles.js';
+import { blendCloud, cloudLayers, cloudOf, isCloudPending } from './bonding-cloud.js';
 import { createGpuRenderer } from './gpu/index.js';
 import { LIGHT, SHADE, SOLID_LIGHT } from './light.js';
 import { blendLobe, lonePairShapes } from './lone-pairs.js';
 import { moleculeSolids, renderSolids, shadeSolids } from './molecule-surface.js';
 import { drawOverlays } from './overlays.js';
 import { drawPotentialLegend, renderPotentialMesh } from './potential-surface.js';
-import { blendCloud, cloudOf, delocalizedElectrons, shownResonance, wholeLines } from './resonance.js';
+import { electronsInCloud, resonanceShapes, shownResonance, wholeLines } from './resonance.js';
 import { renderSymmetryPlanes } from './symmetry-planes.js';
 import { backgroundOf, createView, eyesOf } from './view.js';
 
@@ -105,21 +107,26 @@ function createSolidShader({ data }, eyeX, Dc, background, radius) {
   };
 }
 
-/* O que há no quadro: a superfície do potencial ou os sólidos da molécula, os seus pares livres e a nuvem da ressonância; e
-   as fatias dos ângulos e os planos de simetria, se ligados. */
+/* O que há no quadro: a superfície do potencial ou os sólidos da molécula, os seus pares livres, a linha da ressonância e
+   a nuvem das ligações; e as fatias dos ângulos e os planos de simetria, se ligados. */
 function describeScene(V, view) {
   const mesh = V.potentialMode && V.potentialData ? V.potentialData.mesh : null,
     resonance = shownResonance(V),
+    cloud = cloudOf(V),
+    // Até a nuvem ficar pronta, só os átomos.
+    isPending = isCloudPending(V),
     { cylinders, spheres } = mesh
       ? { cylinders: [], spheres: [] }
       : moleculeSolids(V, view, (bond, k) => wholeLines(resonance, bond, k)),
-    { lobes, electrons } = mesh ? { lobes: [], electrons: [] } : lonePairShapes(V, view);
+    line = resonance ? resonanceShapes(V, view, resonance) : { cylinders: [], spheres: [] },
+    spread = V.style === 'waves' && !mesh && !isPending ? electronsInCloud(V, view) : [],
+    { lobes, electrons } = mesh || isPending ? { lobes: [], electrons: [] } : lonePairShapes(V, view);
   return {
     mesh,
-    cylinders,
-    spheres: [...spheres, ...(resonance ? delocalizedElectrons(V, view, resonance) : []), ...electrons],
+    cylinders: [...cylinders, ...line.cylinders],
+    spheres: [...spheres, ...line.spheres, ...spread, ...electrons],
     lobes,
-    cloud: resonance ? cloudOf(V, resonance) : null,
+    cloud,
     sectors: V.showBondAngles ? angleSectors(V, view) : [],
     planes: V.showSymmetryPlanes && V.symmetryPlanes.length > 0
   };
@@ -304,8 +311,13 @@ export function createViewer3DRenderer(V, screen3DTarget, onRendererChange, { te
     else {
       renderSolids(frame, scene);
       shadeSolids(frame);
-      for (const lobe of scene.lobes) blendLobe(frame, lobe);
-      if (scene.cloud) blendCloud(frame, scene.cloud);
+      // As gotas atrás da nuvem, a nuvem e as gotas na frente dela.
+      const layers = scene.cloud && cloudLayers(frame, scene.cloud);
+      for (const lobe of scene.lobes) blendLobe(frame, lobe, layers?.front);
+      if (layers) {
+        blendCloud(frame, layers, scene.cloud);
+        for (const lobe of scene.lobes) blendLobe(frame, lobe, layers.front, true);
+      }
     }
     if (scene.sectors.length) renderAngleSectors(V, frame, scene.sectors);
     if (scene.planes) renderSymmetryPlanes(V, frame);

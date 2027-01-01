@@ -11,9 +11,9 @@ import { openBrowser, sleep } from './browser.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const page = path.join(root, 'index.html');
-// A alfa-ciclodextrina, que leva alguns segundos para ser desenhada.
+// Uma ciclodextrina de 23 açúcares, que demora mais que o tempo do aviso para ser desenhada.
 const SLOW_DRAWING =
-  'OCC1OC2OC3C(CO)OC(OC4C(CO)OC(OC5C(CO)OC(OC6C(CO)OC(OC7C(CO)OC(OC1C(O)C2O)C(O)C7O)C(O)C6O)C(O)C5O)C(O)C4O)C(O)C3O';
+  'OCC1OC2OC3C(CO)OC(OC4C(CO)OC(OC5C(CO)OC(OC6C(CO)OC(OC7C(CO)OC(OC8C(CO)OC(OC9C(CO)OC(OC%10C(CO)OC(OC%11C(CO)OC(OC%12C(CO)OC(OC%13C(CO)OC(OC%14C(CO)OC(OC%15C(CO)OC(OC%16C(CO)OC(OC%17C(CO)OC(OC%18C(CO)OC(OC%19C(CO)OC(OC%20C(CO)OC(OC%21C(CO)OC(OC%22C(CO)OC(OC%23C(CO)OC(OC%24C(CO)OC(OC1C(O)C2O)C(O)C%24O)C(O)C%23O)C(O)C%22O)C(O)C%21O)C(O)C%20O)C(O)C%19O)C(O)C%18O)C(O)C%17O)C(O)C%16O)C(O)C%15O)C(O)C%14O)C(O)C%13O)C(O)C%12O)C(O)C%11O)C(O)C%10O)C(O)C9O)C(O)C8O)C(O)C7O)C(O)C6O)C(O)C5O)C(O)C4O)C(O)C3O';
 // Uma molécula cuja relaxação demora: o paclitaxel, sem a estereoquímica.
 const SLOW_RELAXATION =
   'CC1=C2C(C(=O)C3(C(CC4C(C3C(C(C2(C)C)(CC1OC(=O)C(C(c5ccccc5)NC(=O)c6ccccc6)O)O)OC(=O)c7ccccc7)(CO4)OC(=O)C)O)C)OC(=O)C';
@@ -163,6 +163,37 @@ try {
   if ((await controls()) !== kept)
     problems.push('controles diferentes dos guardados depois de recarregar: ' + (await controls()));
   expect('estilo do 3D depois de recarregar', await style(), 'sticks');
+  // A nuvem das ligações: a deslocalização fica indisponível, e um elemento sem parâmetros tira o estilo, que depois volta.
+  await click('[data-style-choice=waves]');
+  await waitFor(
+    'a nuvem das ligações',
+    `document.querySelector('#info3d').dataset.note?.startsWith('nuvem')`
+  );
+  const isOff = id => evaluate(`document.querySelector('${id}').disabled`);
+  if (!(await isOff('#chkResonance3D')))
+    problems.push('deslocalização disponível junto da nuvem das ligações');
+  // As opções da nuvem valem só até a página ser fechada, e os pares livres desligados entram na nuvem.
+  await evaluate(`(() => {
+    const slider = document.querySelector('#cloudOpacity');
+    slider.value = 0.6;
+    slider.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  await click('[data-cloud-colors=parts]');
+  await click('[data-cloud-colors=one]');
+  if (/cloud/.test(await evaluate(`localStorage.getItem('moleculario:opcoes')`)))
+    problems.push('as opções da nuvem ficaram guardadas');
+  // Aqui, os pares livres estão desligados.
+  const hasNote = text => `document.querySelector('#info3d').dataset.note?.includes('${text}')`;
+  await waitFor('a nuvem com os pares livres', hasNote('valência'));
+  await click('#chkLonePairs3D');
+  await waitFor('a nuvem só das ligações', hasNote('das ligações'));
+  await click('#chkLonePairs3D');
+  await waitFor('a nuvem de novo com os pares livres', hasNote('valência'));
+  await search('F[U](F)(F)(F)(F)F');
+  expect('estilo sem parâmetros', await style(), 'bs');
+  if (!(await isOff('[data-style-choice=waves]'))) problems.push('nuvem disponível sem parâmetros');
+  await search('CCO');
+  expect('estilo de volta', await style(), 'waves');
   // As opções voltam ao padrão, para o resto da conferência, e o editor vazio não deixa nada guardado.
   await evaluate(
     `for (const id of ['chkLonePairs', 'chkAutoCharge', 'chkPotential', 'chkColorBlindMap', 'chkPotential']) document.getElementById(id).click()`
@@ -450,6 +481,16 @@ try {
     (await text('#moreElSymbol')) !== 'S'
   )
     problems.push('tabela periódica: escolher S não fechou a tabela ou não selecionou o elemento');
+  // Um grupo R: pela tabela e pela tecla, que passa ao seguinte. A estrutura fica sem massa.
+  await click('#moreEl');
+  await click('#groupList button:nth-child(2)');
+  if ((await text('#moreElSymbol')) !== 'R¹') problems.push('grupo R: escolher R¹ não o selecionou');
+  await press('r');
+  if ((await text('#moreElSymbol')) !== 'R²') problems.push('grupo R: a tecla R não passou ao seguinte');
+  await click('#btnClear');
+  await dragMouse(chain[0], chain[1]);
+  await settled();
+  if (/g\/mol/.test(await text('#info2d'))) problems.push('grupo R: a massa aparece');
   // O elemento escolhido continua em uso com a ferramenta de ligação.
   await click('#btnClear');
   await click('[data-el="N"]');

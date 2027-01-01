@@ -6,7 +6,7 @@ import { downloadCanvasPng } from './png.js';
 
 export async function downloadHighQuality3DPng(viewer3D, name, background) {
   const { viewer } = viewer3D;
-  // A nuvem dos elétrons deslocalizados, se ainda está sendo calculada, também sai na imagem.
+  // A nuvem dos elétrons das ligações, se ainda está sendo calculada, também sai na imagem.
   await viewer3D.cloud.update();
   if (viewer.geometryStatus !== 'idle') {
     toast('Aguarde o cálculo da geometria 3D.');

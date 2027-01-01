@@ -130,12 +130,20 @@ Ts tennesso 294.211 - 1.6 2 e6e6e6 - -
 Og oganessônio 295.216 - 1.6 2 e6e6e6 - -
 `;
 
+// Os grupos R, que representam substituintes quaisquer. Os de números diferentes podem ser diferentes entre si.
+export const R_GROUPS = Object.freeze(['R', ...Array.from({ length: 9 }, (_, i) => 'R' + (i + 1))]);
+// O que está no lugar de um átomo ou grupo desconhecido tem, no 3D, o tamanho de um carbono.
+const PLACEHOLDER = { m: 0, rc: 0.76, rv: 1.7, c: '#ff69b4' };
+
 /* Por símbolo: número atômico (z), nome (name), massa (m), eletronegatividade (en, ausente se não
    houver), raios covalente (rc) e de van der Waals (rv), cor (c), elétrons de valência (ve), valências
    usuais (val) e, nos metais, `metal`. */
 export const EL = Object.freeze({
   // O átomo qualquer do SMILES (*): não é um elemento, e não tem massa nem valência.
-  '*': Object.freeze({ z: 0, name: 'átomo qualquer', m: 0, rc: 0.76, rv: 1.7, c: '#ff69b4' }),
+  '*': Object.freeze({ z: 0, name: 'átomo qualquer', ...PLACEHOLDER }),
+  ...Object.fromEntries(
+    R_GROUPS.map(symbol => [symbol, Object.freeze({ z: 0, name: 'grupo ' + symbol, ...PLACEHOLDER })])
+  ),
   ...Object.fromEntries(
     TABLE.trim()
       .split('\n')
@@ -150,6 +158,18 @@ export const EL = Object.freeze({
       })
   )
 });
+
+/* Se o símbolo não é de um elemento, mas de um átomo ou grupo qualquer (*, R, R1). */
+export const isPlaceholder = symbol => EL[symbol]?.z === 0;
+/* O símbolo como se escreve: [letras, número sobrescrito]. O número de um grupo R vai em cima, porque embaixo ele diria
+   quantos grupos há. */
+export const symbolParts = symbol => (/^R\d$/.test(symbol) ? ['R', symbol[1]] : [symbol, '']);
+const superscript = number => String(number).replace(/\d/g, digit => '⁰¹²³⁴⁵⁶⁷⁸⁹'[digit]);
+/* O símbolo num texto corrido, com o número de massa, se indicado: R¹, ¹³C. */
+export function symbolText(symbol, isotope = 0) {
+  const [letters, number] = symbolParts(symbol);
+  return (isotope ? superscript(isotope) : '') + letters + superscript(number);
+}
 
 // Os calcogênios e os halogênios que formam grupos orgânicos, do mais leve ao mais pesado, que é também a ordem
 // de senioridade deles na nomenclatura (P-41, P-44.1.2).
@@ -293,8 +313,10 @@ export function readIsotope(text) {
 
 /* O nome de um elemento no plural: "carbonos", "flúores", "níqueis", "manganeses". */
 export const elementPlural = symbol =>
-  symbol === '*'
-    ? 'átomos quaisquer'
+  isPlaceholder(symbol)
+    ? symbol === '*'
+      ? 'átomos quaisquer'
+      : 'grupos ' + symbol
     : EL[symbol].name
         .replace(/[aeo]$/, '$&s')
         .replace(/or$/, 'ores')

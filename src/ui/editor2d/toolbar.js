@@ -1,7 +1,7 @@
 // Botões e menus do painel 2D: escolha da ferramenta, do elemento, da ligação e do anel, e as opções extras.
 import { binaryCompoundOf } from '../../modules/binary-names.js';
 import { MAX_LAYOUT_ATOMS } from '../../modules/constants.js';
-import { EL, readIsotope } from '../../modules/elements.js';
+import { EL, R_GROUPS, isPlaceholder, readIsotope, symbolText } from '../../modules/elements.js';
 import { $, $$, copyText, joinTabOrder, setExpanded, toast } from '../dom.js';
 import { createPeriodicTable } from '../periodic-table.js';
 import { RING_SIZE_MESSAGE } from './construction.js';
@@ -23,8 +23,6 @@ const COMMON_ISOTOPES = [
   '131I'
 ];
 const ISOTOPE_NAMES = { '2H': 'deutério', '3H': 'trítio' };
-const isotopeText = (symbol, isotope) =>
-  String(isotope).replace(/\d/g, digit => '⁰¹²³⁴⁵⁶⁷⁸⁹'[digit]) + symbol;
 
 /* `cleanUp()`: redesenha a molécula com o layout automático. */
 export function createToolbar({
@@ -73,14 +71,10 @@ export function createToolbar({
     $('#moreEl').setAttribute(
       'aria-label',
       moreElActive
-        ? `Outros elementos e isótopos: ${editor.curEl}${massSuffix}, ${EL[editor.curEl].name}${massSuffix}`
-        : 'Outros elementos e isótopos'
+        ? `Outros elementos, isótopos e grupos R: ${editor.curEl}${massSuffix}, ${EL[editor.curEl].name}${massSuffix}`
+        : 'Outros elementos, isótopos e grupos R'
     );
-    $('#moreElSymbol').textContent = !moreElActive
-      ? ''
-      : editor.curIsotope
-        ? isotopeText(editor.curEl, editor.curIsotope)
-        : editor.curEl;
+    $('#moreElSymbol').textContent = moreElActive ? symbolText(editor.curEl, editor.curIsotope) : '';
     $$('[data-ring]').forEach(b =>
       setPressed(
         b,
@@ -216,7 +210,7 @@ export function createToolbar({
     $('#dlgElements').close();
     choose({ curEl: symbol, curIsotope: 0, tool: 'atom' });
   });
-  const chooseIsotope = ({ symbol, isotope }) => {
+  const chooseFromList = ({ symbol, isotope }) => {
     $('#dlgElements').close();
     choose({ curEl: symbol, curIsotope: isotope, tool: 'atom' });
   };
@@ -226,25 +220,34 @@ export function createToolbar({
       name = `${EL[choice.symbol].name}-${choice.isotope}`,
       label = ISOTOPE_NAMES[text] ? `${name}, ${ISOTOPE_NAMES[text]}` : name;
     button.type = 'button';
-    button.textContent = isotopeText(choice.symbol, choice.isotope);
+    button.textContent = symbolText(choice.symbol, choice.isotope);
     button.title = label[0].toUpperCase() + label.slice(1);
     button.setAttribute('aria-label', label);
-    button.onclick = () => chooseIsotope(choice);
+    button.onclick = () => chooseFromList(choice);
     return { button, choice };
   });
+  const groupButtons = R_GROUPS.map(symbol => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = symbolText(symbol);
+    button.setAttribute('aria-label', EL[symbol].name);
+    button.onclick = () => chooseFromList({ symbol, isotope: 0 });
+    return { button, choice: { symbol, isotope: 0 } };
+  });
+  $('#groupList').append(...groupButtons.map(({ button }) => button));
   $('#isotopeList').append(...isotopeButtons.map(({ button }) => button));
   $('#isotopeForm').onsubmit = event => {
     event.preventDefault();
     const input = $('#isotopeOther'),
       choice = readIsotope(input.value);
-    if (choice) return chooseIsotope(choice);
+    if (choice) return chooseFromList(choice);
     $('#isotopeError').textContent = 'Escreva o número de massa e o símbolo, como 37Cl.';
     input.focus();
   };
   $('#moreEl').onclick = () => {
     $('#dlgElements').showModal();
     $('#isotopeOther').value = $('#isotopeError').textContent = '';
-    for (const { button, choice } of isotopeButtons) {
+    for (const { button, choice } of [...groupButtons, ...isotopeButtons]) {
       const chosen = choice.symbol === editor.curEl && choice.isotope === editor.curIsotope;
       button.classList.toggle('on', chosen);
       button.setAttribute('aria-pressed', String(chosen));
@@ -290,6 +293,10 @@ export function createToolbar({
   $('#btnIUPAC').onclick = async () => {
     setExtrasPanel(false);
     if (warnIfEmpty()) return;
+    if (model.mol.atoms.some(({ el }) => isPlaceholder(el))) {
+      toast('Com um grupo qualquer, a estrutura representa várias moléculas e não tem um nome só.');
+      return;
+    }
     let name = null;
     try {
       // O mesmo nome que o verbete destaca.

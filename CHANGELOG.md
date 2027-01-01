@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.14.5
+
+### Visualizador 3D
+
+- Novo estilo "Elétrons como ondas": uma nuvem mostra a densidade dos elétrons das ligações, inteira, com a parte π colorida ou com σ e π separados. Com os pares livres desligados, eles entram na nuvem.
+- A deslocalização de elétrons agora parece uma ligação dupla com o segundo bastão tracejado, no lugar da nuvem cinza.
+- O H de um OH ou NH aponta para um par livre próximo, como no salicilaldeído, no catecol e no glicerol. Ao lado dele num anel, um grupo como o CHO ou o COOH gira para formar a ligação de hidrogênio.
+- Um grupo plano que encostava no vizinho do anel, como o CHO ao lado de um Cl, fica do outro lado. Nos dois casos, o 3D pode aparecer girado em relação ao desenho.
+- O H das oximas fica do lado certo.
+- Os pares livres ficaram maiores no estilo "Esferas (CPK)".
+
+### Editor
+
+- Grupos R (R, R¹ a R⁹), para representar substituintes quaisquer: na janela dos elementos ou com a tecla R. No SMILES, o R¹ é `[*:1]`.
+
+### Textos
+
+- "Sobre o app" com as fontes da nuvem de elétrons, a licença do YAeHMOP e o PubChem, usado para testar os nomes.
+
 ## 0.14.4
 
 ### Nomes

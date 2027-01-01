@@ -1,12 +1,12 @@
 // Os programas da placa de vídeo (GLSL). Cada um repete, no lugar indicado, as contas do desenho pelo processador:
 //   sphere, cylinder   molecule-surface.js      lobe     lone-pairs.js        plane, tint   symmetry-planes.js
-//   surface            potential-surface.js     sector   bond-angles.js       cloud         resonance.js
+//   surface            potential-surface.js     sector   bond-angles.js       cloud         bonding-cloud.js
 //   resolve            só a placa: junta as amostras
 // Esferas e cilindros não têm malha: cada um é um retângulo que o cobre na tela, e o raio de cada amostra é calculado contra o
 // sólido (Sigg et al., “GPU-Based Ray-Casting of Quadratic Surfaces”, 2006; referência completa nos créditos). As
 // contas são relativas ao sólido, e não ao olho, porque a placa só tem precisão simples.
 import { SECTOR } from '../bond-angles.js';
-import { ELECTRON_CLOUD, LIGHT, SHADE, SOLID_LIGHT } from '../light.js';
+import { BONDING_CLOUD, ELECTRON_CLOUD, LIGHT, SHADE, SOLID_LIGHT } from '../light.js';
 import { LOBE } from '../lone-pairs.js';
 import { CYLINDER } from '../molecule-surface.js';
 import { MESH_SPECULAR, POTENTIAL_STEPS } from '../potential-surface.js';
@@ -89,7 +89,7 @@ vec4 shadedSolid(vec3 color, vec3 normal, vec3 direction, float specular, float 
     1.0
   );
 }
-// Um ponto de uma nuvem de elétrons, mais opaca no contorno.
+// Um ponto de uma gota de elétrons, mais opaca no contorno.
 vec4 translucent(vec3 normal, vec3 direction) {
   float edge = 1.0 - abs(dot(normal, direction)),
     lit = ${number(ELECTRON_CLOUD.shade)} + (1.0 - ${number(ELECTRON_CLOUD.shade)}) * max(0.0, dot(normal, ${vector(LIGHT)}));
@@ -195,11 +195,12 @@ void main() {
 const LOBE_MESH = { around: 64, rings: 32, swell: 0.0006 };
 export const LOBE_VERTICES = 2 * (LOBE_MESH.around * (LOBE_MESH.rings + 1) + 1);
 const LOBE_PROGRAM = {
-  attributes: { tip: 3, width: 1, axis: 3 },
+  attributes: { tip: 3, width: 1, axis: 3, size: 1 },
   vertex: `${VERTEX}
 in vec3 tip;
 in float width;
 in vec3 axis;
+in float size;
 out vec3 point;
 out vec3 facing;
 void main() {
@@ -213,16 +214,23 @@ void main() {
     s = sin(polar);
   vec3 side = normalize(cross(axis, abs(axis.y) < 0.8 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0))),
     outward = cos(round) * side + sin(round) * cross(axis, side);
-  point = tip + ${number(LOBE.length)} * c * c * (c / width * axis + s * width * outward);
+  point = tip + size * ${number(LOBE.length)} * c * c * (c / width * axis + s * width * outward);
   // O gradiente de r³ − length · (x · eixo)², dividido pelo que se anula na ponta.
   facing = normalize(3.0 * c * s / width * outward + (3.0 * c * c - 2.0) * width * axis);
   point += ${number(LOBE_MESH.swell)} * facing;
   gl_Position = projection * vec4(point, 1.0);
 }`,
+  // `layer`: 0, a gota inteira; com a nuvem das ligações, 1, a parte atrás dela, e 2, a da frente. `front` é a profundidade dela.
   fragment: `${FRAGMENT}
+uniform highp sampler2D front;
+uniform float layer;
 in vec3 point;
 in vec3 facing;
 void main() {
+  if (layer > 0.5) {
+    bool isInFront = gl_FragCoord.z < texelFetch(front, ivec2(gl_FragCoord.xy), 0).r;
+    if (isInFront != (layer > 1.5)) discard;
+  }
   paint = translucent(normalize(facing), normalize(point - eye));
 }`
 };
@@ -294,26 +302,41 @@ void main() {
 }`
 };
 
-/* A nuvem da ressonância, com a aparência dos lóbulos. */
+/* A nuvem dos elétrons, com a cor pela parte π e pela dos pares livres na densidade de cada ponto. */
 const CLOUD = {
-  attributes: { position: 3, normal: 3 },
+  attributes: { position: 3, normal: 3, share: 1, free: 1 },
   vertex: `${VERTEX}
 uniform mat3 turn;
 in vec3 position;
 in vec3 normal;
+in float share;
+in float free;
 out vec3 point;
 out vec3 facing;
+out float part;
+out float lone;
 void main() {
   point = turn * position;
   facing = turn * normal;
+  part = share;
+  lone = free;
   gl_Position = projection * vec4(point, 1.0);
 }`,
   fragment: `${FRAGMENT}
+uniform vec3 tint;
+uniform vec3 piTint;
+uniform float opacity;
 in vec3 point;
 in vec3 facing;
+in float part;
+in float lone;
 void main() {
-  vec3 normal = normalize(facing);
-  paint = translucent(normal, normalize(point - eye));
+  vec3 normal = normalize(facing), direction = normalize(point - eye);
+  float edge = 1.0 - abs(dot(normal, direction)),
+    lit = ${number(BONDING_CLOUD.shade)} + (1.0 - ${number(BONDING_CLOUD.shade)}) * max(0.0, dot(normal, ${vector(LIGHT)}));
+  vec3 bonding = mix(tint, piTint, smoothstep(${number(BONDING_CLOUD.piFrom)}, ${number(BONDING_CLOUD.piTo)}, part)),
+    color = mix(bonding, ${vector(ELECTRON_CLOUD.color)}, smoothstep(${number(BONDING_CLOUD.loneFrom)}, ${number(BONDING_CLOUD.loneTo)}, lone)) / 255.0;
+  paint = vec4(color * lit, mix(opacity, min(1.0, opacity + ${number(BONDING_CLOUD.rim)}), edge * edge));
 }`
 };
 

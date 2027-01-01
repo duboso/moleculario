@@ -2,7 +2,7 @@
 // exportado saem das mesmas primitivas. `ctx` serve só para medir os textos.
 import { hasUnusualHydrogens, lonePairCount } from '../../modules/chemistry.js';
 import { BL, PI } from '../../modules/constants.js';
-import { EL } from '../../modules/elements.js';
+import { EL, symbolParts } from '../../modules/elements.js';
 import { HYDROGEN_BOND_LENGTH, hydrogenDirections } from '../../modules/hydrogen-directions.js';
 import { crossingOf } from '../../modules/layout2d/cage-view.js';
 import { resonanceHybrid } from '../../modules/resonance.js';
@@ -265,7 +265,7 @@ export function createDepiction({ model, editor, view: { view, toS }, ctx }) {
     if (hasLabel(a)) {
       ctx.save();
       ctx.font = '600 ' + fs + 'px system-ui,sans-serif';
-      halfWidth = ctx.measureText(a.el).width / 2;
+      halfWidth = ctx.measureText(symbolParts(a.el)[0]).width / 2;
       halfHeight = fs * 0.37;
       ctx.restore();
     }
@@ -329,7 +329,8 @@ export function createDepiction({ model, editor, view: { view, toS }, ctx }) {
     ctx.save();
     try {
       ctx.font = mainFont;
-      const elementWidth = ctx.measureText(a.el).width,
+      const [letters, number] = symbolParts(a.el),
+        elementWidth = ctx.measureText(letters).width,
         massWidth = (() => {
           if (!a.isotope) return 0;
           ctx.font = subFont;
@@ -337,7 +338,12 @@ export function createDepiction({ model, editor, view: { view, toS }, ctx }) {
         })(),
         left = x - elementWidth / 2 - massWidth;
       let right = x + elementWidth / 2;
-      runs.push({ text: a.el, x, y, size: fs, align: 'center', el });
+      runs.push({ text: letters, x, y, size: fs, align: 'center', el });
+      if (number) {
+        runs.push({ text: number, x: right, y: y - fs * 0.32, size: fs * 0.7, align: 'left', el });
+        ctx.font = subFont;
+        right += ctx.measureText(number).width;
+      }
       if (a.isotope)
         runs.push({
           text: String(a.isotope),
@@ -642,12 +648,16 @@ export function createDepiction({ model, editor, view: { view, toS }, ctx }) {
       uy = (y2 - y1) / len,
       nx = -uy,
       ny = ux,
+      // O número de um grupo R, no canto de cima à direita, afasta a ligação que sai por ali, na direção (dx, dy).
+      numberRoom = (atom, dx, dy) => (symbolParts(atom.el)[1] && dx > 0.3 && dy < 0.25 ? fs * 0.38 : 0),
       // O espaço de uma letra, com a ponta arredondada de uma linha mais grossa; só é descontado se sobrar um traço.
-      room = atom =>
+      room = (atom, dx, dy) =>
         hasLabel(atom)
-          ? fs * 0.7 + (Math.max(0, widthOfDepth(depthOf(atom) ?? 0) - 1) * bondLineWidth()) / 2
+          ? fs * 0.7 +
+            numberRoom(atom, dx, dy) +
+            (Math.max(0, widthOfDepth(depthOf(atom) ?? 0) - 1) * bondLineWidth()) / 2
           : 0,
-      [r1, r2] = [room(A), room(B)];
+      [r1, r2] = [room(A, ux, uy), room(B, -ux, -uy)];
     if (len > r1 + r2 + 4) {
       x1 += ux * r1;
       y1 += uy * r1;

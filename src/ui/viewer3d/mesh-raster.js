@@ -1,19 +1,23 @@
-// As malhas de triângulos pelo processador: a superfície do potencial e a nuvem da ressonância.
+// As malhas de triângulos pelo processador: a superfície do potencial e a nuvem das ligações.
 
-/* Chama `paint(índice, profundidade, nx, ny, nz, valor)` em cada pixel dos triângulos voltados para o olho que não está atrás do
-   que já há no z-buffer, com a normal unitária e o `potentials` (0, se a malha não tem) nesse ponto. A malha é extraída uma
+/* Chama `paint(índice, profundidade, nx, ny, nz, valor, outro)` em cada pixel dos triângulos voltados para o olho que não está atrás do
+   que já há em `depth`, o z-buffer, com a normal unitária, o `values` da malha nesse ponto e, se houver, o `others`. A malha é extraída uma
    vez; durante o giro, os triângulos só são transformados e rasterizados. */
-export function forEachMeshPixel(frame, { positions, normals, potentials, indices }, paint) {
+export function forEachMeshPixel(
+  frame,
+  { positions, normals, values, others = null, indices },
+  paint,
+  depth = frame.surface.depth
+) {
   const { R, surface, rw, rh, sx, sy, dpr, cx, cy, sc, eyeX, Dc } = frame,
-    { depth } = surface,
     vertexCount = positions.length / 3;
   if (!vertexCount || !indices.length) return;
-  if (surface.projectedMesh?.length !== vertexCount * 7)
-    surface.projectedMesh = new Float32Array(vertexCount * 7);
+  if (surface.projectedMesh?.length !== vertexCount * 8)
+    surface.projectedMesh = new Float32Array(vertexCount * 8);
   const projected = surface.projectedMesh;
   for (let i = 0; i < vertexCount; i++) {
     const i3 = i * 3,
-      o = i * 7,
+      o = i * 8,
       x = positions[i3],
       y = positions[i3 + 1],
       z = positions[i3 + 2],
@@ -28,13 +32,14 @@ export function forEachMeshPixel(frame, { positions, normals, potentials, indice
     for (let axis = 0; axis < 3; axis++)
       projected[o + 3 + axis] =
         R[axis][0] * normals[i3] + R[axis][1] * normals[i3 + 1] + R[axis][2] * normals[i3 + 2];
-    projected[o + 6] = potentials ? potentials[i] : 0;
+    projected[o + 6] = values[i];
+    projected[o + 7] = others ? others[i] : 0;
   }
   const edge = (ax, ay, bx, by, x, y) => (x - ax) * (by - ay) - (y - ay) * (bx - ax);
   for (let ti = 0; ti < indices.length; ti += 3) {
-    const oa = indices[ti] * 7,
-      ob = indices[ti + 1] * 7,
-      oc = indices[ti + 2] * 7,
+    const oa = indices[ti] * 8,
+      ob = indices[ti + 1] * 8,
+      oc = indices[ti + 2] * 8,
       ax = projected[oa],
       ay = projected[oa + 1],
       bx = projected[ob],
@@ -88,7 +93,8 @@ export function forEachMeshPixel(frame, { positions, normals, potentials, indice
               nx * shrink,
               ny * shrink,
               nz * shrink,
-              projected[oa + 6] * q0 + projected[ob + 6] * q1 + projected[oc + 6] * q2
+              projected[oa + 6] * q0 + projected[ob + 6] * q1 + projected[oc + 6] * q2,
+              projected[oa + 7] * q0 + projected[ob + 7] * q1 + projected[oc + 7] * q2
             );
           }
         }

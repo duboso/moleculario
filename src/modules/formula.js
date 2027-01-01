@@ -5,7 +5,7 @@
 // - ácidos oxigenados: os hidrogênios ácidos à frente (H2SO4, H2PHO3; IR-4.4.3.2);
 // - cadeias de três elementos: na ordem das ligações (SCN; IR-4.4.3.3);
 // - no resto, os elementos em ordem crescente de eletronegatividade, com o elemento central antes do H (NH3).
-import { EL, atomicMass } from './elements.js';
+import { EL, atomicMass, isPlaceholder } from './elements.js';
 
 const HYDRIDE_CENTERS = new Set(['B', 'C', 'N', 'Si', 'P']);
 /* Cianato, tiocianato e semelhantes: três átomos em linha, N, C e um calcogênio, escritos na ordem das ligações, a
@@ -92,6 +92,12 @@ function formulaParts(counts, atoms, bonds, amap, adj) {
       ? ['C'].concat(counts.H ? ['H'] : [], elements.filter(el => el !== 'C' && el !== 'H').sort(alpha))
       : elements.sort(alpha);
     return fromOrder(order);
+  }
+  // R–OH, R–NH₂: os grupos quaisquer na frente, e os hidrogênios no fim.
+  const groups = elements.filter(isPlaceholder).sort(alpha);
+  if (groups.length) {
+    const others = elements.filter(el => !isPlaceholder(el) && el !== 'H').sort(byEN);
+    return fromOrder([...groups, ...others, 'H']);
   }
   const hydroxy = hydroxyHydride(atoms, amap, adj);
   if (hydroxy) return hydroxy;
@@ -271,7 +277,8 @@ function saltParts(ions, chargeOf, bonds, amap, adj) {
 }
 
 /* A fórmula de uma estrutura: `atoms` com id, el, q e _h (hidrogênios implícitos); `bonds` com a, b (ids dos átomos) e o
-   (ordem). Devolve a carga total, a massa molar em g/mol e `terms`, separados por um ponto: { count, parts }, em que cada
+   (ordem). Devolve a carga total, a massa molar em g/mol (null, com um
+   grupo ou átomo qualquer) e `terms`, separados por um ponto: { count, parts }, em que cada
    parte é [elemento, quantidade, número de massa, se indicado] ou [partes de um grupo entre parênteses, quantidade]. */
 export function molecularFormula(atoms, bonds) {
   const amap = new Map(atoms.map(atom => [atom.id, atom])),
@@ -317,5 +324,5 @@ export function molecularFormula(atoms, bonds) {
     terms.sort((a, b) => a.count - b.count || byFirstSymbol(a, b));
   }
   terms.push(...tally(waters.map(water => partsOf(water, bonds, amap, adj))));
-  return { terms, charge, mass };
+  return { terms, charge, mass: atoms.some(({ el }) => isPlaceholder(el)) ? null : mass };
 }

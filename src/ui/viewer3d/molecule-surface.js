@@ -181,10 +181,11 @@ export function atomRadius(a, style) {
   const { rv } = EL[a.el] || { rv: 1.7 };
   if (style === 'sf') return rv;
   if (style === 'wire') return 0.07;
+  if (style === 'waves') return a.el === 'H' ? 0.2 : 0.3 * Math.sqrt((EL[a.el]?.rc ?? EL.C.rc) / EL.C.rc);
   return style === 'sticks' ? 0.2 : 0.22 * rv + 0.12;
 }
 
-/* Os sólidos da molécula no estilo V.style (bolas e bastões, bastões, esferas ou fios): os cilindros { a, b, r, ca, cb } e as
+/* Os sólidos da molécula no estilo V.style (bolas e bastões, bastões, esferas, fios ou, no da nuvem, só os átomos): os cilindros { a, b, r, ca, cb } e as
    esferas { p, r, color, specular }, com as posições na vista. O z-buffer resolve a oclusão por pixel, qualquer que seja a
    ordem. `lineCount(ligação, índice)`: quantos cilindros ela tem. */
 export function moleculeSolids(V, { P, visible }, lineCount = bond => bond.o) {
@@ -203,7 +204,7 @@ export function moleculeSolids(V, { P, visible }, lineCount = bond => bond.o) {
         wireConnected[bond.b] = 1;
       }
     }
-  if (st !== 'sf')
+  if (st !== 'sf' && st !== 'waves')
     for (const [k, bond] of V.bonds.entries()) {
       const a = P[bond.a],
         b = P[bond.b];

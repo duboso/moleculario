@@ -4,6 +4,7 @@
 // clássica do nome (penta-hidratado), e nas cadeias com fosfatos, a forma com eles como prefixos (fosfono-oxi).
 import { binaryCompoundOf } from '../modules/binary-names.js';
 import { norm } from '../modules/constants.js';
+import { symbolParts } from '../modules/elements.js';
 import { molecularFormula } from '../modules/formula.js';
 import { libraryEntryOf } from '../modules/library-structures.js';
 import { IUPAC_TO_NAME } from '../modules/library.js';
@@ -47,6 +48,12 @@ function formatSystematicName(name) {
     )
     .replace(/(^|[\s([-])(o|m|p|cis|trans|sec|terc|tert)(?=-)/g, '$1<i>$2</i>');
 }
+/* O símbolo numa fórmula: o número de um grupo R vai em cima e, se há mais de um igual, o grupo vai entre parênteses. */
+function symbolMarkup(symbol, count) {
+  const [letters, number] = symbolParts(symbol),
+    text = escapeMarkup(letters) + (number && `<sup>${number}</sup>`);
+  return number && count > 1 ? `(${text})` : text;
+}
 /* Anúncio para leitores de tela: só o nome (sistemático e comum) e só quando ele muda, depois de uma pausa; a faixa
    inteira do verbete, que muda a cada átomo desenhado, não é anunciada. */
 const NAME_ANNOUNCE_DELAY_MS = 900;
@@ -63,7 +70,7 @@ export function createNameEntry({ model, names, onHighlight, onNameKnown }) {
           .map(
             ([unit, n, isotope]) =>
               (isotope ? '<sup>' + isotope + '</sup>' : '') +
-              (Array.isArray(unit) ? '(' + markup(unit) + ')' : escapeMarkup(unit)) +
+              (Array.isArray(unit) ? '(' + markup(unit) + ')' : symbolMarkup(unit, n)) +
               (n > 1 ? '<sub>' + n + '</sub>' : '')
           )
           .join(''),
@@ -178,9 +185,13 @@ export function createNameEntry({ model, names, onHighlight, onNameKnown }) {
       common +
       '<span>' +
       s.f +
-      '</span><span>' +
-      s.mw.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) +
-      ' g/mol</span>' +
+      '</span>' +
+      // Com um grupo qualquer, não há massa.
+      (s.mw === null
+        ? ''
+        : '<span>' +
+          s.mw.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) +
+          ' g/mol</span>') +
       (bad
         ? '<span class="entry-warning">⚠ ' +
           bad +

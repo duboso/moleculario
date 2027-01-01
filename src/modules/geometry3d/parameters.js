@@ -38,8 +38,8 @@ export const HYPERVALENT = { ligands: 5, minimumAngle: 90, stiffness: 0.9, sprea
 export const STAGGERING = { gauche: 55, stiffness: 0.5 };
 
 // Repulsão entre átomos a três ou mais ligações: abaixo da fração `radiusFactor` da
-// soma dos raios de van der Waals.
-export const REPULSION = { radiusFactor: 0.75, strength: 0.25 };
+// soma dos raios de van der Waals (`hydrogenBond`: entre o H de um OH ou NH e um átomo com pares livres).
+export const REPULSION = { radiusFactor: 0.75, hydrogenBond: 0.65, strength: 0.25 };
 
 // Coordenadas iniciais a partir do desenho 2D: comprimento médio de ligação, espessura
 // da profundidade aleatória, profundidade de um ligante em cunha, alternância dos anéis
@@ -61,6 +61,8 @@ export const ROTORS = {
   contactScale: { 3: 0.8, 4: 0.88, 5: 1 },
   // Preferência pela conformação anti entre os dois ramos pesados de uma ligação sp³–sp³.
   anti: 0.2,
+  // Preferência por um OH ou NH₂ eclipsado com a carbonila vizinha.
+  eclipsed: 0.2,
   // Peso de 1 kcal/mol dos perfis de `LONE_PAIR_ROTATION`.
   lonePair: 0.04,
   // Conjugação entre dois anéis aromáticos ligados (planos próximos).
@@ -78,6 +80,24 @@ export const LONE_PAIR_ROTATION = {
   'N-O': [2.1, 2.3, 1],
   'N-S': [2.9, 7.6, -0.5],
   'O-O': [6.1, 3.7, 0.3]
+};
+
+// Ligação de hidrogênio dentro da molécula (hydrogen-bonds.js). `donors` e `acceptors`: força relativa de quem doa e de quem
+// recebe; `shared`: quanto sobra dela num O com um par na conjugação; `minSteps` e `maxSteps`: a quantas ligações do H fica o
+// receptor. Distâncias, em Å: `closest`, a que já dá o ganho inteiro; `margin`, a folga além do contato; `taken`, a de um H que já
+// aponta para o átomo; `blocked`, a de dois H que se encostam. `weight`: o ganho na escala dos rotores, maior que o custo de
+// deixar a conformação anti. O S fica de fora: no plano do anel, apontar o OH para ele não compensa (B3LYP/6-31G*).
+export const HYDROGEN_BOND = {
+  donors: { O: 1, N: 0.5 },
+  acceptors: { O: 1, N: 1, F: 0.6, Cl: 0.5, Br: 0.5, I: 0.4 },
+  shared: 0.5,
+  minSteps: 4,
+  maxSteps: 6,
+  closest: 2,
+  margin: 0.3,
+  taken: 2.7,
+  blocked: 2.2,
+  weight: 0.8
 };
 
 // Centros quirais: volume assinado mínimo (fração do cubo da distância média aos

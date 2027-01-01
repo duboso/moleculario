@@ -3,6 +3,7 @@
 // a ordem dos átomos segue a do grafo: não é um SMILES canônico.
 import { doubleBondMarkAt } from './bond-stereo.js';
 import { hydrogensOf, implicitH } from './chemistry.js';
+import { R_GROUPS, symbolParts } from './elements.js';
 
 const ORGANIC = new Set(['B', 'C', 'N', 'O', 'P', 'S', 'F', 'Cl', 'Br', 'I', '*']);
 const BOND_SYMBOLS = { 1: '', 1.5: ':', 2: '=', 3: '#', 4: '$' };
@@ -123,6 +124,8 @@ export function writeSMILES(graph) {
   };
   const atomText = (i, order) => {
     const atom = atoms[i],
+      // Um grupo R é um átomo qualquer, e o número dele, o do mapa: R1 é [*:1].
+      [symbol, map] = R_GROUPS.includes(atom.el) ? ['*', symbolParts(atom.el)[1]] : [atom.el, ''],
       sum = bondsOf[i].reduce((total, bond) => total + bond.o, 0),
       hydrogens = hydrogensOf(atom, sum),
       q = atom.q || 0;
@@ -131,15 +134,23 @@ export function writeSMILES(graph) {
       const refs = atom.stereo.refs.map(ref => (ref === null ? null : (index.get(ref) ?? ref)));
       mark = atom.stereo.parity * (oddPermutation(refs, order) ? -1 : 1) > 0 ? '@' : '@@';
     }
-    if (!q && !mark && !atom.isotope && ORGANIC.has(atom.el) && hydrogens === implicitH(atom.el, 0, sum))
-      return atom.el;
+    if (
+      !q &&
+      !mark &&
+      !atom.isotope &&
+      !map &&
+      ORGANIC.has(symbol) &&
+      hydrogens === implicitH(atom.el, 0, sum)
+    )
+      return symbol;
     return (
       '[' +
       (atom.isotope || '') +
-      atom.el +
+      symbol +
       mark +
       (hydrogens ? 'H' + (hydrogens > 1 ? hydrogens : '') : '') +
       (q ? (q > 0 ? '+' : '-') + (Math.abs(q) > 1 ? Math.abs(q) : '') : '') +
+      (map && ':' + map) +
       ']'
     );
   };

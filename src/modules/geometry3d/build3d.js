@@ -1,7 +1,7 @@
 // Geometria 3D de uma molécula a partir do desenho 2D (otimizador por restrições).
 //
 // Etapas: estrutura de partida, com hidrogênios explícitos e profundidade aleatória
-// (structure.js); topologia (topology.js); vínculos de distância (constraints.js) e
+// (structure.js); topologia (topology.js); lado dos grupos planos (turned-groups.js) e H de OH sem lado no desenho (hydrogen-bonds.js); vínculos de distância (constraints.js) e
 // rotores (rotors.js); otimização (relaxation.js), com as projeções de projections.js;
 // alinhamento ao desenho (frame.js); posição relativa das partes separadas
 // (assembly.js). A ordem em que os vínculos são definidos importa: quando dois valem
@@ -22,6 +22,7 @@ import {
 import { createSeededRandom } from '../graph.js';
 import { alignParts, assembleParts, partsOf } from './assembly.js';
 import { createAlignment } from './frame.js';
+import { pointUndrawnHydrogens } from './hydrogen-bonds.js';
 import { idealAngles, idealLengths } from './ideal-geometry.js';
 import { DISTORTED_BOND, RELAX, STIFFNESS } from './parameters.js';
 import { configurationErrors, localPlanarityConstraints, stereoConstraints } from './projections.js';
@@ -29,6 +30,7 @@ import { arrange, relaxFrom } from './relaxation.js';
 import { addFlexibleBonds, addRotorContacts, createRotors } from './rotors.js';
 import { chosenModel, createChoice } from './starts.js';
 import { prepareStructure } from './structure.js';
+import { turnPlanarGroups } from './turned-groups.js';
 import {
   findBridges,
   linearChains,
@@ -61,6 +63,12 @@ function buildProblem(structure) {
   linearAxes.push(...oppositeAxes(structure, key, bridges, constraints.length));
   const { rotors, addRotor } = createRotors(structure, key, bridges);
   const flexiblePiBonds = addFlexibleBonds(structure, key, bridges, planarBonds, addRotor);
+  // Uma geometria anterior já tem os grupos do lado certo.
+  const distances = topologicalDistances(structure);
+  if (!structure.seedOK) {
+    turnPlanarGroups(structure, { key, bridges, planarBonds, skipped: flexiblePiBonds, lengthOf, angles });
+    pointUndrawnHydrogens(structure, distances);
+  }
   const localPlanarity = localPlanarityConstraints(structure, constraints.length);
   addAngleConstraints(structure, constraints, angles, linear);
   addPlanarRingConstraints(constraints, angles.polygons);
@@ -71,7 +79,6 @@ function buildProblem(structure) {
     ...hypervalentSpacing(structure, constraints),
     ...ringStaggering(structure, constraints, angles)
   ];
-  const distances = topologicalDistances(structure);
   const repulsion = repulsionPairs(structure, constraints, distances);
   addRotorContacts(structure, rotors, distances);
   return {

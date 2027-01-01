@@ -121,6 +121,7 @@ export function createGpuRenderer({ onChange, testing = false }) {
     pace = null,
     scene = null,
     layers = null,
+    front = null,
     meshes = {};
 
   function setState(next) {
@@ -133,7 +134,7 @@ export function createGpuRenderer({ onChange, testing = false }) {
   function turnOff() {
     setState('off');
     gl?.getExtension('WEBGL_lose_context')?.loseContext();
-    gl = programs = scene = layers = null;
+    gl = programs = scene = layers = front = null;
     meshes = {};
     canvas.width = canvas.height = 1;
   }
@@ -154,7 +155,7 @@ export function createGpuRenderer({ onChange, testing = false }) {
   function build() {
     if (state === 'off') return;
     state = 'preparing';
-    scene = layers = null;
+    scene = layers = front = null;
     meshes = {};
     const started = startPrograms(gl),
       parallel = gl.getExtension('KHR_parallel_shader_compile'),
@@ -204,19 +205,38 @@ export function createGpuRenderer({ onChange, testing = false }) {
     gl.deleteFramebuffer(image.framebuffer);
     gl.deleteTexture(image.texture);
   }
-  /* A imagem da cena, no tamanho pedido. A das camadas dos planos só existe se eles aparecerem. */
-  function prepareImages(columns, rows, withLayers) {
+  /* Só a profundidade, sem cor, para ser lida por outro programa. */
+  function createDepthImage(columns, rows) {
+    const texture = gl.createTexture(),
+      framebuffer = gl.createFramebuffer();
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, columns, rows);
+    for (const key of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER])
+      gl.texParameteri(gl.TEXTURE_2D, key, gl.NEAREST);
+    for (const key of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
+      gl.texParameteri(gl.TEXTURE_2D, key, gl.CLAMP_TO_EDGE);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, texture, 0);
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
+      throw new Error('A placa de vídeo recusou a imagem.');
+    return { texture, framebuffer, columns, rows };
+  }
+  /* A imagem da cena, no tamanho pedido. A das camadas dos planos só existe se eles aparecerem; a da profundidade da nuvem, se ela
+     aparecer junto de gotas. */
+  function prepareImages(columns, rows, withLayers, withFront) {
     if (scene?.columns !== columns || scene?.rows !== rows) {
       if (scene) gl.deleteRenderbuffer(scene.depth);
       releaseImage(scene);
       releaseImage(layers);
-      layers = null;
+      releaseImage(front);
+      layers = front = null;
       const depth = gl.createRenderbuffer();
       gl.bindRenderbuffer(gl.RENDERBUFFER, depth);
       gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, columns, rows);
       scene = createImage(gl.RGBA8, columns, rows, depth);
     }
     if (withLayers) layers ??= createImage(gl.RG8, columns, rows, scene.depth);
+    if (withFront) front ??= createDepthImage(columns, rows);
   }
 
   function use(name, ...values) {
@@ -239,10 +259,10 @@ export function createGpuRenderer({ onChange, testing = false }) {
     gl.viewport(0, 0, image.columns, image.rows);
   }
 
-  /* As malhas (`surface`, a do potencial, e `cloud`, a da nuvem) ficam na placa; durante o giro, só a rotação muda. De uma malha
-     nova, só vai para lá a lista que não é a mesma: numa vibração, as posições. */
-  function storeMesh(name, source) {
-    const mesh = (meshes[name] ??= { array: gl.createVertexArray(), stored: {} }),
+  /* As malhas (a do potencial e as da nuvem, cada uma com o seu nome em `key`) ficam na placa; durante o giro, só a rotação muda. De
+     uma malha nova, só vai para lá a lista que não é a mesma: numa vibração, as posições. */
+  function storeMesh(name, source, place = name) {
+    const mesh = (meshes[place] ??= { array: gl.createVertexArray(), stored: {} }),
       { program } = programs[name];
     gl.bindVertexArray(mesh.array);
     const load = (kind, key) => {
@@ -257,7 +277,9 @@ export function createGpuRenderer({ onChange, testing = false }) {
     for (const [attribute, key, count] of [
       ['position', 'positions', 3],
       ['normal', 'normals', 3],
-      ['potential', 'potentials', 1]
+      ['potential', 'potentials', 1],
+      ['share', 'shares', 1],
+      ['free', 'free', 1]
     ]) {
       if (!source[key] || !load(gl.ARRAY_BUFFER, key)) continue;
       const at = gl.getAttribLocation(program, attribute);
@@ -269,10 +291,10 @@ export function createGpuRenderer({ onChange, testing = false }) {
     mesh.count = source.indices.length;
   }
   /* Desenha a malha com o programa dela, já preparado, só com os triângulos voltados para o olho. */
-  function drawMesh(name) {
-    gl.bindVertexArray(meshes[name].array);
+  function drawMesh(place) {
+    gl.bindVertexArray(meshes[place].array);
     gl.enable(gl.CULL_FACE);
-    gl.drawElements(gl.TRIANGLES, meshes[name].count, gl.UNSIGNED_INT, 0);
+    gl.drawElements(gl.TRIANGLES, meshes[place].count, gl.UNSIGNED_INT, 0);
     gl.disable(gl.CULL_FACE);
   }
 
@@ -297,7 +319,7 @@ export function createGpuRenderer({ onChange, testing = false }) {
     if (canvas.width !== width) canvas.width = width;
     if (canvas.height !== height) canvas.height = height;
     try {
-      prepareImages(columns, rows, planes);
+      prepareImages(columns, rows, planes, Boolean(content.cloud) && lobes.length > 0);
     } catch (error) {
       console.warn(error.message);
       turnOff();
@@ -314,7 +336,7 @@ export function createGpuRenderer({ onChange, testing = false }) {
       ),
       lobe: store(
         'lobe',
-        lobes.map(({ x, y, z, axis, width }) => [x, y, z, width, ...axis])
+        lobes.map(({ x, y, z, axis, width, scale }) => [x, y, z, width, ...axis, scale])
       ),
       sector: store(
         'sector',
@@ -324,7 +346,8 @@ export function createGpuRenderer({ onChange, testing = false }) {
       )
     };
     if (content.mesh) storeMesh('surface', content.mesh);
-    if (content.cloud) storeMesh('cloud', content.cloud);
+    const cloud = content.cloud?.meshes.map((mesh, k) => 'cloud' + k) ?? [];
+    content.cloud?.meshes.forEach((mesh, k) => storeMesh('cloud', mesh, cloud[k]));
 
     bindImage(scene);
     gl.disable(gl.BLEND);
@@ -354,25 +377,59 @@ export function createGpuRenderer({ onChange, testing = false }) {
         });
         drawMesh('surface');
       }
-      for (const name of ['cylinder', 'sphere'])
-        if (counts[name]) {
-          use(name, uniforms);
-          drawInstances(counts[name]);
-        }
+      const drawSolids = () => {
+        for (const name of ['cylinder', 'sphere'])
+          if (counts[name]) {
+            use(name, uniforms);
+            drawInstances(counts[name]);
+          }
+      };
+      drawSolids();
+      if (counts.lobe && cloud.length) {
+        bindImage(front);
+        gl.clear(gl.DEPTH_BUFFER_BIT);
+        use('cloud', uniforms, { turn });
+        for (const place of cloud) drawMesh(place);
+        bindImage(scene);
+      }
       // Os translúcidos, por cima: comparados com o z-buffer, sem mudá-lo.
       gl.depthMask(false);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-      if (counts.lobe) {
+      const drawLobes = layer => {
+        if (!counts.lobe) return;
+        // Sem a nuvem, nenhuma textura: a da imagem que está sendo pintada não pode ficar ligada ao programa.
+        gl.bindTexture(gl.TEXTURE_2D, layer ? front.texture : null);
         // Só os triângulos voltados para o olho: a gota é convexa, e cada amostra é pintada uma vez.
-        use('lobe', uniforms);
+        use('lobe', uniforms, { front: 0, layer });
         gl.enable(gl.CULL_FACE);
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, LOBE_VERTICES, counts.lobe);
         gl.disable(gl.CULL_FACE);
-      }
-      if (content.cloud) {
-        use('cloud', uniforms, { turn });
-        drawMesh('cloud');
+      };
+      drawLobes(cloud.length ? 1 : 0);
+      if (cloud.length) {
+        const { tint, piTint, opacity } = content.cloud;
+        // De cada malha, só a camada da frente: primeiro a profundidade dela, depois a cor.
+        use('cloud', uniforms, { turn, tint, piTint, opacity });
+        for (const place of cloud) {
+          gl.colorMask(false, false, false, false);
+          gl.depthMask(true);
+          gl.depthFunc(gl.LESS);
+          drawMesh(place);
+          paintEye();
+          gl.depthMask(false);
+          gl.depthFunc(gl.EQUAL);
+          drawMesh(place);
+        }
+        // O que vem depois só é escondido pelos sólidos.
+        gl.colorMask(false, false, false, false);
+        gl.depthMask(true);
+        gl.depthFunc(gl.LESS);
+        gl.clear(gl.DEPTH_BUFFER_BIT);
+        drawSolids();
+        paintEye();
+        gl.depthMask(false);
+        drawLobes(2);
       }
       if (counts.sector) {
         if (sectorsOnTop(V)) gl.disable(gl.DEPTH_TEST);

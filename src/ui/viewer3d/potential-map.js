@@ -1,5 +1,6 @@
 // O mapa de potencial eletrostático: cargas parciais, nuvem e superfície, calculadas num worker próprio.
 import { MAX_POTENTIAL_ATOMS } from '../../modules/constants.js';
+import { isPlaceholder } from '../../modules/elements.js';
 import { createWorkerClient } from '../../modules/worker-client.js';
 import { $, toast } from '../dom.js';
 import { potentialGradient } from './potential-surface.js';
@@ -50,6 +51,10 @@ export function createPotentialMap(viewer, workerSource, { draw3, describeGeomet
     cancel();
     const model = viewer.model;
     if (!model || !V.potentialMode) return;
+    if (model.atoms.some(({ el }) => isPlaceholder(el))) {
+      fail('Com um grupo qualquer na estrutura, não há como calcular o mapa de potencial.');
+      return;
+    }
     if (model.atoms.length > MAX_POTENTIAL_ATOMS) {
       fail('O mapa de potencial eletrostático está limitado a ' + MAX_POTENTIAL_ATOMS + ' átomos.');
       return;

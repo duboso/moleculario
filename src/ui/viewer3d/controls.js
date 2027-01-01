@@ -1,8 +1,18 @@
 // Botões e menus do painel 3D.
+import { elementsWithoutCloud } from '../../modules/bonding-cloud/index.js';
+import { symbolText } from '../../modules/elements.js';
 import { buildBondAngleTriplets } from '../../modules/graph.js';
-import { $, $$, joinTabOrder, setExpanded } from '../dom.js';
+import { $, $$, joinTabOrder, setAvailable, setExpanded } from '../dom.js';
+import { styleShowsLines } from './resonance.js';
 
-const STYLE_NAMES = { bs: 'Bolas e bastões', sticks: 'Bastões', sf: 'Esferas (CPK)', wire: 'Fios' };
+const STYLE_NAMES = {
+  bs: 'Bolas e bastões',
+  sticks: 'Bastões',
+  sf: 'Esferas (CPK)',
+  wire: 'Fios',
+  waves: 'Elétrons como ondas'
+};
+const CLOUD_COLORS = { one: 'Uma só', parts: 'Parte π colorida', split: 'σ e π separadas' };
 const BG_MODES = ['dark', 'light', 'gray'],
   BG_NAMES = { dark: 'escuro', light: 'claro', gray: 'cinza' };
 // Menus suspensos: [botão, painel].
@@ -16,6 +26,7 @@ const MENUS = {
 export function bindControls(viewer, { settings, potential, geometry, vibrations, draw3, resetView }) {
   const { V } = viewer,
     setStyleOptions = open => setExpanded($('#btnStyleMenu'), $('#styleOptions'), open),
+    setCloudOptions = open => setExpanded($('#btnCloudColors'), $('#cloudColorOptions'), open),
     setMediumOptions = open => setExpanded($('#btnMediumMenu'), $('#mediumOptions'), open);
   /* Abre ou fecha um menu; os outros se fecham. */
   function set3DMenu(name, open) {
@@ -23,7 +34,10 @@ export function bindControls(viewer, { settings, potential, geometry, vibrations
       const active = key === name && open;
       setExpanded($(buttonSelector), $(panelSelector), active);
       $(buttonSelector).classList.toggle('on', active);
-      if (key === 'view' && !active) setStyleOptions(false);
+      if (key === 'view' && !active) {
+        setStyleOptions(false);
+        setCloudOptions(false);
+      }
       if (key === 'potential' && !active) setMediumOptions(false);
     }
   }
@@ -33,6 +47,8 @@ export function bindControls(viewer, { settings, potential, geometry, vibrations
   }
   document.addEventListener('pointerdown', ({ target }) => {
     if (!$('#btnStyleMenu').contains(target) && !$('#styleOptions').contains(target)) setStyleOptions(false);
+    if (!$('#btnCloudColors').contains(target) && !$('#cloudColorOptions').contains(target))
+      setCloudOptions(false);
     if (!$('#btnMediumMenu').contains(target) && !$('#mediumOptions').contains(target))
       setMediumOptions(false);
     if (
@@ -43,25 +59,70 @@ export function bindControls(viewer, { settings, potential, geometry, vibrations
       set3DMenu(null, false);
   });
 
-  function syncStyleMenu() {
+  // O estilo escolhido, que volta quando a molécula permite.
+  let chosenStyle = Object.hasOwn(STYLE_NAMES, settings.get('style3D')) ? settings.get('style3D') : 'bs';
+  /* O estilo à mostra, as opções dele e o que ele não mostra. */
+  function syncStyle() {
+    const unknown = elementsWithoutCloud(V.restAtoms, V.bonds),
+      waves = $('[data-style-choice=waves]');
+    waves.disabled = unknown.length > 0;
+    waves.querySelector('.option-reason').textContent = unknown.length
+      ? `Sem parâmetros para ${unknown.map(el => symbolText(el)).join(', ')}`
+      : '';
+    V.style = chosenStyle === 'waves' && unknown.length ? 'bs' : chosenStyle;
     $('#currentStyle').textContent = STYLE_NAMES[V.style];
     $$('[data-style-choice]').forEach(button =>
       button.setAttribute('aria-pressed', String(button.dataset.styleChoice === V.style))
     );
+    $('#cloudControls').hidden = V.style !== 'waves';
+    if (V.style !== 'waves') setCloudOptions(false);
+    const hasLines = styleShowsLines(V.style);
+    setAvailable(
+      $('#chkResonance3D'),
+      hasLines
+        ? ''
+        : V.style === 'waves'
+          ? 'Os elétrons já estão na nuvem'
+          : 'Só em estilos com as ligações à mostra'
+    );
+    $('#chkResonance3D').checked = V.showResonance && hasLines;
   }
   $('#btnStyleMenu').onclick = () => setStyleOptions($('#styleOptions').hidden);
   $$('[data-style-choice]').forEach(
     button =>
       (button.onclick = () => {
-        V.style = button.dataset.styleChoice;
-        settings.set('style3D', V.style);
-        syncStyleMenu();
+        chosenStyle = button.dataset.styleChoice;
+        settings.set('style3D', chosenStyle);
+        syncStyle();
         setStyleOptions(false);
         draw3();
       })
   );
-  if (Object.hasOwn(STYLE_NAMES, settings.get('style3D'))) V.style = settings.get('style3D');
-  syncStyleMenu();
+  syncStyle();
+  function syncCloudControls() {
+    $('#currentCloudColors').textContent = CLOUD_COLORS[V.cloudColors];
+    $$('[data-cloud-colors]').forEach(button =>
+      button.setAttribute('aria-pressed', String(button.dataset.cloudColors === V.cloudColors))
+    );
+    const opacity = V.cloudOpacity[V.bg];
+    $('#cloudOpacity').value = opacity;
+    $('#cloudOpacityValue').textContent = Math.round(100 * opacity) + '%';
+  }
+  $('#btnCloudColors').onclick = () => setCloudOptions($('#cloudColorOptions').hidden);
+  $$('[data-cloud-colors]').forEach(
+    button =>
+      (button.onclick = () => {
+        V.cloudColors = button.dataset.cloudColors;
+        syncCloudControls();
+        setCloudOptions(false);
+        draw3();
+      })
+  );
+  $('#cloudOpacity').oninput = e => {
+    V.cloudOpacity[V.bg] = +e.target.value;
+    syncCloudControls();
+    draw3();
+  };
   $('#btnStereo').onclick = () => {
     V.stereo = !V.stereo;
     $('#btnStereo').setAttribute('aria-pressed', String(V.stereo));
@@ -91,10 +152,12 @@ export function bindControls(viewer, { settings, potential, geometry, vibrations
     settings.set('background3D', V.bg);
     set3DMenu(null, false);
     syncBackgroundButton();
+    syncCloudControls();
     draw3();
   };
   if (!BG_MODES.includes(V.bg)) V.bg = BG_MODES[0];
   syncBackgroundButton();
+  syncCloudControls();
   $('#chkAuto').onchange = e => geometry.setAutoRotation(e.target.checked);
   $('#btnReset').onclick = () => {
     resetView();
@@ -160,10 +223,10 @@ export function bindControls(viewer, { settings, potential, geometry, vibrations
     draw3();
   });
   syncLonePairs();
-  $('#chkResonance3D').checked = V.showResonance;
   $('#chkResonance3D').onchange = e => settings.set('resonance', e.target.checked);
   settings.watch('resonance', shown => {
-    $('#chkResonance3D').checked = V.showResonance = shown;
+    V.showResonance = shown;
+    syncStyle();
     draw3();
   });
   $('#chkShapeName').onchange = e => {
@@ -201,5 +264,5 @@ export function bindControls(viewer, { settings, potential, geometry, vibrations
     else locks.delete(holder);
     $('.panel-3d .viewer-controls').inert = locks.size > 0;
   }
-  return Object.freeze({ set3DMenu, setLocked, syncWithPotential });
+  return Object.freeze({ set3DMenu, setLocked, syncStyle, syncWithPotential });
 }

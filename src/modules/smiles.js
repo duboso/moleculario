@@ -20,7 +20,7 @@ const CHIRAL_CLASSES = { TH: 2, AL: 2, SP: 3, TB: 20, OH: 30 };
 const AROMATIC_ELEMENTS = new Set(['B', 'C', 'N', 'O', 'P', 'S', 'As', 'Se', 'Te']);
 // Entre colchetes: isótopo, símbolo, quiralidade, hidrogênios, carga e mapa.
 const BRACKET_ATOM =
-  /^(\d*)(\*|[A-Z][a-z]?|[a-z][a-z]?)(@@|@(?:(TH|AL|SP|TB|OH)(\d+))?)?(?:H(\d*))?(?:(\++|-+)(\d*))?(?::(\d+))?$/;
+  /^(\d*)(\*|R\d?(?![a-z])|[A-Z][a-z]?|[a-z][a-z]?)(@@|@(?:(TH|AL|SP|TB|OH)(\d+))?)?(?:H(\d*))?(?:(\++|-+)(\d*))?(?::(\d+))?$/;
 const NOTICES = {
   map: 'Os mapas de átomos do SMILES foram ignorados.',
   shape: 'A marca de quiralidade não tetraédrica do SMILES foi ignorada: o editor não tem como mostrá-la.',
@@ -167,11 +167,13 @@ export function parseSMILES(s, normalizeNonStereogenicTetrahedralMarks) {
       if (isotope && !(isotope >= 1 && isotope <= 999))
         throw new Error('Número de massa inválido: ' + isotope);
       if (Math.abs(q) > MAX_CHARGE) throw new Error('Carga inválida: ' + s.slice(i, j + 1));
-      if (map) notices.add(NOTICES.map);
+      // [*:1] é a escrita de R1 que outros programas leem.
+      const group = el === '*' && !isotope && map ? 'R' + Number(map) : '';
+      if (map && !EL[group]) notices.add(NOTICES.map);
       const tetrahedral = mark && (!shape || shape === 'TH');
       if (mark && !tetrahedral) notices.add(NOTICES.shape);
       addA(
-        el,
+        EL[group] ? group : el,
         q,
         arom,
         hx,

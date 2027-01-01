@@ -43,7 +43,7 @@ function countAtoms(text) {
         for (const el in inner) stack.at(-1)[el] = (stack.at(-1)[el] || 0) + inner[el] * n;
       } else if (symbol) {
         // "Co" é cobalto; "Ch" não é um elemento, e a letra minúscula não cabe em nenhum.
-        if (!EL[symbol]) return null;
+        if (!EL[symbol]?.z) return null;
         stack.at(-1)[symbol] = (stack.at(-1)[symbol] || 0) + n;
       } else return null;
       i += token.length;

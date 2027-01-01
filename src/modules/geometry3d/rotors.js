@@ -6,7 +6,14 @@
 import { PI } from '../constants.js';
 import { cross3, dot3, sub3 } from '../math3d.js';
 import { vanDerWaalsRadius } from './constraints.js';
-import { ENERGY, LONE_PAIR_ROTATION, ROTORS } from './parameters.js';
+import {
+  acceptorStrength,
+  acceptorsFor,
+  attraction,
+  donorStrength,
+  rivalHydrogens
+} from './hydrogen-bonds.js';
+import { ENERGY, HYDROGEN_BOND, LONE_PAIR_ROTATION, ROTORS } from './parameters.js';
 import { branchBeyond } from './topology.js';
 
 // O perfil de rotação entre dois elementos com pares isolados. Se e Te seguem o S.
@@ -27,7 +34,18 @@ export function createRotors(structure, key, bridges) {
     const sign = sideRight.length <= sideLeft.length ? 1 : -1;
     const moving = (sign === 1 ? sideRight : sideLeft).filter(i => i !== left && i !== right);
     if (!moving.length) return false;
-    const rotor = { left, right, leftRefs, rightRefs, kind, target, moving, sign, contacts: [] };
+    const rotor = {
+      left,
+      right,
+      leftRefs,
+      rightRefs,
+      kind,
+      target,
+      moving,
+      sign,
+      contacts: [],
+      hydrogenBonds: []
+    };
     if (kind === 'aryl') rotor.ringSides = [sideLeft, sideRight];
     rotors.push(rotor);
     return true;
@@ -89,7 +107,8 @@ export function addFlexibleBonds({ bonds, el, hyb, nb }, key, bridges, planarBon
 // Pares de contato de cada rotor: átomos a até três ligações de cada pivô, de lados
 // diferentes, separados por 3 a 5 ligações; a folga é atenuada para vizinhos próximos
 // na topologia, onde a geometria das ligações já determina parte da separação.
-export function addRotorContacts({ N, el }, rotors, distances) {
+export function addRotorContacts(structure, rotors, distances) {
+  const { N, el } = structure;
   for (const rotor of rotors) {
     if (rotor.kind === 'cumulene') continue;
     const movingSet = new Set(rotor.moving),
@@ -104,8 +123,33 @@ export function addRotorContacts({ N, el }, rotors, distances) {
       if (d >= 1 && d <= 3 && i !== rotor.left && i !== rotor.right)
         (moving ? nearMoving : nearFixed).push(i);
     }
+    // Ao lado de uma carbonila, um OH ou NH₂ do centro sp³ a eclipsa, com o H ao alcance do O (ácido lático, glicina). Numa amida,
+    // não: é o NH dela que procura o par livre do outro lado.
+    if (rotor.kind === 'trigonal') {
+      const [end, ...rest] = rotor.rightRefs,
+        isAmide = rest.some(i => el[i] === 'N' && donorStrength(structure, i));
+      rotor.pull = rotor.leftRefs.map(i =>
+        isAmide ? 0 : donorStrength(structure, i) * acceptorStrength(structure, end)
+      );
+    }
+    // Um OH ou NH₂ que gira: o H procura os pares livres do outro lado.
+    if (rotor.kind === 'tetrahedral' && HYDROGEN_BOND.donors[el[movingPivot]])
+      for (const i of rotor.moving.filter(
+        atom => el[atom] === 'H' && distances[movingPivot * N + atom] === 1
+      ))
+        for (const acceptor of acceptorsFor(structure, distances, i, movingPivot))
+          if (!movingSet.has(acceptor.atom))
+            rotor.hydrogenBonds.push({
+              i,
+              j: acceptor.atom,
+              acceptor,
+              pivot: movingPivot,
+              rivals: rivalHydrogens(structure, acceptor.atom, movingPivot)
+            });
+    const isBonded = (i, j) => rotor.hydrogenBonds.some(bond => bond.i === i && bond.j === j);
     for (const i of nearMoving)
       for (const j of nearFixed) {
+        if (isBonded(i, j)) continue;
         const d = distances[i * N + j];
         if (d < 3 || d > 5) continue;
         rotor.contacts.push({
@@ -208,7 +252,7 @@ export function torsionsOf(P, rotors) {
 
 // Põe um rotor no seu melhor ângulo (rotação rígida do lado móvel). Devolve quanto ele girou, em radianos.
 export function orientRotor(P, rotor) {
-  const { left, right, leftRefs, rightRefs, kind, target, moving, sign, contacts } = rotor;
+  const { left, right, leftRefs, rightRefs, kind, target, moving, sign, contacts, hydrogenBonds } = rotor;
   const origin = position(P, left),
     axis = sub3(position(P, right), origin),
     length = Math.hypot(...axis);
@@ -242,28 +286,32 @@ export function orientRotor(P, rotor) {
   } else {
     // As distâncias entre os ramos são avaliadas em função de uma rotação rígida,
     // sem reconstruir o restante da molécula.
-    const contactTerms = contacts.map(({ i, j, clearance }) => {
+    const termOf = ({ i, j }) => {
       const a = sub3(position(P, i), origin),
         b = sub3(position(P, j), origin),
         turn = cross3(axis, a),
         along = dot3(a, axis);
       const parallel = along * dot3(b, axis);
       return {
-        clearance,
         base: dot3(a, a) + dot3(b, b) - 2 * parallel,
         c: dot3(a, b) - parallel,
         s: dot3(turn, b) * sign
       };
-    });
+    };
+    const contactTerms = contacts.map(contact => ({ ...termOf(contact), clearance: contact.clearance })),
+      gap = (i, j) => Math.hypot(...sub3(position(P, i), position(P, j))),
+      bondTerms = hydrogenBonds
+        .filter(({ pivot, rivals }) => !rivals.some(h => gap(h, pivot) < HYDROGEN_BOND.taken))
+        .map(bond => ({ ...termOf(bond), acceptor: bond.acceptor }));
     const stericCost = delta => {
       const c = Math.cos(delta),
         s = Math.sin(delta);
-      let sum = 0;
-      for (const term of contactTerms) {
-        const d = Math.sqrt(Math.max(0, term.base - 2 * (term.c * c + term.s * s)));
-        sum += Math.max(0, term.clearance - d) ** 2;
-      }
-      return sum;
+      const distanceOf = term => Math.sqrt(Math.max(0, term.base - 2 * (term.c * c + term.s * s)));
+      let sum = 0,
+        gain = 0;
+      for (const term of contactTerms) sum += Math.max(0, term.clearance - distanceOf(term)) ** 2;
+      for (const term of bondTerms) gain = Math.max(gain, attraction(distanceOf(term), term.acceptor));
+      return sum - HYDROGEN_BOND.weight * gain;
     };
     let bestCost = Infinity;
     const consider = (delta, cost) => {
@@ -274,10 +322,13 @@ export function orientRotor(P, rotor) {
     };
     if (kind === 'trigonal') {
       // Um substituinte da ponta sp³ eclipsa o vizinho da ligação múltipla.
-      for (const a of l) {
+      l.forEach((a, k) => {
         const candidate = -angleBetween(a, r[0]);
-        consider(candidate, stericCost(candidate) + ROTORS.rest * (1 - Math.cos(candidate)));
-      }
+        consider(
+          candidate,
+          stericCost(candidate) + ROTORS.rest * (1 - Math.cos(candidate)) - ROTORS.eclipsed * rotor.pull[k]
+        );
+      });
     } else if (kind === 'tetrahedral') {
       // A soma sobre os nove diedros é invariante à escolha do primeiro ligante. Os
       // mínimos se repetem a cada 120 graus.

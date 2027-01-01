@@ -13,7 +13,8 @@ export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 const LICENSES = {
   '<!-- APP_LICENSE -->': 'LICENSE',
   '<!-- FONT_LICENSE -->': 'src/licenses/source-serif-4-ofl.txt',
-  '<!-- ICONS_LICENSE -->': 'src/licenses/lucide.txt'
+  '<!-- ICONS_LICENSE -->': 'src/licenses/lucide.txt',
+  '<!-- YAEHMOP_LICENSE -->': 'src/licenses/yaehmop.txt'
 };
 
 /* Um texto de licença em parágrafos HTML: as quebras de linha dentro de um parágrafo e as linhas de

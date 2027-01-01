@@ -1,12 +1,13 @@
 // O visualizador 3D: junta o estado, o desenho, o cálculo da geometria e os controles do painel.
 //   geometry.js       cálculo e relaxação               shown-model.js   a geometria mostrada e a simetria
-//   cloud.js          nuvem dos elétrons deslocalizados
+//   cloud.js          nuvem dos elétrons
 //   potential-map.js  potencial eletrostático           vibrations.js, vibration-menu.js   modos vibracionais
 //   frames.js         quando redesenhar                 render.js        o desenho, com as suas partes
 //   navigation.js, controls.js   entradas do usuário
 import { identity3 } from '../../modules/math3d.js';
 import { $ } from '../dom.js';
 import { whenIdle } from '../idle.js';
+import { cloudOf } from './bonding-cloud.js';
 import { createCloud } from './cloud.js';
 import { createFrames } from './frames.js';
 import { createGeometry } from './geometry.js';
@@ -14,17 +15,24 @@ import { bindControls } from './controls.js';
 import { bindNavigation } from './navigation.js';
 import { createPotentialMap } from './potential-map.js';
 import { createViewer3DRenderer } from './render.js';
-import { cloudKind, shownResonance } from './resonance.js';
+import { hasPairsInCloud } from './resonance.js';
 import { createShownModel } from './shown-model.js';
 import { createVibrationMenu } from './vibration-menu.js';
 import { createVibrations } from './vibrations.js';
 
-/* A nota da nuvem, conforme de onde vem a forma dela (`cloudKind`). */
+/* A nota da nuvem, conforme as cores dela e se ela inclui os pares livres, e a de uma molécula em que não há o que mostrar. */
 const CLOUD_NOTES = {
-  density: 'nuvem: densidade π aproximada (Hückel), não um orbital',
-  scheme: 'nuvem: um esquema, não um orbital calculado',
-  mixed: 'nuvem: densidade π (Hückel) e, em parte, um esquema; não um orbital'
-};
+    one: 'nuvem: densidade aproximada dos elétrons das ligações',
+    parts: 'nuvem: elétrons das ligações, com a parte π em magenta',
+    split: 'nuvens: elétrons σ em azul e π em magenta (ampliada)',
+    none: 'sem ligações covalentes, não há nuvem'
+  },
+  CLOUD_NOTES_WITH_PAIRS = {
+    one: 'nuvem: densidade aproximada dos elétrons de valência (ligantes e pares livres)',
+    parts: 'nuvem: elétrons de valência, com a parte π em magenta e os pares livres em cinza',
+    split: 'nuvens: elétrons σ em azul, π em magenta (ampliada) e pares livres em cinza',
+    none: 'não há nuvem para mostrar'
+  };
 
 /* `model`: a molécula do editor 2D, de onde sai a geometria; `settings`: as opções guardadas ou
    comuns aos dois painéis (storage.js). */
@@ -68,11 +76,16 @@ export function createViewer3D({
     showBondAngles: false,
     showSymmetryPlanes: false,
     showLonePairs: settings.get('lonePairs'),
+    // A nuvem do estilo "Elétrons como ondas": o que já foi calculado (bonding-cloud.js), as cores ('one', 'parts' ou 'split') e
+    // a opacidade em cada fundo.
+    bondingCloud: null,
+    cloudColors: 'one',
+    cloudOpacity: { dark: 0.15, light: 0.35, gray: 0.35 },
     // Os átomos da geometria em repouso, de que `atoms` se afasta numa vibração.
     restAtoms: [],
     // As direções já calculadas dos pares livres (lone-pairs.js).
     lonePairs: null,
-    // Se a ressonância está ligada, e o que ela muda na geometria mostrada (resonance.js).
+    // Se a linha da ressonância está ligada, e o que já foi calculado dela (resonance.js).
     showResonance: settings.get('resonance'),
     resonance: null,
     // A forma da VSEPR, só em moléculas com um único átomo central, e se o nome dela aparece.
@@ -105,11 +118,12 @@ export function createViewer3D({
     vibrationState: null,
     vibrationBase: null
   };
-  /* A nota do rodapé enquanto a nuvem dos elétrons deslocalizados aparece. */
+  /* A nota do rodapé enquanto a nuvem aparece. */
   function describeCloud() {
     const footer = $('#info3d'),
-      shown = V.isProvisional ? null : shownResonance(V),
-      note = shown?.mesh ? CLOUD_NOTES[cloudKind(shown)] : '';
+      meshes = cloudOf(V)?.meshes,
+      notes = hasPairsInCloud(V) ? CLOUD_NOTES_WITH_PAIRS : CLOUD_NOTES,
+      note = meshes && V.atoms.length ? notes[meshes.length ? V.cloudColors : 'none'] : '';
     if ((footer.dataset.note ?? '') === note) return;
     if (note) footer.dataset.note = note;
     else delete footer.dataset.note;
@@ -141,7 +155,8 @@ export function createViewer3D({
       potential,
       draw3,
       stopVibrations: () => vibrations.stopVibrations(false),
-      setVibrationsDisabled: menu.setDisabled
+      setVibrationsDisabled: menu.setDisabled,
+      onMolecule: () => controls.syncStyle()
     }),
     geometry = createGeometry(viewer, {
       model,

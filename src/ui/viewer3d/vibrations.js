@@ -2,9 +2,11 @@
 //   viewer.vibrationBase    a geometria em repouso, desde o pedido
 //   viewer.vibrationState   { base, modes, lastMode, last, phases, current }, quando os modos estão prontos: o modo escrito no
 //                           rodapé, a hora do último quadro, as fases de todos os modos e o modo da vez
+import { isPlaceholder } from '../../modules/elements.js';
 import { $, toast } from '../dom.js';
 import { createWaitNotice } from './wait-notice.js';
 
+const OPEN_STRUCTURE = 'Com um grupo qualquer na estrutura, não há como calcular as vibrações.';
 /* Os controles do menu. `reachTimes`: quantas vezes a amplitude do estado fundamental; `evenness`: de 0, as frequências na
    razão calculada, a 1, todas iguais à do modo mais rápido, que faz FASTEST oscilações por segundo; `speed`:
    quantas vezes mais depressa vão todos. */
@@ -91,12 +93,20 @@ export function createVibrations(
     }
   }
   /* Os modos vibracionais de uma geometria; `onProgress` recebe a porcentagem. */
-  const computeModes = (model, onProgress) => calculations.run('vibrations', { model }, { onProgress });
+  const isOpen = model => model.atoms.some(({ el }) => isPlaceholder(el));
+  const computeModes = async (model, onProgress) => {
+    if (isOpen(model)) throw new Error(OPEN_STRUCTURE);
+    return calculations.run('vibrations', { model }, { onProgress });
+  };
   async function startVibrations() {
     if (!viewer.model) return;
     if (viewer.geometryStatus !== 'idle') {
       menu.setShown(false);
       return toast('Aguarde o cálculo da geometria 3D.');
+    }
+    if (isOpen(viewer.model)) {
+      menu.setShown(false);
+      return toast(OPEN_STRUCTURE);
     }
     if (V.vibrating) stopVibrations(true);
     const base = viewer.model;

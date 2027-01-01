@@ -1,6 +1,7 @@
 // Teclado no editor 2D: com o foco no canvas, as setas escolhem um átomo, Enter usa a ferramenta e Espaço, em dois átomos,
 // cria a ligação entre eles ou, com a borracha, a apaga.
 // Os atalhos de uma tecla valem com o foco em qualquer parte do painel.
+import { R_GROUPS } from '../../modules/elements.js';
 import { $, toast } from '../dom.js';
 import { listed } from '../element-names.js';
 import { pk } from './molecule.js';
@@ -303,6 +304,14 @@ export function bindKeyboard({
       editor.curEl = ELEMENT_KEYS[k];
       editor.curIsotope = 0;
       editor.tool = 'atom';
+    } else if (k === 'r') {
+      // Com um grupo R já escolhido, o seguinte.
+      const current = editor.tool === 'atom' ? R_GROUPS.indexOf(editor.curEl) : -1;
+      Object.assign(editor, {
+        curEl: R_GROUPS[(current + 1) % R_GROUPS.length],
+        curIsotope: 0,
+        tool: 'atom'
+      });
     } else return;
     editor.keyboardBondStartId = null;
     // Num botão do painel, o Enter seguinte o acionaria de novo em vez de usar a ferramenta escolhida.

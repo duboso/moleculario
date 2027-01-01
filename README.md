@@ -41,7 +41,7 @@ Passe o mouse sobre um trecho do nome, e os átomos que ele nomeia se acendem no
 
 ## O que mais ele faz
 
-- **Editor 2D:** todos os elementos, ligações simples, duplas e triplas, cunhas para a estereoquímica, anéis, cadeias, cargas, radicais, pares de elétrons livres e, se quiser, todos os hidrogênios e a deslocalização de elétrons (ressonância), que aparece também no 3D. O desenho pode ser reorganizado automaticamente.
+- **Editor 2D:** todos os elementos, grupos R (R, R¹, R² etc., para representar substituintes quaisquer), ligações simples, duplas e triplas, cunhas para a estereoquímica, anéis, cadeias, cargas, radicais, pares de elétrons livres e, se quiser, todos os hidrogênios e a deslocalização de elétrons (ressonância), que aparece também no 3D. O desenho pode ser reorganizado automaticamente.
 - **Busca:** digite um nome comum (`cafeína`), um nome IUPAC (`propan-2-ol`), uma fórmula (`H2SO4`) ou um SMILES (`CC(=O)O`), e a estrutura é desenhada.
 - **Legenda:** junto do nome IUPAC, a fórmula molecular, a massa molar e, quando o app o conhece, o nome comum.
 - **Configuração E/Z:** Ao desenhar uma ligação dupla, a configuração (_E_ ou _Z_) já aparece no nome, de acordo com a posição dos átomos no desenho. Se você mover um átomo para o outro lado da ligação, o nome muda junto. Se mover de volta, ele volta também:
@@ -60,9 +60,9 @@ Passe o mouse sobre um trecho do nome, e os átomos que ele nomeia se acendem no
 
 <p align="center"><img src="assets/acetic-acid-potential.png" alt="Mapa de potencial eletrostático do ácido acético no visualizador 3D: uma superfície lisa em volta da molécula, laranja no oxigênio da carbonila, azul no hidrogênio do OH e verde-azulada no CH₃, com a escala de −160 a +160 kJ/mol" width="420"></p>
 
-- **Deslocalização de elétrons:** mostra, em cinza, a nuvem dos elétrons π que se espalham por vários átomos. A forma é aproximada: vem da densidade calculada pelo método de Hückel, e não é um orbital molecular. Em íons como o sulfato, que não têm um plano para essa nuvem, ela é só um esquema. No clorobenzeno, ela fica acima e abaixo do plano do anel:
+- **Elétrons como ondas:** neste estilo, o modelo 3D troca os bastões por uma nuvem, que mostra a densidade dos orbitais ocupados. Ela pode aparecer inteira, com a parte π colorida ou com os orbitais σ e π separados. Os pares livres aparecem como gotas ou, se você desligar a opção **Pares livres**, dentro da nuvem. A forma é aproximada: vem do método de Hückel estendido, com parâmetros ajustados a cálculos quânticos (B3LYP/def2-SVP) feitos com o [PySCF](https://pyscf.org). Em 138 moléculas e íons, parte deles usada também no ajuste, a nuvem tem em média cerca de 90% do volume em comum com a do cálculo quântico. Aqui, o benzeno, com a parte π da nuvem em magenta e o resto em azul:
 
-<p align="center"><img src="assets/clorobenzeno-deslocalizacao.png" alt="Modelo 3D do clorobenzeno, inclinado, com a deslocalização de elétrons ativada: uma nuvem cinza translúcida acompanha o anel por cima, e outra, por baixo" width="420"></p>
+<p align="center"><img src="assets/benzeno-eletrons-como-ondas.png" alt="Modelo 3D do benzeno, um pouco inclinado, em fundo escuro, no estilo Elétrons como ondas: uma nuvem translúcida envolve todos os átomos, magenta sobre o anel e azul em volta dos hidrogênios" width="420"></p>
 
 - **Vibração molecular:** os átomos do modelo 3D oscilam conforme os modos de vibração da molécula, todos juntos ou um de cada vez. Dá para ajustar a amplitude, a velocidade e o quanto as frequências se igualam (para ficar mais fácil de visualizar). Os modos são aproximados: o app trata as ligações e os ângulos como molas. Aqui, a cafeína vibra enquanto dá uma volta, em um GIF exportado pelo próprio app:
 
@@ -88,8 +88,9 @@ O app roda inteiro no seu navegador, e está todo contido no index.html. Se voc�
 
 - **Nomes:** a cobertura do Blue Book ainda é parcial. A forma em português não é uma tradução oficial.
 - **Misturas:** moléculas lado a lado recebem nome de hidrato ou aduto, mesmo que sejam só uma mistura. Racematos ficam sem nome.
-- **Estereoquímica:** a quiralidade axial (alenos, bifenilas) e a geometria dos complexos não são representadas. No SMILES, a quiralidade não tetraédrica e os mapas de átomos são ignorados, com um aviso.
-- **3D:** geometria, cargas, potencial e vibrações são aproximados. O mapa de potencial tem parâmetros para H, B, C, N, O, F, Si, P, S, Cl, Br e I; nos outros elementos, conta só a carga formal. Compostos inorgânicos aparecem em arranjos prováveis, não nas estruturas medidas, e sem a rede cristalina.
+- **Estereoquímica:** a quiralidade axial (alenos, bifenilas) e a geometria dos complexos não são representadas. No SMILES, a quiralidade não tetraédrica e os mapas de átomos são ignorados, com um aviso, menos os dos grupos R (`[*:1]` é o R¹).
+- **Grupos R:** uma estrutura com eles não tem nome, massa, simetria, vibrações, mapa de potencial nem nuvem dos elétrons.
+- **3D:** geometria, cargas, potencial, nuvem dos elétrons e vibrações são aproximados. O mapa de potencial tem parâmetros para H, B, C, N, O, F, Si, P, S, Cl, Br e I; nos outros elementos, conta só a carga formal. O estilo **Elétrons como ondas** não funciona com hélio, neônio, argônio, ítrio, lantanídeos nem com os elementos a partir do polônio. Compostos inorgânicos aparecem em arranjos prováveis, não nas estruturas medidas, e sem a rede cristalina.
 - **Tamanho:** até 300 átomos no desenho, sem os hidrogênios implícitos. Contando todos: 350 no 3D, 180 no mapa e 90 nas vibrações. O nome vai até 100 carbonos, e cada cálculo, até 15 segundos.
 
 Os resultados servem para estudo e ilustração; não substituem programas de química computacional validados.
@@ -111,4 +112,4 @@ As mudanças de cada versão estão em [CHANGELOG.md](CHANGELOG.md).
 
 Fontes, métodos e avisos de terceiros estão em **Sobre o app**, no próprio app.
 
-O código do projeto está sob a licença [BSD 3-Clause](LICENSE). A fonte Source Serif 4, usada no logo e no nome das moléculas, está sob a SIL Open Font License 1.1. Também têm licença própria alguns ícones (Lucide e Feather) e a rigidez das ligações e dos ângulos na animação das vibrações, adaptada do campo de força [OpenFF Sage](https://github.com/openforcefield/openff-forcefields), sob a [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Os avisos estão dentro do aplicativo, em **Sobre o app**.
+O código do projeto está sob a licença [BSD 3-Clause](LICENSE). A fonte Source Serif 4, usada no logo e no nome das moléculas, está sob a SIL Open Font License 1.1. Também têm licença própria alguns ícones (Lucide e Feather), os parâmetros da nuvem de elétrons, que partiram da tabela do [YAeHMOP](https://github.com/greglandrum/yaehmop) (BSD de 2 cláusulas), e a rigidez das ligações e dos ângulos na animação das vibrações, adaptada do campo de força [OpenFF Sage](https://github.com/openforcefield/openff-forcefields), sob a [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Os avisos estão dentro do aplicativo, em **Sobre o app**.

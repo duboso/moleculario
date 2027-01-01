@@ -6,7 +6,7 @@ import { PI } from '../constants.js';
 import { EL } from '../elements.js';
 import { doubleBondMarkAt } from '../bond-stereo.js';
 import { dot3 } from '../math3d.js';
-import { ENERGY, HYPERVALENT, REPULSION, STAGGERING, STIFFNESS } from './parameters.js';
+import { ENERGY, HYDROGEN_BOND, HYPERVALENT, REPULSION, STAGGERING, STIFFNESS } from './parameters.js';
 
 const DEG = PI / 180;
 export const vanDerWaalsRadius = e => (EL[e] || { rv: 1.8 }).rv;
@@ -259,6 +259,8 @@ export function addCumulenes(structure, constraints, angles, addRotor) {
 // múltipla; sem ela (iminas, C=N–H), só um dos dois vizinhos, o mais leve.
 function isCisToUndrawn({ el, nb }, center, other, end) {
   const ends = nb[center].filter(e => e.n !== other);
+  // Ao lado de um N com par livre (oximas), o H fica do lado do par, trans à ligação múltipla.
+  if (el[center] === 'N' && ends.length === 1) return false;
   if (ends.some(e => e.o >= 2)) return ends.find(e => e.n === end).o >= 2;
   if (ends.length < 2) return false;
   const lightest = [...ends].sort((p, q) => EL[el[p.n]].z - EL[el[q.n]].z || p.n - q.n)[0];
@@ -327,14 +329,17 @@ export function planarTorsions({ bonds, hyb, nb }, key, planarBonds, flexiblePiB
 
 // Pares a três ou mais ligações sem vínculo de distância: não podem se aproximar abaixo da fração da soma dos raios de
 // van der Waals. As partes separadas não se veem aqui: quem as arranja é assembly.js.
-export function repulsionPairs({ N, el }, constraints, distances) {
-  const pairs = [];
+export function repulsionPairs({ N, el, nb }, constraints, distances) {
+  const pairs = [],
+    isDonated = (h, acceptor) =>
+      el[h] === 'H' && HYDROGEN_BOND.donors[el[nb[h][0]?.n]] && HYDROGEN_BOND.acceptors[el[acceptor]];
   for (let i = 0; i < N; i++)
     for (let j = i + 1; j < N; j++) {
       if (constraints.has(i, j)) continue;
       const d = distances[i * N + j];
       if (d < 3) continue;
-      pairs.push({ i, j, d: REPULSION.radiusFactor * (vanDerWaalsRadius(el[i]) + vanDerWaalsRadius(el[j])) });
+      const factor = isDonated(i, j) || isDonated(j, i) ? REPULSION.hydrogenBond : REPULSION.radiusFactor;
+      pairs.push({ i, j, d: factor * (vanDerWaalsRadius(el[i]) + vanDerWaalsRadius(el[j])) });
     }
   return pairs;
 }

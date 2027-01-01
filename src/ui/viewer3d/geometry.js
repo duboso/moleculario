@@ -2,6 +2,7 @@
 //   viewer.geometryStatus   'idle', 'scheduled' ou 'running'
 //   viewer.geometryRun      número do último cálculo pedido; um cálculo de número menor não vale mais
 import { hasTransDoubleInSmallRing } from '../../modules/drawn-stereo.js';
+import { isPlaceholder } from '../../modules/elements.js';
 import { moleculeSeed } from '../../modules/graph.js';
 import { modelWithWedges } from '../../modules/wedges.js';
 import { $, toast } from '../dom.js';
@@ -37,9 +38,12 @@ export function createGeometry(
   let t3 = 0,
     tNotice = 0,
     relaxingNotice = '';
-  /* O rodapé da geometria mostrada: a sua simetria. */
+  /* O rodapé da geometria mostrada: a sua simetria ou, com um grupo qualquer, o que a esfera dele quer dizer. */
   function describeGeometry() {
-    $('#info3d').textContent = '';
+    const group = viewer.model?.atoms.find(({ el }) => isPlaceholder(el))?.el;
+    $('#info3d').textContent = group
+      ? `${group === '*' ? '*' : 'R'}: grupo qualquer, mostrado como uma esfera`
+      : '';
     if (V.symmetry) appendPointGroup($('#info3d'), V.symmetry.group);
   }
   /* A relaxação suspende a rotação automática e desliga os controles. O aviso toma o lugar do rodapé, que é de antes dela. */

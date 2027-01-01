@@ -1,5 +1,5 @@
 // A geometria mostrada no visualizador 3D, com a simetria dela.
-import { EL } from '../../modules/elements.js';
+import { EL, isPlaceholder } from '../../modules/elements.js';
 import { buildBondAngleTriplets } from '../../modules/graph.js';
 import { symmetryOf } from '../../modules/symmetry.js';
 import { molecularShape } from '../../modules/vsepr.js';
@@ -8,11 +8,17 @@ import { symmetryPlane } from './symmetry-planes.js';
 
 const NO_MOLECULE = 'Desenhe uma molécula';
 
-export function createShownModel(viewer, { potential, stopVibrations, setVibrationsDisabled, draw3 }) {
+/* `onMolecule`: chamada quando a molécula muda, antes do desenho. */
+export function createShownModel(
+  viewer,
+  { potential, stopVibrations, setVibrationsDisabled, onMolecule, draw3 }
+) {
   const { V } = viewer;
   // Grupo pontual (legenda) e planos de simetria.
   function updateSymmetry(m) {
-    V.symmetry = m ? symmetryOf(m.atoms) : null;
+    // A simetria depende do que está no lugar de um grupo qualquer.
+    const isOpen = m?.atoms.some(({ el }) => isPlaceholder(el));
+    V.symmetry = m && !isOpen ? symmetryOf(m.atoms) : null;
     V.symmetryPlanes = V.symmetry
       ? V.symmetry.mirrors.map(n => symmetryPlane(m.atoms, V.symmetry.center, n))
       : [];
@@ -26,9 +32,11 @@ export function createShownModel(viewer, { potential, stopVibrations, setVibrati
         ? ''
         : !m
           ? NO_MOLECULE
-          : V.symmetry?.group.includes('∞')
-            ? 'A molécula tem infinitos planos'
-            : 'A molécula não tem nenhum'
+          : isOpen
+            ? 'Dependem do grupo qualquer'
+            : V.symmetry?.group.includes('∞')
+              ? 'A molécula tem infinitos planos'
+              : 'A molécula não tem nenhum'
     );
   }
   // Nome da geometria: a opção só existe em moléculas com um único átomo central. A escolha é lembrada para a próxima.
@@ -42,6 +50,7 @@ export function createShownModel(viewer, { potential, stopVibrations, setVibrati
     V.isProvisional = isProvisional;
     V.atoms = V.restAtoms = m.atoms;
     V.bonds = m.bonds;
+    onMolecule();
     V.bondAngleTriplets = V.showBondAngles ? buildBondAngleTriplets(m.atoms, m.bonds) : [];
     let r = 0;
     for (const a of m.atoms) r = Math.max(r, Math.hypot(a.x, a.y, a.z) + (EL[a.el] || { rv: 1.7 }).rv);
@@ -61,6 +70,7 @@ export function createShownModel(viewer, { potential, stopVibrations, setVibrati
       V.atoms = V.restAtoms = [];
       V.bonds = [];
       V.bondAngleTriplets = [];
+      onMolecule();
       potential.turnOff();
       draw3();
       return;

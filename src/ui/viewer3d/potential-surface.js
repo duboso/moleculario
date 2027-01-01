@@ -35,7 +35,7 @@ export function renderPotentialMesh(V, mesh, frame) {
     colors = potentialColors(V),
     lastStep = POTENTIAL_STEPS - 1,
     scale = potentialRange(V);
-  forEachMeshPixel(frame, mesh, (idx, depthT, nx, ny, nz, potential) => {
+  forEachMeshPixel(frame, { ...mesh, values: mesh.potentials }, (idx, depthT, nx, ny, nz, potential) => {
     const place = (Math.max(-1, Math.min(1, potential / scale)) * 0.5 + 0.5) * lastStep,
       step = Math.min(Math.floor(place), lastStep - 1),
       f = place - step,
