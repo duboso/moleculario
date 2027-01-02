@@ -1,3 +1,4 @@
+import { ringFormsOfDoubledSuffixes } from './bonding-numbers.js';
 import { PHOSPHORUS_ACIDS } from './phosphorus-acids.js';
 /* Grammar of the parent hydride and suffix of a substitutive name (P-31.1.4.2.4, P-33), read on
    the internal spelling (normalized, English translated):
@@ -40,6 +41,7 @@ import { PHOSPHORUS_ACIDS } from './phosphorus-acids.js';
    The result is the parent part of a name description (see describeSubstitutiveName):
    {kind, doubles, triples, locants}. */
 import {
+  afterClosing,
   IUPAC_MULTIPLIERS,
   IUPAC_ROOTS,
   LOCANT_PATTERN,
@@ -51,21 +53,29 @@ import {
   PRIMED_LOCANT_OFFSET,
   isCyclicCumulene,
   readBondLocant,
+  readComponentBond,
   readLocant,
   hydrogenPrefix
 } from './lexicon.js';
-import { heteroChainsIn, NITROGEN_CHAIN_LIST } from './hetero-chains.js';
+import {
+  hasLonePlaces,
+  heteroChainsIn,
+  NITROGEN_CHAIN_LIST,
+  SUFFIXED_NITROGEN_CHAINS
+} from './hetero-chains.js';
 import { compositeFromRead } from './ring-assemblies.js';
 import { amplificantName, phaneReadBondLocant, phaneReadLocant, phaneStem } from './phanes.js';
 import { loneSuffixLocant, suffixFillsRing } from './locant-omission.js';
 import { parentIsVertexTransitive } from './numbering.js';
 import {
   HYDRO_PREFIXES,
+  takeDehydroPrefixes,
+  takeHydrogenationPrefixes,
   readHeteromonocycleHydrides,
   readHydroLocants,
   ringDoubleLocants
 } from './heteromonocycles.js';
-import { readFusedHydrides, readFusedHydrogenation } from './fused-rings.js';
+import { readFusedHydrides, readFusedHydrogenations } from './fused-rings.js';
 import { readNamedRingSystems, replacementReadings } from './ring-system-hydrides.js';
 import {
   IUPAC_RETAINED_BENZENE_PARENTS,
@@ -294,19 +304,49 @@ function impliedSuffixLocants(kind, count, hydride, doubles, triples) {
     count === 1 && !suffixDoubleBonded(kind) ? loneSuffixLocant({ ...hydride, doubles, triples }) : null;
   return lone === null ? null : [lone];
 }
+/* P-31.1.5.2.1, P-31.1.7.1: the multiple bonds cited after the closing bracket of a whole name, with its final vowel
+   before a multiplier only: {doubles, triples, rest} of "-5-eno", "o-6,6′-dien-2-ol"; null for another text.
+   `locantOf` reads each locant. */
+const WHOLE_BOND_LOCANT = `${LOCANT_PATTERN}(?:\\(${LOCANT_PATTERN}\\))?`,
+  WHOLE_BOND_LOCANTS = `${WHOLE_BOND_LOCANT}(?:,${WHOLE_BOND_LOCANT})*`,
+  WHOLE_UNSATURATION = new RegExp(
+    `^([aeiou]?)-(${WHOLE_BOND_LOCANTS})-(${MULTIPLIER})?(en|in)(?:-(${WHOLE_BOND_LOCANTS})-(${MULTIPLIER})?in)?(?=o|-|il)`
+  );
+export function readWholeUnsaturation(text, finalVowel, locantOf = readLocant) {
+  const [whole, vowel, first, count, word, second, secondCount] = WHOLE_UNSATURATION.exec(text) ?? [];
+  if (!whole || vowel !== (count ? finalVowel : '') || (word === 'in' && second)) return null;
+  const read = (list, multiplier) => {
+      const locants = (list ? list.split(',') : []).map(item => {
+        const [, one, other = null] = /^([^()]+)(?:\(([^()]+)\))?$/.exec(item);
+        return readComponentBond(locantOf(one), other && locantOf(other));
+      });
+      return locants.length === (list ? MULTIPLIER_COUNTS[multiplier] || 1 : 0) &&
+        !locants.some(Number.isNaN) &&
+        new Set(locants).size === locants.length
+        ? locants
+        : null;
+    },
+    lists = [read(first, count), read(second, secondCount)];
+  if (lists.includes(null)) return null;
+  const [doubles, triples] = word === 'en' ? lists : lists.reverse();
+  return { doubles, triples, rest: text.slice(whole.length) };
+}
 /* Reads the ending of a name after the stem of `hydride`: {kind, doubles, triples, locants}. */
 export function readHydrideEnding(text, hydride) {
   const unsaturation = readUnsaturation(text, hydride);
   if (!unsaturation) return null;
-  const { doubles, triples } = unsaturation,
+  let { doubles, triples, rest } = unsaturation,
     finalVowel = hydride.finalVowel ?? 'o';
-  let { rest } = unsaturation;
-  // A name that ends in a bracket (espiro(…-indeno), read with parentheses) closes it after the
-  // final vowel, elided or not: the bracket is taken out of the ending.
+  // The brackets that end a name are taken out of the ending.
   if (hydride.closing) {
-    const closed = /^([aeiou]?)\)/.exec(rest);
+    const closed = afterClosing(rest, hydride.closing);
     if (!closed) return null;
-    rest = closed[1] + rest.slice(closed[0].length);
+    rest = closed.vowel + closed.rest;
+  }
+  const ending = hydride.takesEndings && readWholeUnsaturation(rest, finalVowel);
+  if (ending) {
+    ({ doubles, triples, rest } = ending);
+    finalVowel = 'o';
   }
   if (rest === finalVowel) return { kind: null, doubles, triples, locants: [] };
   const ionic = unsaturation.implied ? undefined : readIonicSuffixes(rest, finalVowel);
@@ -344,8 +384,38 @@ const MONONUCLEAR_ION_WORDS = Object.freeze(
 /* P-14.7.2: added hydrogen after the suffix locants, "-2(1h)-ona", "-2,4(1h,3h)-diona" (read
    as "-2-ona" and 1H). */
 const ADDED_HYDROGEN = new RegExp(`(-${LOCANTS})\\((${LOCANT_PATTERN}h(?:,${LOCANT_PATTERN}h)*)\\)`);
-/* Every way to read `text` as prefixes + parent hydride + ending: [{prefixText, hydride, parent}],
-   in order of trial (longer stems first, then from left to right). */
+/* The same as readFusedHydrogenations (fused-rings.js), for a mancude heteromonocycle. */
+function readRingHydrogenations(hydride, locants, doubleBonded, { hydro, dehydro }, added) {
+  const { elements, indicated } = hydride.hetero,
+    hydroLocants = hydro ? readHydroLocants(hydro) : [];
+  if (!hydroLocants || locants.some(loc => !elements[loc - 1])) return [];
+  const formWithout = suffixed => {
+    const doubles = ringDoubleLocants(elements, [
+      ...indicated,
+      ...hydroLocants,
+      ...dehydro,
+      ...added,
+      ...suffixed
+    ]);
+    return doubles && { ...hydride, hetero: { ...hydride.hetero, doubles, hydro: hydroLocants, added } };
+  };
+  if (doubleBonded)
+    return ringFormsOfDoubledSuffixes(
+      locants,
+      loc => ({ element: elements[loc - 1], bonds: 2 }),
+      formWithout
+    );
+  // pyridine-1(2H)-carboxylic acid.
+  const form = formWithout(
+    locants.filter(
+      loc => added.length && elements[loc - 1] === 'N' && ![...indicated, ...hydroLocants].includes(loc)
+    )
+  );
+  return form ? [form] : [];
+}
+/* Every way to read `text` as prefixes + parent hydride + ending: [{prefixText, hydride, parent, hasOtherForm?}],
+   in order of trial (longer stems first, then from left to right); hasOtherForm when the next one is the same reading
+   with other ring double bonds. */
 export function readSubstitutiveParents(text) {
   const readings = [...readPhaneParents(text), ...readRingAssemblyParents(text)];
   // Heteromonocycles (P-22.2): the name, with its indicated hydrogen and heteroatom locants, then
@@ -356,48 +426,28 @@ export function readSubstitutiveParents(text) {
         added ? text.slice(end).replace(added[0], added[1]) : text.slice(end),
         hydride
       ),
-      hydro = HYDRO_PREFIXES.exec(text.slice(0, at));
-    if (!parent) continue;
-    const prefixText = (hydro ? text.slice(0, at - hydro[0].length) : text.slice(0, at)).replace(/-$/, ''),
-      reading = { prefixText, hydride, parent };
-    // A suffix double-bonded to a ring atom (-one) takes the atom out of the mancude system, as do
-    // hydro prefixes and added hydrogen (P-31.2, P-14.7): the double bonds left are recomputed.
-    const doubleBonded = suffixDoubleBonded(parent.kind),
-      addedLocants = added ? added[2].split(',').map(item => readLocant(item.slice(0, -1))) : [];
-    if (hydride.fused) {
-      reading.hydride = readFusedHydrogenation(
-        hydride,
-        parent.locants || [],
-        doubleBonded,
-        hydro,
-        addedLocants
-      );
-      if (!reading.hydride) continue;
-    } else if (hydride.hetero.mancude && (doubleBonded || hydro || added)) {
-      const hydroLocants = hydro ? readHydroLocants(hydro) : [];
-      if (!hydroLocants) continue;
-      const saturated = [
-          ...hydride.hetero.indicated,
-          ...hydroLocants,
-          ...addedLocants,
-          ...(doubleBonded
-            ? parent.locants || []
-            : // pyridine-1(2H)-carboxylic acid.
-              (parent.locants || []).filter(
-                loc =>
-                  added &&
-                  hydride.hetero.elements[loc - 1] === 'N' &&
-                  ![...hydride.hetero.indicated, ...hydroLocants].includes(loc)
-              ))
-        ],
-        doubles = ringDoubleLocants(hydride.hetero.elements, saturated);
-      if (!doubles) continue;
-      reading.hydride = {
-        ...hydride,
-        hetero: { ...hydride.hetero, doubles, hydro: hydroLocants, added: addedLocants }
-      };
-    }
-    readings.push(reading);
+      hydrogenation = takeHydrogenationPrefixes(text.slice(0, at));
+    if (!parent || !hydrogenation) continue;
+    const { prefixText, hydro, dehydro } = hydrogenation,
+      // A suffix double-bonded to a ring atom (-one) takes the atom out of the mancude system, as do
+      // hydro prefixes and added hydrogen (P-31.2, P-14.7): the double bonds left are recomputed.
+      doubleBonded = suffixDoubleBonded(parent.kind),
+      addedLocants = added ? added[2].split(',').map(item => readLocant(item.slice(0, -1))) : [],
+      locants = parent.locants || [];
+    let hydrides = [hydride];
+    if (hydride.fused)
+      hydrides = readFusedHydrogenations(hydride, locants, doubleBonded, hydrogenation, addedLocants);
+    else if (hydride.hetero.mancude && (doubleBonded || hydro || added || dehydro.length))
+      hydrides = readRingHydrogenations(hydride, locants, doubleBonded, { hydro, dehydro }, addedLocants);
+    else if (dehydro.length) continue;
+    hydrides.forEach((form, k) =>
+      readings.push({
+        prefixText,
+        hydride: dehydro.length ? { ...form, dehydro } : form,
+        parent,
+        hasOtherForm: k < hydrides.length - 1
+      })
+    );
   }
   // Von Baeyer and spiro systems (P-23, P-24): skeletal replacement prefixes, descriptor and stem,
   // then the ending with its unsaturation (P-31.1.4.2.4, P-31.1.5.1) and suffix.
@@ -418,7 +468,7 @@ export function readSubstitutiveParents(text) {
   // none (fenilhidrazina, 1,1-dimetilhidrazina, difenildiazeno).
   // P-68.3.1.2.4: a hydrazine also takes suffixes in their attached form (ácido
   // hidrazinacarboxílico, hidrazina-1,2-dicarboxamida).
-  for (const chain of new Set([...heteroChainsIn(text), ...NITROGEN_CHAIN_LIST])) {
+  for (const chain of new Set([...heteroChainsIn(text), ...SUFFIXED_NITROGEN_CHAINS])) {
     const { name } = chain;
     const hydride = {
       length: chain.elements.length,
@@ -427,20 +477,23 @@ export function readSubstitutiveParents(text) {
       heteroChain: name,
       positionsEquivalent: true
     };
-    if (text.endsWith(name))
+    if (
+      text.endsWith(name) &&
+      (!SUFFIXED_NITROGEN_CHAINS.includes(chain) || NITROGEN_CHAIN_LIST.includes(chain))
+    )
       readings.push({
         prefixText: text.slice(0, -name.length),
         hydride,
         parent: { kind: null, doubles: [...chain.doubles], triples: [], locants: [] }
       });
     // P-68.3.1.3: so does diazene, whose atoms have one free valence each.
-    else if (chain.bond === 1 || NITROGEN_CHAIN_LIST.includes(chain))
+    else
       for (let at = text.indexOf(chain.base); at >= 0; at = text.indexOf(chain.base, at + 1)) {
         const parent = readHydrideEnding(text.slice(at + chain.base.length), {
           ...hydride,
           namedSaturation: true,
           finalVowel: chain.vowel,
-          ...(chain.bond === 2 ? { places: 1 } : {})
+          ...(hasLonePlaces(chain) ? { places: 1 } : {})
         });
         if (parent?.kind && suffixForm(parent.kind).form !== 'chainEnd')
           readings.push({
@@ -527,15 +580,28 @@ export function readSubstitutiveParents(text) {
       });
   for (const [spelling, hydride, parent, retained] of RETAINED_PARENTS)
     if (text.endsWith(spelling))
-      readings.push({ prefixText: text.slice(0, -spelling.length), hydride, parent, retained });
+      pushChainReading({ prefixText: text.slice(0, -spelling.length), hydride, parent, retained });
   for (const [stem, hydride] of IUPAC_HYDRIDE_STEMS)
     for (let at = text.indexOf(stem); at >= 0; at = text.indexOf(stem, at + 1)) {
       // An acyclic stem preceded by "ciclo" belongs to the cyclic reading.
       if (!hydride.cyclic && text.slice(Math.max(0, at - 5), at) === 'ciclo') continue;
       const parent = readHydrideEnding(text.slice(at + stem.length), hydride);
-      if (parent) readings.push({ prefixText: text.slice(0, at), hydride, parent });
+      if (parent) pushChainReading({ prefixText: text.slice(0, at), hydride, parent });
     }
   return readings;
+  // P-31.2.4.1: benzene takes the prefixes "desidro" (1,2-didesidrobenzeno, 3,4-didesidrofenol).
+  function pushChainReading(reading) {
+    const taken = reading.hydride.aromatic ? takeDehydroPrefixes(reading.prefixText) : null;
+    readings.push(
+      taken?.dehydro.length
+        ? {
+            ...reading,
+            prefixText: taken.rest,
+            hydride: { ...reading.hydride, dehydro: taken.dehydro, positionsEquivalent: false }
+          }
+        : reading
+    );
+  }
 }
 /* Reads the ending of a substituent prefix after the stem of an acyclic `hydride`:
    {attachment, doubles, triples}, or null. */
@@ -597,9 +663,6 @@ const ASSEMBLY_HEAD = new RegExp(
 );
 const ASSEMBLY_COUNTS = Object.freeze({ bi: 2, ter: 3, quater: 4, quinque: 5, sexi: 6 });
 const ASSEMBLY_SUFFIX = new RegExp(`^-(${ASSEMBLY_LOCANT}(?:,${ASSEMBLY_LOCANT})*)-(.+)$`);
-const ASSEMBLY_UNSATURATION = new RegExp(
-  `^(?:-(${ASSEMBLY_LOCANT}(?:,${ASSEMBLY_LOCANT})*)-(${MULTIPLIER})?en)?(?:-(${ASSEMBLY_LOCANT}(?:,${ASSEMBLY_LOCANT})*)-(${MULTIPLIER})?in)?(o|o?-.+)$`
-);
 const INDICATED_HYDROGEN_START = new RegExp(`^(?:${ASSEMBLY_LOCANT}h,)*${ASSEMBLY_LOCANT}h-`);
 /* The component of a ring assembly named by `text` (without indicated hydrogen; its final vowel
    may be elided before a suffix): the description of its parent hydride, or null. */
@@ -633,9 +696,18 @@ function readAssemblyComponent(text) {
       const unit = readAssemblyComponent(ylidene[1] + vowel);
       if (unit && ['heteromonocycle', 'fused'].includes(unit.type)) return { ...unit, ylidene: true };
     }
-  for (const { at, end, system } of readNamedRingSystems(name))
-    if (at === 0 && ['ano', 'an'].includes(name.slice(end)))
-      return { type: 'system', stem: system.stem, replacement: system.replacement };
+  for (const { at, end, system } of readNamedRingSystems(name)) {
+    const ending = name.slice(end),
+      // 2,2′-bi(biciclo[2.2.1]heptanilideno), 1,1′-bi(ciclododecilideno).
+      free = system.stem.startsWith('ciclo') ? 'iliden' : 'aniliden';
+    if (at === 0 && ['ano', 'an', free + 'o', free].includes(ending))
+      return {
+        type: 'system',
+        stem: system.stem,
+        replacement: system.replacement,
+        ...(ending.startsWith(free) ? { ylidene: true } : {})
+      };
+  }
   return null;
 }
 /* The value of a locant of an assembly of `count` components, as read (composite locants come as
@@ -671,18 +743,11 @@ function readRingAssemblyParents(text) {
       added = [];
     // [1,1′-bi(ciclo-hexan)]-1-eno, [1,1′-bi(ciclo-hexan)]-3-en-1-ol.
     const unsaturation =
-      tail && ['monocycle', 'system'].includes(assembly.unit.type) ? ASSEMBLY_UNSATURATION.exec(tail) : null;
-    if (unsaturation?.[1] || unsaturation?.[3]) {
-      const [, doubleText, doubleCount, tripleText, tripleCount, rest] = unsaturation,
-        read = (list, multiplier) => {
-          const locants = list
-            ? list.split(',').map(item => assemblyReadLocant(assembly.count, readLocant(item)))
-            : [];
-          return !list || locants.length === (MULTIPLIER_COUNTS[multiplier] || 1) ? locants : [NaN];
-        },
-        doubles = read(doubleText, doubleCount),
-        triples = read(tripleText, tripleCount);
-      if ([...doubles, ...triples].some(Number.isNaN)) continue;
+      tail &&
+      ['monocycle', 'system'].includes(assembly.unit.type) &&
+      readWholeUnsaturation(tail, '', item => assemblyReadLocant(assembly.count, readLocant(item)));
+    if (unsaturation) {
+      const { doubles, triples, rest } = unsaturation;
       let ending = { kind: null, locants: [] };
       if (rest !== 'o') {
         const suffixPart = ASSEMBLY_SUFFIX.exec(rest.replace(/^o/, '')),
@@ -946,14 +1011,13 @@ function readAssemblyNames(text) {
     const { ylidene, ...unit } = readAssemblyComponent(componentText) ?? {};
     if (!unit.type || (ylidene && count > 2)) continue;
     // P-31.2.3.3.5: hydro prefixes before the assembly name, each locant cited.
-    const hydroMatch = HYDRO_PREFIXES.exec(before),
-      hydro =
-        hydroMatch && hydroMatch[1]
-          ? readHydroLocants(hydroMatch)?.map(loc => assemblyReadLocant(count, loc))
-          : [];
-    if (!hydro || hydro.some(Number.isNaN)) continue;
-    const outside =
-      hydroMatch && hydroMatch[1] ? before.slice(0, before.length - hydroMatch[0].length) : before;
+    const taken = takeHydrogenationPrefixes(before);
+    if (!taken || (taken.hydro && !taken.hydro[1])) continue;
+    const own = locants => locants?.map(loc => assemblyReadLocant(count, loc)),
+      hydro = own(taken.hydro ? readHydroLocants(taken.hydro) : []),
+      dehydro = own(taken.dehydro),
+      outside = taken.prefixText;
+    if (!hydro || [...hydro, ...dehydro].some(Number.isNaN)) continue;
     // P-28.4: "a" prefixes in front of a hydrocarbon assembly of von Baeyer or spiro systems or of
     // monocycles of more than ten members.
     const replaceable = unit.type === 'system' || (unit.type === 'monocycle' && unit.size > 10);
@@ -962,7 +1026,10 @@ function readAssemblyNames(text) {
       if (replaced.some(([loc]) => Number.isNaN(loc))) continue;
       readings.push({
         prefixText: outside.slice(0, outside.length - reading.text.length).replace(/-$/, ''),
-        assembly: { count, unit, junctions, indicated, hydro, replaced, ...(ylidene ? { ylidene } : {}) },
+        assembly: {
+          ...{ count, unit, junctions, indicated, hydro, dehydro, replaced },
+          ...(ylidene ? { ylidene } : {})
+        },
         tail
       });
     }

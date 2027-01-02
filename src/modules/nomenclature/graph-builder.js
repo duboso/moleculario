@@ -3,10 +3,11 @@ import { ChargeModel, implicitH } from '../chemistry.js';
 import { EL, CHALCOGENS } from '../elements.js';
 import { MAX_BONDS, MAX_LAYOUT_ATOMS } from '../constants.js';
 import { validateGraph } from '../graph.js';
-import { mancudeDoubleLocants, ringDoubleLocants } from './heteromonocycles.js';
-import { fusedDoubleBonds, fusedTemplateNamed } from './fused-rings.js';
+import { dehydroBondLocants, mancudeDoubleLocants, ringDoubleLocants } from './heteromonocycles.js';
+import { fusedDoubleBonds, fusedTemplateNamed, templateBondOrders, templatePosition } from './fused-rings.js';
 import { ringSystemNamed } from './ring-system-hydrides.js';
 import { NomenclatureError } from './errors.js';
+import { perfectMatching } from './ring-matching.js';
 import { applyIUPACStereo, locatedStereodescriptors } from './cip.js';
 import {
   METAL_BONDS,
@@ -19,12 +20,13 @@ import { heteroChainNamed } from './hetero-chains.js';
 import { HALIDE_STRUCTURES } from './acyl-halide-groups.js';
 import { singleInfixes } from './oxoacid-names.js';
 import { HALOGENYL_GROUPS } from './name-tree.js';
-import { patternChalcogens } from './suffix-analogues.js';
+import { patternStructure, patternWithLetters } from './suffix-analogues.js';
 import {
   COMPOSITE_LOCANT_BASE,
   nitrogenLocant,
   readNitrogenLocant,
   ringSystemBondLocant,
+  componentBondPositions,
   writtenNitrogenLocant
 } from './lexicon.js';
 import { phaneBondPositions, phaneReadLocant, phaneSkeletonBonds } from './phanes.js';
@@ -238,10 +240,10 @@ const BUILD_PREFIX = Object.freeze({
   alkyl: (g, at, prefix, parseName) => addChain(g, at, prefix, 1, parseName),
   alkylidene: (g, at, prefix, parseName) => addChain(g, at, prefix, 2, parseName),
   // The ring groups bonded by their free valence, double for an "-ilideno" group (P-29.2).
-  ring: (g, at, { size, aromatic, doubles, triples, prefixes, stereo, bond = 1 }, parseName) => {
+  ring: (g, at, { size, aromatic, prefixes, stereo, bond = 1, ...multiple }, parseName) => {
     const ring = Array.from({ length: size }, () => addNameAtom(g, 'C')),
-      order = loc =>
-        doubles.includes(loc) || (aromatic && loc % 2 === 1) ? 2 : triples.includes(loc) ? 3 : 1;
+      { doubles, triples } = aromatic ? benzeneBonds(multiple.dehydro) : multiple,
+      order = loc => (doubles.includes(loc) ? 2 : triples.includes(loc) ? 3 : 1);
     recordPositions(g, loc => ring[loc - 1]);
     addNameBond(g, at, ring[0], bond);
     for (let i = 0; i < size; i++) addNameBond(g, ring[i], ring[(i + 1) % size], order(i + 1));
@@ -249,16 +251,17 @@ const BUILD_PREFIX = Object.freeze({
     addOwnPrefixes(g, ring, prefixes, parseName);
   },
   // P-29.3: a heteromonocycle with its heteroatoms and the double bonds of its mancude form.
-  heteroRing: (g, at, { hetero, attachment, prefixes, stereo, bond = 1 }, parseName) => {
+  heteroRing: (g, at, { hetero, dehydro, attachment, prefixes, stereo, bond = 1 }, parseName) => {
     const size = hetero.elements.length,
-      hydrogenated = hetero.hydro.length + hetero.added.length > 0,
+      hydrogenated = hetero.hydro.length + hetero.added.length + dehydro.length > 0,
+      triples = dehydrogenatedBonds(dehydro, size),
       // The atom of the free valence takes no ring double bond when it is nitrogen or bears a double one.
       exo = hydrogenated && (bond === 2 || hetero.elements[attachment - 1] === 'N') ? [attachment] : [],
       doubles = !hetero.mancude
         ? []
         : hydrogenated
           ? ringDoubleLocants(hetero.elements, [
-              ...new Set([...hetero.indicated, ...hetero.hydro, ...hetero.added, ...exo])
+              ...new Set([...hetero.indicated, ...hetero.hydro, ...dehydro, ...hetero.added, ...exo])
             ])
           : mancudeDoubleLocants(hetero.elements, hetero.indicated);
     if (!doubles) throw new NomenclatureError('O hidrogênio indicado não corresponde ao anel.');
@@ -268,16 +271,21 @@ const BUILD_PREFIX = Object.freeze({
     const ring = hetero.elements.map(el => addNameAtom(g, el));
     recordPositions(g, loc => ring[loc - 1]);
     for (let k = 0; k < size; k++)
-      addNameBond(g, ring[k], ring[(k + 1) % size], doubles.includes(k + 1) ? 2 : 1);
+      addNameBond(
+        g,
+        ring[k],
+        ring[(k + 1) % size],
+        doubles.includes(k + 1) ? 2 : triples.includes(k + 1) ? 3 : 1
+      );
     addNameBond(g, at, ring[attachment - 1], bond);
     addRingStereodescriptors(g, stereo, loc => ring[loc - 1]);
     addOwnPrefixes(g, ring, prefixes, parseName);
   },
   // P-25: a fused system with the double bonds of one Kekulé form of its hydrogenation; a free
   // valence on a fusion atom, or a double one, leaves its atom without one.
-  fusedRing: (g, at, { fused, attachment, prefixes, stereo, bond = 1 }, parseName) => {
+  fusedRing: (g, at, { fused, attachment, prefixes, stereo, bond = 1, ...endings }, parseName) => {
     const template = fusedTemplateNamed(fused.name),
-      position = loc => template.locants.indexOf(loc),
+      position = loc => templatePosition(template, loc),
       exo =
         bond === 2 ||
         template.neighbors[position(attachment)].length > 2 ||
@@ -285,14 +293,14 @@ const BUILD_PREFIX = Object.freeze({
           ? [attachment]
           : [],
       doubles = fusedDoubleBonds(template, [
-        ...new Set([...fused.indicated, ...fused.hydro, ...fused.added, ...exo])
+        ...new Set([...fused.indicated, ...fused.hydro, ...endings.dehydro, ...fused.added, ...exo])
       ]);
     if (!doubles) throw new NomenclatureError('A hidrogenação do sistema fundido não é possível.');
     const atoms = template.elements.map(el => addNameAtom(g, el)),
-      double = new Set(doubles.map(([a, b]) => Math.min(a, b) + ',' + Math.max(a, b)));
+      orderOf = templateBondOrders(template, doubles, endings);
+    if (!orderOf) throw new NomenclatureError('Locante de ligação múltipla fora do sistema de anéis.');
     recordPositions(g, loc => atoms[position(loc)]);
-    for (const [a, b] of template.bonds)
-      addNameBond(g, atoms[a], atoms[b], double.has(Math.min(a, b) + ',' + Math.max(a, b)) ? 2 : 1);
+    for (const [a, b] of template.bonds) addNameBond(g, atoms[a], atoms[b], orderOf(a, b));
     addNameBond(g, at, atoms[position(attachment)], bond);
     addRingStereodescriptors(g, stereo, loc => atoms[position(loc)]);
     for (const { loc, prefix } of prefixes) addPrefix(g, atoms[position(loc)], prefix, parseName);
@@ -340,13 +348,15 @@ const BUILD_PREFIX = Object.freeze({
     const center = addNameAtom(g, element);
     addNameBond(g, at, center, bond);
     for (const substituent of substituents) addPrefix(g, center, substituent, parseName);
+    if (baseElement(element) === 'N') separateOxideCharges(g, center);
   },
   phosphoryl: (g, at, { element, infixes, organyls, groups }, parseName) => {
-    const singles = singleInfixes(infixes),
+    const nitride = infixes.includes('nitride'),
+      singles = singleInfixes(infixes).filter(key => key !== 'nitride'),
       [double = 'O'] = infixes.filter(key => !singles.includes(key)),
       [center, first] = addSuffixGroup(g, at, [
         [element, -1, 1],
-        [double === 'imide' || double === 'hydrazone' ? 'N' : double, 0, 2]
+        nitride ? ['N', 0, 3] : [double === 'imide' || double === 'hydrazone' ? 'N' : double, 0, 2]
       ]);
     if (double === 'hydrazone') addNameBond(g, first, addNameAtom(g, 'N'));
     for (const key of singles) {
@@ -663,6 +673,40 @@ function needsLambda({ atoms, bonds }, i, bondSum) {
     return atoms[other].el === 'C' || (linked && ['S', 'Se', 'Te'].includes(atoms[other].el));
   });
 }
+/* The nitrogen atom of an oxide by its locant: that of the amine or imine suffix (N, N²), or that of a ring
+   without a suffix (piridina 1-óxido); null when there is none. */
+function oxideBearer(g, suffix, locant, cyclic) {
+  if (typeof locant === 'number') {
+    const atom = LOCATED_ATOMS.get(g)?.(locant) ?? -1;
+    return suffix.kind || !cyclic || g.atoms[atom]?.el !== 'N' || g.atoms[atom].q ? null : atom;
+  }
+  const at = readNitrogenLocant(locant);
+  if (!at || !['amine', 'imine'].includes(suffix.kind)) return null;
+  // "N" names the only amine nitrogen; with several, a superscript is required.
+  if (at.at === null) return unlocatedNitrogenTargets(g, suffix)[at.primes] ?? null;
+  const group = suffixGroupsOf(g).filter(item => item.loc === at.at)[at.primes];
+  return group?.atoms.find(atom => g.atoms[atom].el === 'N') ?? null;
+}
+/* P-62.5: the double bond of a λ⁵-nitrogen atom to a chalcogen, drawn as N⁺–O⁻. */
+function separateOxideCharges(g, nitrogen) {
+  const oxide = g.bonds
+    .filter(bond => bond.o === 2 && [bond.a, bond.b].includes(nitrogen))
+    .map(bond => ({ bond, end: bond.a === nitrogen ? bond.b : bond.a }))
+    .find(({ end }) => CHALCOGENS.includes(g.atoms[end].el));
+  if (!oxide) throw new NomenclatureError('Nitrogênio com cinco ligações sem óxido.');
+  oxide.bond.o = 1;
+  bondingNumbersOf(g).delete(nitrogen);
+  g.atoms[nitrogen].q = 1;
+  g.atoms[oxide.end].q = -1;
+}
+/* Adds the O⁻ of an oxide, or the S⁻ of a sulfide, on a nitrogen atom, which becomes N⁺. */
+function addOxideAtom(g, nitrogen, element = 'O') {
+  g.atoms[nitrogen].q = 1;
+  const oxide = addNameAtom(g, element);
+  g.atoms[oxide].q = -1;
+  addNameBond(g, nitrogen, oxide);
+  return oxide;
+}
 /* Completes a structure read from a name: validates it, attaches the prefixes located at a suffix
    nitrogen (amine, imine, amide, hydrazide; P-62.2.1.1.2, P-66.1.1.3.1) and applies the CIP
    stereodescriptors. A locant with a superscript (N1, N′3) names the nitrogen of the suffix group
@@ -675,14 +719,9 @@ export function completeNamedStructure(g, suffix, stereo, n, cyclic, parseName) 
     const groups = suffixGroupsOf(g);
     const locatedTarget = ({ at, primes }) => {
       const atLocant = groups.filter(item => item.loc === at);
-      // P-66.3.3.2: N and N′ with the locant of a hydrazide name its two nitrogen atoms (N¹, N′⁴);
-      // the suffix structure lists the proximal one first.
-      const located = atLocant.map(item => locatedNitrogens(g, suffix.kind, item.atoms)),
-        nitrogen = located.some(own => own.length > 1)
-          ? atLocant.length === 1
-            ? located[0][primes]
-            : undefined
-          : located[primes]?.[0];
+      // P-66.3.3.2, P-66.4.1.4.2: N and N′ with the locant of a hydrazide name its two nitrogen atoms (N¹, N′⁴), and N″
+      // and N‴ those of a second one there; the suffix structure lists the proximal one first.
+      const nitrogen = atLocant.flatMap(item => locatedNitrogens(g, suffix.kind, item.atoms))[primes];
       if (nitrogen === undefined)
         throw new NomenclatureError(
           'Locante de nitrogênio sem grupo correspondente: ' + writtenNitrogenLocant({ at, primes }) + '.'
@@ -699,30 +738,11 @@ export function completeNamedStructure(g, suffix, stereo, n, cyclic, parseName) 
     g = validateNamedGraph(g);
   }
   if (!placeAcidAtom(g, suffix)) return null;
-  // P-62.5: the oxide of an amine oxide, on the amine nitrogen of its locant (N⁺–O⁻).
-  if (suffix.oxide) {
-    let target;
-    if (typeof suffix.oxide === 'number') {
-      // The oxide of a ring nitrogen, on a hydride without a suffix (piridina 1-óxido).
-      target = LOCATED_ATOMS.get(g)?.(suffix.oxide) ?? -1;
-      if (suffix.kind || !cyclic || g.atoms[target]?.el !== 'N' || g.atoms[target].q) return null;
-    } else {
-      const locant = readNitrogenLocant(suffix.oxide);
-      if (!locant || !['amine', 'imine'].includes(suffix.kind)) return null;
-      const groups = suffixGroupsOf(g),
-        groupsAt = groups.filter(item => item.loc === locant.at);
-      target =
-        locant.at === null
-          ? unlocatedNitrogenTargets(g, suffix)[locant.primes]
-          : groupsAt[locant.primes]?.atoms.find(atom => g.atoms[atom].el === 'N');
-      // "N" names the only amine nitrogen; with several, a superscript is required.
-      if (target === undefined || target === null) return null;
-    }
-    g.atoms[target].q = 1;
-    const oxygen = addNameAtom(g, 'O');
-    g.atoms[oxygen].q = -1;
-    addNameBond(g, target, oxygen, 1);
-    partAtomsOf(g).oxide = [oxygen];
+  // P-62.5: the oxides of amines, on the nitrogen atoms of their locants (N⁺–O⁻).
+  if (suffix.oxides?.length) {
+    const targets = suffix.oxides.map(locant => oxideBearer(g, suffix, locant, cyclic));
+    if (targets.includes(null) || new Set(targets).size < targets.length) return null;
+    partAtomsOf(g).oxide = targets.map(target => addOxideAtom(g, target, suffix.oxideElement));
     g = validateNamedGraph(g);
   }
   // Phosphinic acid is H2P(=O)OH: without prefixes, its bonds alone would be those of phosphorus(III).
@@ -742,8 +762,7 @@ function placeAcidAtom(g, suffix) {
   if (suffix.acidAtom === undefined) return true;
   const elements = [chalcogenOfKind(suffix.kind), acidAtomOfKind(suffix.kind)],
     letter = suffix.acidAtom;
-  const pattern = IUPAC_SUFFIX_FORMS[suffix.kind]?.pattern;
-  if (pattern) return placeAcidAtomOfPattern(g, pattern, letter);
+  if (IUPAC_SUFFIX_FORMS[suffix.kind]?.pattern) return placeAcidAtomOfPattern(g, suffix.kind, letter);
   if (elements[0] === elements[1] || oxygenKind(IUPAC_SUFFIX_FORMS[suffix.kind].class) !== 'acid')
     return letter === null || letter === 'any';
   // -CS-SeH and -CSe-SH, both selenotioico, need the letter.
@@ -760,22 +779,17 @@ function placeAcidAtom(g, suffix) {
   }
   return true;
 }
-/* P-65.3.1.3: so it is in the analogues of the sulfonic acids: the letter is that of the acid group, and
-   the other chalcogen atoms are those of the double bonds (O-ácido etanossulfonotioico: -S(O)(S)-OH). */
-function placeAcidAtomOfPattern(g, pattern, letter) {
-  const elements = patternChalcogens(pattern),
-    replacing = elements.filter(element => element !== 'O');
-  if (new Set(elements).size < 2) return letter === null || letter === 'any';
-  const single = letter === 'any' ? replacing.at(-1) : letter;
-  if (!elements.includes(single)) return false;
-  const doubles = elements.filter((_, k) => k !== elements.indexOf(single));
-  for (const { atoms } of suffixGroupsOf(g)) {
-    const isDouble = atom => g.bonds.some(bond => bond.o === 2 && [bond.a, bond.b].includes(atom)),
-      // The first atom is the central one.
-      chalcogens = atoms.slice(1).filter(atom => g.atoms[atom].el !== 'N');
-    for (const atom of chalcogens.filter(atom => !isDouble(atom))) g.atoms[atom].el = single;
-    chalcogens.filter(isDouble).forEach((atom, k) => (g.atoms[atom].el = doubles[k]));
-  }
+/* P-65.1.5.3, P-65.3.1.3: so it is in the analogues of the suffixes by functional replacement: the letters are those of
+   the acid group, and the other chalcogen atoms are those of the double bonds (O-ácido etanossulfonotioico: -S(O)(S)-OH).
+   The atoms of a group are in the order of the structure of its suffix. */
+function placeAcidAtomOfPattern(g, kind, letter) {
+  const { pattern, structure } = IUPAC_SUFFIX_FORMS[kind],
+    told = patternWithLetters(pattern, letter);
+  if (!told) return false;
+  const elements = patternStructure(told, IUPAC_SUFFIX_FORMS[kind].form).map(([element]) => element);
+  for (const { atoms } of suffixGroupsOf(g))
+    // The carbon atom of a chain end is not among the atoms of its suffix.
+    atoms.slice(-structure.length).forEach((atom, k) => (g.atoms[atom].el = elements[k]));
   return true;
 }
 /* P-65.6.3.2.1: the organyl groups of an ester replace the hydrogen atoms of its acid groups,
@@ -807,8 +821,7 @@ function locatedNitrogens(g, kind, members) {
   return nitrogens ? nitrogens.map(k => members[k]) : members.filter(atom => g.atoms[atom].el === 'N');
 }
 /* The nitrogen atoms of the suffix groups of a structure with their locants, [{loc: 'N', 'N′', 'N1'…, atom}],
-   as completeNamedStructure reads them (`oneAtom`: the parent has one atom, and they no superscript); null when a
-   locant has no single atom. */
+   as completeNamedStructure reads them (`oneAtom`: the parent has one atom, and they no superscript). */
 export function suffixNitrogenPositions(g, suffix, oneAtom) {
   const groups = suffixGroupsOf(g);
   if (groups.length < 2 || oneAtom)
@@ -820,7 +833,6 @@ export function suffixNitrogenPositions(g, suffix, oneAtom) {
   for (const { loc, atoms } of groups) {
     const own = locatedNitrogens(g, suffix.kind, atoms),
       first = nextAt.get(loc) ?? 0;
-    if (first && own.length > 1) return null;
     own.forEach((atom, k) => positions.push({ loc: nitrogenLocant(loc, first + k), atom }));
     nextAt.set(loc, first + own.length);
   }
@@ -843,7 +855,7 @@ function unlocatedNitrogenTargets(g, suffix) {
   const groupNitrogens = suffixGroupsOf(g).flatMap(group => locatedNitrogens(g, suffix.kind, group.atoms));
   if (
     (IUPAC_SUFFIX_FORMS[suffix.kind]?.pattern || ['amide', 'urea', 'guanidine'].includes(suffixClass)) &&
-    suffixGroupsOf(g).length === 1
+    new Set(suffixGroupsOf(g).map(({ loc }) => loc)).size === 1
   )
     return groupNitrogens;
   const amineNs = amineParentLocants.length
@@ -923,22 +935,24 @@ function addPrefixStereodescriptors(g, items) {
   PREFIX_STEREODESCRIPTORS.get(g).push(...items);
 }
 /* The descriptors of a ring system, at the atoms `atomAt(locant)` (P-93.5): R/S, and E/Z of the
-   double bond of the ring between that locant and the next (P-93.5.1.4.1) or of the one that leaves the ring
+   double bond of the ring between that locant and the next (P-93.5.1.4.1) or the second of a compound one, or of the one that leaves the ring
    there (P-93.5.1.4.2.1). */
 function addRingStereodescriptors(g, stereo, atomAt) {
-  if (stereo.some(({ loc }) => !(atomAt(loc) >= 0)))
+  if (stereo.some(({ loc, to = loc }) => !(atomAt(loc) >= 0 && atomAt(to) >= 0)))
     throw new NomenclatureError('Locante estereoquímico fora do sistema de anéis.');
   const inRing = pair => g.bonds.some(({ a, b, o }) => o === 2 && pair.includes(a) && pair.includes(b));
   addPrefixStereodescriptors(
     g,
-    stereo.map(({ loc, kind }) => {
-      const [atom, next] = [atomAt(loc), atomAt(loc + 1)];
+    stereo.map(({ loc, to, kind }) => {
+      const [atom, next] = [atomAt(loc), atomAt(to ?? loc + 1)];
       if ('RSrs'.includes(kind)) return { kind, center: atom };
+      // P-93.5.2.3: a compound locant names both atoms.
+      if (to !== undefined) return { kind, bond: [atom, next] };
       return inRing([atom, next]) ? { kind, bond: [atom, next] } : { kind, doubleFrom: atom };
     })
   );
 }
-function takePrefixStereodescriptors(g) {
+export function takePrefixStereodescriptors(g) {
   const items = PREFIX_STEREODESCRIPTORS.get(g) || [];
   PREFIX_STEREODESCRIPTORS.delete(g);
   return items;
@@ -1006,8 +1020,7 @@ function buildParentStructure({ parent, suffix, prefixes, stereo }, parseName) {
         ? bondingNumberOf(parent.mononuclear)
         : null,
     kind: suffix.kind,
-    doubles: hetero ? hetero.doubles : parent.aromatic ? [1, 3, 5] : parent.doubles,
-    triples: parent.triples,
+    ...ringMultipleBonds(parent),
     locants: suffix.locants,
     skeletalIons: suffix.skeletalIons
   };
@@ -1031,15 +1044,46 @@ function buildParentStructure({ parent, suffix, prefixes, stereo }, parseName) {
     parseName
   );
 }
+/* The bonds of a monocycle named by "desidro" (P-31.2.4), by bond locant. */
+function dehydrogenatedBonds(dehydro, size) {
+  const bonds = dehydroBondLocants(dehydro, size);
+  if (!bonds) throw new NomenclatureError('Os locantes de desidro não formam pares de átomos ligados.');
+  return bonds;
+}
+/* Makes triple the bonds that join the atoms of a ring assembly at the locants of its prefixes "desidro". */
+function raiseDehydrogenated(g, members) {
+  if (!members.length) return;
+  const own = g.bonds.filter(({ a, b }) => members.includes(a) && members.includes(b)),
+    pairs = perfectMatching(members, atom =>
+      own.flatMap(({ a, b }) => (a === atom ? [b] : b === atom ? [a] : []))
+    );
+  if (!pairs) throw new NomenclatureError('Os locantes de desidro não formam pares de átomos ligados.');
+  for (const [a, b] of pairs) own.find(bond => pairJoins(bond, a, b)).o = 3;
+}
+const pairJoins = ({ a, b }, x, y) => (a === x && b === y) || (a === y && b === x);
+/* The double bonds of a Kekulé form of benzene and its triple ones (1,2-didesidrobenzeno), by bond locant. */
+function benzeneBonds(dehydro) {
+  const doubles = ringDoubleLocants(Array(6).fill('C'), dehydro);
+  if (!doubles) throw new NomenclatureError('Os locantes de desidro não correspondem ao anel.');
+  return { doubles, triples: dehydrogenatedBonds(dehydro, 6) };
+}
+/* The multiple bonds of the parent of a chain or monocycle, by bond locant: {doubles, triples}. */
+function ringMultipleBonds({ hetero, aromatic, doubles, triples, dehydro = [], length }) {
+  if (aromatic) return benzeneBonds(dehydro);
+  return hetero
+    ? { doubles: hetero.doubles, triples: dehydrogenatedBonds(dehydro, length) }
+    : { doubles, triples };
+}
 /* P-25: a fused system, its atoms in the order of its template's positions, with the double
-   bonds of the Kekulé form read with its hydrogenation (substitutive-grammar.js). */
+   bonds of the Kekulé form read with its hydrogenation (substitutive-grammar.js) and the multiple bonds of its
+   endings; null when one is not in it. */
 function buildFusedStructure({ parent, suffix, prefixes, stereo }, parseName) {
   const template = fusedTemplateNamed(parent.fused.name);
   const g = { atoms: [], bonds: [] },
-    doubles = new Set(parent.fused.doubles.map(([a, b]) => Math.min(a, b) + ',' + Math.max(a, b)));
+    orderOf = templateBondOrders(template, parent.fused.doubles, parent);
+  if (!orderOf) return null;
   for (const element of template.elements) addNameAtom(g, element);
-  for (const [a, b] of template.bonds)
-    addNameBond(g, a, b, doubles.has(Math.min(a, b) + ',' + Math.max(a, b)) ? 2 : 1);
+  for (const [a, b] of template.bonds) addNameBond(g, a, b, orderOf(a, b));
   attachNamedGroups(
     g,
     { kind: suffix.kind, locants: suffix.locants, skeletalIons: suffix.skeletalIons },
@@ -1048,7 +1092,7 @@ function buildFusedStructure({ parent, suffix, prefixes, stereo }, parseName) {
     parseName
   );
   // P-93.5: the descriptors of the parent, at the atoms of their locants ((4aR,8aS)).
-  addRingStereodescriptors(g, stereo, loc => template.locants.indexOf(loc));
+  addRingStereodescriptors(g, stereo, loc => templatePosition(template, loc));
   return completeNamedStructure(g, suffix, [], template.size, true, parseName);
 }
 /* P-23, P-24: a von Baeyer or spiro system, its atoms in the order of its positions, with the
@@ -1159,7 +1203,8 @@ function addAssemblyAtoms(g, assembly, exo = []) {
   )
     throw new NomenclatureError('Locantes de junção inválidos.');
   const indicated = assembly.indicated.map(local),
-    hydrogenated = [...(assembly.hydro ?? []), ...(assembly.added ?? [])].map(local),
+    dehydrogenated = (assembly.dehydro ?? []).map(local),
+    hydrogenated = [...[...(assembly.hydro ?? []), ...(assembly.added ?? [])].map(local), ...dehydrogenated],
     exoAt = exo.map(local).filter(at => at >= 0);
   if ([...indicated, ...hydrogenated].some(at => at < 0))
     throw new NomenclatureError('Hidrogênio indicado fora do conjunto de anéis.');
@@ -1199,6 +1244,10 @@ function addAssemblyAtoms(g, assembly, exo = []) {
     for (const [a, b] of component.bonds)
       addNameBond(g, atomsOf[a], atomsOf[b], doubled.has(Math.min(a, b) + ',' + Math.max(a, b)) ? 2 : 1);
   }
+  raiseDehydrogenated(
+    g,
+    dehydrogenated.map(at => offsetInGraph + at)
+  );
   for (const [a, b] of junctions)
     addNameBond(g, offsetInGraph + a, offsetInGraph + b, assembly.ylidene ? 2 : 1);
   return {
@@ -1219,7 +1268,7 @@ function buildRingAssemblyStructure({ parent, suffix, prefixes, stereo }, parseN
     [parent.triples ?? [], 3]
   ])
     for (const loc of list) {
-      const [at, next] = assemblyBondAtoms(assembly, position(loc)),
+      const [at, next] = assemblyBondAtoms(assembly, loc, position),
         bond = g.bonds.find(({ a, b }) => (a === at && b === next) || (a === next && b === at));
       if (at < 0 || bond?.o !== 1) throw new NomenclatureError('Ligação múltipla fora do conjunto de anéis.');
       bond.o = order;
@@ -1261,10 +1310,13 @@ export function phaneNodeLocants(phane, node) {
   const { component } = phaneNodes(phane)[node - 1];
   return (component?.locants ?? [0]).map(own => node * COMPOSITE_LOCANT_BASE + own);
 }
-/* The first and last atoms of a multiple bond of a ring assembly (-1,1′-dieno): the one at its locant and the
-   next in the ring. */
-export function assemblyBondAtoms(assembly, at) {
-  const ring = assemblyComponentStructure(assembly.unit).elements.length;
+/* The first and last atoms of the multiple bond of a ring assembly at `loc` (-1,1′-dieno, -1¹(2¹)-eno): of a monocycle,
+   the one at its locant and the next in the ring. `atomAt` gives the atom at a locant. */
+export function assemblyBondAtoms(assembly, loc, atomAt) {
+  const [first, second] = componentBondPositions(loc);
+  if (assembly.unit.type === 'system' || second !== first + 1) return [first, second].map(atomAt);
+  const ring = assemblyComponentStructure(assembly.unit).elements.length,
+    at = atomAt(loc);
   return [at, Math.floor(at / ring) * ring + ((at + 1) % ring)];
 }
 function phanePositionOf(phane) {
@@ -1377,8 +1429,12 @@ function addPhaneAtoms(g, phane, { doubles = [], triples = [], exo = [] } = {}) 
       );
   }
   for (const [a, b] of junctions) {
-    const chain = [a, b].every(at => nodes.some(node => !node.component && node.start === at));
-    addNameBond(g, offset + a, offset + b, chain ? bond(a, b) : 1);
+    const mancude = [a, b].some(at =>
+      nodes.some(
+        ({ component, start }) => component?.mancude && at >= start && at < start + component.elements.length
+      )
+    );
+    addNameBond(g, offset + a, offset + b, mancude ? 1 : bond(a, b));
   }
   if (orders.size) throw invalid('Locante de insaturação inválido.');
   return {
@@ -1389,8 +1445,11 @@ function addPhaneAtoms(g, phane, { doubles = [], triples = [], exo = [] } = {}) 
   };
 }
 /* P-93.5: the descriptors of a phane, E/Z of a double bond of its skeleton by the locant of its first
-   atom. */
+   atom, or by its compound locant (8(9¹)Z, P-31.1.6.1). */
 function addPhaneStereodescriptors(g, stereo, { position, doubleBonds }) {
+  for (const { loc, to } of stereo)
+    if (to !== undefined && !doubleBonds.some(([a, b]) => a === position(loc) && b === position(to)))
+      throw new NomenclatureError('Um descritor com locante composto não corresponde a uma ligação dupla.');
   const inside = new Map(doubleBonds.map(bond => [bond[0], bond])),
     ofSkeleton = ({ loc, kind }) => !'RSrs'.includes(kind) && inside.has(position(loc));
   addRingStereodescriptors(

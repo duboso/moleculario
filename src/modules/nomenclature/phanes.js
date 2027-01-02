@@ -16,6 +16,7 @@ import {
   IUPAC_MULTIPLIERS,
   IUPAC_STEMS,
   citeLocant,
+  multipleBondEndings,
   readLocant,
   parentBase,
   unsaturatedHydrideBase
@@ -293,7 +294,7 @@ export function phaneName(
   };
 }
 /* P-31.1.6.1: the locant of the bond between positions k and j (k < j) of a phane: that of the first, or a
-   compound locant, 9¹(9⁶), when the second does not follow it. As a number it is kept right after the
+   compound locant, 9¹(9⁶), 8(9¹), when the second does not follow it. As a number it is kept right after the
    locant of the first position: its second locant is the pair [node, own] in the decimals. */
 const COMPOUND_NODE = 1e-5,
   COMPOUND_OWN = 1e-8;
@@ -301,7 +302,8 @@ export function phaneBondLocant({ locants, places }, k, j) {
   const placeAt = at => places.findIndex(({ start, size }) => at >= start && at < start + size),
     [one, other] = [placeAt(k), placeAt(j)];
   const [low, high] = [locants[k], locants[j]].sort(ascending);
-  if (one === other ? high === low + 1 : other === one + 1) return low;
+  const primary = at => places[at].size === 1;
+  if (one === other ? high === low + 1 : other === one + 1 && primary(one) && primary(other)) return low;
   const own = Math.round(high % COMPOSITE_LOCANT_BASE);
   return low + (other + 1) * COMPOUND_NODE + own * COMPOUND_OWN;
 }
@@ -329,19 +331,9 @@ export function citePhaneBond(locant) {
 }
 /* The endings of the multiple bonds after "fan": "-2-en", "o-2,8-dien", "-4-en-8-in". */
 function phaneUnsaturation(doubles, triples) {
-  const ending = (locants, word) => {
-      const multiplier = locants.length > 1 ? IUPAC_MULTIPLIERS[locants.length] : '';
-      return multiplier === undefined || multiplier === null
-        ? null
-        : '-' + locants.map(citePhaneBond).join(',') + '-' + multiplier + word;
-    },
-    parts = [
-      ...(doubles.length ? [ending(doubles, 'en')] : []),
-      ...(triples.length ? [ending(triples, 'in')] : [])
-    ];
-  if (parts.includes(null)) return null;
+  const endings = multipleBondEndings(doubles, triples, citePhaneBond);
   // The final "o" is elided before a vowel only (P-31.1.1.2).
-  return ((doubles.length || triples.length) > 1 ? 'o' : '') + parts.join('');
+  return endings && ((doubles.length || triples.length) > 1 ? 'o' : '') + endings;
 }
 
 /* ------------------------------------------------------------------ the simplified skeleton read */

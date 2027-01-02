@@ -18,6 +18,7 @@ import {
   isBearer,
   TETRAVALENT,
   isAciNitroGroup,
+  oxideOfNitrogen,
   isDiazoGroup,
   heavyEdges
 } from './perception.js';
@@ -27,6 +28,7 @@ import { findNitrogenAnalogues } from './nitrogen-analogues.js';
 import { perceiveOxoacidGroups } from './suffix-groups.js';
 import { perceiveCarbonicAcids } from './carbonic-centers.js';
 import { perceivePhosphorusAcids } from './phosphorus-acids.js';
+import { isDisulfiteCenter } from './hetero-chains.js';
 import { perceiveAcylHalides } from './acyl-halide-groups.js';
 import { perceivePolycarbonicChains } from './polycarbonic-chains.js';
 /* P-64.1.2.2, P-64.4.1: whether an acyclic heteroatom bears characteristic groups as a parent hydride of
@@ -48,6 +50,9 @@ function isHeteroneCenter({ atoms, adj }, cyclicAtoms, i) {
     return false;
   if (
     ACID_CENTERS.has(el) &&
+    // No acid has =O on phosphorus, arsenic or antimony with the standard bonding number: [(2-metilpropil)amino]arsanona.
+    lambdaOf(symbol) !== null &&
+    !isDisulfiteCenter(i, { atoms, adj }) &&
     groups.some(edge => edge.o === 1 && !['C', el, ...TETRAVALENT, 'B'].includes(atoms[edge.i].el))
   )
     return false;
@@ -63,7 +68,9 @@ function isHeteroneCenter({ atoms, adj }, cyclicAtoms, i) {
     alike = single.filter(edge => atoms[edge.i].el === el);
   if (alike.length)
     return alike.every(edge => adj[edge.i].some(item => item.o === 2 && atoms[item.i].el !== 'C'));
-  return single.length < 2 || double.some(edge => atoms[edge.i].el === 'N');
+  return (
+    single.length < 2 || double.some(edge => atoms[edge.i].el === 'N') || isDisulfiteCenter(i, { atoms, adj })
+  );
 }
 /* Characteristic groups found in the structure, each with the atoms it consists of and the
    carbon atom ("center") that carries it on a parent hydride (P-33, P-41):
@@ -74,6 +81,7 @@ function isHeteroneCenter({ atoms, adj }, cyclicAtoms, i) {
                     (suffix-groups.js)
      phosphorusAcids  the acids of phosphorus(V) and their esters (phosphorus-acids.js)
      carbonicAcids    the centers of carbonic acids and their esters (carbonic-centers.js)
+     formicLinks      the atoms that join the acyl group of another acid to a formic acid or its ester
      diazoniums     –N⁺≡N groups (P-73.2.2.3) with the carbon atom that bears them
      hydroxyCarbons carbon and silicon atoms bearing –OH (olateCarbons: carbons with –O⁻)
      amineGroups    acyclic amine nitrogens with their roots, carbon, silicon or boron atoms, and
@@ -83,6 +91,8 @@ export function perceiveCharacteristicGroups(view) {
   if (!CHARACTERISTIC_GROUPS.has(view)) CHARACTERISTIC_GROUPS.set(view, findCharacteristicGroups(view));
   return CHARACTERISTIC_GROUPS.get(view);
 }
+const isCyanideCarbon = (atom, { adj, atoms }) =>
+  heavyEdges(atom, adj, atoms).some(edge => edge.o === 3 && atoms[edge.i].el === 'N');
 /* The groups of a structure, read by every class of names. */
 const CHARACTERISTIC_GROUPS = new WeakMap();
 function findCharacteristicGroups(view) {
@@ -96,9 +106,9 @@ function findCharacteristicGroups(view) {
     nitriles = findNitriles(view, context),
     { hydroxyCarbons, olateCarbons } = findHydroxyGroups(view, context);
   // P-65.3, P-66.1.1.2, P-66.3.1: these suffixes may be on any atom of a parent hydride, a ring heteroatom
-  // included (pirrolidina-1-sulfonamida).
+  // included (pirrolidina-1-sulfonamida). On sulfur, -C≡N is an infix of its acids (P-67.1.2.3: sulfurocianídico).
   const oxoacidGroups = perceiveOxoacidGroups(view, {
-    isBearer: atom => atoms[atom].el === 'C' || skeletalHetero.has(atom),
+    isBearer: atom => (atoms[atom].el === 'C' && !isCyanideCarbon(atom, view)) || skeletalHetero.has(atom),
     inRing,
     organylBeyond
   });
@@ -108,7 +118,7 @@ function findCharacteristicGroups(view) {
     ...nitrogenAnalogues.filter(group => group.kind && !group.ester).map(group => group.oxygen),
     ...oxoacidGroups.filter(group => group.role === 'acid').flatMap(group => group.oxygens)
   ]);
-  const carbonicAcids = perceiveCarbonicAcids(view, cyclicAtoms),
+  const carbonicAcids = context.carbonic.acids,
     // -NH-CO-O-N=: neither an amine nor the nitrogen of a carbamic ester.
     ofOxyNitrogen = carbonicAcids.filter(({ hydroxyls }) =>
       hydroxyls.some(({ root }) => root !== null && atoms[root].el === 'N')
@@ -131,6 +141,7 @@ function findCharacteristicGroups(view) {
     phosphorusAcids: perceivePhosphorusAcids(view, cyclicAtoms),
     // P-65.2.1: carbonic and carbamic acids, their analogues and esters.
     carbonicAcids,
+    formicLinks: context.carbonic.links,
     // P-65.5: acyl halides and pseudohalides.
     acylHalides: perceiveAcylHalides(view, cyclicAtoms),
     // P-65.2.3, P-66.1.6.1.4: polycarbonic acids and their derivatives, condensed ureas and guanidines.
@@ -159,8 +170,10 @@ function findCharacteristicGroups(view) {
 /* What the tests of the groups share, about the skeleton that bears them:
      skeletalHetero, isRingBond, cyclicAtoms   the ring heteroatoms of the skeleton, the ring bonds and atoms
      inRing, isRingNitrogen   whether an atom is in a ring, or a ring nitrogen atom that bears groups
+     isRingHydroxyBearer      whether it is a ring heteroatom that can bear -OH or -SH
      isSkeletal       whether an edge of a carbon atom leads to an atom of the skeleton, not to a group
-     organylBeyond    the organyl group of an ester */
+     organylBeyond    the organyl group of an ester
+     carbonic         the centers of carbonic acids, and the formic acids with an acyloxy group (carbonic-centers.js) */
 function groupContext(view) {
   const { atoms, adj, heavy } = view;
   // A ring heteroatom bonded to a carbonyl carbon is an atom of a parent hydride or of a ring
@@ -176,6 +189,11 @@ function groupContext(view) {
     inRing = atom => adj[atom].some(edge => isRingBond(atom, edge.i)),
     // P-63.1.3, P-63.1.5: piperidin-1-ol, piperidina-1-tiol.
     isRingNitrogen = atom => atoms[atom].el === 'N' && !atoms[atom].q && skeletalHetero.has(atom),
+    // P-68.1.5, P-67.1: in a ring these atoms are of no acid, and bear -OH as a nitrogen atom does:
+    // 2,4,8,10-tetraoxa-3,9-diboraspiro[5.5]undecano-3,9-diol.
+    isRingHydroxyBearer = atom =>
+      isRingNitrogen(atom) ||
+      (['B', 'P', 'As', 'Sb'].includes(atoms[atom].el) && !atoms[atom].q && skeletalHetero.has(atom)),
     isSkeletal = (carbon, e) =>
       atoms[e.i].el === 'C' ||
       (e.o === 1 && !atoms[e.i].q && isBearer(atoms[e.i].el, 'C')) ||
@@ -198,9 +216,11 @@ function groupContext(view) {
     skeletalHetero,
     isRingBond,
     cyclicAtoms,
+    carbonic: perceiveCarbonicAcids(view, cyclicAtoms),
     hydrazine,
     inRing,
     isRingNitrogen,
+    isRingHydroxyBearer,
     isSkeletal,
     organylBeyond
   };
@@ -248,10 +268,13 @@ function findPeroxols({ atoms, adj, heavy, carbons, hydrogenCount }, { isRingNit
 /* The nitrogen atoms with a bond of an order in [from, to) to a carbon atom, those of a parent hydride aside. */
 const multiplyBondedNitrogens = (carbon, { atoms, adj }, { isSkeletal }, from, to = Infinity) =>
   adj[carbon].filter(e => atoms[e.i].el === 'N' && e.o >= from && e.o < to && !isSkeletal(carbon, e));
-/* Nitriles, and their cations (P-73.1.2.1: nitrilium, R–C≡N⁺H): charge +1. */
+/* Nitriles, and their cations (P-73.1.2.1: nitrilium, R–C≡N⁺H): charge +1. The oxides are of another class
+   (P-66.5.4). */
 function findNitriles(view, context) {
   return view.carbons.flatMap(c => {
-    const ns = multiplyBondedNitrogens(c, view, context, 2.75).map(e => e.i);
+    const ns = multiplyBondedNitrogens(c, view, context, 2.75)
+      .map(e => e.i)
+      .filter(nitrogen => oxideOfNitrogen(nitrogen, view.adj, view.atoms) === undefined);
     return ns.length ? [{ c, ns, charge: view.atoms[ns[0]].q || 0 }] : [];
   });
 }
@@ -295,21 +318,24 @@ function findImines(view, context) {
     }
   return imines;
 }
-/* Thiols, selenols and tellurols, and the thiols that have lost their hydron: {sulfur, center, charge, kind}. */
-function findThiols({ atoms, adj, heavy }, { isRingNitrogen }) {
-  const thiols = [];
+/* Thiols, selenols and tellurols, and the thiols that have lost their hydron: {sulfur, center, charge, kind}.
+   A chalcogen atom with a nonstandard bonding number (-SH₅) is a parent hydride of its own (P-14.1.3). */
+function findThiols({ atoms, adj, heavy }, { isRingHydroxyBearer }) {
+  const thiols = [],
+    isStandard = (atom, element) =>
+      atoms[atom].el === element && !atoms[atom].q && lambdaOf(bondingSymbol(atom, adj, atoms)) === null;
   // P-72.2.2.2.2: a thiol group that has lost its hydron (thiolate).
   for (const sulfur of heavy.filter(i => atoms[i].el === 'S' && atoms[i].q === -1)) {
     const neighbors = heavyEdges(sulfur, adj, atoms);
     if (neighbors.length === 1 && atoms[neighbors[0].i].el === 'C' && neighbors[0].o === 1)
       thiols.push({ sulfur, center: neighbors[0].i, charge: -1, kind: 'thiol' });
   }
-  for (const sulfur of heavy.filter(i => atoms[i].el === 'S' && (atoms[i].q || 0) === 0)) {
+  for (const sulfur of heavy.filter(i => isStandard(i, 'S'))) {
     const neighbors = heavyEdges(sulfur, adj, atoms);
     if (
       neighbors.length === 1 &&
       neighbors[0].o === 1 &&
-      (isBearer(atoms[neighbors[0].i].el, 'S') || isRingNitrogen(neighbors[0].i))
+      (isBearer(atoms[neighbors[0].i].el, 'S') || isRingHydroxyBearer(neighbors[0].i))
     )
       thiols.push({ sulfur, center: neighbors[0].i, charge: 0, kind: 'thiol' });
   }
@@ -318,26 +344,26 @@ function findThiols({ atoms, adj, heavy }, { isRingNitrogen }) {
     ['Se', 'selenol'],
     ['Te', 'tellurol']
   ])
-    for (const chalcogen of heavy.filter(i => atoms[i].el === element && !atoms[i].q)) {
+    for (const chalcogen of heavy.filter(i => isStandard(i, element))) {
       const neighbors = heavyEdges(chalcogen, adj, atoms);
       if (
         neighbors.length === 1 &&
         neighbors[0].o === 1 &&
-        (atoms[neighbors[0].i].el === 'C' || isRingNitrogen(neighbors[0].i))
+        (atoms[neighbors[0].i].el === 'C' || isRingHydroxyBearer(neighbors[0].i))
       )
         thiols.push({ sulfur: chalcogen, center: neighbors[0].i, charge: 0, kind });
     }
   return thiols;
 }
 /* Hydroxy groups, and those that have lost their hydron (P-72.2.2.2.2: olates), by the atoms that bear them. */
-function findHydroxyGroups({ atoms, adj, heavy }, { isRingNitrogen }) {
+function findHydroxyGroups({ atoms, adj, heavy }, { isRingNitrogen, isRingHydroxyBearer }) {
   const hydroxyCarbons = [],
     olateCarbons = [];
   for (const i of heavy)
     if (
       atoms[i].el === 'O' &&
       heavyEdges(i, adj, atoms).length === 1 &&
-      adj[i].some(e => (isBearer(atoms[e.i].el, 'O') || isRingNitrogen(e.i)) && e.o === 1)
+      adj[i].some(e => (isBearer(atoms[e.i].el, 'O') || isRingHydroxyBearer(e.i)) && e.o === 1)
     ) {
       const bearer = adj[i].find(e => atoms[e.i].el !== 'H').i;
       if (!atoms[i].q) hydroxyCarbons.push(bearer);
@@ -403,17 +429,9 @@ function findAmines({ atoms, adj, heavy }, { cyclicAtoms, isRingNitrogen }, ofAn
     if (atoms[nitrogen].el === 'N' && [0, 1, -1].includes(atoms[nitrogen].q || 0)) {
       if (cyclicAtoms.has(nitrogen)) continue;
       // P-62.5: an amine oxide, R3N⁺–O⁻, is an amine with an "N-oxide" (its O⁻ terminal).
-      const oxide = adj[nitrogen].find(
-        e =>
-          e.o === 1 &&
-          atoms[e.i].el === 'O' &&
-          atoms[e.i].q === -1 &&
-          adj[e.i].every(f => f.i === nitrogen || atoms[f.i].el === 'H')
-      )?.i;
-      const charge = oxide !== undefined && atoms[nitrogen].q === 1 ? 0 : atoms[nitrogen].q || 0,
-        bonded = adj[nitrogen].filter(
-          e => atoms[e.i].el !== 'H' && !(charge === 0 && oxide !== undefined && e.i === oxide)
-        ),
+      const oxide = oxideOfNitrogen(nitrogen, adj, atoms),
+        charge = oxide !== undefined ? 0 : atoms[nitrogen].q || 0,
+        bonded = adj[nitrogen].filter(e => atoms[e.i].el !== 'H' && e.i !== oxide),
         others = atoms[nitrogen].q
           ? []
           : bonded.filter(e => e.o === 1 && isNitrogenChalcogenGroup(e.i, nitrogen, adj, atoms)),
@@ -439,7 +457,7 @@ function findAmines({ atoms, adj, heavy }, { cyclicAtoms, isRingNitrogen }, ofAn
         roots: neighbors.map(e => e.i),
         others: others.map(e => e.i),
         charge,
-        ...(charge === 0 && atoms[nitrogen].q === 1 ? { oxide } : {})
+        ...(oxide !== undefined ? { oxide } : {})
       });
     }
   return amineGroups;

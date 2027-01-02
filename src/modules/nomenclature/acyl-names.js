@@ -1,6 +1,7 @@
 /* The names of the groups formed from an acid, an amide, a hydrazide or a cation, and the names of the compounds
    they come from: propanoil ← ácido propanoico, acetamido ← acetamida, azanioil ← azânio (P-65.1.7,
    P-66.1.1.4.4, P-66.3.2.3, P-73.6). Only spellings: no name is read here. */
+import { ACIDS_OF_CARBONIC_ACYLS, CARBONIC_ACYLS_OF_ACIDS } from './carbonic-acyls.js';
 import { MONONUCLEAR_CATION_STEMS, normalizeEnclosingMarks, IUPAC_MULTIPLIERS } from './lexicon.js';
 import { retainedChainParent } from './suffixes.js';
 import { acylPrefix, acylaminoPrefix } from './name-tree.js';
@@ -17,11 +18,9 @@ export function acidNameFromAcylPrefix(acyl) {
     return 'O,O-ácido ' + acyl.slice(0, -'il'.length) + 'ico';
   // P-65.5.1: and that of oxamic acid.
   if (/carbamoil$|^oxamoil$/.test(acyl)) return 'ácido ' + acyl.slice(0, -'oil'.length) + 'ico';
-  if (/carbono(?:fluor|clor|brom|iod|az|cian)idoil$/.test(acyl))
-    return 'ácido ' + acyl.slice(0, -'oil'.length) + 'ico';
-  // P-65.2.1.4: carbonocianidotioil.
-  if (/carbono(?:fluor|clor|brom|iod|az|cian)ido(?:tio|seleno|teluro)il$/.test(acyl))
-    return 'O-ácido ' + acyl.slice(0, -'il'.length) + 'ico';
+  // P-65.2.1.4, P-65.2.1.5: carbonocloridoil, carbonocianidotioil.
+  const carbonic = ACIDS_OF_CARBONIC_ACYLS[acyl];
+  if (carbonic) return (/(?:tio|seleno|teluro)ico$/.test(carbonic) ? 'O-ácido ' : 'ácido ') + carbonic;
   // P-65.1.7.2.2: etanimidoil, benzenocarboximidoil, etanohidrazonoil.
   if (/(?:imid|hidrazon)oil$/.test(acyl)) return 'ácido ' + acyl.slice(0, -'oil'.length) + 'ico';
   // P-65.3.2.2.2: metanossulfonil, 4-metilbenzeno-1-sulfonil, ciclo-hexanossulfinil, seleninil.
@@ -74,8 +73,8 @@ export function acylGroupFromAcidName(acidName) {
   if (body === 'carbonico') return { name: 'carbonil', count: 2 };
   if (/^carbono(?:tio|seleno|teluro)ico$/.test(body))
     return { name: body.slice(0, -'ico'.length) + 'il', count: 2 };
-  if (/carbamico$|carbono(?:fluor|clor|brom|iod|az|cian)idico$/.test(body))
-    return { name: body.slice(0, -'ico'.length) + 'oil', count: 1 };
+  if (CARBONIC_ACYLS_OF_ACIDS[body]) return { name: CARBONIC_ACYLS_OF_ACIDS[body], count: 1 };
+  if (body.endsWith('carbamico')) return { name: body.slice(0, -'ico'.length) + 'oil', count: 1 };
   const multiplied = ending => {
     for (const [count, multiplier] of Object.entries(IUPAC_MULTIPLIERS))
       if (body.endsWith(multiplier + ending)) return +count;
@@ -107,46 +106,21 @@ export function acylGroupFromAcidName(acidName) {
     return { name: body.slice(0, -'ico'.length) + 'il', count: multiplied('oico') };
   return null;
 }
-/* The substituent prefix of a monocarboxylic acid's acyl group (acetil, 3-cloropropanoil); it is
-   simple when the acid is unsubstituted. */
 /* P-65.3.2.2.2: the element of the central atom of an acid named by a suffix, by its ending. */
 const CENTER_OF_STEM = { sulf: 'S', sele: 'Se', telu: 'Te' };
 export const acidCenterElement = acidName =>
   CENTER_OF_STEM[CHALCOGEN_ACID_ENDING.exec(acidName)?.[0].slice(0, 4)] ?? 'C';
-export function acylPrefixFromAcidName(acidName) {
-  const acyl = acylGroupFromAcidName(acidName);
-  return acyl?.count === 1 ? acylPrefix(acyl.name, !isSimplePrefixName(acyl.name)) : null;
-}
 /* The ends of an amide or hydrazide name of two parts: (metanosulfonamido), (etanosulfonodiimidamido), (etanohidrazonamido),
    (metanimidohidrazido), (hidrazinacarbohidrazido), (hidrazinacarboxamido). */
 const COMPOUND_AMIDO =
   /(?:hidrazinacarbox|sulf[io]n(?:o?(?:di)?imid)?|tio|seleno|teluro|hidrazon)amido$|(?:imido|carbo|sulf[io]no)hidrazido$/;
-/* An acylamido or acylhydrazido prefix; it is compound when its amide is substituted, and enclosed
-   too on a sulfonamide, whose name has two parts ((metanosulfonamido), P-66.1.1.4.4). */
-export function acylaminoPrefixNamed(name) {
+/* An acylamido or acylhydrazido prefix, by its name and the compound it is formed from (acyl-prefixes.js); it is
+   compound when its amide is substituted, and enclosed too on a sulfonamide, whose name has two parts
+   ((metanosulfonamido), P-66.1.1.4.4). */
+export function acylaminoPrefixNamed(name, source = null) {
   // So it is with "tio" (P-66.1.4.4: 4-(ethanethioamido)benzamide).
-  return acylaminoPrefix(name, !/^[a-z]+(amido|hidrazido)$/.test(name) || COMPOUND_AMIDO.test(name));
+  return acylaminoPrefix(name, !/^[a-z]+(amido|hidrazido)$/.test(name) || COMPOUND_AMIDO.test(name), source);
 }
-/* P-66.1.1.4.4: the acylamido prefix of an amide: -amide → -amido (propanamido); acetamido is
-   retained. It is simple when the amide is unsubstituted (no locant or enclosing mark). */
-export function acylaminoPrefixFromAmideName(amideName) {
-  if (!amideName?.endsWith('amida')) return null;
-  const name = amideName.slice(0, -1) + 'o';
-  return acylaminoPrefixNamed(name);
-}
-/* P-66.3.2.3: the acylhydrazido prefix of a hydrazide: -hidrazida → -hidrazido (acetohidrazido,
-   N-etilacetohidrazido), simple when the hydrazide is unsubstituted. */
-export function acylhydrazidoPrefixFromHydrazideName(hydrazideName) {
-  if (!hydrazideName?.endsWith('hidrazida') || hydrazideName.includes('N′')) return null;
-  return acylaminoPrefixNamed(hydrazideName.slice(0, -1) + 'o');
-}
-/* Whether a prefix is of a hydrazonamide, of an imidohydrazide or of the hydrazide of hydrazine or diazene, not of
-   another amide or hydrazide that the group has. */
-export const isHydrazonamido = prefix => /hidrazonamido$/.test(prefix?.name ?? '');
-export const isImidohydrazido = prefix =>
-  /(?:imido|(?:hidrazina|diazeno)carbo)hidrazido$/.test(prefix?.name ?? '');
-/* The acylamido prefix of an acyl prefix, through its amide (-oyl → -amide, -carbonyl → -carboxamide). */
-/* P-66.1.1.4.4: retained acylamino prefix. */
 /* Acyl groups of the retained acids (formil, acetil, oxalil; P-65.1.7.2.1). */
 const RETAINED_ACYL_NAMES = Object.freeze(
   [1, 2]
@@ -154,6 +128,7 @@ const RETAINED_ACYL_NAMES = Object.freeze(
     .filter(Boolean)
     .map(acid => acid.name.replace(/ico$/, 'il'))
 );
-export function acylPrefixNamed(name) {
-  return acylPrefix(name, !isSimplePrefixName(name));
+/* An acyl prefix, by its name and its acid (acyl-prefixes.js); it is simple when the acid is unsubstituted. */
+export function acylPrefixNamed(name, source = null) {
+  return acylPrefix(name, !isSimplePrefixName(name), source);
 }

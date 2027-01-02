@@ -1,7 +1,7 @@
 /* P-65.5: the halides and pseudohalides of the acids of carbon, sulfur, selenium and tellurium: the group
    in place of the hydroxy group of each acid. Depends on no naming operation. */
-import { heavyEdges } from './perception.js';
-import { HALOGENS } from '../elements.js';
+import { heavyEdges, isOxidizedChalcogen } from './perception.js';
+import { CHALCOGENS, HALOGENS } from '../elements.js';
 /* Table 6.3: the class words, in the order of the prefixes of the groups (P-65.5.1). */
 export const HALIDE_WORDS = Object.freeze({
   F: 'fluoreto',
@@ -91,7 +91,6 @@ export function perceiveAcylHalides({ atoms, adj, heavy }, cyclicAtoms) {
     const others = single.length - halides.length,
       isHeteroatom = edge =>
         !cyclicAtoms.has(edge.i) && !['C', 'Si', 'Ge', 'Sn', 'Pb'].includes(atoms[edge.i].el),
-      onHeteroatom = single.some(isHeteroatom),
       rest = single.filter(edge => !halides.some(item => item.atoms[0] === edge.i));
     if (el !== 'C') {
       // On an amino group it is a halide of sulfuric acid (cloreto de sulfamoíla; oxoacids.js).
@@ -103,7 +102,13 @@ export function perceiveAcylHalides({ atoms, adj, heavy }, cyclicAtoms) {
     }
     // Of carbonic acid: both groups, or one beside an amino group (cloreto de dimetilcarbamoíla).
     if (halides.length === 2) return halides.map(item => ({ ...item, class: 'carbonicHalide' }));
-    const carbonic = onHeteroatom && rest.some(edge => atoms[edge.i].el !== 'C' && !cyclicAtoms.has(edge.i));
+    // On another heteroatom it is a halide of its carboxylic acid (cloreto de fosfanocarbonila).
+    const carbonic = rest.some(
+      edge =>
+        ['N', ...CHALCOGENS].includes(atoms[edge.i].el) &&
+        !isOxidizedChalcogen(edge, adj, atoms) &&
+        !cyclicAtoms.has(edge.i)
+    );
     if (carbonic && !rest.every(edge => atoms[edge.i].el === 'N')) return [];
     return halides.map(item => ({ ...item, class: carbonic ? 'carbonicHalide' : 'acidHalide' }));
   });

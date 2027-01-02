@@ -1,11 +1,13 @@
+import { CHALCOGEN_ACYLS } from './chalcogen-acyls.js';
 import { readOxoacylName, singleInfixes } from './oxoacid-names.js';
-import { chainEndPair, heteroChainsEnding } from './hetero-chains.js';
+import { baseElement } from './bonding-numbers.js';
+import { chainEndPair, heteroChainNamed, heteroChainsEnding, impliesAttachment } from './hetero-chains.js';
 import { norm } from '../constants.js';
 import { NomenclatureError } from './errors.js';
 import {
+  afterClosing,
   bondLocantPositions,
   internalSpelling,
-  restoreStereodescriptors,
   IUPAC_MULTIPLIERS,
   IUPAC_STEMS,
   LOCANT_PATTERN,
@@ -14,20 +16,20 @@ import {
   normalizeEnclosingMarks,
   PRIMED_LOCANT_OFFSET,
   readLocant,
-  readStereodescriptorList,
   ringSystemBondLocant,
   unenclose,
   IUPAC_COMPLEX_MULTIPLIERS,
   SUPERSCRIPT_DIGITS,
   MAX_PRIMES
 } from './lexicon.js';
+import { restoreStereodescriptors, readStereodescriptorList } from './stereodescriptors.js';
 import {
   IMIDIC_PREFIXES,
   OXALIC_PREFIXES,
   RING_PREFIX_KINDS,
   isPrefix,
   acylPrefix,
-  CARBONOHALIDOYL_NAMES,
+  CARBONIC_ACYL_NAMES,
   acylaminoPrefix,
   acyloxyPrefix,
   alkylPrefix,
@@ -38,6 +40,8 @@ import {
   sulfamoylPrefix,
   cationylPrefix,
   ringCationylPrefix,
+  chalcogenOfPrefix,
+  acylLocant,
   chalcogenylPrefix,
   comparePrefixNames,
   heteroRingPrefix,
@@ -55,7 +59,10 @@ import {
   heteroChainylPrefix,
   heteroChainylRoom,
   hydrazinylPlacements,
+  placementIsImplied,
+  prefixPlacements,
   hydrazinylPrefix,
+  YL_ENDINGS,
   mononuclearylPrefix,
   isNitroGroupPrefix,
   isOxoacylGroup,
@@ -68,16 +75,24 @@ import {
   withIsotopes
 } from './name-tree.js';
 import { hasIsotopeToken, isotopesInPrefix } from './isotopes.js';
-import { HYDRO_PREFIXES, readHeteromonocycleHydrides, readHydroLocants } from './heteromonocycles.js';
-import { fusedTemplateNamed, readFusedHydrides, readFusedHydrogenation } from './fused-rings.js';
+import {
+  readHeteromonocycleHydrides,
+  readHydroLocants,
+  takeDehydroPrefixes,
+  takeHydrogenationPrefixes
+} from './heteromonocycles.js';
+import { fusedTemplateNamed, readFusedHydrides, readFusedHydrogenations } from './fused-rings.js';
 import {
   assemblyReadLocant,
   readChainSubstituents,
   readPhaneGroups,
   readRingAssemblyGroups,
-  readRingSystemFreeValenceEnding
+  readRingSystemFreeValenceEnding,
+  readWholeUnsaturation
 } from './substitutive-grammar.js';
-import { assemblyHasLocants } from './graph-builder.js';
+import { compoundOf } from './acyl-prefixes.js';
+import { hydroxyAcid } from './suffixes.js';
+import { assemblyHasLocants, substitutiveOrigin } from './graph-builder.js';
 import { phaneReadLocant } from './phanes.js';
 import { readNamedRingSystems } from './ring-system-hydrides.js';
 import { rememberByText } from './remember.js';
@@ -193,11 +208,14 @@ function parseRingPrefixName(name, parseName) {
     aromatic = false,
     raw = null,
     doubles = [],
-    triples = [];
+    triples = [],
+    dehydro = [];
   if (text.endsWith('fenil')) {
     size = 6;
     aromatic = true;
-    raw = text.slice(0, -'fenil'.length);
+    const taken = takeDehydroPrefixes(text.slice(0, -'fenil'.length));
+    if (!taken) return null;
+    ({ rest: raw, dehydro } = taken);
   } else if (text.includes('ciclo'))
     for (const { length, stem } of CYCLE_STEMS) {
       const at = text.lastIndexOf(stem);
@@ -218,9 +236,9 @@ function parseRingPrefixName(name, parseName) {
       break;
     }
   if (raw === null) return null;
-  const prefixes = readGroupPrefixes(raw, { size, aromatic, doubles, triples }, parseName);
+  const prefixes = readGroupPrefixes(raw, { size, aromatic, doubles, triples, dehydro }, parseName);
   return prefixes && prefixes.every(prefix => prefix.loc >= (aromatic ? 2 : 1) && prefix.loc <= size)
-    ? { size, aromatic, prefixes, doubles, triples }
+    ? { size, aromatic, prefixes, doubles, triples, dehydro }
     : null;
 }
 // The free valence of a fused prefix with its indicated hydrogen: -2(1h)-il.
@@ -229,30 +247,35 @@ const FUSED_PREFIX_TAIL = new RegExp(
 );
 /* P-29.3, P-25: a fused ring substituent, "<prefixes><hydro prefixes><fused name>-<locant>
    [(<added hydrogen>)]-il": {fused: {name, indicated, hydro, added, saturated}, attachment,
-   prefixes}, or null; with `double`, the atom of the free valence has no ring double bond. */
+   prefixes, multiple ({doubles, triples} (the bond locants of its endings), dehydro (locants))}, or null; with `double`, the atom of the free valence has no ring double bond. */
 function parseFusedRingPrefixName(text, parseName, double = false) {
   for (const { at, end, hydride } of readFusedHydrides(text)) {
-    // A name that ends in a bracket closes it before the free valence (espiro(…-inden)-3′-il).
-    if (hydride.closing && text[end] !== ')') continue;
-    const tail = FUSED_PREFIX_TAIL.exec(text.slice(end + (hydride.closing ? 1 : 0)));
+    // A name that ends in a bracket closes it before the free valence (espiro(…-inden)-3′-il) and the endings of
+    // its multiple bonds.
+    const closed = hydride.closing
+      ? afterClosing(text.slice(end), hydride.closing)
+      : { vowel: '', rest: text.slice(end) };
+    if (!closed) continue;
+    const ending = closed.vowel + closed.rest,
+      unsaturation = hydride.takesEndings ? readWholeUnsaturation(ending, hydride.finalVowel) : null,
+      tail = FUSED_PREFIX_TAIL.exec(unsaturation ? unsaturation.rest : ending);
     if (!tail) continue;
     const template = fusedTemplateNamed(hydride.fused.name),
       attachment = readLocant(tail[1]),
       added = tail[2] ? tail[2].split(',').map(item => readLocant(item.slice(0, -1))) : [],
-      before = text.slice(0, at),
-      hydro = HYDRO_PREFIXES.exec(before);
-    if (!template.locants.includes(attachment)) continue;
+      hydrogenation = takeHydrogenationPrefixes(text.slice(0, at));
+    if (!hydrogenation || !template.locants.includes(attachment)) continue;
     // A nitrogen atom with the free valence has no ring double bond (P-31.1.4.3.4), but it may be
     // cited among the hydro prefixes too (1,2,3,4-tetra-hidroquinolin-1-il).
     const onNitrogen = template.elements[template.locants.indexOf(attachment)] === 'N',
       read =
-        (onNitrogen && readFusedHydrogenation(hydride, [attachment], true, hydro, added)) ||
-        readFusedHydrogenation(hydride, [attachment], double, hydro, added);
+        (onNitrogen && readFusedHydrogenations(hydride, [attachment], true, hydrogenation, added)[0]) ||
+        readFusedHydrogenations(hydride, [attachment], double, hydrogenation, added)[0];
     if (!read) continue;
-    const raw = (hydro ? before.slice(0, before.length - hydro[0].length) : before).replace(/-$/, ''),
-      prefixes = raw ? parsePrefixNames(raw, parseName, false, Boolean(hydride.closing)) : [];
+    const { prefixText, dehydro } = hydrogenation,
+      prefixes = prefixText ? parsePrefixNames(prefixText, parseName, false, Boolean(hydride.closing)) : [];
     if (!prefixes || prefixes.some(prefix => !template.locants.includes(prefix.loc))) continue;
-    return { fused: read.fused, attachment, prefixes };
+    return { fused: read.fused, attachment, prefixes, multiple: { ...unsaturation, dehydro } };
   }
   return null;
 }
@@ -275,7 +298,7 @@ function parseRingSystemPrefixName(text, parseName) {
   return null;
 }
 /* P-29.3: a heteromonocycle substituent, "<prefixes><heteromonocycle>-<locant>-il":
-   {hetero, attachment, prefixes}, or null. */
+   {hetero, dehydro, attachment, prefixes}, or null. */
 function parseHeteroRingPrefixName(text, parseName) {
   for (const { at, end, hydride } of readHeteromonocycleHydrides(text)) {
     const tail = /^-(\d+)(?:\((\d+h(?:,\d+h)*)\))?-il$/.exec(text.slice(end)),
@@ -284,17 +307,18 @@ function parseHeteroRingPrefixName(text, parseName) {
     if (attachment < 1 || attachment > size) continue;
     const { elements, indicated, mancude } = hydride.hetero,
       // P-31.1.4.2.4, P-31.1.4.3.4: hydro prefixes and added hydrogen on a mancude ring.
-      before = text.slice(0, at),
-      match = mancude ? HYDRO_PREFIXES.exec(before) : null,
-      hydro = match ? readHydroLocants(match) : [],
+      hydrogenation = mancude
+        ? takeHydrogenationPrefixes(text.slice(0, at))
+        : { prefixText: text.slice(0, at).replace(/-$/, ''), hydro: null, dehydro: [] },
+      hydro = hydrogenation?.hydro ? readHydroLocants(hydrogenation.hydro) : [],
       added = tail[2] ? tail[2].split(',').map(item => parseInt(item, 10)) : [],
-      cited = hydro && [...indicated, ...hydro, ...added];
+      cited = hydro && hydrogenation && [...indicated, ...hydro, ...hydrogenation.dehydro, ...added];
     if (!cited || (added.length && !mancude)) continue;
     if (new Set(cited).size !== cited.length || cited.some(loc => loc < 1 || loc > size)) continue;
-    const raw = (match ? before.slice(0, before.length - match[0].length) : before).replace(/-$/, ''),
-      prefixes = raw ? parsePrefixNames(raw, parseName, false) : [];
+    const { prefixText, dehydro } = hydrogenation,
+      prefixes = prefixText ? parsePrefixNames(prefixText, parseName, false) : [];
     if (!prefixes || prefixes.some(prefix => prefix.loc < 1 || prefix.loc > size)) continue;
-    return { hetero: { elements, indicated, mancude, hydro, added }, attachment, prefixes };
+    return { hetero: { elements, indicated, mancude, hydro, added }, dehydro, attachment, prefixes };
   }
   return null;
 }
@@ -346,7 +370,8 @@ function readRingGroupPrefix(text, double, parseName) {
   if (ring) {
     // A double free valence on an atom with a ring multiple bond would make cumulated bonds.
     if (double && [...ring.doubles, ...ring.triples].includes(1)) return null;
-    const prefix = ringPrefix(ring.size, ring.aromatic, ring.prefixes, ring.doubles, ring.triples);
+    const { size, aromatic, prefixes, doubles, triples, dehydro } = ring,
+      prefix = ringPrefix(size, aromatic, prefixes, doubles, triples, dehydro);
     return double ? ylidenePrefix(prefix) : prefix;
   }
   const heteroRing = parseHeteroRingPrefixName(text, parseName);
@@ -355,15 +380,21 @@ function readRingGroupPrefix(text, double, parseName) {
     heteroRing &&
     (!double ||
       !heteroRing.hetero.mancude ||
-      heteroRing.hetero.hydro.length + heteroRing.hetero.added.length > 0 ||
+      heteroRing.hetero.hydro.length + heteroRing.hetero.added.length + heteroRing.dehydro.length > 0 ||
       heteroRing.hetero.indicated.includes(heteroRing.attachment))
   ) {
-    const prefix = heteroRingPrefix(heteroRing.hetero, heteroRing.attachment, heteroRing.prefixes);
+    const { hetero, attachment, prefixes, dehydro } = heteroRing,
+      prefix = heteroRingPrefix(hetero, attachment, prefixes, dehydro);
     return double ? ylidenePrefix(prefix) : prefix;
   }
   const fusedRing = parseFusedRingPrefixName(text, parseName, double);
   if (fusedRing) {
-    const prefix = fusedRingPrefix(fusedRing.fused, fusedRing.attachment, fusedRing.prefixes);
+    const prefix = fusedRingPrefix(
+      fusedRing.fused,
+      fusedRing.attachment,
+      fusedRing.prefixes,
+      fusedRing.multiple
+    );
     return double ? ylidenePrefix(prefix) : prefix;
   }
   const ringSystem = parseRingSystemPrefixName(text, parseName);
@@ -381,6 +412,14 @@ function readRingGroupPrefix(text, double, parseName) {
     return double ? ylidenePrefix(prefix) : prefix;
   }
   return null;
+}
+/* The compound an acyl or acylamino group was read through, as its tree has it (acyl-prefixes.js); null for one that is
+   not named by substitutive nomenclature. */
+function sourceOf(read) {
+  const origin = read?.compound && substitutiveOrigin(read.compound);
+  if (!origin) return null;
+  const { suffix, ...description } = origin.description;
+  return compoundOf({ ...description, suffix: { ...suffix, kind: hydroxyAcid(suffix.kind) } });
 }
 /* Whether the free valence of a group is on an atom other than carbon, named by the group. */
 const isCentered = prefix =>
@@ -407,8 +446,9 @@ const prefixTreeOf = rememberByText((text, parseName) => {
     // An acyl or acylamino group is read by the name of its acid or amide, descriptors included.
     if (prefix.kind === 'acyl' || prefix.kind === 'acylamino') {
       const name = restoreStereodescriptors(text);
-      if (prefix.kind === 'acyl') return parseAcylPrefixName(name, parseName) && acylPrefix(name, true);
-      return parseAcylaminoPrefixName(name, parseName) && acylaminoPrefix(name, true);
+      const isAcyl = prefix.kind === 'acyl',
+        read = (isAcyl ? parseAcylPrefixName : parseAcylaminoPrefixName)(name, parseName);
+      return read && (isAcyl ? acylPrefix : acylaminoPrefix)(name, true, sourceOf(read));
     }
     const single =
       (['alkyl', 'alkylidene'].includes(prefix.kind) && prefix.length === 1) ||
@@ -486,19 +526,25 @@ const prefixTreeOf = rememberByText((text, parseName) => {
     if (groups) return sulfamoylPrefix(groups);
   }
   // P-65.5.4, P-65.6.3.2.3: "clorossulfonil", "metoxissulfonil", "(2-cloroetoxi)sulfinil".
-  for (const ending of ['sulfonil', 'sulfinil']) {
+  // P-65.3.2.3: "sulfanilsulfonotioil", "S-metoxisulfinimidoil".
+  for (const ending of CHALCOGEN_ACYL_NAMES) {
+    if (!text.endsWith(ending)) continue;
+    const locant = acylLocant(ending),
+      body = text.slice(0, -ending.length);
     if (
-      !text.endsWith(ending) ||
+      !body.toUpperCase().startsWith(locant.toUpperCase()) ||
       !/(?:oxi|(?:sulf|sel|tel)anil|fluoro|cloro|bromo|iodo|ciano|azido|isocianato|isotiocianato)\)?$/.test(
-        text.slice(0, -ending.length)
+        body
       )
     )
       continue;
-    const group = readPrefixTree(unenclose(text.slice(0, -ending.length)), parseName);
+    const group = readPrefixTree(unenclose(body.slice(locant.length)), parseName);
     if (
       group?.ending === 'oxi' ||
       isChalcogenylGroup(group) ||
       group?.kind === 'acyloxy' ||
+      ['sulfanil', 'selanil', 'telanil'].some(name => isPrefix(group, name)) ||
+      (isPrefix(group, 'hidroxi') && CHALCOGEN_ACYLS[ending].doubles.some(key => key !== 'O')) ||
       ['fluoro', 'cloro', 'bromo', 'iodo', 'ciano', 'azido', 'isocianato', 'isotiocianato'].some(name =>
         isPrefix(group, name)
       )
@@ -506,11 +552,17 @@ const prefixTreeOf = rememberByText((text, parseName) => {
       return chalcogenylPrefix(group, ending);
   }
   if (text.endsWith('carbamimidoil')) return readCarbamimidoylPrefix(text, parseName);
-  // P-66.1.1.4.2: "aminosulfinil", "(metilamino)sulfinil".
-  if (text.endsWith('sulfinil')) {
-    const amino = readPrefixTree(unenclose(text.slice(0, -'sulfinil'.length)) || '-', parseName);
+  // P-66.1.1.4.2: "aminosulfinil", "(metilamino)sulfinil"; "sulfamoil" for -SO2-NH2.
+  for (const ending of CHALCOGEN_ACYL_NAMES) {
+    if (ending === 'sulfonil' || !/amino\)?$/.test(text.slice(0, -ending.length)) || !text.endsWith(ending))
+      continue;
+    const locant = acylLocant(ending),
+      body = text.slice(0, -ending.length),
+      amino =
+        body.toUpperCase().startsWith(locant.toUpperCase()) &&
+        readPrefixTree(unenclose(body.slice(locant.length)) || '-', parseName);
     if (amino && (amino.kind === 'amino' || isPrefix(amino, 'amino')))
-      return chalcogenylPrefix(amino, 'sulfinil');
+      return chalcogenylPrefix(amino, ending);
   }
   // P-62.3.1.2, P-68.3.1.1.2: "metilimino", "hidroxiimino", "(4-clorofenil)imino"; also the ending
   // "azanililideno" of multiplicative names.
@@ -524,11 +576,13 @@ const prefixTreeOf = rememberByText((text, parseName) => {
       )
         return chalcogenylPrefix(group, 'imino');
     }
-  if (parseAcylaminoPrefixName(text, parseName)) return acylaminoPrefixNamed(text);
-  if (parseAcyloxyPrefixName(text, parseName))
-    return acyloxyPrefix(acylPrefixNamed(unenclose(text.slice(0, -'oxi'.length))));
-  if (parseAcylPrefixName(text, parseName) || IUPAC_SULFUR_ACYL_SUBSTITUENTS[text])
-    return acylPrefixNamed(text);
+  const acylamino = parseAcylaminoPrefixName(text, parseName);
+  if (acylamino) return acylaminoPrefixNamed(text, sourceOf(acylamino));
+  const acyloxy = parseAcyloxyPrefixName(text, parseName);
+  if (acyloxy)
+    return acyloxyPrefix(acylPrefixNamed(unenclose(text.slice(0, -'oxi'.length)), sourceOf(acyloxy.acyl)));
+  const acyl = parseAcylPrefixName(text, parseName);
+  if (acyl || IUPAC_SULFUR_ACYL_SUBSTITUENTS[text]) return acylPrefixNamed(text, sourceOf(acyl));
   const amino = parseAminoPrefixName(text, parseName);
   if (amino) return aminoPrefix(amino.map(own => readPrefixTree(own, parseName)));
   const anilino = readAnilinoPrefix(text, parseName);
@@ -565,14 +619,16 @@ const prefixTreeOf = rememberByText((text, parseName) => {
   const alkoxy = parseAlkoxyPrefixName(text, parseName);
   if (alkoxy) return chalcogenylPrefix(alkylTree(alkoxy), 'oxi');
   for (const ending of Object.keys(IUPAC_CHALCOGENYL_LINKS)) {
+    if (!text.endsWith(ending)) continue;
     const group = parseAlkylSuffixedPrefixName(text, ending, parseName);
     if (group) return chalcogenylPrefix(readPrefixTree(group, parseName), ending);
     const ring = readRingSuffixedPrefix(text, ending, parseName);
     if (ring) return chalcogenylPrefix(ring, ending);
-    // P-65.6.3.3.4.2: "acetilsulfanil", "(etanotioil)sulfanil", of an ester cited as a prefix.
-    if (['sulfanil', 'selanil', 'telanil'].includes(ending) && text.endsWith(ending)) {
+    // P-65.6.3.3.4.2, P-65.7.5.1: "acetilsulfanil", "(etanotioil)sulfanil", "acetilperoxi", "acetildisulfanil".
+    if (ending !== 'oxi' && chalcogenOfPrefix(simplePrefix(ending)) && text.endsWith(ending)) {
       const body = unenclose(text.slice(0, -ending.length));
-      if (parseAcylPrefixName(body, parseName)) return chalcogenylPrefix(acylPrefixNamed(body), ending);
+      const acyl = parseAcylPrefixName(body, parseName);
+      if (acyl) return chalcogenylPrefix(acylPrefixNamed(body, sourceOf(acyl)), ending);
       if (OXALIC_PREFIXES.includes(body)) return chalcogenylPrefix(simplePrefix(body), ending);
     }
     // P-65.2.1.6: "(metoxicarbonil)oxi", "carbamoiloxi", "(etoxicarbonotioil)sulfanil".
@@ -593,9 +649,10 @@ const prefixTreeOf = rememberByText((text, parseName) => {
       const group = readPrefixTree(unenclose(text.slice(0, -ending.length)) || '-', parseName);
       if (group?.attachment || group?.kind === 'ring') return chalcogenylPrefix(group, ending);
     }
-    // "clorosulfanil".
+    const element = chalcogenOfPrefix(simplePrefix(ending));
+    // "clorosulfanil", "bromodisulfanil".
     if (
-      ending === 'sulfanil' &&
+      !['O', null].includes(element) &&
       text.endsWith(ending) &&
       HALOGEN_PREFIXES.includes(text.slice(0, -ending.length))
     )
@@ -605,13 +662,12 @@ const prefixTreeOf = rememberByText((text, parseName) => {
       const amino = readPrefixTree(unenclose(text.slice(0, -ending.length)) || '-', parseName);
       if (amino?.kind === 'amino' || isPrefix(amino, 'amino')) return chalcogenylPrefix(amino, ending);
     }
-    // P-63.3.2, P-63.4.2: "(metilsulfanil)oxi", "metoxisulfanil", "hidroxisulfanil"; two atoms of
-    // one element are "peroxi", "disulfanil".
-    if (CHALCOGEN_ENDINGS.includes(ending) && text.endsWith(ending)) {
+    // P-63.3.2, P-63.4.2, P-68.4.2.4: "(metilsulfanil)oxi", "metoxisulfanil", "hidroxisulfanil",
+    // "(metilperoxi)sulfanil"; two atoms of one element are "peroxi", "disulfanil".
+    if (element && text.endsWith(ending)) {
       const group = readPrefixTree(unenclose(text.slice(0, -ending.length)) || '-', parseName),
-        inner =
-          group?.kind === 'chalcogenyl' ? group.ending : isPrefix(group, 'hidroxi') ? 'oxi' : group?.name;
-      if (CHALCOGEN_ENDINGS.includes(inner) && inner !== ending) return chalcogenylPrefix(group, ending);
+        inner = chalcogenOfPrefix(group);
+      if (inner && inner !== element) return chalcogenylPrefix(group, ending);
     }
     // "oxalooxi".
     if (ending === 'oxi' && text.endsWith(ending)) {
@@ -623,6 +679,7 @@ const prefixTreeOf = rememberByText((text, parseName) => {
 });
 const CHALCOGEN_ENDINGS = Object.freeze(['oxi', 'sulfanil', 'selanil', 'telanil']);
 /* The groups before "imino" on its nitrogen. */
+const CHALCOGEN_ACYL_NAMES = Object.keys(CHALCOGEN_ACYLS);
 const IMINO_GROUP_KINDS = new Set(['alkyl', 'acyl', 'acyloxy', 'chalcogenyl', ...RING_PREFIX_KINDS]);
 /* The groups cited without locants on the nitrogen of a carbamoyl or sulfamoyl group: "ciclo-hexil",
    "etil(fenil)", "hidroxi", "metil(metoxi)". */
@@ -693,6 +750,8 @@ function readCompositeAminoPrefix(text, parseName) {
 const HALOGEN_PREFIXES = ['fluoro', 'cloro', 'bromo', 'iodo'];
 const isAminoGroup = prefix =>
   prefix.kind === 'alkyl' ||
+  // P-66.1.4.4: (metanossulfinotioil)amino.
+  prefix.kind === 'acyl' ||
   RING_PREFIX_KINDS.has(prefix.kind) ||
   COMPOSITE_AMINO_KINDS.has(prefix.kind) ||
   isOxoacylGroup(prefix) ||
@@ -707,7 +766,7 @@ const isAminoGroup = prefix =>
     ...Object.values(CARBAMOYL_NAMES),
     'carbamimidoil',
     'carboxi',
-    ...CARBONOHALIDOYL_NAMES,
+    ...CARBONIC_ACYL_NAMES,
     ...OXALIC_PREFIXES,
     ...Object.values(IMIDIC_PREFIXES)
   ].some(name => isPrefix(prefix, name));
@@ -769,6 +828,16 @@ function readHydrazinylPrefix(text, parseName) {
     );
   return nodes.size === 1 ? [...nodes][0] : null;
 }
+/* Whether a prefix is the group of a chain of one element without substituents: dissulfanil, difosfanil, diarsanil. */
+function isPlainHeteroChainyl(name, parseName) {
+  if (/^di(?:oxidan|sulfan|selan|telan)il$/.test(name)) return true;
+  const prefix = name && readHeteroChainylPrefix(name, parseName);
+  return (
+    Boolean(prefix) &&
+    !prefix.prefixes.length &&
+    new Set(heteroChainNamed(prefix.chain).elements.map(baseElement)).size === 1
+  );
+}
 /* P-29.3.1: "dissilanil", "pentametildissiloxanil", "2,2,2-trimetildissilanil", "trissilan-2-il". */
 function readHeteroChainylPrefix(text, parseName) {
   const ending = /(?:-(\d+)-)?il$/.exec(text);
@@ -776,21 +845,18 @@ function readHeteroChainylPrefix(text, parseName) {
   for (const chain of heteroChainsEnding(text.slice(0, ending.index) + 'o')) {
     const pair = chainEndPair(chain);
     if (chain.elements.length < 3 && chain.elements.includes('N')) continue;
-    if (Boolean(pair) === Boolean(ending[1])) continue;
-    const attachment = pair ? pair[0] + 1 : +ending[1],
+    if (impliesAttachment(chain) === Boolean(ending[1])) continue;
+    const attachment = ending[1] ? +ending[1] : pair[0] + 1,
       body = text.slice(0, ending.index - chain.base.length).replace(/-$/, ''),
       read = body ? parsePrefixNames(body, parseName, true) : [];
     if (!read) continue;
     let entries = read;
     if (read.some(entry => entry.unlocated)) {
       const room = heteroChainylRoom({ chain: chain.name, attachment }),
-        places = room.flatMap((count, k) => Array(Math.max(0, count)).fill(k + 1));
-      if (
-        places.length !== read.length ||
-        read.some(entry => !entry.unlocated || entry.prefix !== read[0].prefix)
-      )
-        continue;
-      entries = read.map((entry, k) => ({ loc: places[k], prefix: entry.prefix }));
+        trees = read.map(entry => entry.prefix);
+      if (read.some(entry => !entry.unlocated) || !placementIsImplied(room, trees, false)) continue;
+      const [places] = prefixPlacements(room, trees);
+      entries = trees.map((prefix, k) => ({ loc: places[k], prefix }));
     }
     const prefix = heteroChainylPrefix(
       chain.name,
@@ -804,8 +870,8 @@ function readHeteroChainylPrefix(text, parseName) {
 /* P-29.3, P-68: "silil", "trimetilsilil", "dimetilfosfanil", "(clorometil)dimetilsilil": the
    groups on the atom, without locants. */
 function readMononuclearylPrefix(text, parseName) {
-  const bond = text.endsWith('ilideno') ? 2 : 1,
-    whole = bond === 2 ? text.slice(0, -'ideno'.length) : text;
+  const bond = [2, 3].find(order => text.endsWith('il' + YL_ENDINGS[order])) ?? 1,
+    whole = bond > 1 ? text.slice(0, -YL_ENDINGS[bond].length) : text;
   for (const entry of MONONUCLEAR_STEMS) {
     if (!whole.endsWith(entry.group)) continue;
     const marked = readStemMark(whole.slice(0, -entry.group.length), entry);
@@ -951,10 +1017,10 @@ const ENCLOSED_TOKEN = '\uE000',
    superscript, a comma, a prime or a hyphen. */
 // A number with a superscript alone is an interior atom next to a fusion heteroatom (8¹) or a
 // composite locant of a ring assembly (2⁵, P-28.3.1).
-const PREFIX_LOCANT = `\\d+(?:[a-i](?:[${SUPERSCRIPT_DIGITS}]+|(?=[,′-]))|[${SUPERSCRIPT_DIGITS}]+)?`;
+const PREFIX_LOCANT = `\\d+(?:[a-n](?:[${SUPERSCRIPT_DIGITS}]+|(?=[,′-]))|[${SUPERSCRIPT_DIGITS}]+)?`;
 const PREFIX_LOCANTS = new RegExp(`^${PREFIX_LOCANT}(?:,${PREFIX_LOCANT})*`),
   // Primed locants: the primes after the number (4′a, 1′′) or after a letter (4a′), up to MAX_PRIMES.
-  PRIMED_PREFIX_LOCANT = `\\d+(?:′{1,${MAX_PRIMES}}[a-i](?:[${SUPERSCRIPT_DIGITS}]+|(?=[,′-]))|[${SUPERSCRIPT_DIGITS}]+|(?:[a-i](?:[${SUPERSCRIPT_DIGITS}]+|(?=[,′-])))?′{0,${MAX_PRIMES}})`,
+  PRIMED_PREFIX_LOCANT = `\\d+(?:′{1,${MAX_PRIMES}}[a-n](?:[${SUPERSCRIPT_DIGITS}]+|(?=[,′-]))|[${SUPERSCRIPT_DIGITS}]+|(?:[a-n](?:[${SUPERSCRIPT_DIGITS}]+|(?=[,′-])))?′{0,${MAX_PRIMES}})`,
   PRIMED_PREFIX_LOCANTS = new RegExp(`^${PRIMED_PREFIX_LOCANT}(?:,${PRIMED_PREFIX_LOCANT})*`);
 /* P-14.2.2: without locants, "tridecil" is the alkyl group of 13 carbon atoms; three decyl groups are
    "tris(decil)". */
@@ -1035,11 +1101,7 @@ export function parsePrefixNames(raw, parseName, allowUnlocated = false, allowPr
     if (!locantText) {
       // P-16.3.6: "dissulfanil" is -SSH; two -SH groups are bis(sulfanil).
       const whole = prefixAt(at)?.name;
-      if (
-        isLongAlkyl(whole, parseName) ||
-        /^(?:di|tri|tetra|penta|hexa|hepta|octa|nona|deca)(?:oxidan|sulfan|selan|telan)il$/.test(whole)
-      )
-        multipliers.unshift('');
+      if (isLongAlkyl(whole, parseName) || isPlainHeteroChainyl(whole, parseName)) multipliers.unshift('');
     }
     for (const multiplier of multipliers) {
       let cursor = at + multiplier.length;

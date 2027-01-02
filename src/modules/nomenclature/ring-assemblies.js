@@ -23,11 +23,12 @@ import {
   COMPOSITE_LOCANT_BASE,
   FUSION_LOCANT_STEP,
   INTERIOR_LOCANT_STEP,
-  IUPAC_MULTIPLIERS,
   PRIMED_LOCANT_OFFSET,
+  citeComponentBond,
   citeLocant,
   parentBase,
-  unsaturatedHydrideBase
+  unsaturatedHydrideBase,
+  withMultipleBonds
 } from './lexicon.js';
 import { maximumMatchingSize, perfectMatching, takesRingDoubleBond } from './ring-matching.js';
 import { compareLocantLists } from './locants.js';
@@ -288,23 +289,8 @@ export function ringAssemblyName(
 ) {
   if (doubles.length || triples.length) {
     // [1,1′-bi(ciclo-hexan)]-1-eno, [1,1′-bi(ciclo-hexano)]-1,2′-dieno.
-    const whole = ringAssemblyName({ count, unit, junctions, indicated, hydro, replaced }, true),
-      endings = [doubles, 'en', triples, 'in'].flatMap((list, k, all) =>
-        k % 2 || !list.length ? [] : [[list, all[k + 1]]]
-      );
-    if (!whole || endings.some(([list]) => list.length > 1 && !IUPAC_MULTIPLIERS[list.length])) return null;
-    const text = endings
-      .map(
-        ([list, ending]) =>
-          `-${list.map(citeLocant).join(',')}-${list.length > 1 ? IUPAC_MULTIPLIERS[list.length] : ''}${ending}`
-      )
-      .join('');
-    const [list] = endings[0];
-    return {
-      base: whole.base + (list.length > 1 ? whole.vowel : '') + whole.closing + text,
-      vowel: 'o',
-      closing: ''
-    };
+    const whole = ringAssemblyName({ count, unit, junctions, indicated, hydro, replaced }, true);
+    return whole && withMultipleBonds(whole, doubles, triples, citeComponentBond);
   }
   const component = ylidene ? ylideneComponentName(unit) : assemblyComponentName(unit),
     hydroText = hydroPrefix(hydro);
@@ -326,7 +312,6 @@ export function ringAssemblyName(
       (hydroText && (indicatedText || !withSuffix) ? '-' : '') +
       indicatedText,
     head =
-      (replacement ? replacement + '-' : '') +
       junctions.map(pair => pair.map(citeLocant).join(',')).join(':') +
       '-' +
       ASSEMBLY_MULTIPLIERS[count] +
@@ -334,19 +319,25 @@ export function ringAssemblyName(
     tail = (component.closing ?? '') + (enclose ? ')' : '');
   return withSuffix
     ? {
-        base: hydrogen + '[' + head + component.base,
+        // P-31.1.7.3: 1²,2³,3³-tritia[1¹,2¹:2⁴,3¹-ter(…)]-1⁵,2⁵,3⁵-trieno.
+        base: hydrogen + replacement + '[' + head + component.base,
         vowel: unit.type === 'benzene' ? '' : component.vowel,
         closing: tail + ']'
       }
-    : { base: hydrogen + head + component.base, vowel: component.vowel, closing: tail };
+    : {
+        base: hydrogen + (replacement && replacement + '-') + head + component.base,
+        vowel: component.vowel,
+        closing: tail
+      };
 }
-/* 1,1′-bi(ciclopentilideno), 2′H,3H-2,3′-bifuranilideno. */
+/* 1,1′-bi(ciclopentilideno), 2,2′-bi(biciclo[2.2.1]heptanilideno), 2′H,3H-2,3′-bifuranilideno. */
 function ylideneComponentName(unit) {
-  const component = ['monocycle', 'heteromonocycle', 'fused'].includes(unit.type)
+  const component = ['monocycle', 'heteromonocycle', 'fused', 'system'].includes(unit.type)
     ? assemblyComponentName(unit)
     : null;
   if (!component || component.closing) return null;
-  return unit.type === 'monocycle'
+  // A monocycle of more than ten members is a system too (2,2′-ditia-1,1′-bi(ciclododecilideno)).
+  return unit.type === 'monocycle' || /^ciclo/.test(unit.stem ?? '')
     ? { ...component, base: component.base.replace(/an$/, 'iliden') }
     : { base: component.base + 'iliden', vowel: 'o' };
 }

@@ -95,7 +95,7 @@ const divide = dividerInto(PORTUGUESE);
 
 /* The names in "an" keep in Portuguese the vowel English does not have, but before another: furano,
    furano-2-carboxílico, furan-2-il. */
-const VOWEL_FOLLOWS = /^(?:-\d+[a-i]?′*(?:\(\d+[a-i]?H\))?-)?[aeiouy]/;
+const VOWEL_FOLLOWS = /^(?:-\d+[a-n]?′*(?:\(\d+[a-n]?H\))?-)?[aeiouy]/;
 function translated(text) {
   let known = true;
   const words = text.replace(/sulph/g, 'sulf').replace(/[a-z]+/g, (run, at, whole) => {

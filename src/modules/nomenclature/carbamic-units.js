@@ -24,7 +24,7 @@ export function nameMultipliedCarbamicAcid(view, namer) {
   for (const { center, double, hydroxyls, amino } of acids) {
     const [hydroxyl, second] = hydroxyls;
     if (!amino || amino.roots.length !== 1 || double.element !== unit?.chalcogen || second) return null;
-    if (hydroxyl.element !== unit.chalcogen || hydroxyl.peroxy || hydroxyl.root !== null) return null;
+    if (hydroxyl.key !== unit.chalcogen || hydroxyl.root !== null) return null;
     for (const atom of [center, double.atom, amino.atom, ...hydroxyl.atoms]) units.add(atom);
     roots.push(rootOf(amino.roots[0]));
   }

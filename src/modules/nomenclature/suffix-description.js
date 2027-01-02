@@ -3,7 +3,14 @@
    in an account, which every rule below adds to; the substituent prefixes complete it (substitutive.js). */
 import { comparePrefixNameLists, comparePrefixNames } from './name-tree.js';
 import { nitrogenLocant } from './lexicon.js';
-import { chargeSeparatedPrefixAtoms, collectSubstituentAtoms, heavyEdges } from './perception.js';
+import { compareLocantLists, comparePrefixLocants } from './locants.js';
+import { perceiveRings } from './ring-perception.js';
+import {
+  acyclicOxides,
+  chargeSeparatedPrefixAtoms,
+  collectSubstituentAtoms,
+  heavyEdges
+} from './perception.js';
 import { describeAlkyl, describeGroup, describeNitrogenSubstituent } from './substituents.js';
 import { ionicSuffixKind, oxygenKind, suffixForm, SKELETAL_ION_KINDS } from './suffixes.js';
 /* The account of a name: {positions, …} with
@@ -47,9 +54,9 @@ export function createNameAccount(view, principal, positions, coverage, namer) {
     return coverage.markGroup(group) && junctions.every(edge => coverage.markBond(edge.a, edge.c));
   }
   /* The groups `roots` on a nitrogen atom of a suffix group borne by the parent atom `bearer`, cited as its
-     N-prefixes: the atoms they cover, or null when one has no name. `marks` tells apart the nitrogen atoms of one
-     group (nitrogenGroupLocants). */
-  function citeOnNitrogen(bearer, nitrogen, roots, marks = {}) {
+     N-prefixes: the atoms they cover, or null when one has no name. `place` tells apart the nitrogen atoms of one
+     group: {unit (an atom of the group), primes} (nitrogenGroupLocants). */
+  function citeOnNitrogen(bearer, nitrogen, roots, place = {}) {
     const prefixes = [],
       covered = [];
     for (const root of roots) {
@@ -58,15 +65,15 @@ export function createNameAccount(view, principal, positions, coverage, namer) {
       prefixes.push(prefix);
       covered.push(...collectSubstituentAtoms(root, new Set([nitrogen]), adj, atoms));
     }
-    nitrogenGroups.push({ loc: positions.get(bearer), prefixes, nitrogen, ...marks });
+    nitrogenGroups.push({ loc: positions.get(bearer), prefixes, nitrogen, ...place });
     return covered;
   }
-  /* A suffix group borne by the parent atom `bearer`, with the groups on its nitrogen atoms: [{nitrogen, roots,
-     primes}], primes telling apart the nitrogen atoms of one group. */
+  /* A suffix group borne by the parent atom `bearer`, with the groups on its nitrogen atoms, in the order of their
+     locants: [{nitrogen, roots}]. */
   function markSubstitutedGroup(bearer, group, nitrogens) {
     const represented = [...group];
-    for (const { nitrogen, roots, primes } of nitrogens) {
-      const covered = citeOnNitrogen(bearer, nitrogen, roots, { primes });
+    for (const [primes, { nitrogen, roots }] of nitrogens.entries()) {
+      const covered = citeOnNitrogen(bearer, nitrogen, roots, { unit: group[0], primes });
       if (!covered) return false;
       represented.push(...covered);
     }
@@ -83,10 +90,17 @@ export function createNameAccount(view, principal, positions, coverage, namer) {
     esterOrganyls.push({ loc: positions.get(bearer), prefix });
     return side;
   }
-  /* Whether the name represents every atom, bond and charge. Nitro and azido prefixes, wherever they are cited (on
-     the parent, on a nitrogen atom of the suffix or in an ester group), express the charges of their atoms. */
+  /* Whether the name represents every atom, bond and charge. Nitro and azido prefixes and those of nitrogen oxides,
+     wherever they are cited (on the parent, on a nitrogen atom of the suffix or in an ester group), express the
+     charges of their atoms. */
   function isComplete() {
-    const chargeSeparated = chargeSeparatedPrefixAtoms(view);
+    const chargeSeparated = new Set([
+      ...chargeSeparatedPrefixAtoms(view),
+      ...acyclicOxides(view, perceiveRings(new Set(heavy), adj).ringAtoms).flatMap(({ nitrogen, oxide }) => [
+        nitrogen,
+        oxide
+      ])
+    ]);
     return (
       heavy.every(
         i => namedAtoms.has(i) && (!atoms[i].q || chargeExpressed.has(i) || chargeSeparated.has(i))
@@ -132,7 +146,7 @@ const CARBONYL_CLASSES = ['acid', 'peroxyAcid', 'amide', 'hydrazide', 'aldehyde'
    cited as oxo plus amino, halo or alkoxy on that carbon. An acid group that is not principal (beside the anion of
    another, P-72.2.2.2.1) is a carboxy prefix, outside the parent. */
 function markCarbonyls(account, { carbonyls, hydrazides }) {
-  const { principal, positions, suffixClass, nitrogenGroups } = account,
+  const { principal, positions, suffixClass } = account,
     { atoms, adj } = account.view,
     principalCarbonyls = new Set(
       CARBONYL_CLASSES.includes(oxygenKind(suffixClass)) ? account.groupCarbons : []
@@ -156,8 +170,8 @@ function markCarbonyls(account, { carbonyls, hydrazides }) {
     const hydrazide = d.isHydrazide && hydrazides.find(group => group.carbonyl === d.c),
       nitrogens = hydrazide
         ? [
-            [hydrazide.nitrogen, hydrazide.proximalNSubRoots, { terminal: false }],
-            [hydrazide.terminalNitrogen, hydrazide.terminalNSubRoots, { terminal: true }]
+            [hydrazide.nitrogen, hydrazide.proximalNSubRoots, { unit: d.c, primes: 0 }],
+            [hydrazide.terminalNitrogen, hydrazide.terminalNSubRoots, { unit: d.c, primes: 1 }]
           ]
         : d.isAmide
           ? d.nSingle.map(nitrogen => [
@@ -165,20 +179,14 @@ function markCarbonyls(account, { carbonyls, hydrazides }) {
               adj[nitrogen].filter(edge => edge.i !== d.c && atoms[edge.i].el !== 'H').map(edge => edge.i)
             ])
           : [];
-    for (const [nitrogen, roots, marks] of nitrogens) {
-      const covered = account.citeOnNitrogen(bearer, nitrogen, roots, marks);
+    for (const [nitrogen, roots, place] of nitrogens) {
+      const covered = account.citeOnNitrogen(bearer, nitrogen, roots, place);
       if (!covered) return false;
       represented.push(nitrogen, ...covered);
     }
     if (!account.markNamedGroup(represented)) return false;
   }
-  // Two hydrazide groups on one parent atom (etano-1,1,1-tricarbohidrazida) cannot tell their
-  // N-substituents apart by N and N′ with that atom's locant: not provided.
-  return !(
-    oxygenKind(suffixClass) === 'hydrazide' &&
-    nitrogenGroups.some(group => group.prefixes.length) &&
-    new Set(nitrogenGroups.map(group => group.loc)).size * 2 !== nitrogenGroups.length
-  );
+  return true;
 }
 /* P-65.3, P-66.1.1.2, P-66.3.1, P-66.4: the acids of sulfur, selenium and tellurium, their esters, amides and
    hydrazides. */
@@ -192,17 +200,15 @@ function markOxoacidGroups({ principal, citeOrganyl, markSubstitutedGroup }, { o
         Boolean(group.ester) === Boolean(esters?.length)
     )
     .every(group => {
-      const organyl = citeOrganyl(group.ester, group.center),
-        several = group.nitrogens.length > 1;
+      const organyl = citeOrganyl(group.ester, group.center);
       return (
         organyl &&
         markSubstitutedGroup(
           group.center,
-          [group.center, ...group.atoms, ...organyl],
+          [...group.atoms, group.center, ...organyl],
           group.nitrogens.map((nitrogen, k) => ({
             nitrogen,
-            roots: group.nSubRoots[k],
-            primes: several ? k : undefined
+            roots: group.nSubRoots[k]
           }))
         )
       );
@@ -212,7 +218,7 @@ function markOxoacidGroups({ principal, citeOrganyl, markSubstitutedGroup }, { o
    N′ and N′′; of two amino groups the one with the free valence (P-31.1.4.1), with more substituents, then with the
    one cited first, is N (as in P-62.2.4.1.2). */
 function markNitrogenAnalogues(account, { nitrogenAnalogues }) {
-  const { view, principal, suffixClass, groupCarbons, nitrogenGroups, namer } = account,
+  const { view, principal, suffixClass, groupCarbons, namer } = account,
     { atoms, adj } = view;
   for (const group of nitrogenAnalogues) {
     if (group.kind !== suffixClass || !groupCarbons.includes(group.center)) continue;
@@ -238,20 +244,11 @@ function markNitrogenAnalogues(account, { nitrogenAnalogues }) {
     }
     if (
       !organyl ||
-      !account.markSubstitutedGroup(
-        bearer,
-        [group.center, ...group.atoms, ...organyl],
-        nitrogens.map((item, primes) => (nitrogens.length > 1 ? { ...item, primes } : item))
-      )
+      !account.markSubstitutedGroup(bearer, [group.center, ...group.atoms, ...organyl], nitrogens)
     )
       return false;
   }
-  // Two such groups on one parent atom would need more primes (P-66.4.1.4.2: N′′′), not provided.
-  return !(
-    nitrogenGroups.some(group => group.prefixes.length) &&
-    new Set(nitrogenGroups.map(group => `${group.loc}:${group.primes}`)).size !== nitrogenGroups.length &&
-    nitrogenGroups.some(group => group.primes !== undefined)
-  );
+  return true;
 }
 /* The acid of phosphorus that is the parent of the name (P-67.1.1), or undefined. */
 const phosphorusParent = ({ kind, centers }, { phosphorusAcids }) =>
@@ -366,7 +363,7 @@ function markAmines({ principal, positions, chargeExpressed, citeOnNitrogen, mar
 }
 /* The suffix of the description, once every group is marked and the prefixes on nitrogen are final. */
 export function describeSuffix({ principal, positions, nitrogenGroups, esterOrganyls }, groups) {
-  const { kind, centers, oxide, ringOxide = null } = principal,
+  const { kind, centers, oxides, ringOxide = null } = principal,
     charge = principal.charge ?? 0,
     oneAtom = positions.size === 1,
     locantsOf = list =>
@@ -397,8 +394,12 @@ export function describeSuffix({ principal, positions, nitrogenGroups, esterOrga
       )
     })).filter(ion => ion.locants.length),
     nitrogenPrefixes: nitrogenPrefixLocants(nitrogenGroups, oneAtom),
-    // P-62.5: the N locant of the nitrogen that bears the oxide (N-óxido), or that of a ring nitrogen.
-    oxide: oxide ? (nitrogenLocants.get(oxide.nitrogen) ?? null) : ringOxide === null ? null : locants[0],
+    // P-62.5: the N locants of the nitrogen atoms that bear oxides (N-óxido), or that of a ring nitrogen.
+    oxides: oxides
+      ? oxides.flatMap(({ nitrogen }) => nitrogenLocants.get(nitrogen) ?? []).sort(comparePrefixLocants)
+      : ringOxide === null
+        ? []
+        : [locants[0]],
     nitrogenLocants,
     esterOrganyls: esterOrganyls.sort((a, b) => a.loc - b.loc),
     // P-65.6.3.3.2: locants for different organyl groups, unless every way of placing them
@@ -418,39 +419,50 @@ function nitrogenPrefixLocants(groups, oneAtom) {
   const labels = nitrogenGroupLocants(groups, oneAtom);
   return groups.flatMap(group => group.prefixes.map(prefix => ({ loc: labels.get(group), prefix })));
 }
-/* The N locant of each nitrogen group (Map group → locant): N for the only one; otherwise N with
-   the locant of its carbon atom, primed for a second group on the same atom (P-62.2.4.1.2), the
-   group with more prefixes, then with the first-cited prefix, taking the unprimed one. On a parent
-   of one atom there is no superscript (N,N′-dissililsilanodiamina). */
+/* The N locant of each nitrogen group (Map group → locant): N for the only one, and N, N′, N′′… for those of one suffix
+   group (amidines, urea, hydrazides; P-66.3.3.1, P-66.4.1.4.1); with several suffix groups, N with the locant of the
+   atom that bears each. The groups on one atom share the primes (P-62.2.4.1.2, P-66.4.1.4.2): the group with more
+   prefixes, then the one with the first-cited prefix, then the one with its prefixes at the lowest primes, in all and in
+   the order of citation, takes the lowest. On a parent of one atom there is no superscript (N,N′-dissililsilanodiamina).
+   */
 function nitrogenGroupLocants(groups, oneAtom = false) {
-  // P-66.4.1.4.1: N, N′ and N′′ of an amidine, urea or guanidine likewise.
-  if (groups.some(group => group.primes !== undefined)) {
-    const single = new Set(groups.map(group => group.loc)).size === 1;
-    return new Map(groups.map(group => [group, nitrogenLocant(single ? null : group.loc, group.primes)]));
+  const units = new Map();
+  for (const group of groups) {
+    const unit = group.unit ?? group.nitrogen;
+    units.set(unit, [...(units.get(unit) ?? []), group]);
   }
-  // P-66.3.3.1, P-66.3.3.2: the nitrogen atoms of hydrazides are N and N′, with the locant of the
-  // group's carbon atom when there are several (N¹,N′⁴-dimetilnaftaleno-1,4-dicarbohidrazida).
-  if (groups.some(group => group.terminal !== undefined)) {
-    const single = groups.length === 2;
-    return new Map(
-      groups.map(group => [group, nitrogenLocant(single ? null : group.loc, group.terminal ? 1 : 0)])
-    );
-  }
-  if (groups.length === 1) return new Map([[groups[0], nitrogenLocant()]]);
-  const cited = group => group.prefixes.map(prefix => prefix.text).sort(comparePrefixNames);
-  const ordered = groups
-    .slice()
-    .sort(
+  const prefixesOf = unit => unit.flatMap(group => group.prefixes),
+    cited = unit =>
+      prefixesOf(unit)
+        .map(prefix => prefix.text)
+        .sort(comparePrefixNames),
+    citedPrimes = unit =>
+      unit
+        .flatMap(({ primes = 0, prefixes }) => prefixes.map(({ text }) => ({ primes, text })))
+        .sort((a, b) => comparePrefixNames(a.text, b.text) || a.primes - b.primes)
+        .map(({ primes }) => primes),
+    ordered = [...units.values()].sort(
       (a, b) =>
-        a.loc - b.loc || b.prefixes.length - a.prefixes.length || comparePrefixNameLists(cited(a), cited(b))
-    );
-  return new Map(
-    ordered.map((group, k) => [
-      group,
-      nitrogenLocant(
-        oneAtom ? null : group.loc,
-        ordered.slice(0, k).filter(other => other.loc === group.loc).length
-      )
-    ])
-  );
+        a[0].loc - b[0].loc ||
+        prefixesOf(b).length - prefixesOf(a).length ||
+        comparePrefixNameLists(cited(a), cited(b)) ||
+        compareLocantLists(
+          citedPrimes(a).sort((x, y) => x - y),
+          citedPrimes(b).sort((x, y) => x - y)
+        ) ||
+        compareLocantLists(citedPrimes(a), citedPrimes(b))
+    ),
+    usedAt = new Map(),
+    labels = new Map();
+  for (const unit of ordered) {
+    const [{ loc }] = unit,
+      first = usedAt.get(loc) ?? 0;
+    usedAt.set(loc, first + unit.length);
+    for (const group of unit)
+      labels.set(
+        group,
+        nitrogenLocant(units.size === 1 || oneAtom ? null : loc, first + (group.primes ?? 0))
+      );
+  }
+  return labels;
 }

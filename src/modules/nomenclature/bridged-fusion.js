@@ -9,7 +9,8 @@ import {
   LOCANT_PATTERN,
   readLocant
 } from './lexicon.js';
-import { compareNumberingKeys } from './locants.js';
+import { beginsWithLocant, compareNumberingKeys } from './locants.js';
+import { LAMBDA_ELEMENTS } from './bonding-numbers.js';
 import { kekuleOrders, maximumMatchingSize, perfectMatching, takesRingDoubleBond } from './ring-matching.js';
 import { fusedSystemRings, MAX_DRAWN_RING, numberFusedSystem } from './fusion-numbering.js';
 import {
@@ -739,6 +740,7 @@ export function bridgedSkeleton(fused, bridges) {
     const skeleton = skeletonWith(fused, bridges, choice);
     if (!skeleton || skeleton.doubleBondCount < 0) continue;
     const key = [
+      [skeleton.overbonded],
       [-skeleton.doubleBondCount],
       skeleton.cited.filter(bridge => bridge.polyvalent).flatMap(bridge => bridge.attached)
     ];
@@ -747,7 +749,8 @@ export function bridgedSkeleton(fused, bridges) {
   return best?.skeleton ?? null;
 }
 /* The most double bonds the skeleton can have (the bonds and positions in `fixed` keep theirs),
-   with the pairs `forced` double-bonded. */
+   with the pairs `forced` double-bonded: {doubleBondCount (−1 when it cannot have those), overbonded (how many atoms
+   have one of those only with a higher bonding number, which their marks tell: 2λ⁵δ²-6,2-(epietanililideno)…)}. */
 function mostDoubleBonds(elements, bonds, fixedBonds, fixedPositions, forced) {
   const neighbors = elements.map(() => []),
     matchable = elements.map(() => []),
@@ -766,13 +769,19 @@ function mostDoubleBonds(elements, bonds, fixedBonds, fixedPositions, forced) {
       )
     ),
     taken = new Set();
-  for (const [a, b] of forced) {
-    if (!able.has(a) || !able.has(b) || taken.has(a) || taken.has(b)) return -1;
-    taken.add(a);
-    taken.add(b);
+  let overbonded = 0;
+  for (const k of forced.flat()) {
+    if (taken.has(k) || (!able.has(k) && !LAMBDA_ELEMENTS.includes(elements[k])))
+      return { doubleBondCount: -1, overbonded };
+    if (!able.has(k)) overbonded++;
+    taken.add(k);
   }
   const rest = [...able].filter(k => !taken.has(k));
-  return forced.length + maximumMatchingSize(rest, k => matchable[k].filter(other => !taken.has(other)));
+  return {
+    doubleBondCount:
+      forced.length + maximumMatchingSize(rest, k => matchable[k].filter(other => !taken.has(other))),
+    overbonded
+  };
 }
 /* The skeleton with the double links of the ylidene atoms `choice` ([bridge index, link index]),
    or null. The independent bridges (P-25.4.1.8), attached to the fused system only, are numbered
@@ -844,7 +853,7 @@ function skeletonWith(fused, bridges, choice) {
       .filter(groups => groups.length)
       .map(bridgePrefixes)
       .join('-'),
-    name = prefixes + (/^\d/.test(fused.name) ? '-' : '') + fused.name,
+    name = prefixes + (beginsWithLocant(fused.name) ? '-' : '') + fused.name,
     { locants, elements, bonds, fixedBonds, fixedPositions, bridgePositions, unsaturated, forced } = state;
   return {
     name,
@@ -861,7 +870,7 @@ function skeletonWith(fused, bridges, choice) {
     components: () =>
       bridgedComponents([...dependentGroups, ...independentGroups], state.atomsOfBridge, fused, name),
     cited: [...independentOrder, ...dependentOrder],
-    doubleBondCount: mostDoubleBonds(elements, bonds, fixedBonds, fixedPositions, forced)
+    ...mostDoubleBonds(elements, bonds, fixedBonds, fixedPositions, forced)
   };
 }
 /* Adds the atoms of the bridges `ordered` (in citation order) to the skeleton `state`, numbered
@@ -1290,11 +1299,14 @@ function dependentSplits(part, kept, neighbors, orderOf, elementOf, context) {
    criteria of P-25.4.3.4.2 ((h): 8,7-(azenoeteno), not (azenoetanodi-ilideno)). Just orderOf when
    the part has no double bond. */
 function bridgeKekuleForms(part, atoms, kept, neighbors, orderOf) {
-  const unsaturated = atoms.filter(atom => neighbors(atom).some(other => orderOf(atom, other) === 2)),
+  const doublesAt = new Map(
+      atoms.map(atom => [atom, neighbors(atom).filter(other => orderOf(atom, other) === 2).length])
+    ),
+    unsaturated = atoms.filter(atom => doublesAt.get(atom)),
     able = new Set(unsaturated),
     inPart = new Set(part),
     own = part.filter(atom => able.has(atom));
-  if (!own.length) return [orderOf];
+  if (!own.length || own.some(atom => doublesAt.get(atom) > 1)) return [orderOf];
   // Per atom of the part, its partner in the part or 'out' (an atom of the fused system).
   const partner = new Map(),
     allowed = (a, b) =>
@@ -1309,8 +1321,10 @@ function bridgeKekuleForms(part, atoms, kept, neighbors, orderOf) {
     if (k === own.length) {
       const outside = own.filter(atom => partner.get(atom) === 'out').length;
       if (outside > fewest) return;
-      const matching = perfectMatching(unsaturated, atom =>
-        neighbors(atom).filter(other => able.has(other) && allowed(atom, other))
+      const matching = perfectMatching(
+        unsaturated,
+        atom => neighbors(atom).filter(other => able.has(other) && allowed(atom, other)),
+        atom => doublesAt.get(atom)
       );
       if (!matching) return;
       if (outside < fewest) [fewest, forms] = [outside, []];
@@ -1466,7 +1480,8 @@ const MAX_BRIDGE_SETS = 50000;
    P-44.2.2.2.4 (f), (g) the lowest locants for the heteroatoms of the bridges, all together, then
    by seniority, and (h) the fewest composite bridges. A candidate that cannot be named here (a
    fused part without a name here, a bridge of another kind or without a name) and is not behind
-   the chosen one in (a)–(e) makes the whole refused, as the name might be its.
+   the chosen one in (a)–(e) makes the whole refused, as the name might be its. The skeleton is `replaced` when it is
+   that of the hydrocarbon, whose name takes "a" prefixes (P-25.5.1.2).
  */
 export function chooseBridgedFusion(systemAtoms, neighbors, orderOf, elementOf, context) {
   const atoms = [...systemAtoms];
@@ -1488,8 +1503,13 @@ export function chooseBridgedFusion(systemAtoms, neighbors, orderOf, elementOf, 
     if (!rings || rings.filter(ring => ring.length >= 5).length < 2) return;
     const heteroatoms = list.filter(atom => elementOf(atom) !== 'C').length,
       shapeKey = [[-rings.length], [-list.length], [heteroatoms]],
-      matches = context.fusedMatches(list, keptNeighbors, elementOf),
-      mayBeNamed = matches.length !== 1 && mayHaveFusionName(list, keptNeighbors, elementOf);
+      own = context.fusedMatches(list, keptNeighbors, elementOf),
+      mayBeNamed = own.length !== 1 && mayHaveFusionName(list, keptNeighbors, elementOf),
+      // P-25.5.1.2: a fused system that only skeletal replacement names is bridged as its hydrocarbon, the
+      // heteroatoms of the bridges replacements too.
+      replaced = !own.length && !mayBeNamed && heteroatoms > 0,
+      symbolOf = replaced ? () => 'C' : elementOf,
+      matches = replaced ? context.fusedMatches(list, keptNeighbors, symbolOf) : own;
     // One that has no fusion name does not keep those of fewer rings out.
     if (matches.length !== 1 && !mayBeNamed) return;
     if (rings.length > bestRank) {
@@ -1504,7 +1524,7 @@ export function chooseBridgedFusion(systemAtoms, neighbors, orderOf, elementOf, 
       return;
     }
     const { template, numberings } = matches[0],
-      fusedKey = [...shapeKey, ...seniorityKey(template, context.shape(template))],
+      fusedKey = [...shapeKey, [replaced ? 1 : 0], ...seniorityKey(template, context.shape(template))],
       // The double bonds of a Kekulé structure with none between a bridge and the fused system,
       // when there is one: the bridges are then divalent whatever form the structure is drawn in.
       orderIn = kekuleOrders(atoms, neighbors, orderOf, (a, b) => kept.has(a) === kept.has(b)) ?? orderOf,
@@ -1513,7 +1533,7 @@ export function chooseBridgedFusion(systemAtoms, neighbors, orderOf, elementOf, 
         kept,
         neighbors,
         orderIn,
-        elementOf,
+        symbolOf,
         context
       );
     if (unknown) {
@@ -1577,7 +1597,7 @@ export function chooseBridgedFusion(systemAtoms, neighbors, orderOf, elementOf, 
           sorted = list => [...list].sort((a, b) => a - b),
           bridgeHeteroatoms = skeleton.bridgePositions.filter(k => skeleton.elements[k] !== 'C');
         named.push({
-          skeleton,
+          skeleton: { ...skeleton, replaced },
           key: [
             ...fusedKey,
             ...bridgeCounts,
@@ -2043,7 +2063,7 @@ export function readBridgePrefixes(text, context) {
       if (attached.some(locants => locants.length !== links)) continue;
       const all = [...bridges, ...attached.map(locants => ({ ...read.bridge, attached: locants }))];
       if (text[read.end] === '-') {
-        if (/^\d/.test(text.slice(read.end + 1))) readings.push({ end: read.end + 1, bridges: all });
+        if (beginsWithLocant(text.slice(read.end + 1))) readings.push({ end: read.end + 1, bridges: all });
         item(read.end + 1, all);
       } else if (/^[a-z[]/.test(text.slice(read.end))) readings.push({ end: read.end, bridges: all });
     }

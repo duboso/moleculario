@@ -5,13 +5,9 @@ import {
   completePrefixStereodescriptors,
   validateNamedGraph
 } from './graph-builder.js';
-import {
-  internalSpelling,
-  normalizeEnclosingMarks,
-  organylWord,
-  protectStereodescriptors
-} from './lexicon.js';
-import { IUPAC_FUNCTIONAL_GROUP_SENIORITY } from './suffixes.js';
+import { internalSpelling, normalizeEnclosingMarks, organylWord } from './lexicon.js';
+import { protectStereodescriptors } from './stereodescriptors.js';
+import { classRank } from './suffixes.js';
 import { groupPrefixLocants } from './name-tree.js';
 import { citeNamePrefixes } from './render.js';
 import { composedOf } from './name-composition.js';
@@ -78,7 +74,6 @@ export function readCyanicDerivative(source) {
   const graph = derivativeGraph(links);
   return composedOf(graph, [{ text: source.trim(), atoms: graph.atoms.map((_, i) => i) }]);
 }
-const rankOf = kind => IUPAC_FUNCTIONAL_GROUP_SENIORITY.indexOf(kind);
 const ACIDS = Object.freeze(
   Object.fromEntries(Object.entries(ANIONS).map(([element, anion]) => [element, acidOf(anion)]))
 );
@@ -143,7 +138,7 @@ export function nameCyanamide(view, namer) {
     o === 1 && atoms[i].el === 'C' && adj[i].every(edge => edge.o === 1 || atoms[edge.i].el === 'C');
   if (!roots.every(isPlain)) return undefined;
   const senior = seniorSuffixClass(view, perceiveCharacteristicGroups(view));
-  if (senior === null || (senior && rankOf(senior) <= rankOf('amide'))) return undefined;
+  if (senior === null || (senior && classRank(senior) <= classRank('amide'))) return undefined;
   const groups = roots.map(edge =>
     describeGroup(edge.i, nitrogen, new Set([nitrogen, carbon]), adj, atoms, namer)
   );
@@ -188,7 +183,7 @@ export function nameCyanate(view, namer) {
     [group, ...others] = cyanateGroups(view);
   if (!group || others.length || atoms[group.root].el !== 'C' || atoms.some(atom => atom.q)) return undefined;
   const senior = seniorSuffixClass(view, perceiveCharacteristicGroups(view));
-  if (senior === null || (senior && rankOf(senior) <= rankOf('carbonicEster'))) return undefined;
+  if (senior === null || (senior && classRank(senior) <= classRank('carbonicEster'))) return undefined;
   const from = new Set([group.chalcogen]),
     side = collectSubstituentAtoms(group.root, from, adj, atoms);
   if (side.includes(group.carbon) || side.length + 3 !== heavy.length) return undefined;

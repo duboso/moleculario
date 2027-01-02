@@ -1,13 +1,13 @@
 // The names one structure gets from the drawings or the parents that no rule on the structure tells apart: those of an ion
 // whose charge may be on several atoms, or of two groups alike. They differ in their locants, which decide.
 import { compareNumberingKeys } from './locants.js';
+import { withoutDescriptors } from './stereodescriptors.js';
 const ONE = String.raw`(?:\d+[a-z]?|N)′*`,
   LOCANTS = new RegExp(String.raw`(?<![\p{L}\d′^])${ONE}(?:,${ONE})*(?=-)`, 'gu'),
   INDICATED = /(\d+[a-z]?′*)H(?![\p{L}])/gu,
   VALENCE = /(?<=io-)[\d,]+(?=-(?:di-?|tri)?il)/gu,
   CATION = /(?<=-)[\d,]+(?=-(?:di|tri|tetra|bis|tris)?\(?io(?![\p{L}]))/gu,
-  HYDRO = /[\d,a-z]+(?=-(?:di|tetra|hexa|octa|deca)-?hidro)/gu,
-  DESCRIPTORS = /\((?:(?:\d+[a-z]?′*)?[RSrsEZ],?)+\)-?/g;
+  HYDRO = /[\d,a-z]+(?=-(?:di|tetra|hexa|octa|deca)-?hidro)/gu;
 /* A locant as a number: the letters before the numerals (P-14.3.5), 4 before 4a before 5, 3 before 3′. */
 function valueOf(locant) {
   const primes = (locant.match(/′/g) ?? []).length / 1000,
@@ -19,7 +19,7 @@ const listed = (name, pattern) => (name.match(pattern) ?? []).flatMap(set => set
 /* P-31.1.4: indicated hydrogen, the free valence of a cationic prefix (P-73.6), the cationic centers, hydro prefixes, then
    all the locants together and in the order of citation. */
 function locantKey(name) {
-  const text = name.replace(DESCRIPTORS, ''),
+  const text = withoutDescriptors(name),
     all = listed(text, LOCANTS);
   return [
     sorted((text.match(INDICATED) ?? []).map(found => valueOf(found.slice(0, -1)))),

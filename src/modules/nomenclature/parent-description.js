@@ -1,40 +1,14 @@
 /* The parent of a substitutive name as it is described for the renderer and the graph builder: a chain, a ring or a
    ring system with its multiple bonds, indicated hydrogen, hydro prefixes and replaced atoms. */
-import { hydrideBondLocant, hydrideBonds } from './parent-hydride.js';
-import { phaneNamesBond } from './numbering.js';
 import { compareSeniority } from './phanes.js';
-import { assemblyNamesBond } from './ring-assemblies.js';
-/* The locants of the multiple bonds that the endings -eno and -ino cite, {doubles, triples}; null when one has no
-   locant that can be cited. */
-export function citedMultipleBonds(parent, hydride) {
-  const {
-    parentPath,
-    skeleton: { cadj }
-  } = parent;
-  const doubleLoc = [],
-    tripleLoc = [];
-  // The double bonds of a mancude heteromonocycle or a fused system are part of its name, like
-  // those of benzene.
-  if (
-    !parent.hetero?.mancude &&
-    !parent.fused &&
-    (!parent.assembly || ['monocycle', 'system'].includes(parent.assembly.units[0].type))
-  )
-    for (const [k, j] of hydrideBonds(hydride)) {
-      if (parent.phane && phaneNamesBond(parent.phane, k, j)) continue;
-      if (assemblyNamesBond(parent.assembly, k, j)) continue;
-      const e = cadj.get(parentPath[k]).find(x => x.i === parentPath[j]);
-      if (!e || e.o < 1.75) continue;
-      // A compound locant (1(7)) in an assembly is not provided.
-      if (parent.assembly?.units[0].type === 'system' && j !== k + 1) return null;
-      (e.o >= 2.75 ? tripleLoc : doubleLoc).push(hydrideBondLocant(hydride, k, j));
-    }
-  for (const list of [doubleLoc, tripleLoc]) list.sort((a, b) => a - b);
-  return { doubles: doubleLoc, triples: tripleLoc };
-}
+import { isSaturatedFusion, templateOfStructure } from './fused-rings.js';
+import { chainSymbol } from './replacement-chains.js';
+/* P-31.2.4: the locants of the prefixes "desidro" of a parent with its atoms in the order of `path`. */
+export const dehydroLocants = (path, locant, atoms) =>
+  path.flatMap((atom, k) => (atoms[atom].dehydro ? [locant(k)] : [])).sort((a, b) => a - b);
 /* The parent of the description (describeSubstitutiveName). `locant` gives that of a place in the parent path,
    `hydrogenation` the hydrogen the name cites (ringHydrogenation), null when it cites none. */
-export function describeParent(parent, { doubles, triples }, locant, hydrogenation, atoms) {
+export function describeParent(parent, { doubles, triples }, locant, hydrogenation, { atoms, adj }) {
   const { parentPath } = parent;
   return {
     length: parentPath.length,
@@ -46,6 +20,7 @@ export function describeParent(parent, { doubles, triples }, locant, hydrogenati
     aromatic: parent.aromatic,
     doubles,
     triples,
+    dehydro: dehydroLocants(parentPath, locant, atoms),
     // P-28: a ring assembly, by its component, junctions and indicated hydrogen; a hydrogenated
     // one adds its hydro prefixes and added hydrogen (P-31.2.3.3.5).
     assembly: parent.assembly && describeAssembly(parent.assembly, parentPath, locant, atoms, hydrogenation),
@@ -62,15 +37,15 @@ export function describeParent(parent, { doubles, triples }, locant, hydrogenati
     },
     // P-25: a fused system, by the name of its template, with its hydrogenation (P-31.2, P-14.7).
     fused: parent.fused && {
-      name: parent.fused.template.name,
+      name: templateOfStructure(parent.fused.template, parentPath, atoms).name,
       indicated: hydrogenation.indicated,
       hydro: hydrogenation.hydro,
       added: hydrogenation.added,
       // No ring double bond left: the hydro locants are omitted (P-31.1.4.2.4).
-      saturated: parent.fused.saturated.size === parent.fused.template.able.length
+      saturated: isSaturatedFusion(parent.fused, parentPath)
     },
     // P-26: a phane, by its simplified skeleton and amplificants (phanes.js).
-    phane: parent.phane && describePhaneParent(parent.phane, parentPath, atoms, hydrogenation),
+    phane: parent.phane && describePhaneParent(parent.phane, parentPath, { atoms, adj }, hydrogenation),
     // P-23: a von Baeyer system, by its stem and skeletal replacement prefixes.
     system: parent.system && {
       stem: parent.system.stem,
@@ -79,8 +54,13 @@ export function describeParent(parent, { doubles, triples }, locant, hydrogenati
   };
 }
 /* P-26: a phane as described for its name (phaneName): {skeleton, amplificants, indicated, hydro, added,
-   replaced}. */
-function describePhaneParent({ skeleton, places, locants, bonds }, parentPath, atoms, hydrogenation) {
+   replaced (with the bonding number of those not standard, P-15.4.3.2.5)}. */
+function describePhaneParent(
+  { skeleton, places, locants, bonds },
+  parentPath,
+  { atoms, adj },
+  hydrogenation
+) {
   const placeOf = k => places.findIndex(({ start, size }) => k >= start && k < start + size),
     groups = new Map(),
     replaced = [];
@@ -88,7 +68,8 @@ function describePhaneParent({ skeleton, places, locants, bonds }, parentPath, a
     const own = parentPath.slice(start, start + size);
     if (!unit || unit.replacement)
       own.forEach((atom, k) => {
-        if (atoms[atom].el !== 'C') replaced.push([locants[start + k], atoms[atom].el]);
+        const symbol = chainSymbol(atom, atoms, adj);
+        if (symbol !== 'C') replaced.push([locants[start + k], symbol]);
       });
     if (!unit) return;
     const attachments = bonds

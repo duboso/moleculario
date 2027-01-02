@@ -1,14 +1,12 @@
 import { CHALCOGENS } from '../elements.js';
-import { hydrogensOf } from '../chemistry.js';
-import { STANDARD_BONDING_NUMBERS, bondingNumberOf, lambdaElement } from './bonding-numbers.js';
-import { workingAtom } from './working-atom.js';
+import { bondingNumberOf } from './bonding-numbers.js';
 import {
   cipDoubleDescriptor,
+  ringSystemDoubleDescriptor,
   cipGraphContext,
   cipTetraDescriptor,
   doubleBondsLeaving,
-  hasEquivalentTetrahedralLigands,
-  normalizeNonStereogenicTetrahedralMarks
+  hasEquivalentTetrahedralLigands
 } from './cip.js';
 import { isMancudeRing, isRingAtom, perceiveRings } from './ring-perception.js';
 /* The edges of an atom to the atoms other than hydrogen. */
@@ -142,6 +140,13 @@ export function isCyanoCarbon(i, adj, atoms) {
     heavyEdges(nitrogen.i, adj, atoms).length === 1
   );
 }
+/* P-64.3.2: the sulfur, selenium or tellurium atom of a sulfinyl or sulfonyl group, or of an acid, on a carbonyl carbon
+   atom, which makes a pseudoketone: 1-(metanossulfonil)etan-1-ona. */
+export const isOxidizedChalcogen = ({ i, o }, adj, atoms) =>
+  o === 1 &&
+  ['S', 'Se', 'Te'].includes(atoms[i].el) &&
+  !atoms[i].q &&
+  adj[i].some(edge => edge.o === 2 && atoms[edge.i].el !== 'C');
 /* Whether `sulfur`, bonded to `from`, is that of a sulfonyl or sulfinyl group on carbon. */
 export function isSulfurAcyl(sulfur, from, adj, atoms) {
   if (atoms[sulfur].el !== 'S' || atoms[sulfur].q) return false;
@@ -214,6 +219,12 @@ export function isOxyNeighbor(oxygen, from, adj, atoms) {
       !adj[others[0].i].some(edge => edge.o > 1 && ['O', 'N', 'S'].includes(atoms[edge.i].el)))
   );
 }
+/* P-68.1.5.2.1, P-68.2: whether the group of silicon, boron and the like whose free valence on `from` is at `atom` is
+   one of their hydrides, with carbon groups only, and not of an acid (N-etil-N-[(metilboranil)oxi]etanamina). */
+export const isHydrideGroup = (atom, from, adj, atoms) =>
+  [...TETRAVALENT, 'B'].includes(atoms[atom].el) &&
+  !atoms[atom].q &&
+  adj[atom].every(edge => edge.i === from || (edge.o === 1 && ['C', 'H'].includes(atoms[edge.i].el)));
 /* P-68.3.1.1.1: an O or S atom on a nitrogen that is a prefix there: hydroxy, sulfanyl, alkoxy,
    alkylsulfanyl, aminooxy or aminosulfanyl (N-hidroximetanamina, N-(aminooxi)metanamina,
    N-sulfanilacetamida). One bonded to an acyl group makes another class. */
@@ -224,6 +235,7 @@ export function isNitrogenChalcogenGroup(chalcogen, nitrogen, adj, atoms) {
     adj[nitrogen].some(
       edge =>
         edge.i !== chalcogen &&
+        edge.o === 1 &&
         ['O', 'S'].includes(atoms[edge.i].el) &&
         !atoms[edge.i].q &&
         !isSulfurAcyl(edge.i, nitrogen, adj, atoms)
@@ -238,6 +250,7 @@ export function isNitrogenChalcogenGroup(chalcogen, nitrogen, adj, atoms) {
     ({ i }) =>
       (atoms[i].el === 'C' && !hasHeteroMultipleBond(i, adj, atoms)) ||
       isAminoNitrogen(i, chalcogen, adj, atoms) ||
+      isHydrideGroup(i, chalcogen, adj, atoms) ||
       isOximeAcyl(i, chalcogen, nitrogen, adj, atoms) ||
       isOximeSulfonyl(i, chalcogen, nitrogen, adj, atoms) ||
       isPeroxyCarbonGroup(i, chalcogen, adj, atoms)
@@ -276,7 +289,9 @@ function isPeroxyCarbonGroup(atom, from, adj, atoms) {
     !hasHeteroMultipleBond(others[0].i, adj, atoms)
   );
 }
+/* Bismuth forms no acyl group: its =O is a prefix (carbonato de bis(oxobismutanila), P-68.3.3). */
 export const hasHeteroMultipleBond = (carbon, adj, atoms) =>
+  atoms[carbon].el !== 'Bi' &&
   adj[carbon].some(edge => edge.o > 1 && ['O', 'N', 'S'].includes(atoms[edge.i].el));
 /* The nitrogen of an amino group on the O or S atom `from`, with at most carbon groups that are not
    acyl groups. */
@@ -381,116 +396,6 @@ export function isCarboxyCarbon(carbon, adj, atoms) {
 export function collectSubstituentAtoms(start, blocked, adj, atoms) {
   return collectConnectedAtoms(start, blocked, adj, atoms);
 }
-/* The working view of a structure shared by the naming stages: a copy of the atoms (stereo
-   references kept), adjacency lists, the bond list, the heavy atoms and a CIP graph whose
-   non-stereogenic tetrahedral marks are cleared. Returns null for an empty, disconnected or
-   valence-flagged structure, which is not named. */
-/* `stereo`: the stereodescriptors of a fragment, inherited from the molecule it was cut from
-   (fragmentStereodescriptors); by default they are computed in the view's own structure. */
-export function createMoleculeView(input, { stereo = null } = {}) {
-  if (!input.atoms.length) return null;
-  let atoms = input.atoms.map(atom => workingAtom(atom));
-  const idx = new Map(atoms.map((a, i) => [a.id === undefined ? i : a.id, i])),
-    adj = atoms.map(() => []),
-    edges = [];
-  for (const b of input.bonds) {
-    const a = idx.get(b.a),
-      c = idx.get(b.b);
-    if (a === undefined || c === undefined) continue;
-    adj[a].push({ i: c, o: b.o });
-    adj[c].push({ i: a, o: b.o });
-    edges.push({
-      a,
-      c,
-      o: b.o,
-      dir: b.dir,
-      dirFrom: b.dirFrom === b.a ? a : b.dirFrom === b.b ? c : undefined
-    });
-  }
-  const cipGraph = {
-    atoms,
-    bonds: edges.map(edge => ({ a: edge.a, b: edge.c, o: edge.o, dir: edge.dir, dirFrom: edge.dirFrom }))
-  };
-  normalizeNonStereogenicTetrahedralMarks(cipGraph);
-  STEREODESCRIPTORS.set(atoms, stereo ?? ownStereodescriptors(cipGraph));
-  STRUCTURES.set(atoms, { input, idx });
-  const heavy = atoms.map((a, i) => (a.el === 'H' ? -1 : i)).filter(i => i >= 0);
-  if (!heavy.length) return null;
-  if (heavy.some(i => atoms[i]._valenceWarning)) return null;
-  const seen = new Set([heavy[0]]),
-    queue = [heavy[0]];
-  for (let h = 0; h < queue.length; h++)
-    for (const e of adj[queue[h]])
-      if (atoms[e.i].el !== 'H' && !seen.has(e.i)) {
-        seen.add(e.i);
-        queue.push(e.i);
-      }
-  if (seen.size !== heavy.length) return null;
-  const marks = ringBondingNumbers({ atoms, adj, heavy });
-  if (marks.size) {
-    const [stereodescriptors, structure] = [STEREODESCRIPTORS.get(atoms), STRUCTURES.get(atoms)];
-    atoms = atoms.map((atom, i) => (marks.has(i) ? { ...atom, ...marks.get(i) } : atom));
-    STEREODESCRIPTORS.set(atoms, stereodescriptors);
-    STRUCTURES.set(atoms, structure);
-  }
-  const hydrogenCount = atom =>
-    adj[atom].filter(edge => atoms[edge.i].el === 'H').length +
-    (marks.get(atom)?.hx ??
-      hydrogensOf(
-        atoms[atom],
-        adj[atom].reduce((sum, edge) => sum + edge.o, 0)
-      ));
-  return {
-    input,
-    atoms,
-    idx,
-    adj,
-    edges,
-    heavy,
-    cipGraph,
-    hydrogenCount,
-    // The carbon atoms of isocyanato groups and their chalcogen analogues belong to those
-    // prefixes only (P-61.8), never to a parent or a suffix.
-    carbons: heavy.filter(
-      i => atoms[i].el === 'C' && !isIsocyanateCarbon(i, adj, atoms) && !isIsocyanoCarbon(i, adj, atoms)
-    )
-  };
-}
-/* P-14.1.3: the ring heteroatoms with a nonstandard bonding number: Map atom → {el, hx}, the symbol of
-   the element with its number and the hydrogen atoms that are not drawn. The bonding number counts
-   every bond of a neutral atom; a cation that has gained a hydron (-io) has one bond more, and one whose
-   ring bonds alone exceed the standard number has lost a hydride from the next one (P-73.3.1:
-   5λ⁵-quinolizin-5-ílio). */
-function ringBondingNumbers({ atoms, adj, heavy }) {
-  const marks = new Map(),
-    odd = heavy.filter(i => {
-      const { el, q = 0 } = atoms[i];
-      if (el === 'C' || !(el in STANDARD_BONDING_NUMBERS) || (q && q !== 1)) return false;
-      return bondCount(i) !== STANDARD_BONDING_NUMBERS[el] + q || q === 1;
-    });
-  if (!odd.length) return marks;
-  const { ringAtoms, isRingBond } = perceiveRings(new Set(heavy), adj);
-  for (const i of odd) {
-    if (!ringAtoms.has(i)) continue;
-    const { el, q = 0 } = atoms[i],
-      standard = STANDARD_BONDING_NUMBERS[el],
-      total = bondCount(i),
-      inRing = adj[i].reduce((sum, edge) => sum + (isRingBond(i, edge.i) ? edge.o : 0), 0);
-    // One bond less than the standard number: a hydride lost from it, without λ (P-73.2.2.1:
-    // 2,5-dioxopirrolidin-1-ílio).
-    const number =
-      q === 1 && inRing === standard + 1 ? standard + 2 : q === 1 && total < standard ? standard : total - q;
-    if (Number.isInteger(number) && number !== standard && number >= 0 && number <= 7)
-      marks.set(i, { el: lambdaElement(el, number), hx: hydrogensOf(atoms[i], drawnBonds(i)) });
-  }
-  return marks;
-  function drawnBonds(i) {
-    return adj[i].reduce((sum, edge) => sum + edge.o, 0);
-  }
-  function bondCount(i) {
-    return drawnBonds(i) + hydrogensOf(atoms[i], drawnBonds(i));
-  }
-}
 /* P-61.8: the chalcogen atom of each isocyanato-type prefix -N=C=X. */
 const ISOCYANATE_PREFIXES = Object.freeze({ O: 'isocianato', S: 'isotiocianato', Se: 'isoselenocianato' });
 /* The carbon of an isocyanato group or one of its chalcogen analogues, -N=C=X: neutral, with a
@@ -542,6 +447,11 @@ export function isocyanatePrefixName(nitrogen, from, adj, atoms) {
   const chalcogen = adj[carbon.i].find(edge => edge.i !== nitrogen && atoms[edge.i].el !== 'H');
   return ISOCYANATE_PREFIXES[atoms[chalcogen.i].el];
 }
+/* P-61.8: whether a nitrogen atom is that of an isocyanato group or an analogue, part of no chain of nitrogen atoms
+   (1-isocianatotriazano). */
+export const isIsocyanateNitrogen = (atom, adj, atoms) =>
+  atoms[atom].el === 'N' &&
+  adj[atom].some(edge => atoms[edge.i].el === 'C' && isIsocyanateCarbon(edge.i, adj, atoms));
 /* Heteroatoms that belong to the skeleton of a ring parent or ring substituent (P-22.2): the
    uncharged heteroatoms of ring systems made of C and the elements of STANDARD_BONDING_NUMBERS, with at
    least one carbon unless monocyclic (P-22.2.5: hexassilinano). Other heteroatoms stay out of the
@@ -676,16 +586,24 @@ function findChargeSeparatedPrefixAtoms(view) {
       }
   return found;
 }
-/* P-68.3.1.2.1: the two atoms of a hydrazine that can be a parent hydride bearing suffixes, or
-   null: the only N–N bond of the structure, single, between neutral acyclic nitrogen atoms bonded
-   otherwise to carbon (or hydrogen) only, or to a group on O or S (1-metil-2-hidroxi-hidrazina). The pair carries the ring atoms of the structure. */
+/* P-68.3.1.2.1, P-68.3.1.4.1: the atoms of a hydrazine, or of a longer chain of nitrogen atoms, that can be a parent
+   hydride bearing suffixes, or null: those of the only N–N bonds of the structure, neutral acyclic atoms bonded
+   otherwise to carbon (or hydrogen) only, or to a group on O or S (1-metil-2-hidroxi-hidrazina). They carry the ring
+   atoms of the structure, `orders`, those of their bonds, and `order`, the highest. */
 export function hydrazineParentAtoms(view) {
   const { atoms, adj, heavy } = view,
     { ringAtoms } = perceiveRings(new Set(heavy), adj),
-    pairs = nitrogenPairs(view);
-  const chosen = pairs.length > 1 ? joinedPair(pairs, view) : (pairs[0] ?? null);
-  if (!chosen || chosen[2] > 2) return null;
-  const pair = Object.assign(chosen.slice(0, 2), { ringAtoms, order: chosen[2] });
+    pairs = nitrogenPairs(view),
+    chain = pairs.length > 1 ? nitrogenPath(pairs) : null,
+    chosen = pairs.length > 1 ? !chain && joinedPair(pairs, view) : (pairs[0] ?? null);
+  if (!chain && (!chosen || chosen[2] > 2)) return null;
+  const orders = chain?.orders ?? [chosen[2]],
+    pair = Object.assign(chain?.path ?? chosen.slice(0, 2), {
+      ringAtoms,
+      orders,
+      order: Math.max(...orders)
+    });
+  if (pair.order > 2) return null;
   if (
     pair.some(
       atom =>
@@ -701,6 +619,23 @@ export function hydrazineParentAtoms(view) {
   )
     return null;
   return pair;
+}
+/* Whether a structure has nitrogen atoms bonded one to another, a parent hydride (triazano, hidrazina). */
+export const hasNitrogenChain = view => nitrogenPairs(view).length > 0;
+/* The chain that the bonds [atom, atom, order] make, from one end to the other: {path, orders}; null when they are
+   not one unbranched chain. */
+function nitrogenPath(pairs) {
+  const beside = atom => pairs.filter(([a, b]) => a === atom || b === atom),
+    members = [...new Set(pairs.flatMap(([a, b]) => [a, b]))],
+    start = members.find(atom => beside(atom).length === 1);
+  if (start === undefined || members.length !== pairs.length + 1) return null;
+  const path = [start],
+    orders = [];
+  for (let next; (next = beside(path.at(-1)).find(([a, b]) => !path.includes(a) || !path.includes(b)));) {
+    path.push(path.includes(next[0]) ? next[1] : next[0]);
+    orders.push(next[2]);
+  }
+  return path.length === members.length ? { path, orders } : null;
 }
 /* P-66.3.5.1, P-66.4.3.4, P-68.3.1.3.5: of the N-N pairs around one carbon atom
    (hidrazinacarbohidrazida, hidrazinacarbohidrazonohidrazida, diazenocarbohidrazida), the one that
@@ -721,10 +656,11 @@ export function tiedHydrazinePairs(view) {
 /* The bonds between two nitrogen atoms outside azido groups, [atom, atom, order]. */
 function nitrogenPairs(view) {
   const { atoms, adj, heavy } = view,
-    azido = chargeSeparatedPrefixAtoms(view);
+    azido = chargeSeparatedPrefixAtoms(view),
+    inChain = atom => atoms[atom].el === 'N' && !isIsocyanateNitrogen(atom, adj, atoms);
   return heavy.flatMap(a =>
-    atoms[a].el === 'N' && !azido.has(a)
-      ? adj[a].flatMap(edge => (edge.i > a && atoms[edge.i].el === 'N' ? [[a, edge.i, edge.o]] : []))
+    inChain(a) && !azido.has(a)
+      ? adj[a].flatMap(edge => (edge.i > a && inChain(edge.i) ? [[a, edge.i, edge.o]] : []))
       : []
   );
 }
@@ -772,8 +708,8 @@ function joinedPairs(pairs, { atoms, adj }) {
 /* The hydrazine atom that a carbonyl carbon is attached to as to a parent atom, or null
    (P-65.2.1.2, P-68.3.1.2.4: ácido hidrazinacarboxílico, hidrazinacarboxamida, not
    aminocarbamic acid or aminoureia): the carbon has no other skeletal neighbour, only one
-   hydrazine nitrogen, and a heteroatom group besides its oxo group. With a carbon neighbour or a
-   hydrogen atom, the carbonyl and the hydrazine make a hydrazide (P-66.3: formo-hidrazida). */
+   hydrazine nitrogen, and a heteroatom group besides its oxo group. With a neighbour of carbon, silicon or
+   another atom that bears carbon groups, or a hydrogen atom, the carbonyl and the hydrazine make a hydrazide (P-66.3: formo-hidrazida). */
 export function hydrazineAttachment(view, pair, carbon) {
   if (!pair) return null;
   const { atoms, adj } = view,
@@ -786,7 +722,7 @@ export function hydrazineAttachment(view, pair, carbon) {
     (heavyEdges(carbon, adj, atoms).length < 3 &&
       pair.order === 1 &&
       !adj[carbon].some(edge => edge.o === 3)) ||
-    adj[carbon].some(edge => atoms[edge.i].el === 'C' || pair.ringAtoms.has(edge.i)) ||
+    adj[carbon].some(edge => isBearer(atoms[edge.i].el, 'C') || pair.ringAtoms.has(edge.i)) ||
     !adj[carbon].some(
       edge =>
         isDoubleChalcogen(edge, adj, atoms) || (edge.o >= 2 && atoms[edge.i].el === 'N' && !atoms[edge.i].q)
@@ -796,10 +732,10 @@ export function hydrazineAttachment(view, pair, carbon) {
   return linked[0].i;
 }
 /* P-65.6.3.2.1: whether the atom beyond the oxygen of an ester can bear the free valence of its
-   organyl group: carbon, silicon, or a ring atom of nitrogen, phosphorus or boron (acetato de
+   organyl group: carbon, silicon, germanium, tin, lead, bismuth, or a ring atom of nitrogen, phosphorus or boron (acetato de
    borinan-1-ila, acetato de 2,5-dioxopirrolidin-1-ila). */
 export const isEsterRoot = (atom, atoms, inRing) =>
-  ['C', 'Si'].includes(atoms[atom].el) ||
+  ['C', ...TETRAVALENT, 'Bi'].includes(atoms[atom].el) ||
   (['N', 'P', 'B'].includes(atoms[atom].el) && !atoms[atom].q && inRing(atom));
 /* ================= Stereodescriptors of a view (P-93) =================
    Substituent groups are described from (adj, atoms), but their CIP descriptors depend on the
@@ -813,9 +749,31 @@ export const isEsterRoot = (atom, atoms, inRing) =>
 const STEREODESCRIPTORS = new WeakMap();
 /* The structure the view that owns `atoms` was made from: {input, idx (atom id → index)}. */
 const STRUCTURES = new WeakMap();
+/* Records what a view was made from, for its atoms: its stereodescriptors (`stereo`, by default computed in its own
+   structure), the structure given and the places of its atoms by id. */
+export function recordView(atoms, { cipGraph, stereo, input, idx }) {
+  STEREODESCRIPTORS.set(atoms, stereo ?? ownStereodescriptors(cipGraph));
+  STRUCTURES.set(atoms, { input, idx });
+}
+/* The atoms of a view with other fields, `marks` (Map atom → fields). */
+export function markedAtoms(atoms, marks) {
+  if (!marks.size) return atoms;
+  const marked = atoms.map((atom, i) => (marks.has(i) ? { ...atom, ...marks.get(i) } : atom));
+  STEREODESCRIPTORS.set(marked, STEREODESCRIPTORS.get(atoms));
+  STRUCTURES.set(marked, STRUCTURES.get(atoms));
+  return marked;
+}
+/* P-61.8: whether a carbon atom is that of an isocyanato or isocyano group or of a chalcogen analogue: it belongs to
+   those prefixes only, never to a parent or a suffix. */
+export const isPrefixOnlyCarbon = (carbon, adj, atoms) =>
+  isIsocyanateCarbon(carbon, adj, atoms) || isIsocyanoCarbon(carbon, adj, atoms);
 export const structureOf = atoms => STRUCTURES.get(atoms);
 function ownStereodescriptors(cipGraph) {
-  const context = () => cipGraphContext(cipGraph);
+  const context = () => cipGraphContext(cipGraph),
+    doubleBetween = (a, b) =>
+      cipGraph.bonds.find(
+        edge => edge.o === 2 && ((edge.a === a && edge.b === b) || (edge.a === b && edge.b === a))
+      );
   return Object.freeze({
     tetra(atom) {
       if (!cipGraph.atoms[atom].stereo) return null;
@@ -823,10 +781,13 @@ function ownStereodescriptors(cipGraph) {
       return kind || (hasEquivalentTetrahedralLigands(cipGraph, atom) ? null : undefined);
     },
     double(a, b) {
-      const bond = cipGraph.bonds.find(
-        edge => edge.o === 2 && ((edge.a === a && edge.b === b) || (edge.a === b && edge.b === a))
-      );
+      const bond = doubleBetween(a, b);
       return (bond && cipDoubleDescriptor(context(), bond)) || null;
+    },
+    // That of a double bond of the von Baeyer or spiro system of the atoms `members` (P-93.5.2.3).
+    inSystem(a, b, members) {
+      const bond = doubleBetween(a, b);
+      return (bond && ringSystemDoubleDescriptor(context(), bond, members)) || null;
     },
     leaving(atom, members) {
       for (const { from, bond } of doubleBondsLeaving(cipGraph, members)) {
@@ -845,6 +806,7 @@ export function stereodescriptorsOf(atoms) {
     Object.freeze({
       tetra: atom => (atoms[atom].stereo ? undefined : null),
       double: () => null,
+      inSystem: () => null,
       leaving: () => null
     })
   );
@@ -856,7 +818,29 @@ export function fragmentStereodescriptors(atoms, original) {
   return Object.freeze({
     tetra: atom => source.tetra(original(atom)),
     double: (a, b) => source.double(original(a), original(b)),
+    inSystem: (a, b, members) => source.inSystem(original(a), original(b), [...members].map(original)),
     leaving: (atom, members) => source.leaving(original(atom), [...members].map(original))
+  });
+}
+/* P-62.5: the O⁻ atom of a nitrogen oxide, N⁺–O⁻, bonded to the cationic nitrogen atom only; undefined when it
+   has none. */
+export const oxideOfNitrogen = (nitrogen, adj, atoms) =>
+  atoms[nitrogen].el === 'N' && atoms[nitrogen].q === 1
+    ? adj[nitrogen].find(
+        ({ i, o }) =>
+          o === 1 && atoms[i].el === 'O' && atoms[i].q === -1 && heavyEdges(i, adj, atoms).length === 1
+      )?.i
+    : undefined;
+/* P-62.5, P-66.5.4.1: the nitrogen atoms of the oxides of amines, imines and nitriles outside rings: those that
+   bear an O⁻ and no other oxygen atom. */
+export function acyclicOxides({ atoms, adj, heavy }, cyclicAtoms) {
+  return heavy.flatMap(nitrogen => {
+    const oxide = oxideOfNitrogen(nitrogen, adj, atoms);
+    return oxide !== undefined &&
+      !cyclicAtoms.has(nitrogen) &&
+      heavyEdges(nitrogen, adj, atoms).every(({ i }) => i === oxide || atoms[i].el === 'C')
+      ? [{ nitrogen, oxide }]
+      : [];
   });
 }
 /* P-67.1.6: the group =N⁺(OH)-O⁻ of the aci-nitro compounds, on the carbon atom `from`. */
@@ -870,5 +854,22 @@ export function isAciNitroGroup(nitrogen, from, adj, atoms) {
       edge => atoms[edge.i].el === 'O' && edge.o === 1 && heavyEdges(edge.i, adj, atoms).length === 1
     ) &&
     others.filter(edge => atoms[edge.i].q === -1).length === 1
+  );
+}
+/* P-68.3.1.3.6: whether an atom is the carbonyl carbon atom of a ketone with a diazenyl group, whose nitrogen atom is
+   no amine nitrogen: bis(diazenil)metanona, 1-(fenildiazenil)etan-1-ona. */
+export function isDiazenylKetone(carbon, adj, atoms) {
+  const bonded = heavyEdges(carbon, adj, atoms),
+    others = bonded.filter(edge => edge.o === 1),
+    isDiazenyl = atom =>
+      atoms[atom].el === 'N' &&
+      !atoms[atom].q &&
+      adj[atom].some(edge => edge.o === 2 && atoms[edge.i].el === 'N' && !atoms[edge.i].q);
+  return (
+    bonded.length === 3 &&
+    others.length === 2 &&
+    bonded.some(edge => isDoubleChalcogen(edge, adj, atoms)) &&
+    others.some(edge => isDiazenyl(edge.i)) &&
+    others.every(edge => atoms[edge.i].el === 'C' || isDiazenyl(edge.i))
   );
 }

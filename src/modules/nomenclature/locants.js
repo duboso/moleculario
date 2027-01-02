@@ -77,4 +77,4 @@ export function comparePrefixLocants(a, b) {
 }
 /* Whether a name, or the part of one, begins with a locant or an italic letter, joined by a hyphen to what is cited
    before it: 2-metil-1H-indol, 2-metil-s-indaceno. */
-export const beginsWithLocant = text => /^(?:[\dλ]|a?s-indacen)/.test(text);
+export const beginsWithLocant = text => /^(?:[\dλΔ]|a?s-indacen)/.test(text);

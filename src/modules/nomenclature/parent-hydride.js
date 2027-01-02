@@ -12,11 +12,12 @@ import {
   chainAtomSymbol,
   heteroChainKey,
   heteroChainNamed,
+  heteroChainAlong,
   heteroChainPaths,
   nitrogenChain,
   isHydraziniumCenter
 } from './hetero-chains.js';
-import { ringSystemBondLocant } from './lexicon.js';
+import { componentBondLocant, ringSystemBondLocant } from './lexicon.js';
 import { compareNumberingKeys, constitutionKey } from './locants.js';
 import { comparePrefixNameLists } from './name-tree.js';
 import {
@@ -27,6 +28,7 @@ import {
   isNitrogenChalcogenGroup,
   hydrazineParentAtoms,
   isCarboxyCarbon,
+  isIsocyanateNitrogen,
   isCyanoCarbon,
   skeletalRingHeteroatoms
 } from './perception.js';
@@ -49,7 +51,7 @@ import {
   heteromonocycleNumberingKey
 } from './heteromonocycles.js';
 import { oxygenKind, suffixForm } from './suffixes.js';
-import { perceiveFusedSystem } from './fused-rings.js';
+import { isMarkedHeteromonocycle, perceiveFusedSystem, isEndingBond } from './fused-rings.js';
 import {
   isMacrocycle,
   perceiveNamedRingSystem,
@@ -168,26 +170,10 @@ function classifyRing(ring, cadj, atoms) {
   return name && { mancude: kind.mancude, indicatedAtoms, name: name.base + name.vowel };
 }
 const containsAll = (path, wanted) => wanted === null || wanted.every(atom => path.includes(atom));
-/* The parent hydride (P-44) and the description of the skeleton it is chosen from. The candidates
-   are the rings and ring assemblies of the carbon skeleton (with its ring heteroatoms) and the
-   chains of its ring-free trees, compared by parentCandidateKey. Candidates that tie on every
-   criterion are told apart by the numbering of each (P-45.2.2, P-45.2.3; selectNumberedParent in
-   substitutive.js): tieIndex chooses one of them, and parent.ties gives their number. With
-   `containing`, a list, only the candidates that contain those atoms (a substituent group's parent
-   hydride bears its free valences, P-29.1). Returns
-   null when the senior candidate is a hydride not provided here (fused, bridged or spiro systems,
-   ring assemblies of more than two rings). */
-export function selectParentSkeleton(
-  view,
-  groups,
-  principal,
-  { tieIndex = 0, containing = null, beforePrefixes = false } = {}
-) {
-  const { atoms, adj } = view,
-    allCs = [...view.carbons, ...skeletalRingHeteroatoms(view)],
-    { nitriles, hydrazides } = groups,
-    { kind, attachedGroups, amides, amineGroups = [] } = principal;
-  let { centers } = principal;
+/* The parent of an ion of an acyclic heteroatom or of an acid of phosphorus, the atom of the group itself; undefined
+   for the other groups. */
+function parentOfOwnAtom(view, groups, { kind, centers }, { tieIndex, containing }) {
+  const { atoms } = view;
   // P-73.1.1.1, P-72.3: an acyclic heteroatom ion is a mononuclear parent (trimetilsulfânio, boranueto).
   if (kind === 'ium' && centers.length === 1 && isHydraziniumCenter(centers[0], view, groups))
     return heteroChainParent(view, groups, containing) ?? null;
@@ -204,55 +190,61 @@ export function selectParentSkeleton(
     const parent = mononuclearParent(view, centers[Math.min(tieIndex, centers.length - 1)], containing);
     return parent && { ...parent, ties: centers.length };
   }
-  const replacementChains = replacementChainParents(view, groups, principal, containing);
-  if (!kind && replacementChains.length && replacementChainIsSenior(view, replacementChains, []))
-    return replacementChainParent(view, principal, replacementChains, tieIndex);
-  // P-44.1.2: without a principal characteristic group, a hydrazine or diazene is the parent,
-  // nitrogen being the senior atom, unless a ring has nitrogen (P-44.1.2.2: a ring is senior to a
-  // chain with the same senior atom, 3-hidrazinilpiridina).
-  if (!kind) {
-    const chain = heteroChainParent(view, groups, containing, null, tieIndex);
-    if (chain !== undefined) return chain;
-    const chains = seniorHeteroChains(view, groups);
-    if (chains !== undefined) {
-      const chosen = chains && chains[Math.min(tieIndex, chains.length - 1)];
-      if (!chosen || !containsAll(chosen.path, containing)) return null;
-      return { ...heteroChainSkeleton(view, chosen.name, chosen.path), ties: chains.length };
-    }
-    // P-29.1: the free valences on carbon atoms leave these atoms to prefixes.
-    const mononuclear = containing?.every(atom => atoms[atom].el === 'C')
-      ? undefined
-      : seniorMononuclearAtoms(view, groups);
-    if (mononuclear !== undefined) {
-      if (!mononuclear) return null;
-      const parent = mononuclearParent(
-        view,
-        mononuclear[Math.min(tieIndex, mononuclear.length - 1)],
-        containing
-      );
-      return parent && { ...parent, ties: mononuclear.length };
-    }
+  return undefined;
+}
+/* P-44.1.2: without a principal characteristic group, a hydrazine or diazene is the parent,
+   nitrogen being the senior atom, unless a ring has nitrogen (P-44.1.2.2: a ring is senior to a
+   chain with the same senior atom, 3-hidrazinilpiridina); and so the other heteroatoms and their chains. Undefined
+   when the parent is of carbon or a ring. */
+function seniorHeteroatomParent(view, groups, { tieIndex, containing }) {
+  const { atoms } = view;
+  const chain = heteroChainParent(view, groups, containing, null, tieIndex);
+  if (chain !== undefined) return chain;
+  const chains = seniorHeteroChains(view, groups);
+  if (chains !== undefined) {
+    const chosen = chains && chains[Math.min(tieIndex, chains.length - 1)];
+    if (!chosen || !containsAll(chosen.path, containing)) return null;
+    return { ...heteroChainSkeleton(view, chosen.name, chosen.path), ties: chains.length };
   }
-  // P-44.1.1, P-44.1.2: a hydrazine that bears every principal group, by the attached suffixes
-  // (P-65.2.1.2, P-68.3.1.2.4: ácido hidrazinacarboxílico, hidrazinacarboxamida), is the parent:
-  // it has the most principal groups, and nitrogen is senior to carbon.
-  const hydrazine = hydrazineParentAtoms(view);
-  if (
-    kind &&
-    hydrazine &&
-    centers.length &&
-    centers.every(center => hydrazineAttachment(view, hydrazine, center) !== null)
-  )
-    return heteroChainParent(view, groups, containing, hydrazine) ?? null;
-  // Carbon atoms that belong to the suffix or to its N-prefixes, or are cited as cyano: never part
-  // of the parent.
+  // P-29.1: the free valences on carbon atoms leave these atoms to prefixes.
+  const mononuclear = containing?.every(atom => atoms[atom].el === 'C')
+    ? undefined
+    : seniorMononuclearAtoms(view, groups);
+  if (mononuclear !== undefined) {
+    if (!mononuclear) return null;
+    const parent = mononuclearParent(
+      view,
+      mononuclear[Math.min(tieIndex, mononuclear.length - 1)],
+      containing
+    );
+    return parent && { ...parent, ties: mononuclear.length };
+  }
+  return undefined;
+}
+/* The nitrogen atoms of the suffixes of sulfonamides and their analogues, and of amidines, imidic acids, urea and
+   guanidine (P-66.4.1.4, P-66.1.6.1.1.2), with their organyl groups: [[center, nitrogen, roots]]. */
+const suffixNitrogensOf = (groups, kind) => [
+  ...groups.oxoacidGroups
+    .filter(group => group.kind === kind)
+    .flatMap(group => group.nitrogens.map((nitrogen, k) => [group.center, nitrogen, group.nSubRoots[k]])),
+  ...groups.nitrogenAnalogues
+    .filter(group => group.kind === (suffixForm(kind)?.class ?? kind))
+    .flatMap(group =>
+      group.nitrogens.map((nitrogen, k) => [group.center, nitrogen, group.nSubRoots[k].map(root => root.i)])
+    )
+];
+/* Carbon atoms that belong to the suffix or to its N-prefixes, or are cited as cyano: never part
+   of the parent. */
+function carbonsOutsideParent(view, groups, principal) {
+  const { atoms, adj } = view,
+    { kind, centers, attachedGroups, amides } = principal;
   const auxiliaryCarbons = new Set([
-    ...(kind === 'nitrile' ? [] : nitriles.map(group => group.c)),
+    ...(kind === 'nitrile' ? [] : groups.nitriles.map(group => group.c)),
     ...attachedGroups.map(group => group.carbon),
     // P-72.2.2.2.1: beside the anion of an acid, its neutral acid groups are carboxy prefixes; so
     // they are beside a cation or an amine oxide (P-62.5), senior to them, and in an acid or
     // amide that forms a prefix (3-carboxipropanoil, 3-carboxipropanamido).
-    ...(principal.charge || principal.oxide || principal.formsPrefix
+    ...(principal.charge || principal.oxides || principal.formsPrefix
       ? groups.carbonyls
           .filter(
             group => (group.isAcid || group.isPeroxyAcid) && !group.charge && !centers.includes(group.c)
@@ -260,52 +252,31 @@ export function selectParentSkeleton(
           .map(group => group.c)
       : [])
   ]);
-  // The N-substituents of the hydrazide groups (P-66.3.3), as for amides below.
+  // An N-substituent that holds another principal group (N-acetylacetamide) is itself a candidate parent.
+  const addSide = (root, nitrogen) => {
+    const side = collectSubstituentAtoms(root, new Set([nitrogen]), adj, atoms);
+    if (!side.some(i => centers.includes(i))) for (const i of side) auxiliaryCarbons.add(i);
+  };
+  // The N-substituents of the hydrazide groups (P-66.3.3) and of the amides.
   if (oxygenKind(kind) === 'hydrazide')
-    for (const group of hydrazides.filter(item => centers.includes(item.carbonyl)))
-      for (const [roots, nitrogen] of [
-        [group.proximalNSubRoots, group.nitrogen],
-        [group.terminalNSubRoots, group.terminalNitrogen]
-      ])
-        for (const root of roots) {
-          const side = collectSubstituentAtoms(root, new Set([nitrogen]), adj, atoms);
-          if (!side.some(i => centers.includes(i))) for (const i of side) auxiliaryCarbons.add(i);
-        }
+    for (const group of groups.hydrazides.filter(item => centers.includes(item.carbonyl))) {
+      for (const root of group.proximalNSubRoots) addSide(root, group.nitrogen);
+      for (const root of group.terminalNSubRoots) addSide(root, group.terminalNitrogen);
+    }
   if (oxygenKind(kind) === 'amide')
     for (const amide of amides.filter(item => centers.includes(item.c))) {
       const nitrogen = amide.nSingle[0];
-      // An N-substituent that holds another principal amide group (N-acetylacetamide) is itself
-      // a candidate parent.
       for (const edge of adj[nitrogen])
-        if (edge.i !== amide.c && atoms[edge.i].el === 'C') {
-          const side = collectSubstituentAtoms(edge.i, new Set([nitrogen]), adj, atoms);
-          if (!side.some(i => centers.includes(i))) for (const i of side) auxiliaryCarbons.add(i);
-        }
+        if (edge.i !== amide.c && atoms[edge.i].el === 'C') addSide(edge.i, nitrogen);
     }
-  // So are those of sulfonamides and their analogues, and of amidines, imidic acids, urea and guanidine
-  // (P-66.4.1.4, P-66.1.6.1.1.2): [center, nitrogen, roots].
-  const suffixNitrogens = [
-    ...groups.oxoacidGroups
-      .filter(group => group.kind === kind)
-      .flatMap(group => group.nitrogens.map((nitrogen, k) => [group.center, nitrogen, group.nSubRoots[k]])),
-    ...groups.nitrogenAnalogues
-      .filter(group => group.kind === (suffixForm(kind)?.class ?? kind))
-      .flatMap(group =>
-        group.nitrogens.map((nitrogen, k) => [group.center, nitrogen, group.nSubRoots[k].map(root => root.i)])
-      )
-  ];
-  for (const [, nitrogen, roots] of suffixNitrogens)
-    for (const root of roots) {
-      const side = collectSubstituentAtoms(root, new Set([nitrogen]), adj, atoms);
-      if (!side.some(i => centers.includes(i))) for (const i of side) auxiliaryCarbons.add(i);
-    }
-  const whole = carbonSkeleton(
-    view,
-    allCs.filter(i => !auxiliaryCarbons.has(i))
-  );
-  const attachable = Boolean(suffixForm(kind)?.attachedForm);
-  // P-45.2.1: the prefixes on the nitrogen atoms of the suffix groups at an atom count too.
-  const nitrogenPrefixesAt = atom =>
+  for (const [, nitrogen, roots] of suffixNitrogensOf(groups, kind))
+    for (const root of roots) addSide(root, nitrogen);
+  return auxiliaryCarbons;
+}
+/* P-45.2.1: the prefixes on the nitrogen atoms of the suffix groups at an atom count too: atom → their number. */
+function nitrogenPrefixCounter({ atoms, adj }, groups, { kind, centers, amides, amineGroups = [] }) {
+  const suffixNitrogens = suffixNitrogensOf(groups, kind);
+  return atom =>
     amineGroups
       .filter(group => group.roots.includes(atom))
       .reduce((sum, group) => sum + group.roots.length - 1 + group.others.length, 0) +
@@ -319,77 +290,32 @@ export function selectParentSkeleton(
           )
       : 0) +
     (oxygenKind(kind) === 'hydrazide'
-      ? hydrazides
+      ? groups.hydrazides
           .filter(group => group.carbonyl === atom)
           .reduce((sum, group) => sum + group.proximalNSubRoots.length + group.terminalNSubRoots.length, 0)
       : 0) +
     suffixNitrogens.filter(([center]) => center === atom).reduce((sum, [, , roots]) => sum + roots.length, 0);
-  // P-51.4.1.3, P-26.5: the nitrogen atom of an amine in the chain of a phane is an "aza" prefix; an amino
-  // group counts when its nitrogen is outside the parent.
-  const phaneHeldBy = members => {
-    const inside = new Set(members);
-    if (kind === 'amine')
-      return amineGroups.filter(
-        group => !inside.has(group.nitrogen) && group.roots.some(root => inside.has(root))
-      ).length;
-    if (!kind) return 0;
-    return centers.filter(
-      center => inside.has(center) || (attachable && adj[center].some(edge => inside.has(edge.i)))
-    ).length;
-  };
-  const candidates = parentCandidates(view, whole, centers, attachable, nitrogenPrefixesAt, {
-    admits: atom => !auxiliaryCarbons.has(atom),
-    heldBy: phaneHeldBy
-  }).filter(
-    // The chain itself is chosen in its tree later (selectParentChain).
-    candidate => containsAll(candidate.tree ? [...candidate.tree] : candidate.atoms, containing)
+}
+/* P-51.4.1.3, P-26.5: the nitrogen atom of an amine in the chain of a phane is an "aza" prefix; an amino
+   group counts when its nitrogen is outside the parent. */
+const phaneAmines = (amineGroups, members) => amineGroups.filter(group => !members.includes(group.nitrogen));
+/* The centers of the principal groups that a phane of these atoms bears: on it, or on an atom beside it when the class
+   has a suffix for that (carboxamida); a ketone beside it is an acyl prefix. */
+function phaneCenters({ adj }, { kind, centers, amineGroups = [] }, members) {
+  if (kind === 'amine')
+    return phaneAmines(amineGroups, members).flatMap(group =>
+      group.roots.filter(root => members.includes(root))
+    );
+  const attachable = Boolean(suffixForm(kind)?.attachedForm);
+  return centers.filter(
+    center => members.includes(center) || (attachable && adj[center].some(edge => members.includes(edge.i)))
   );
-  const heteroParents =
-    kind && !principal.charge ? heteroatomSuffixParents(view, groups, principal, containing) : [];
-  if (
-    kind &&
-    replacementChains.length &&
-    replacementChainIsSenior(view, replacementChains, [
-      ...candidates.map(({ key, tree, atoms: members }) => ({ held: key[0], ring: !tree, members })),
-      ...heteroParents.map(({ path, centers: own }) => ({ held: own.length, ring: false, members: path }))
-    ])
-  )
-    return replacementChainParent(view, principal, replacementChains, tieIndex);
-  if (heteroParents.length && heteroParentIsSenior(view, heteroParents[0], candidates)) {
-    const chosen = heteroParents[Math.min(tieIndex, heteroParents.length - 1)];
-    if (!chosen.path.every(atom => standardSuffixBearer(view, groups, atom))) return null;
-    principal.centers = chosen.centers;
-    return {
-      ...(chosen.name
-        ? heteroChainSkeleton(view, chosen.name, chosen.path)
-        : mononuclearParent(view, chosen.path[0], null)),
-      ties: heteroParents.length
-    };
-  }
-  if (!candidates.length) return null;
-  // The prefixes are the last criterion of a ring or a chain, not of a linear phane.
-  const criteria = ({ key, phane }) => (beforePrefixes && !phane ? key.slice(0, -1) : key),
-    ties = candidates.filter(candidate => !compareKeys(criteria(candidate), criteria(candidates[0]))),
-    pick = ties[tieIndex];
-  if (!pick || pick.unsupported || pick.system === null) return null;
-  if (pick.phane) {
-    principal.centers =
-      kind === 'amine'
-        ? amineGroups
-            .filter(group => !pick.atoms.includes(group.nitrogen))
-            .flatMap(group => group.roots.filter(root => pick.atoms.includes(root)))
-        : centers.filter(
-            center => pick.atoms.includes(center) || adj[center].some(edge => pick.atoms.includes(edge.i))
-          );
-    return {
-      ...heteroChainSkeleton(view, null, pick.atoms),
-      ties: ties.length,
-      isCycle: true,
-      ringCore: pick.atoms.slice(),
-      phane: pick.phane,
-      parentPath: pick.phane.numberings[0].slice()
-    };
-  }
+}
+/* The skeleton of the chosen candidate: the parent of a ring or ring system, or the tree its chain is chosen in
+   (`pathCs`, selectParentChain). `whole`: the skeleton of the structure; `ties`: the number of candidates as senior.
+   It narrows principal.centers to the groups of that parent; null when it is not provided. */
+function skeletonOfCandidate(view, principal, pick, { allCs, whole, ties, attachable }) {
+  const { atoms, adj } = view;
   // The parent is in one connected part of the skeleton; the others are substituents.
   const component = connectedPart(pick.atoms, whole.cadj);
   const { cs, cset, cadj, cedges } = carbonSkeleton(
@@ -397,11 +323,12 @@ export function selectParentSkeleton(
     whole.cs.filter(i => component.has(i))
   );
   const { ringAtoms } = perceiveRings(cset, adj);
-  const heldBy = ring =>
-    centers.filter(c => ring.includes(c) || (attachable && adj[c].some(e => ring.includes(e.i))));
   const principalCycle = pick.rings?.[0] ?? null;
-  if (pick.rings || pick.fused || pick.system || pick.assembly) centers = heldBy(pick.atoms);
-  else centers = centers.filter(center => pick.tree.has(center));
+  const centers = principal.centers.filter(center =>
+    pick.rings || pick.fused || pick.system || pick.assembly
+      ? pick.atoms.includes(center) || (attachable && adj[center].some(e => pick.atoms.includes(e.i)))
+      : pick.tree.has(center)
+  );
   const ringCore = pick.tree ? [] : pick.atoms.slice();
   let aromatic = principalCycle
     ? isBenzeneRing(principalCycle, adj, atoms)
@@ -462,8 +389,9 @@ export function selectParentSkeleton(
       partial: kind.partial ? new Set(kind.partial) : null
     };
   }
-  const parent = {
-    ties: ties.length,
+  principal.centers = centers;
+  return {
+    ties,
     skeleton: { allCs, cs, cset, cadj, cedges },
     hetero,
     ringAtoms,
@@ -477,8 +405,117 @@ export function selectParentSkeleton(
     parentPath,
     pathCs
   };
-  principal.centers = centers;
-  return parent;
+}
+/* The parent hydride (P-44) and the description of the skeleton it is chosen from. The candidates
+   are the rings and ring assemblies of the carbon skeleton (with its ring heteroatoms) and the
+   chains of its ring-free trees, compared by parentCandidateKey. Candidates that tie on every
+   criterion are told apart by the numbering of each (P-45.2.2, P-45.2.3; selectNumberedParent in
+   substitutive.js): tieIndex chooses one of them, and parent.ties gives their number. With
+   `containing`, a list, only the candidates that contain those atoms (a substituent group's parent
+   hydride bears its free valences, P-29.1). Returns
+   null when the senior candidate is a hydride not provided here (fused, bridged or spiro systems,
+   ring assemblies of more than two rings). */
+export function selectParentSkeleton(
+  view,
+  groups,
+  principal,
+  { tieIndex = 0, containing = null, beforePrefixes = false } = {}
+) {
+  const { adj } = view,
+    allCs = [...view.carbons, ...skeletalRingHeteroatoms(view)],
+    { kind, centers, amineGroups = [] } = principal,
+    replacementChains = replacementChainParents(view, groups, principal, containing);
+  // P-73.4 (1): a cationic heteroatom in such a chain is no parent of its own.
+  if (kind === 'ium' && replacementChains.length)
+    return replacementChainParent(view, principal, replacementChains, tieIndex);
+  const own = parentOfOwnAtom(view, groups, principal, { tieIndex, containing });
+  if (own !== undefined) return own;
+  if (!kind && replacementChains.length && replacementChainIsSenior(view, replacementChains, []))
+    return replacementChainParent(view, principal, replacementChains, tieIndex);
+  const heteroatomParent = kind ? undefined : seniorHeteroatomParent(view, groups, { tieIndex, containing });
+  if (heteroatomParent !== undefined) return heteroatomParent;
+  // P-44.1.1, P-44.1.2: a hydrazine that bears every principal group, by the attached suffixes
+  // (P-65.2.1.2, P-68.3.1.2.4: ácido hidrazinacarboxílico, hidrazinacarboxamida), is the parent:
+  // it has the most principal groups, and nitrogen is senior to carbon.
+  const hydrazine = hydrazineParentAtoms(view);
+  if (
+    kind &&
+    hydrazine &&
+    centers.length &&
+    centers.every(center => hydrazineAttachment(view, hydrazine, center) !== null)
+  )
+    return hydrazine.length > 2
+      ? nitrogenChainBearer(view, containing, hydrazine, centers)
+      : (heteroChainParent(view, groups, containing, hydrazine) ?? null);
+  const outside = carbonsOutsideParent(view, groups, principal),
+    whole = carbonSkeleton(
+      view,
+      allCs.filter(i => !outside.has(i))
+    ),
+    attachable = Boolean(suffixForm(kind)?.attachedForm);
+  const phaneHeldBy = members => {
+    const inside = new Set(members);
+    if (kind === 'amine')
+      return phaneAmines(amineGroups, members).filter(group => group.roots.some(root => inside.has(root)))
+        .length;
+    if (!kind) return 0;
+    return centers.filter(
+      center => inside.has(center) || (attachable && adj[center].some(edge => inside.has(edge.i)))
+    ).length;
+  };
+  const candidates = parentCandidates(
+    view,
+    whole,
+    centers,
+    attachable,
+    nitrogenPrefixCounter(view, groups, principal),
+    {
+      admits: atom => !outside.has(atom),
+      heldBy: phaneHeldBy
+    }
+  ).filter(
+    // The chain itself is chosen in its tree later (selectParentChain).
+    candidate => containsAll(candidate.tree ? [...candidate.tree] : candidate.atoms, containing)
+  );
+  const heteroParents =
+    kind && !principal.charge ? heteroatomSuffixParents(view, groups, principal, containing) : [];
+  if (
+    kind &&
+    replacementChains.length &&
+    replacementChainIsSenior(view, replacementChains, [
+      ...candidates.map(({ key, tree, atoms: members }) => ({ held: key[0], ring: !tree, members })),
+      ...heteroParents.map(({ path, centers: own }) => ({ held: own.length, ring: false, members: path }))
+    ])
+  )
+    return replacementChainParent(view, principal, replacementChains, tieIndex);
+  if (heteroParents.length && heteroParentIsSenior(view, heteroParents[0], candidates)) {
+    const chosen = heteroParents[Math.min(tieIndex, heteroParents.length - 1)];
+    if (!chosen.path.every(atom => standardSuffixBearer(view, groups, atom, chosen.path))) return null;
+    principal.centers = chosen.centers;
+    return {
+      ...(chosen.name
+        ? heteroChainSkeleton(view, chosen.name, chosen.path)
+        : mononuclearParent(view, chosen.path[0], null)),
+      ties: heteroParents.length
+    };
+  }
+  if (!candidates.length) return null;
+  // The prefixes are the last criterion of a ring or a chain, not of a linear phane.
+  const criteria = ({ key, phane }) => (beforePrefixes && !phane ? key.slice(0, -1) : key),
+    ties = candidates.filter(candidate => !compareKeys(criteria(candidate), criteria(candidates[0]))),
+    pick = ties[tieIndex];
+  if (!pick || pick.unsupported || pick.system === null) return null;
+  if (!pick.phane)
+    return skeletonOfCandidate(view, principal, pick, { allCs, whole, ties: ties.length, attachable });
+  principal.centers = phaneCenters(view, principal, pick.atoms);
+  return {
+    ...heteroChainSkeleton(view, null, pick.atoms),
+    ties: ties.length,
+    isCycle: true,
+    ringCore: pick.atoms.slice(),
+    phane: pick.phane,
+    parentPath: pick.phane.numberings[0].slice()
+  };
 }
 /* ---------------------------------------------------------------- candidates (P-44, P-45.2.1) */
 
@@ -502,7 +539,8 @@ function ringUnsaturation(cycle, cadj, adj, atoms) {
    heteromonocycle, a fused system) is told from a saturated one with the same skeleton; its
    indicated hydrogen depends on the junctions (assemblyIndicatedAtoms). `nameable` is false for
    a component whose assemblies are not provided here: an unsaturated carbocycle other than
-   benzene, a von Baeyer or spiro system with multiple bonds or skeletal replacement (P-28.4). */
+   benzene, a von Baeyer or spiro system with multiple bonds or skeletal replacement (P-28.4), a
+   mancude component with localized double bonds (P-25.7.1.2, `localized`), nor a part of a phane. */
 /* P-31.2.3.3.5: the mancude parent of a component of a hydrogenated assembly. */
 const BENZENE_PARENT = Object.freeze({
   key: 'benzene',
@@ -545,7 +583,7 @@ function monocycleUnit(cycle, cadj, adj, atoms, multiple, doubles) {
       ...unit,
       type: 'monocycle',
       key: 'ring:' + size + (multiple ? ':' + multiple + ':' + doubles : ''),
-      skeletonKey: 'ring:' + size + (replaced ? ':' + elements.join('') : ''),
+      skeletonKey: 'ring:' + size,
       mancude: false,
       nameable: multiple === 0,
       replacement: true,
@@ -596,8 +634,9 @@ function monocycleUnit(cycle, cadj, adj, atoms, multiple, doubles) {
     }
   };
 }
-function fusedUnit(members, rings, fused) {
-  const { template } = fused;
+function fusedUnit(members, rings, fused, atoms) {
+  const { template } = fused,
+    localized = members.some(atom => atoms[atom].localized);
   return {
     atoms: new Set(members),
     size: members.length,
@@ -611,13 +650,16 @@ function fusedUnit(members, rings, fused) {
     key: 'fused:' + template.name,
     skeletonKey: 'fused:' + template.name,
     mancude: true,
-    nameable: true,
+    localized,
+    nameable: !localized,
     description: { type: 'fused', name: template.name },
-    hydrogenationParent: {
-      key: 'fused:' + template.name,
-      description: { type: 'fused', name: template.name },
-      unit: {}
-    }
+    hydrogenationParent: localized
+      ? null
+      : {
+          key: 'fused:' + template.name,
+          description: { type: 'fused', name: template.name },
+          unit: {}
+        }
   };
 }
 /* P-28.4: a von Baeyer or spiro system is a component by its hydrocarbon skeleton (numbered
@@ -666,8 +708,7 @@ function assemblyIndicatedAtoms(unit, junctionAtoms, cadj, atoms) {
 }
 /* A ring of carbon atoms other than benzene, or a von Baeyer or spiro system, with or without multiple
    bonds, whose name takes their endings. */
-const takesUnsaturation = unit =>
-  unit.type === 'system' || (unit.type === 'monocycle' && !/[A-Z]/.test(unit.skeletonKey));
+const takesUnsaturation = unit => unit.type === 'system' || unit.type === 'monocycle';
 /* P-28.1, P-28.6: the ring assemblies of the skeleton, each an unbranched sequence of two to six
    components of the same skeleton joined by single bonds (ring-assemblies.js), as
    {atoms, units, junctions: [[{unit, atom}, {unit, atom}]], indicatedAtoms, saturated,
@@ -695,6 +736,13 @@ function assemblyCandidates(units, skeleton, atoms) {
     .map(edge => [edge.a, edge.c]);
   const result = [],
     seen = new Set(),
+    // P-28.4: the heteroatoms named by "a" prefixes.
+    replacedIn = (members, atomsOf) =>
+      new Map(
+        members[0].replacement
+          ? atomsOf.filter(atom => atoms[atom].el !== 'C').map(atom => [atom, atoms[atom].el])
+          : []
+      ),
     describe = sequence => {
       const members = sequence.units.map(u => units[u]);
       return {
@@ -729,12 +777,7 @@ function assemblyCandidates(units, skeleton, atoms) {
     if (!valid && (members.every(unit => unit.hydrogenationParent) || members.every(takesUnsaturation)))
       continue;
     const indicatedAtoms = new Set(valid ? indicated.flat() : []),
-      // P-28.4: the heteroatoms named by "a" prefixes.
-      replacedAtoms = new Map(
-        members[0].replacement
-          ? atomsOf.filter(atom => atoms[atom].el !== 'C').map(atom => [atom, atoms[atom].el])
-          : []
-      ),
+      replacedAtoms = replacedIn(members, atomsOf),
       numbered =
         valid &&
         assemblyNumberings({
@@ -758,7 +801,7 @@ function assemblyCandidates(units, skeleton, atoms) {
   }
   for (const sequence of assemblySequences(units, doubleJunctions)) {
     const { members, junctions, atomsOf, totals } = describe(sequence);
-    // P-31.1.4: three or more are a "ter" assembly with dienes, not provided: its rings are substituents.
+    // P-31.1.7.2: three or more are an assembly with endings (below).
     if (members.length > 2 || sequence.longest > 2) continue;
     const saturatedRing = unit =>
       unit.multiple === 0 &&
@@ -791,14 +834,24 @@ function assemblyCandidates(units, skeleton, atoms) {
       ylidene: true,
       indicatedAtoms: new Set(),
       saturated: null,
-      replacedAtoms: new Map(),
+      replacedAtoms: replacedIn(members, atomsOf),
       ...totals,
       supported: true
     });
   }
   // P-31.2.3.3.5: components of the same skeleton hydrogenated differently.
   const bySkeleton = units.map((unit, u) => ({ atoms: unit.atoms, key: unit.skeletonKey ?? 'unit:' + u }));
-  for (const sequence of assemblySequences(bySkeleton, junctionBonds)) {
+  // P-31.1.7.2: three or more saturated components, some joined by double bonds, which the endings cite
+  // ([1¹,2¹:2⁴,3¹-terciclo-hexan]-1¹(2¹)-eno).
+  const joinedByDoubles = doubleJunctions.length
+    ? assemblySequences(bySkeleton, [...junctionBonds, ...doubleJunctions]).filter(
+        ({ units: own, junctions }) =>
+          own.length > 2 &&
+          own.every(u => takesUnsaturation(units[u])) &&
+          junctions.some(([a, b]) => cadj.get(a).find(edge => edge.i === b).o === 2)
+      )
+    : [];
+  for (const sequence of [...assemblySequences(bySkeleton, junctionBonds), ...joinedByDoubles]) {
     if (seen.has(sequence.units.join())) continue;
     const { members, junctions, atomsOf, totals } = describe(sequence);
     // P-31.2.3.3.5.1 (a), P-54.3: a benzene ring and a cyclohexane ring alone are named
@@ -812,15 +865,16 @@ function assemblyCandidates(units, skeleton, atoms) {
     // P-31.1.4.2.4, P-31.2.3.3.5.1 (a): multiple bonds in an assembly of cycloalkanes are named by its endings
     // ([1,1′-bi(ciclo-hexan)]-1-eno).
     const hydrogenated = members.every(takesUnsaturation)
-      ? { units: members, saturated: null }
-      : hydrogenatedAssembly(members, junctions, cadj, atoms);
+        ? { units: members, saturated: null }
+        : hydrogenatedAssembly(members, junctions, cadj, atoms),
+      replacedAtoms = replacedIn(members, atomsOf);
     result.push({
       atoms: atomsOf,
       units: hydrogenated ? hydrogenated.units : members,
       junctions,
       indicatedAtoms: new Set(),
       saturated: hydrogenated?.saturated ?? null,
-      replacedAtoms: new Map(),
+      replacedAtoms,
       ...totals,
       supported:
         Boolean(hydrogenated) &&
@@ -829,7 +883,8 @@ function assemblyCandidates(units, skeleton, atoms) {
             units: hydrogenated.units,
             junctions,
             locantOf: hydrogenated.units[0].locantOf,
-            indicatedAtoms: new Set()
+            indicatedAtoms: new Set(),
+            replacedAtoms
           })
         ) &&
         sequence.longest <= ASSEMBLY_MAX_UNITS
@@ -889,7 +944,7 @@ function fusedSystem(system, cadj, atoms) {
     atom => cadj.get(atom).filter(edge => system.atoms.has(edge.i)),
     atom => atoms[atom].el
   );
-  return fused && { ...fused, multiple: fused.doubles, doubles: fused.doubles };
+  return fused && { ...fused, multiple: fused.doubles + fused.triples, doubles: fused.doubles };
 }
 /* P-23, P-24: a polycyclic system without a fusion name, named by von Baeyer or spiro
    nomenclature (ring-system-hydrides.js), or null. Its multiple bonds are named by endings
@@ -956,7 +1011,7 @@ function partUnit(part, view, cadj) {
   }
   if (!system.spiroAtoms.length) {
     const fused = fusedSystem(system, inside, atoms);
-    if (fused) return fusedUnit([...part], system.rank, fused);
+    if (fused) return fusedUnit([...part], system.rank, fused, atoms);
   }
   const named = namedRingSystem(system, inside, atoms),
     skeleton = named && namedRingSystem(system, inside, () => 'C');
@@ -1034,7 +1089,7 @@ function parentCandidates(view, skeleton, centers, attachable, nitrogenPrefixesA
           fused,
           key: ringKey(members, system.rank, fused.multiple, fused.doubles)
         });
-        units.push(fusedUnit(members, system.rank, fused));
+        units.push(fusedUnit(members, system.rank, fused, atoms));
       } else if (named) {
         candidates.push({
           atoms: members,
@@ -1047,7 +1102,16 @@ function parentCandidates(view, skeleton, centers, attachable, nitrogenPrefixesA
     }
   for (const cycle of monocycles) {
     const [multiple, doubles] = ringUnsaturation(cycle, cadj, adj, atoms),
-      key = ringKey(cycle, 1, multiple, doubles);
+      key = ringKey(cycle, 1, multiple, doubles),
+      members = new Set(cycle),
+      edgesOf = atom => cadj.get(atom).filter(edge => members.has(edge.i));
+    // One with marks of its double bonds is named from a template, as the fused systems are.
+    if (isMarkedHeteromonocycle(cycle, edgesOf, atoms)) {
+      const fused = fusedSystem({ atoms: members }, cadj, atoms);
+      candidates.push({ atoms: cycle, fused, unsupported: !fused, key });
+      if (fused) units.push(fusedUnit(cycle, 1, fused, atoms));
+      continue;
+    }
     candidates.push(
       isMacrocycle(cycle.map(atom => atoms[atom].el))
         ? { atoms: cycle, system: namedRingSystem({ atoms: new Set(cycle) }, cadj, atoms), key }
@@ -1273,7 +1337,9 @@ function heteroChainParent(view, groups, containing, chosen = null, tieIndex = 0
   // The nitrogen atoms of azido groups are a prefix (P-61.4), never the parent.
   const { atoms, adj, heavy } = view,
     azido = chargeSeparatedPrefixAtoms(view),
-    nitrogens = heavy.filter(atom => atoms[atom].el === 'N' && !azido.has(atom));
+    nitrogens = heavy.filter(
+      atom => atoms[atom].el === 'N' && !azido.has(atom) && !isIsocyanateNitrogen(atom, adj, atoms)
+    );
   // A ring with nitrogen is senior to it only without principal groups on the pair.
   if (!chosen && nitrogens.some(atom => groups.cyclicAtoms.has(atom))) return undefined;
   if (!chosen) {
@@ -1317,11 +1383,31 @@ function heteroChainParent(view, groups, containing, chosen = null, tieIndex = 0
   if (!containsAll([a, b], containing)) return null;
   return heteroChainSkeleton(view, name, [a, b]);
 }
+/* P-68.3.1.4.1: a chain of three nitrogen atoms or more that bears the principal groups (ácido tetraazano-1-carboxílico),
+   numbered from the end that gives them, and then its double bonds, the lowest locants. */
+function nitrogenChainBearer(view, containing, path, centers) {
+  if (!path.every(atom => isPlainNitrogenChainAtom(atom, path, view)) || !containsAll(path, containing))
+    return null;
+  const forward = { path: [...path], orders: path.orders },
+    backward = { path: [...path].reverse(), orders: [...path.orders].reverse() },
+    numbered = [forward, backward]
+      .map(({ path: order, orders }) => {
+        const chain = nitrogenChain(orders, { group: true }),
+          held = centers.map(center =>
+            order.findIndex(atom => view.adj[center].some(edge => edge.i === atom))
+          );
+        return { chain, order, key: [held.sort((a, b) => a - b), chain?.doubles ?? []] };
+      })
+      .filter(({ chain }) => chain)
+      .sort((a, b) => compareNumberingKeys(a.key, b.key));
+  return numbered.length ? heteroChainSkeleton(view, numbered[0].chain.name, numbered[0].order) : null;
+}
 /* P-51.4.1, P-44.3, P-44.4.1: the chains named by skeletal replacement that can be the parent, the
    senior ones that tie: [{path, elements, system, centers (the principal groups on it)}]. */
 export function replacementChainParents(view, groups, principal, containing = null) {
-  // The anion of an acid and an aminium are suffixes too; the other ions are not provided.
-  if (principal.charge && !['acid', 'amine'].includes(principal.kind)) return [];
+  // The anion of an acid and an aminium are suffixes too, and so is the "-io" of a cation of the chain; the other
+  // ions are not provided.
+  if (principal.charge && !['acid', 'amine', 'ium'].includes(principal.kind)) return [];
   const { atoms, adj } = view,
     { kind, attachedGroups, amineGroups = [] } = principal,
     all = principal.allCenters ?? principal.centers,
@@ -1341,7 +1427,8 @@ export function replacementChainParents(view, groups, principal, containing = nu
           !groups.cyclicAtoms.has(atom) &&
           !auxiliary.has(atom) &&
           !prefixCarbon(atom) &&
-          !nitrogens.includes(atom)
+          !nitrogens.includes(atom),
+        kind === 'ium' ? all : []
       ),
     // P-65.1.2.2.2: a carboxy group and the like may be at an end of the chain or attached to it.
     whole = [...pathsWithout([]), ...(attachable ? pathsWithout(all) : [])];
@@ -1495,9 +1582,16 @@ function nitrogenUnits({ atoms, adj }, { cyclicAtoms }, nitrogens) {
     }
   return units;
 }
-/* Whether an atom of a chain of three nitrogen atoms or more, or of a formazan, has carbon groups only. */
+/* Whether an atom of a chain of three nitrogen atoms or more, or of a formazan, has carbon groups only, or the
+   group of an isocyanate (1-isocianatotriazano). */
 const isPlainNitrogenChainAtom = (atom, path, { atoms, adj }) =>
-  !atoms[atom].q && adj[atom].every(edge => path.includes(edge.i) || ['C', 'H'].includes(atoms[edge.i].el));
+  !atoms[atom].q &&
+  adj[atom].every(
+    edge =>
+      path.includes(edge.i) ||
+      ['C', 'H'].includes(atoms[edge.i].el) ||
+      isIsocyanateNitrogen(edge.i, adj, atoms)
+  );
 /* A chain of heteroatoms as the parent, every other atom in substituents. */
 function heteroChainSkeleton(view, name, path) {
   const skeleton = carbonSkeleton(view, path),
@@ -1536,9 +1630,9 @@ function heteroatomSuffixParents(view, groups, { kind, centers }, containing) {
         groups.heteroneCenters.has(atom)
           ? mononuclearSymbol(view, atom, groups)
           : chainAtomSymbol(atom, adj, atoms)
-      ).map(({ chain, path }) => ({ name: chain.name, path, elements: chain.elements }))
+      ).flatMap(({ chain, path }) => orientations(chain, path, view))
     ],
-    found = paths.flatMap(({ name, path, elements }) => {
+    found = paths.flatMap(({ name, path, elements, doubles }) => {
       if (!containsAll(path, containing)) return [];
       const held = centers.filter(
         center => path.includes(center) || (attachable && adj[center].some(edge => path.includes(edge.i)))
@@ -1546,10 +1640,44 @@ function heteroatomSuffixParents(view, groups, { kind, centers }, containing) {
       if (!held.length) return [];
       const element = SENIORITY.indexOf(atoms[path[0]].el),
         chainKey = heteroChainKey(elements);
-      return [{ name, path, centers: held, element, key: [[-held.length], [element], ...chainKey] }];
+      // P-31.1.4.3: the suffixes have the lowest locants, and then the double bonds.
+      const places = doubles?.length
+        ? held.map(center =>
+            path.findIndex(atom => atom === center || adj[center].some(edge => edge.i === atom))
+          )
+        : [];
+      return [
+        {
+          name,
+          path,
+          centers: held,
+          element,
+          key: [
+            [-held.length],
+            [element],
+            ...chainKey,
+            [-(doubles?.length ?? 0)],
+            places.sort((a, b) => a - b),
+            doubles ?? []
+          ]
+        }
+      ];
     });
   found.sort((a, b) => compareNumberingKeys(a.key, b.key));
   return found.filter(item => !compareNumberingKeys(item.key, found[0].key));
+}
+/* A chain of heteroatoms in the directions that its suffixes may choose: both where it has double bonds. */
+function orientations(chain, path, { atoms, adj }) {
+  const as = ({ name, elements, doubles }, order) => ({ name, path: order, elements, doubles });
+  if (!chain.doubles.length) return [as(chain, path)];
+  const reversed = [...path].reverse();
+  return [
+    as(chain, path),
+    as(
+      heteroChainAlong(reversed, atom => chainAtomSymbol(atom, adj, atoms), adj),
+      reversed
+    )
+  ];
 }
 /* P-44.1.1, P-44.1.2: whether that parent is senior to the ring and carbon chain candidates: more
    principal groups; with as many, its atom is senior to carbon, but not to a ring with an atom at
@@ -1567,10 +1695,10 @@ function heteroParentIsSenior(view, { centers, element }, candidates) {
       })
   );
 }
-/* Whether an atom can be in such a parent: neutral, acyclic, with its standard bonding number and
-   single bonds, and not that of an acid (phosphorus and boron with oxygen, P-67.1, P-68.1; phosphorus
+/* Whether an atom can be in such a parent, the chain `path`: neutral, acyclic, with its standard bonding number and
+   single bonds to the atoms outside, and not that of an acid (phosphorus and boron with oxygen, P-67.1, P-68.1; phosphorus
    with nitrogen, its amide; silicon with four oxygen atoms, P-68.2.4). */
-function standardSuffixBearer(view, groups, atom) {
+function standardSuffixBearer(view, groups, atom, path) {
   const { atoms, adj, hydrogenCount } = view,
     { el, q } = atoms[atom];
   if (groups.heteroneCenters.has(atom)) return true;
@@ -1581,7 +1709,7 @@ function standardSuffixBearer(view, groups, atom) {
   return !(
     q ||
     adj[atom].reduce((sum, edge) => sum + edge.o, 0) + hydrogenCount(atom) !== valence ||
-    adj[atom].some(edge => edge.o !== 1) ||
+    adj[atom].some(edge => edge.o !== 1 && !path.includes(edge.i)) ||
     (acidFormer ? oxygens : el === 'Si' && oxygens === 4) ||
     (acidFormer && el !== 'B' && adj[atom].some(edge => atoms[edge.i].el === 'N'))
   );
@@ -1653,7 +1781,9 @@ function standardSeniorAtom(view, groups, atom, senior, inChain = new Set()) {
   return !(
     atoms[atom].q ||
     groups.cyclicAtoms.has(atom) ||
-    adj[atom].some(edge => edge.o > 2 || (edge.o === 2 && atoms[edge.i].el !== 'C')) ||
+    adj[atom].some(
+      edge => edge.o > 2 || (edge.o === 2 && atoms[edge.i].el !== 'C' && !inChain.has(edge.i))
+    ) ||
     // P-67.1, P-68.1: an oxygen on phosphorus, arsenic, antimony or boron belongs to an acid or its
     // ester (not on λ⁵-phosphorus with single bonds only: pentametoxi-λ⁵-fosfano, P-68.3.2.3.2.1).
     // P-68.1: nor on boron when the oxygen atoms are those of the chain (tetrametildiboroxano).
@@ -1663,7 +1793,9 @@ function standardSeniorAtom(view, groups, atom, senior, inChain = new Set()) {
     // P-68.3.2.3.2.1: the halides of arsenic and antimony are those of their acids.
     (['As', 'Sb'].includes(senior) &&
       standard &&
-      adj[atom].some(edge => !['C', 'H', 'Si', 'Ge', 'Sn', 'Pb', 'B'].includes(atoms[edge.i].el))) ||
+      adj[atom].some(
+        edge => !['C', 'H', 'Si', 'Ge', 'Sn', 'Pb', 'B'].includes(atoms[edge.i].el) && !inChain.has(edge.i)
+      )) ||
     // P-64.1.2: a carbonyl group bonded to it is a ketone (1-sililetan-1-ona), the principal
     // characteristic group, not provided here.
     adj[atom].some(
@@ -1775,7 +1907,8 @@ export function hydrideLocant(hydride, k) {
    nodes (P-93.5.5.3). */
 const MOST_NODES_WITHOUT_DESCRIPTORS = 7;
 export function namesSmallRingDoubles(hydride, k, j) {
-  if (hydride.type === 'system') return Math.abs(j - k) === 1;
+  if (hydride.type === 'system') return true;
+  if (hydride.type === 'fused') return isEndingBond(hydride.fused.template, k, j);
   return (
     hydride.type === 'phane' &&
     hydride.phane.skeleton.type !== 'linear' &&
@@ -1791,7 +1924,20 @@ const phaneAmplificantAt = ({ places }, k, j) =>
    (P-31.1.4.2.4: 1(8)). */
 export function hydrideBondLocant(hydride, k, j) {
   if (hydride.type === 'phane') return phaneBondLocant(hydride.phane, k, j);
-  return hydride.type === 'system' ? ringSystemBondLocant(k + 1, j + 1) : hydrideLocant(hydride, k);
+  if (hydride.type === 'system') return ringSystemBondLocant(k + 1, j + 1);
+  const { type, size } = hydride.assembly?.units[0] ?? {};
+  // Of a fused or von Baeyer component, or the bond that joins two components (P-31.1.7.2).
+  return hydride.type === 'fused' || type === 'system' || Math.floor(k / size) !== Math.floor(j / size)
+    ? componentBondLocant(hydrideLocant(hydride, k), hydrideLocant(hydride, j))
+    : hydrideLocant(hydride, k);
+}
+/* The place of the descriptor of the double bond between positions k and j (P-93.5.2.3): {loc}, the locant of the bond,
+   or {loc, to} when it is a compound one, 11(18) in a ring system, 1(1′) between two rings (P-93.5.1.4.2.1). */
+export function doubleBondPlace(hydride, k, j) {
+  if (!['system', 'fused', 'assembly', 'phane'].includes(hydride.type))
+    return { loc: hydrideLocant(hydride, k) };
+  const [loc, to] = [k, j].map(at => hydrideLocant(hydride, at)).sort((a, b) => a - b);
+  return hydrideBondLocant(hydride, k, j) === loc ? { loc } : { loc, to };
 }
 /* The skeletal bonds as pairs of positions; the locant of a bond is that of its first position
    (a ring's closing bond n–1 has locant n). */

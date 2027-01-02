@@ -540,11 +540,11 @@ export function normalizeEnglishIUPACName(name) {
 /* The name of an acid's anion, "-ico" becoming "-ato" (P-65.6.1, acético → acetato); phosphoric
    acid contracts (P-67.1.3.2: fosfato). */
 export function anionName(acid) {
-  return acid.replace(/fosforico$/, 'fosfico').replace(/ico(\)?)$/, 'ato$1');
+  return acid.replace(/fosforico$/, 'fosfico').replace(/ico(\)*)$/, 'ato$1');
 }
 /* The acid whose anion is `anion`. */
 export function acidOfAnion(anion) {
-  return anion.replace(/ato(\)?)$/i, 'ico$1').replace(/fosfico$/i, 'fosforico');
+  return anion.replace(/ato(\)*)$/i, 'ico$1').replace(/fosfico$/i, 'fosforico');
 }
 /* P-67.1.3.2: the hydrogen atoms of a partial ester, before the anion name (hidrogenofosfato,
    di-hidrogenofosfato). */
@@ -661,6 +661,7 @@ const PORTUGUESE_ACCENTED_MORPHEMES = Object.freeze([
   [/(fosf|ars|estib|bor)onic([oa]s?)\b/g, '$1ônic$2'],
   [/(fosf|ars|estib|bor)inic([oa]s?)\b/g, '$1ínic$2'],
   [/sulfuric([oa]s?)\b/g, 'sulfúric$1'],
+  [/ditionic([oa]s?)\b/g, 'ditiônic$1'],
   [/teluric([oa]s?)\b/g, 'telúric$1'],
   [/selenic([oa]s?)\b/g, 'selênic$1'],
   [/sulfamic([oa]s?)\b/g, 'sulfâmic$1'],
@@ -672,6 +673,9 @@ const PORTUGUESE_ACCENTED_MORPHEMES = Object.freeze([
     (_, start, stem) => start + { clor: 'clór', brom: 'bróm', iod: 'iód' }[stem] + 'ico'
   ],
   [/azinico\b/g, 'azínico'],
+  // The hydrazides of nitric acid (P-67.1.2.6.3).
+  [/^(hidrazida .*)nitrica$/, '$1nítrica'],
+  [/azonic([oa])\b/g, 'azônic$1'],
   [/(fluor|clor|brom|iod|az|cian|cianat)idica\b/g, '$1ídica'],
   [/acetico/g, 'acético'],
   [/formico/g, 'fórmico'],
@@ -683,10 +687,16 @@ const PORTUGUESE_ACCENTED_MORPHEMES = Object.freeze([
    "piridina 1-óxido"; the Portuguese one has the class first: ácido S-etanotioico, 1-óxido de piridina,
    óxido de acetonitrila. Each function gives the other order as pieces of `name`, [text, start] with the place
    of the text in it, or start -1 for a joining word. */
-const ACID_LETTERS = '(?:Se|Te|O|S)(?:,(?:Se|Te|O|S))*-',
-  OXIDE_LOCANT = "(?:N[′']*[0-9⁰¹²³⁴⁵⁶⁷⁸⁹]*[′']*|\\d+[a-i]?[′']*)-",
+// One letter for each acid group, or two for a peroxy one: S-, O,S-, OS-; of those of a chain of central atoms, S¹,S³-.
+const ACID_LETTER = '(?:Se|Te|O|S){1,2}[⁰¹²³⁴⁵⁶⁷⁸⁹]*',
+  ACID_LETTERS = `${ACID_LETTER}(?:,${ACID_LETTER})*-`,
+  OXIDE_LOCANT = "(?:N[′']*[0-9⁰¹²³⁴⁵⁶⁷⁸⁹]*[′']*|\\d+[a-n]?[′']*)",
+  // N-, N¹,N²-di.
+  OXIDE_PLACES = `(?:${OXIDE_LOCANT}-|${OXIDE_LOCANT}(?:,${OXIDE_LOCANT})+-(?:di|tri|tetra))`,
   INTERNAL_ACID = new RegExp(`^(${ACID_LETTERS})(ácido )(.+)$`),
-  INTERNAL_OXIDE = new RegExp(`^(.+)( )((?:${OXIDE_LOCANT})?óxido)$`),
+  INTERNAL_OXIDE = new RegExp(
+    `^(.+)( )(${OXIDE_PLACES}?óxido|${OXIDE_PLACES}(?:sulfeto|seleneto|telureto))$|^(.+(?:nitrila|diazeno))( )(sulfeto|seleneto|telureto)$`
+  ),
   // The letters belong to the acids with S, Se or Te in place of O only.
   PORTUGUESE_ACID = new RegExp(
     `^([áa]cido )(${ACID_LETTERS})(.*(?:tio|selen|telur).*(?:ic|os)[oa]\\)*)$`,
@@ -694,7 +704,7 @@ const ACID_LETTERS = '(?:Se|Te|O|S)(?:,(?:Se|Te|O|S))*-',
   ),
   // Without a locant, an "óxido de" is that of a nitrile or a diazene, and not a salt (óxido de cálcio).
   PORTUGUESE_OXIDE = new RegExp(
-    `^(${OXIDE_LOCANT}[óo]xido)( de )(.+)$|^([óo]xido)( de )(.+(?:nitrila|diazeno))$`,
+    `^(${OXIDE_PLACES}(?:[óo]xido|sulfeto|seleneto|telureto))( de )(.+)$|^([óo]xido)( de )(.+(?:nitrila|diazeno))$|^(sulfeto|seleneto|telureto)( de )(.+(?:nitrila|diazeno))$`,
     'i'
   );
 /* P-65.6.3.3.5: the salt of a partial ester cites the cation before the organyl groups, sulfato de sódio e
@@ -720,6 +730,24 @@ function esterSaltPieces(name, organylsFirst) {
     ...ordered.flatMap((word, k) => (k ? [[k === ordered.length - 1 ? ' e ' : ', ', -1], word] : [word]))
   ];
 }
+/* P-62.5: the class words of the oxides of amines and the like, and of their chalcogen analogues, by element. */
+export const CHALCOGENIDE_WORDS = Object.freeze({ O: 'óxido', S: 'sulfeto', Se: 'seleneto', Te: 'telureto' });
+export const CHALCOGENIDE_WORD = '(?:[óo]xid[oe]|sulfeto|sulfide|seleneto|selenide|telureto|telluride)';
+/* The element of such a word, as it is read. */
+export const elementOfChalcogenideWord = word =>
+  ({ s: word[1] === 'u' ? 'S' : 'Se', t: 'Te' })[word[0].toLowerCase()] ?? 'O';
+/* The class word that ends an amine oxide, N-óxido or N¹,N²-dióxido, or the oxide of a ring nitrogen atom,
+   1-óxido: {start (the length of the name before it), locants (as written), element}, or null. */
+const OXIDE_WORD = new RegExp(`\\s+(${OXIDE_PLACES})(${CHALCOGENIDE_WORD})$`, 'i');
+export function readOxideWord(name) {
+  const match = OXIDE_WORD.exec(name);
+  if (!match) return null;
+  const [written, multiplier] = match[1].replace(/'/g, '′').split(/-(?=[a-z]*$)/i),
+    locants = written.split(',');
+  return multiplier.toLowerCase() === (locants.length > 1 ? IUPAC_MULTIPLIERS[locants.length] : '')
+    ? { start: match.index, locants, element: elementOfChalcogenideWord(match[2]) }
+    : null;
+}
 function placed(texts) {
   let at = 0;
   return texts.map(text => [text, (at += text.length) - text.length]);
@@ -728,8 +756,8 @@ const joined = pieces => pieces.map(([text]) => text).join('');
 function portugueseOrder(name) {
   const acid = INTERNAL_ACID.exec(name);
   if (acid) return joined([acid[2], acid[1], acid[3]].map(text => [text]));
-  const oxide = INTERNAL_OXIDE.exec(name);
-  if (oxide) return `${oxide[3]} de ${oxide[1]}`;
+  const oxide = INTERNAL_OXIDE.exec(name)?.slice(1).filter(Boolean);
+  if (oxide) return `${oxide[2]} de ${oxide[0]}`;
   const salt = esterSaltPieces(name, false);
   return salt ? joined(salt) : name;
 }
@@ -817,6 +845,76 @@ export function readBondLocant(text) {
   // A compound locant names a bond to a position that does not follow (P-31.1.4.2.4).
   return second > first + 1 ? ringSystemBondLocant(first, second) : match[2] ? NaN : first;
 }
+/* P-31.1.5.2.1, P-31.1.7.1, P-31.1.7.2: the locant of a bond within one component of a spiro system or ring
+   assembly, or between two components of an assembly, of the atoms at the locants a and b, primed (5′) or composite
+   (1⁵): that of the first, or a compound one when the second does not follow it (1′(7′), 1¹(2¹)). As a number it is
+   kept right after the first locant, the place of the second, counted from the component of the first, in the
+   decimals below the primes. */
+const COMPONENT_BOND_SCALE = 1e6;
+const componentStart = locant => Math.floor(locant / COMPOSITE_LOCANT_BASE) * COMPOSITE_LOCANT_BASE,
+  placeFrom = (start, locant) => Math.floor(locant + 1e-9) - start;
+export function componentBondLocant(a, b) {
+  const [first, second] = a < b ? [a, b] : [b, a],
+    start = componentStart(first),
+    place = placeFrom(start, second);
+  return place === placeFrom(start, first) + 1 ? first : first + place / COMPONENT_BOND_SCALE;
+}
+/* The locants of the two atoms of such a bond: [first, second]. */
+export function componentBondPositions(locant) {
+  const first = Math.floor(locant * 100 + 1e-6) / 100,
+    place = Math.round((locant - first) * COMPONENT_BOND_SCALE);
+  return [first, place ? first + place - placeFrom(componentStart(first), first) : first + 1];
+}
+export function citeComponentBond(locant) {
+  const [first, second] = componentBondPositions(locant);
+  return citeLocant(first) + (componentBondLocant(first, second) === first ? '' : `(${citeLocant(second)})`);
+}
+/* The bond locant of two locants as read, the second null when it is the one that follows; NaN for a compound locant
+   that is not one. */
+export function readComponentBond(first, second) {
+  if (second === null) return first;
+  const locant = componentBondLocant(first, second),
+    primes = loc => Math.round((loc - Math.floor(loc + 1e-9)) / PRIMED_LOCANT_OFFSET);
+  return second > first && locant !== first && primes(first) === primes(second) ? locant : NaN;
+}
+/* P-31.1.5.2.1, P-31.1.6.2, P-31.1.7.1: the endings of the multiple bonds cited after a whole name, '-5-en',
+   '-6,6′-dien', '-4-en-8-in'; null when they have no multiplier. `cite` writes a bond locant. */
+export function multipleBondEndings(doubles, triples, cite) {
+  const endings = [
+    [doubles, 'en'],
+    [triples, 'in']
+  ].filter(([locants]) => locants.length);
+  if (endings.some(([locants]) => locants.length > 1 && !IUPAC_MULTIPLIERS[locants.length])) return null;
+  return endings
+    .map(
+      ([locants, word]) =>
+        `-${locants.map(cite).join(',')}-${locants.length > 1 ? IUPAC_MULTIPLIERS[locants.length] : ''}${word}`
+    )
+    .join('');
+}
+/* The spelling {base, vowel, closing} of a hydride with these endings after its closing bracket: its final vowel is
+   elided before another (P-31.1.1.2): …heptan]-5-eno, …nonano]-6,6′-dieno. */
+export function withMultipleBonds(spelling, doubles, triples, cite) {
+  if (!doubles.length && !triples.length) return spelling;
+  const endings = multipleBondEndings(doubles, triples, cite),
+    elides = (doubles.length || triples.length) === 1;
+  return (
+    endings && {
+      base: spelling.base + (elides ? '' : spelling.vowel) + (spelling.closing ?? '') + endings,
+      vowel: 'o',
+      closing: ''
+    }
+  );
+}
+/* The text after the stem of a hydride whose name ends in `closing` (parentheses: ")" of espiro(…-indeno), "))" of
+   espiro(…-bis(ciclo-hexano))): {vowel (the final vowel, elided or not, before them), rest (what follows them)};
+   null for another text. */
+export function afterClosing(text, closing) {
+  const vowel = /^[aeiou]?/.exec(text)[0];
+  return text.startsWith(closing, vowel.length)
+    ? { vowel, rest: text.slice(vowel.length + closing.length) }
+    : null;
+}
 /* Whether a monocycle has only double bonds, `doubles` of them. */
 export const isCyclicCumulene = (stem, doubles, size) => /^ciclo/.test(stem) && doubles === size;
 /* P-31.1.4.2.4: a hydride stem with the endings of its double and triple bonds, without the final
@@ -886,46 +984,6 @@ export function organylWord(name) {
 export function organylGroupName(word) {
   return word.replace(/ila([)\]}]*)$/, 'il$1');
 }
-/* Stereodescriptors inside a name (P-93.5: "[(1S)-1-cloroetil]", "[(1E)-prop-1-en-1-il]") are
-   case-sensitive: R/S differ from the pseudoasymmetric r/s. Before the name is case-folded, each
-   descriptor letter is replaced by a private-use character that survives folding. */
-const STEREODESCRIPTOR_CODES = Object.freeze({
-  R: '\uE020',
-  S: '\uE021',
-  r: '\uE022',
-  s: '\uE023',
-  E: '\uE024',
-  Z: '\uE025',
-  e: '\uE024',
-  z: '\uE025'
-});
-const STEREODESCRIPTOR_LETTERS = new Map(
-  ['R', 'S', 'r', 's', 'E', 'Z'].map(letter => [STEREODESCRIPTOR_CODES[letter], letter])
-);
-export function protectStereodescriptors(text) {
-  const item = `(?:${LOCANT_PATTERN})?[RSEZrsez]`;
-  return text.replace(
-    new RegExp(`\\((${item}(?:,${item})*)\\)-`, 'g'),
-    (_, list) => '(' + list.replace(/[RSEZrsez](?=,|$)/g, letter => STEREODESCRIPTOR_CODES[letter]) + ')-'
-  );
-}
-/* Reads a protected descriptor list at the start of `text`: {stereo: [{loc, kind}], rest} or null.
-   Only a prefix of one atom has a descriptor without a locant ([(S)-ciclopropil(hidroxi)metil]). */
-export function readStereodescriptorList(text) {
-  const item = `(?:${LOCANT_PATTERN})?[\uE020-\uE025]`,
-    match = new RegExp(`^\\((${item}(?:,${item})*)\\)-`).exec(text);
-  if (!match) return null;
-  const stereo = match[1].split(',').map(part => ({
-    loc: part.length > 1 ? readLocant(part.slice(0, -1)) : null,
-    kind: STEREODESCRIPTOR_LETTERS.get(part.at(-1))
-  }));
-  if (stereo.some(({ loc }) => Number.isNaN(loc))) return null;
-  return { stereo, rest: text.slice(match[0].length) };
-}
-/* The inverse of protectStereodescriptors, for a name that is read again from its parts. */
-export function restoreStereodescriptors(text) {
-  return text.replace(/[\uE020-\uE025]/g, code => STEREODESCRIPTOR_LETTERS.get(code));
-}
 /* P-14.3.5: a primed locant follows its unprimed one and precedes the locants with a letter
    (1 < 1′ < 1′′ < 1a < 1′a < 2). It is kept as a number between the two, so that locant sets
    compare numerically: each prime adds PRIMED_LOCANT_OFFSET, up to MAX_PRIMES (4′′ = 4.02). */
@@ -935,7 +993,9 @@ export const MAX_PRIMES = 4;
    which follows that position and precedes the next (4 < 4a < 4b < 5). It is kept as a number
    between the two, above the primes: 4a = 4.05, 4′a = 4.06, 4b = 4.10. */
 export const FUSION_LOCANT_STEP = 0.05;
-export const FUSION_LETTERS = 'abcdefghi';
+export const FUSION_LETTERS = 'abcdefghijklmn';
+/* One of these letters, as a range of a character class, for regular expressions. */
+export const FUSION_LETTER_RANGE = 'a-n';
 export function fusionLocant(position, letter = '') {
   return position + (letter ? (FUSION_LETTERS.indexOf(letter) + 1) * FUSION_LOCANT_STEP : 0);
 }
@@ -998,7 +1058,7 @@ function superscriptLocant(at) {
     ? text
     : text
         .replace(/\d/g, digit => SUPERSCRIPT_DIGITS[+digit])
-        .replace(/[a-i]/, letter => SUPERSCRIPT_LETTERS[FUSION_LETTERS.indexOf(letter)]);
+        .replace(/[a-n]/, letter => SUPERSCRIPT_LETTERS[FUSION_LETTERS.indexOf(letter)]);
 }
 /* N1⁴ as it is shown, N^(1⁴), and the internal spelling of what is typed: N^(1⁴), N^(1^4), N1^4. */
 const nestedSuperscripts = name => name.replace(INTERNAL_NESTED, '$1^($2)');
@@ -1030,11 +1090,12 @@ export function readNitrogenLocant(text) {
   return at >= 1 ? { primes: primes.length, at } : null;
 }
 export const SUPERSCRIPT_DIGITS = '⁰¹²³⁴⁵⁶⁷⁸⁹';
-const SUPERSCRIPT_LETTERS = 'ᵃᵇᶜᵈᵉᶠᵍʰⁱ';
+/* FUSION_LETTERS as superscripts. */
+const SUPERSCRIPT_LETTERS = 'ᵃᵇᶜᵈᵉᶠᵍʰⁱʲᵏˡᵐⁿ';
 /* The locant of a suffix nitrogen in a name, for regular expressions, without its letter N. */
-export const NITROGEN_POSITION_PATTERN = `′*(?:[0-9${SUPERSCRIPT_DIGITS}]+[a-i${SUPERSCRIPT_LETTERS}]?′*)?`;
+export const NITROGEN_POSITION_PATTERN = `′*(?:[0-9${SUPERSCRIPT_DIGITS}]+[${FUSION_LETTER_RANGE}${SUPERSCRIPT_LETTERS}]?′*)?`;
 const NITROGEN_LOCANT = new RegExp(
-    `^[Nn](′*)(?:([0-9${SUPERSCRIPT_DIGITS}]+)([a-i${SUPERSCRIPT_LETTERS}]?)(′*))?$`
+    `^[Nn](′*)(?:([0-9${SUPERSCRIPT_DIGITS}]+)([${FUSION_LETTER_RANGE}${SUPERSCRIPT_LETTERS}]?)(′*))?$`
   ),
   NESTED_POSITION = new RegExp(`^(\\d+)([${SUPERSCRIPT_DIGITS}]+)$`),
   INTERNAL_NESTED = new RegExp(
@@ -1052,10 +1113,27 @@ const NITROGEN_LOCANT = new RegExp(
 // (P-25.3.3.1.3), takes a superscript after the number alone (8¹).
 // The primes after the letter only when there is one: with two ways of matching the primes of 5′′′,
 // a long list of locants took exponential time.
-export const LOCANT_PATTERN = `\\d+′{0,${2 * MAX_PRIMES}}(?:(?:[a-i][${SUPERSCRIPT_DIGITS}]*|[${SUPERSCRIPT_DIGITS}]+[${SUPERSCRIPT_LETTERS}]?)′{0,${MAX_PRIMES}})?`;
-function superscriptDigits(number) {
+export const LOCANT_PATTERN = `\\d+′{0,${2 * MAX_PRIMES}}(?:(?:[${FUSION_LETTER_RANGE}][${SUPERSCRIPT_DIGITS}]*|[${SUPERSCRIPT_DIGITS}]+[${SUPERSCRIPT_LETTERS}]?)′{0,${MAX_PRIMES}})?`;
+/* A locant as the superscript of a symbol, Δ¹⁽¹⁰ᵃ⁾, and the locant so written. */
+export const locantSuperscript = locant =>
+  [...citeLocant(locant)]
+    .map(ch => SUPERSCRIPT_DIGITS[ch] ?? SUPERSCRIPT_LETTERS[FUSION_LETTERS.indexOf(ch)] ?? ch)
+    .join('');
+export const readLocantSuperscript = text =>
+  readLocant(
+    [...text]
+      .map(ch => {
+        const digit = SUPERSCRIPT_DIGITS.indexOf(ch),
+          letter = SUPERSCRIPT_LETTERS.indexOf(ch);
+        return digit >= 0 ? digit : letter >= 0 ? FUSION_LETTERS[letter] : ch;
+      })
+      .join('')
+  );
+export function superscriptDigits(number) {
   return [...String(number)].map(digit => SUPERSCRIPT_DIGITS[+digit]).join('');
 }
+export const readSuperscript = text =>
+  Number([...text].map(digit => SUPERSCRIPT_DIGITS.indexOf(digit)).join(''));
 /* The numeric value of a written locant ("4" → 4, "4′" → 4.01, "4′′" → 4.02, "4a" → 4.05,
    "4′a" → 4.06, "3a¹" or "3a1" → 3.0501, "8¹" → 8.0001), or NaN. The primes are written after
    the number (4′a) or at the end (4a′, read the same). */
@@ -1072,7 +1150,7 @@ export function readLocant(written) {
       )
     );
   const text = String(written),
-    match = /^(\d+)(?:(′*)([a-i])([0-9⁰¹²³⁴⁵⁶⁷⁸⁹]*)|([⁰¹²³⁴⁵⁶⁷⁸⁹]+))?(′*)$/i.exec(text);
+    match = /^(\d+)(?:(′*)([a-n])([0-9⁰¹²³⁴⁵⁶⁷⁸⁹]*)|([⁰¹²³⁴⁵⁶⁷⁸⁹]+))?(′*)$/i.exec(text);
   if (!match) return NaN;
   const primes = (match[2] ?? '').length + match[6].length,
     superscript = match[4] || match[5],
@@ -1155,9 +1233,10 @@ export const MONONUCLEAR_PARENT_STEMS = Object.freeze({
   Pb: 'plumban',
   B: 'boran'
 });
-/* P-68.4.3, P-68.5.1: those that are parents only with a nonstandard bonding number
-   (tetrametoxi-λ⁴-sulfano, dicloro(metil)-λ³-iodano). */
+/* P-68.4.3, P-68.5.1, P-62.5: those that are parents only with a nonstandard bonding number
+   (tetrametoxi-λ⁴-sulfano, dicloro(metil)-λ³-iodano, the λ⁵-azanil of amine oxides). */
 const LAMBDA_PARENT_STEMS = Object.freeze({
+  N: 'azan',
   S: 'sulfan',
   Se: 'selan',
   Te: 'telan',

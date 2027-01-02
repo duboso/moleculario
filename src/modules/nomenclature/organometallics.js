@@ -14,9 +14,10 @@ import {
 } from './graph-builder.js';
 import { METAL_BONDS } from './bonding-numbers.js';
 import { functionalName } from './name-composition.js';
-import { internalSpelling, protectStereodescriptors } from './lexicon.js';
+import { internalSpelling } from './lexicon.js';
+import { protectStereodescriptors } from './stereodescriptors.js';
 import { citePrefixGroups } from './name-tree.js';
-import { createMoleculeView } from './perception.js';
+import { createMoleculeView } from './molecule-view.js';
 import { describeGroup } from './substituents.js';
 import { namedGraphsEquivalent } from './verification.js';
 import { parsePrefixNames } from './prefixes.js';

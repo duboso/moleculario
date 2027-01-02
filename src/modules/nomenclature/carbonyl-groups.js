@@ -1,9 +1,18 @@
 /* The groups on a carbon atom with a double-bonded chalcogen atom, =O, =S, =Se or =Te (P-64.6.1, P-66.1.4): acids,
    esters, amides, hydrazides, acyl halides, aldehydes and ketones. The classes with each of these atoms are
    named alike. */
-import { HALOGENS } from '../elements.js';
-import { heavyEdges, isDoubleChalcogen, isEsterRoot, isNitroOrNitroso, isSulfurAcyl } from './perception.js';
-import { REPLACEMENT_CHALCOGENS } from './suffixes.js';
+import { CHALCOGENS, HALOGENS } from '../elements.js';
+import { halideGroup } from './acyl-halide-groups.js';
+import {
+  heavyEdges,
+  isDiazenylKetone,
+  isDoubleChalcogen,
+  isEsterRoot,
+  isNitroOrNitroso,
+  isOxidizedChalcogen,
+  isSulfurAcyl
+} from './perception.js';
+import { REPLACEMENT_CHALCOGENS } from './replacement-chalcogens.js';
 /* The carbonyl groups and the hydrazides of a structure. `context` tells the skeleton from its groups
    (characteristic-groups.js); `analogueCenters` are the carbon atoms of urea and the like. */
 export function findCarbonylGroups(view, context, analogueCenters) {
@@ -30,9 +39,17 @@ export function findCarbonylGroups(view, context, analogueCenters) {
      singleX                the same for sulfur, selenium and tellurium
      nSingle, halides       those to nitrogen and halogen atoms
      oneGroup               whether the group has one double-bonded atom and one single-bonded atom */
-function bondsAt(c, { atoms, adj }, { isSkeletal }) {
+function bondsAt(c, { atoms, adj }, { isSkeletal, carbonic }) {
   const heavyNs = heavyEdges(c, adj, atoms),
-    ns = heavyNs.filter(e => atoms[e.i].el !== 'C' && !isSkeletal(c, e)),
+    // P-65.1.8.2, P-67.3.1: a nitro, nitroso or acyloxy group on formic acid is a prefix, as a carbon group is.
+    ns = heavyNs.filter(
+      e =>
+        atoms[e.i].el !== 'C' &&
+        !isSkeletal(c, e) &&
+        !isNitroOrNitroso(e.i, c, adj, atoms) &&
+        !isOxidizedChalcogen(e, adj, atoms) &&
+        carbonic.acyloxy.get(c) !== e.i
+    ),
     doubleO = ns.filter(e => atoms[e.i].el === 'O' && e.o >= 1.75),
     dbO = doubleO.length
       ? doubleO
@@ -47,7 +64,7 @@ function bondsAt(c, { atoms, adj }, { isSkeletal }) {
     allSingleO,
     singleO: allSingleO.filter(e => heavyEdges(e.i, adj, atoms).length === 1),
     singleX: ns.filter(e => e.o === 1 && REPLACEMENT_CHALCOGENS[atoms[e.i].el] && !atoms[e.i].q),
-    nSingle: ns.filter(e => atoms[e.i].el === 'N' && e.o < 1.75),
+    nSingle: ns.filter(e => atoms[e.i].el === 'N' && e.o < 1.75 && !halideGroup(e.i, c, adj, atoms)),
     halides: heavyNs.filter(e => HALOGENS.includes(atoms[e.i].el) && e.o === 1),
     oneGroup: dbO.length === 1 && ns.length === 2
   };
@@ -65,7 +82,7 @@ function carbonylGroup(c, bonds, isHydrazide, view, context) {
       replacedAcid &&
       beyondX.length === 1 &&
       beyondX[0].o === 1 &&
-      atoms[beyondX[0].i].el === 'C' &&
+      isEsterRoot(beyondX[0].i, atoms, context.inRing) &&
       !adj[beyondX[0].i].some(x => isDoubleChalcogen(x, adj, atoms)),
     esterO = esterOxygens(c, allSingleO, chalcogen, view, context),
     peroxyOxygens = peroxyAcidOxygens(c, allSingleO, view),
@@ -77,12 +94,16 @@ function carbonylGroup(c, bonds, isHydrazide, view, context) {
     isPeroxyAcid = oneGroup && allSingleO.length === 1 && peroxyOxygens.length === 2,
     isAmide =
       !isHydrazide &&
+      !isDiazenylKetone(c, adj, atoms) &&
       nSingle.length === 1 &&
       ((oneGroup && !allSingleO.length) || isOximeCarbamate(c, bonds, view, context)),
     // The double-bonded atom is the whole group.
     alone = dbO.length === 1 && heavyNs.length === carbonCount + 1,
     // P-64.3.2, P-68.3.1.1.1: also a pseudoketone, -CO-O-NH2 or -CO-S-S-R.
-    isPseudoketone = oneGroup && !nSingle.length && carbonCount === 1 && linksPseudoketone(c, view, context);
+    // P-68.3.1.3.6: and one between two diazenyl groups, bis(diazenil)metanona.
+    isPseudoketone =
+      (oneGroup && !nSingle.length && carbonCount === 1 && linksPseudoketone(c, view, context)) ||
+      isDiazenylKetone(c, adj, atoms);
   return {
     c,
     chalcogen,
@@ -123,6 +144,7 @@ function carbonylGroup(c, bonds, isHydrazide, view, context) {
     isKetone:
       (alone || isPseudoketone) &&
       (carbonCount >= 2 ||
+        isDiazenylKetone(c, adj, atoms) ||
         (carbonCount === 1 && !hydrogenCount(c)) ||
         Boolean(carbonCount && view.ketoneValences?.has(c))),
     isAcidHalide:
@@ -244,34 +266,42 @@ function hydrazideAt(c, { dbO, chalcogen, nSingle, oneGroup, carbonCount }, { at
     terminalNSubRoots: terminalRoots.map(edge => edge.i)
   };
 }
-/* P-64.3.2, P-68.3.1.1.1: whether the acyl atom `c` bears the oxygen atom of a hydroxylamine or the first sulfur
-   atom of a disulfide: a pseudoketone, -CO-O-NH2 or -CO-S-S-R. */
+/* P-64.3.2, P-65.6.3.4.2: whether the acyl atom `c` bears the oxygen atom of a hydroxylamine or a chain of chalcogen
+   atoms: a pseudoketone, -CO-O-NH2, -CO-S-S-R, or with three atoms or more, -CO-S-O-O-R. */
 const linksPseudoketone = (c, { atoms, adj }, { inRing }) =>
-  adj[c].some(({ i, o }) => {
-    if (o !== 1 || atoms[i].q || inRing(i)) return false;
-    const beyond = adj[i].filter(x => x.i !== c && atoms[x.i].el !== 'H');
-    if (beyond.length !== 1 || beyond[0].o !== 1 || atoms[beyond[0].i].q || inRing(beyond[0].i)) return false;
-    const next = beyond[0].i;
-    // P-68.4.1.3: three or more identical atoms (1-trioxidanilpropan-1-ona).
-    const third = adj[next].find(x => x.i !== i && atoms[x.i].el !== 'H');
-    if (
-      third?.o === 1 &&
-      atoms[next].el === atoms[i].el &&
-      atoms[third.i].el === atoms[i].el &&
-      !atoms[third.i].q &&
-      !inRing(third.i)
-    )
-      return true;
-    if (atoms[i].el === 'O') return atoms[next].el === 'N';
+  adj[c].some(({ i: first, o }) => {
+    if (o !== 1 || inRing(first)) return false;
+    const chain = [];
+    let atom = first,
+      beyond = null;
+    for (let previous = c; ;) {
+      const next = adj[atom].filter(x => x.i !== previous && atoms[x.i].el !== 'H');
+      if (!CHALCOGENS.includes(atoms[atom].el) || atoms[atom].q || next.length > 1) return false;
+      if (next.some(x => x.o !== 1)) return false;
+      chain.push(atoms[atom].el);
+      beyond = next[0]?.i ?? null;
+      // The center of an acid or a sulfoxide ends the chain.
+      if (beyond === null || !isLink(beyond)) break;
+      [previous, atom] = [atom, beyond];
+    }
+    if (chain.length > 2) return true;
+    if (beyond === null || atoms[beyond].q || inRing(beyond)) return false;
+    if (chain.length === 1) return chain[0] === 'O' && atoms[beyond].el === 'N';
     return (
-      REPLACEMENT_CHALCOGENS[atoms[i].el] &&
-      atoms[next].el === atoms[i].el &&
-      adj[next].some(
-        x =>
-          x.i !== i &&
-          x.o === 1 &&
-          ['C', 'O'].includes(atoms[x.i].el) &&
-          !adj[x.i].some(y => isDoubleChalcogen(y, adj, atoms))
-      )
+      chain[0] !== 'O' &&
+      chain[0] === chain[1] &&
+      atoms[beyond].el === 'C' &&
+      !adj[beyond].some(y => isDoubleChalcogen(y, adj, atoms))
     );
+
+    function isLink(i) {
+      const bonds = adj[i].filter(x => atoms[x.i].el !== 'H');
+      return (
+        CHALCOGENS.includes(atoms[i].el) &&
+        !atoms[i].q &&
+        !inRing(i) &&
+        bonds.length < 3 &&
+        bonds.every(x => x.o === 1)
+      );
+    }
   });

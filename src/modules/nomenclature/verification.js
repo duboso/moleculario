@@ -2,7 +2,14 @@ import { hydrogensOf } from '../chemistry.js';
 import { findRings } from '../graph.js';
 import { workingAtom } from './working-atom.js';
 import { rethrowUnlessRefusal } from './errors.js';
-import { pairInPerfectMatchings } from './ring-matching.js';
+import {
+  alternatingPairs,
+  bondShiftParts,
+  hasLonePairOf,
+  localizedPairs,
+  pairKey,
+  ringSystemOf
+} from './bond-shift.js';
 import {
   cipDoubleDescriptor,
   cipGraphContext,
@@ -65,30 +72,14 @@ export function iupacCoverageEdgesFromAdj(adj) {
     for (const edge of adj[a]) if (a < edge.i) edges.push({ a, c: edge.i, o: edge.o });
   return edges;
 }
-/* The ring bonds of a partly hydrogenated ring system that are double in some of its Kekulé
-   structures and single in others (the benzene ring of 1H-indene, of tetralin): its ring atoms
-   with one ring double bond, paired by the perfect matchings of their ring bonds. The structure
-   is the same whichever of those structures was drawn. */
-function alternatingBonds(componentBonds) {
-  const key = (a, b) => (a < b ? a + ',' + b : b + ',' + a),
-    doubles = new Map();
-  for (const bond of componentBonds)
-    if (bond.o === 2) for (const atom of [bond.a, bond.b]) doubles.set(atom, (doubles.get(atom) || 0) + 1);
-  const matched = new Set([...doubles].filter(([, count]) => count === 1).map(([atom]) => atom)),
-    neighbors = new Map([...matched].map(atom => [atom, []])),
-    candidates = [];
-  for (const bond of componentBonds)
-    if (matched.has(bond.a) && matched.has(bond.b) && (bond.o === 1 || bond.o === 2)) {
-      neighbors.get(bond.a).push(bond.b);
-      neighbors.get(bond.b).push(bond.a);
-      candidates.push(bond);
-    }
-  const alternating = [];
-  for (const bond of candidates) {
-    const found = pairInPerfectMatchings(matched, atom => neighbors.get(atom), bond.a, bond.b);
-    if (found.with && found.without) alternating.push(key(bond.a, bond.b));
-  }
-  return alternating;
+/* A ring system of a structure, by its ring bonds, for bond-shift.js. */
+export function kekuleSystem(atoms, ringBonds) {
+  const doubled = new Set(ringBonds.filter(bond => bond.o === 2).map(bond => pairKey(bond.a, bond.b)));
+  return ringSystemOf(
+    ringBonds.filter(bond => bond.o === 1 || bond.o === 2).map(bond => [bond.a, bond.b]),
+    (a, b) => doubled.has(pairKey(a, b)),
+    atom => (atoms[atom].q || 0) <= 0 && hasLonePairOf(atoms[atom].el)
+  );
 }
 /* What tells an atom from others: its element, charge, isotope, hydrogen atoms, bonding number and
    descriptor, in one text. */
@@ -104,7 +95,6 @@ export function correspondenceOfNamedGraphs(source, candidate) {
 }
 /* Up to `limit` of the correspondences, those that differ only in the hydrogen atoms as one. */
 export function correspondencesOfNamedGraphs(source, candidate, limit) {
-  const pairKey = (a, b) => (a < b ? a + ',' + b : b + ',' + a);
   function prepare(graph) {
     if (!graph || !Array.isArray(graph.atoms) || !Array.isArray(graph.bonds)) return null;
     const idToIndex = new Map(graph.atoms.map((atom, i) => [atom.id === undefined ? i : atom.id, i]));
@@ -213,9 +203,23 @@ export function correspondencesOfNamedGraphs(source, candidate, limit) {
               expected
             );
           });
-        if (allAromatic || kekulePattern)
-          for (const bond of componentBonds) aromaticBonds.add(pairKey(bond.a, bond.b));
-        else for (const key of alternatingBonds(componentBonds)) aromaticBonds.add(key);
+        /* The ring bonds double in some Kekulé structures and single in others are alike, as all those of an
+           aromatic system are, whichever structure was drawn: the benzene ring of 1H-indene, of tetralin. Those
+           that no structure of the one drawn shifts are not (P-25.7.1.2), except in a ring system that bears
+           nothing, whose name does not tell them (localized-bonds.js). */
+        const keysOf = pairs => pairs.map(pair => pairKey(...pair)),
+          system = kekuleSystem(atoms, componentBonds),
+          isBare = atoms.every((atom, i) => atom.el === 'H' || members.has(i)),
+          localized = new Set(
+            allAromatic || isBare
+              ? []
+              : bondShiftParts(system).flatMap(part => keysOf(localizedPairs(part.pairs, part.drawn)))
+          ),
+          alike =
+            allAromatic || (kekulePattern && !localized.size)
+              ? componentBonds.map(bond => pairKey(bond.a, bond.b))
+              : keysOf(alternatingPairs(system));
+        for (const key of alike) if (!localized.has(key)) aromaticBonds.add(key);
       }
     const tetra = atoms.map((atom, i) => {
       if (!atom.stereo) return null;

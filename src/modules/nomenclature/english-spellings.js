@@ -97,7 +97,7 @@ const WORDS = `
   niquel:nickel cobre:copper paladio:palladium estanho:tin cerio:cerium platina:platinum ouro:gold
   talio:thallium chumbo:lead bismuto:bismuth antimonio:antimony germanio:germanium
   magnesio:magnesium calcio:calcium estroncio:strontium bario:barium ciclo:cyclo biciclo:bicyclo
-  espiro:spiro bi ter hidro:hydro oxa tia:thia aza selena telura:tellura benzeno:benzene benzen
+  espiro:spiro bi ter hidro:hydro desidro:dehydro oxa tia:thia aza selena telura:tellura benzeno:benzene benzen
   fenil:phenyl fenila:phenyl fenol:phenol fenolato:phenolate metoxido:methoxide etoxido:ethoxide propoxido:propoxide isopropoxido:isopropoxide
   butoxido:butoxide tercbutoxido:tert-butoxide fenoxido:phenoxide anilina:aniline anilino fenileno:phenylene
   bifenil:biphenyl bifenila:biphenyl terfenil:terphenyl terfenila:terphenyl quaterfenil:quaterphenyl
@@ -137,7 +137,7 @@ const WORDS = `
   fenotiazina:phenothiazine fenotiazin:phenothiazin fenoxatiina:phenoxathiine fenoxatiin:phenoxathiin
   tiantreno:thianthrene tiantren:thianthren xanteno:xanthene xanten:xanthen tioxanteno:thioxanthene
   tioxanten:thioxanthen pirrolizina:pyrrolizine pirrolizin:pyrrolizin quinolo:quinolo quino:quino
-  isoquino benzo dibenzo benzofurano:benzofuran benzofuran benzopirano:benzopyran benzopiran:benzopyran
+  isoquino benz benzo dibenzo benzofurano:benzofuran benzofuran benzopirano:benzopyran benzopiran:benzopyran
   benzotiofeno:benzothiophene benzotiofen:benzothiophen benzodioxol:benzodioxole anuleno:annulene
   anulen:annulen ciclopenta:cyclopenta ciclohepta:cyclohepta cicloocta:cycloocta ciclobuta:cyclobuta
   ciclopropa:cyclopropa ciclohexa:cyclohexa irano:irane iran ireno:irene iren aziridina:aziridine
@@ -162,7 +162,7 @@ const WORDS = `
   benzimidazo benzoxazol:benzoxazole benzoxazolo benzoxazina:benzoxazine benzoxazin
   benzazepina:benzazepine benzazepin benzoxepina:benzoxepine benzoxepin benzoxatiol:benzoxathiole
   benzoxadiazina:benzoxadiazine benzoxadisilina:benzoxadisiline benzoxadifosfepina:benzoxadiphosphepine
-  tetrafeno:tetraphene pirimido:pyrimido pirazino:pyrazino piridazino:pyridazino
+  hidroxila:hydroxyl hidroperoxila:hydroperoxyl tetrafeno:tetraphene pirimido:pyrimido pirazino:pyrazino piridazino:pyridazino
   acetohidrazida:acetohydrazide formohidrazida:formohydrazide acetohidrazido:acetohydrazido
   formohidrazido:formohydrazido formonitrila:formonitrile oxalonitrila:oxalonitrile tetrol nitrilo:nitrilo
   carbonotioil:carbonothioyl carbotiohidrazida:carbothiohydrazide carboselenaldeido:carboselenaldehyde

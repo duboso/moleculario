@@ -1,14 +1,17 @@
-/* The carbon atoms with a double-bonded nitrogen atom and another heteroatom, and those of urea and its
-   analogues (P-65.1.3, P-66.1.6.1.1, P-66.4.1): imidic acids, amidines, guanidines and the like. */
+/* The carbon atoms with a double-bonded nitrogen atom and another heteroatom, those of urea and its
+   analogues (P-65.1.3, P-66.1.6.1.1, P-66.4.1): imidic acids, amidines, guanidines and the like, and those of the
+   peroxy acids with sulfur, selenium or tellurium in the group (P-65.1.5.3). */
 import { CHALCOGENS, HALOGENS } from '../elements.js';
 import {
   hydrazineAttachment,
+  isDiazenylKetone,
   isAciNitroGroup,
   isDiazoGroup,
   isDoubleChalcogen,
   isNitroOrNitroso,
   heavyEdges
 } from './perception.js';
+import { isPeroxyPair } from './peroxy-groups.js';
 import { analogueKind } from './suffixes.js';
 import { analogueKindOfPattern } from './suffix-analogues.js';
 import { acidEnd, nitrogenUnit } from './suffix-groups.js';
@@ -28,7 +31,7 @@ function analogueClass(single, { atoms, adj }) {
      class is not provided. */
 export function findNitrogenAnalogues(view, context) {
   const { atoms, adj, carbons } = view,
-    { skeletalHetero, hydrazine, inRing } = context,
+    { isSkeletal, hydrazine, inRing } = context,
     nitrogenAnalogues = [];
   for (const c of carbons) {
     // A hydrazine that is the parent hydride (hidrazinacarboximidamida).
@@ -37,8 +40,7 @@ export function findNitrogenAnalogues(view, context) {
       // P-68.3.1.1.3, P-61.4: a nitro, nitroso, diazo or aci-nitro group is a prefix (N-hidroxi-1-nitroetan-1-imina).
       hetero = heavyNs.filter(
         e =>
-          atoms[e.i].el !== 'C' &&
-          !(skeletalHetero.has(e.i) && e.o === 1) &&
+          !isSkeletal(c, e) &&
           !isNitroOrNitroso(e.i, c, adj, atoms) &&
           !isDiazoGroup(e.i, c, adj, atoms) &&
           !isAciNitroGroup(e.i, c, adj, atoms)
@@ -52,10 +54,14 @@ export function findNitrogenAnalogues(view, context) {
     const amino = single.filter(e => atoms[e.i].el === 'N'),
       isGroup = heavyNs.length === 3 && amino.length === 2 && single.length === 2,
       // The analogues of an acid, amide or hydrazide have one group in place of the -OH.
-      end = !isGroup && imino && single.length === 1 ? acidEnd(single[0], c, view, context) : null,
+      end =
+        !isGroup && single.length === 1 && heavyNs.length <= 3 ? acidEnd(single[0], c, view, context) : null,
+      // -CO-OOH and -CS-OOH are of carbonyl-groups.js.
+      isPeroxy = !imino && Boolean(end) && isPeroxyPair(end.item) && end.item !== 'O-O',
       isHalide = imino && single.length === 1 && HALOGENS.includes(atoms[single[0].i].el);
     // A carbonyl carbon is one of the classes below; only urea is described here.
-    if (!imino && !isGroup) continue;
+    if (!imino && !isGroup && !isPeroxy) continue;
+    if (isDiazenylKetone(c, adj, atoms)) continue;
     // P-68.3.1.3.5: the carbon atom of a formazan, a parent hydride.
     const nitrogenBeyond = (atom, order) =>
       adj[atom].some(x => x.o === order && atoms[x.i].el === 'N' && !atoms[x.i].q && !inRing(x.i));
@@ -64,7 +70,8 @@ export function findNitrogenAnalogues(view, context) {
     const units = [
         ...(isGroup || isHalide ? amino : []).map(e => nitrogenUnit(e, c, view, inRing)),
         ...(end ? [end] : []),
-        ...(imino ? [nitrogenUnit(double[0], c, view, inRing)] : [])
+        ...(imino ? [nitrogenUnit(double[0], c, view, inRing)] : []),
+        ...(isPeroxy ? [{ item: atoms[first].el, atoms: [first], located: [] }] : [])
       ],
       complete = units.every(Boolean) && (isGroup || isHalide || end !== null),
       // P-66.1.6.1.1, P-66.4.1.2.1: urea and guanidine have no nitrogen in place of a hydrogen atom.
@@ -72,7 +79,10 @@ export function findNitrogenAnalogues(view, context) {
         ? null
         : isGroup
           ? units.some(unit => unit.item === 'NN')
-            ? null
+            ? // P-66.4.2.2: diamida carbono-hidrazônica.
+              units.map(unit => unit.item).join() === 'N,N,NN'
+              ? 'guanidine/NN'
+              : null
             : imino
               ? 'guanidine'
               : analogueKind('urea', atoms[first].el)
@@ -87,15 +97,15 @@ export function findNitrogenAnalogues(view, context) {
       nitrogenAtoms = kind
         ? units.flatMap(unit => unit.atoms).filter(atom => atoms[atom].el === 'N')
         : [...amino.map(e => e.i), ...(imino ? [first] : [])],
-      chalcogen = imino ? (end && atoms[end.atoms[0]].el !== 'N' ? end.atoms[0] : null) : first;
+      chalcogens = [...(end && atoms[end.atoms[0]].el !== 'N' ? end.atoms : []), ...(imino ? [] : [first])];
     nitrogenAnalogues.push({
       center: c,
       kind,
       seniority: kind ?? analogueClass(single, view),
-      oxygen: chalcogen,
+      oxygen: chalcogens[0] ?? null,
       ester: kind ? (end?.ester ?? null) : null,
       // Every heteroatom of the group, and those cited as N, N′ and N′′ with the groups on each.
-      atoms: [...nitrogenAtoms, ...(chalcogen === null ? [] : [chalcogen])],
+      atoms: [...nitrogenAtoms, ...chalcogens],
       nitrogenAtoms,
       nitrogens: located.map(([nitrogen]) => nitrogen),
       nSubRoots: located.map(([, roots]) => roots.map(({ i, o }) => ({ i, o })))

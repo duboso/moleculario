@@ -17,8 +17,9 @@ import { describeAtoms } from './element-names.js';
 // O que pode vir depois do número de um localizante: 4a, 4′, 4′a, 4a¹.
 const LOCANT_END = '[a-z⁰¹²³⁴⁵⁶⁷⁸⁹′]*';
 const INDICATED_HYDROGEN = new RegExp(`(\\d${LOCANT_END})H(?=[-,)\\]]|$)`, 'g');
-const STEREODESCRIPTOR = `(?:\\d+${LOCANT_END})?[EZRSrs]\\*?`;
-const STEREODESCRIPTORS = new RegExp(`^${STEREODESCRIPTOR}(?:,${STEREODESCRIPTOR})*$`);
+// Um descritor pode ter localizante composto, e então a lista vai entre colchetes: [11(18)Z,3E].
+const STEREODESCRIPTOR = `(?:\\d+${LOCANT_END}(?:\\(\\d+${LOCANT_END}\\))?)?[EZRSrs]\\*?`;
+const STEREODESCRIPTORS = new RegExp(`[([]${STEREODESCRIPTOR}(?:,${STEREODESCRIPTOR})*[)\\]](?=-|$)`, 'g');
 // As letras de uma fusão, sozinhas (benzo[a], benzo[pqr]) ou depois de localizantes (furo[3,2-b]).
 const FUSION_LETTERS = /^(\d+[a-z]?′*-)?([a-z′]+)$/;
 const areConsecutive = letters =>
@@ -38,14 +39,15 @@ function formatSystematicName(name) {
   return escapeMarkup(name)
     .replace(/([a-z])\[([^[\]]*)\]/g, (all, before, descriptor) => `${before}[${italicFusion(descriptor)}]`)
     .replace(INDICATED_HYDROGEN, '$1<i>H</i>')
-    .replace(/(^|[\s,([-])(N|O|S|P|B|Se|Te|As|Si)(?=[\d⁰¹²³⁴⁵⁶⁷⁸⁹ᵃᵇᶜᵈᵉᶠᵍʰⁱ′'’]*[,-]|′*\^\()/g, '$1<i>$2</i>')
+    .replace(
+      /(^|[\s,([-])(N|O|S|P|B|Se|Te|As|Si)(?=[\d⁰¹²³⁴⁵⁶⁷⁸⁹ᵃᵇᶜᵈᵉᶠᵍʰⁱʲᵏˡᵐⁿ′'’]*[,-]|′*\^\()/g,
+      '$1<i>$2</i>'
+    )
     .replace(
       /\^\(([^()]*)\)/g,
       '<span class="plain-mark">^&#40;</span><sup>$1</sup><span class="plain-mark">&#41;</span>'
     )
-    .replace(/\(([^()]*)\)/g, (all, inner) =>
-      STEREODESCRIPTORS.test(inner) ? '(' + inner.replace(/[EZRSrs](?=\*?(?:,|$))/g, '<i>$&</i>') + ')' : all
-    )
+    .replace(STEREODESCRIPTORS, list => list.replace(/[EZRSrs](?=\*?[,)\]])/g, '<i>$&</i>'))
     .replace(/(^|[\s([-])(o|m|p|cis|trans|sec|terc|tert)(?=-)/g, '$1<i>$2</i>');
 }
 /* O símbolo numa fórmula: o número de um grupo R vai em cima e, se há mais de um igual, o grupo vai entre parênteses. */

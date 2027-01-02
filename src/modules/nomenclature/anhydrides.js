@@ -1,4 +1,5 @@
 import { CHALCOGENS, HALOGENS } from '../elements.js';
+import { PEROXY_PAIRS, peroxyInfix } from './peroxy-groups.js';
 import { reapplyStereodescriptors } from './cip.js';
 import { extractSubstructure } from './functional-class.js';
 import { acidHydroxyls, addNameAtom, addNameBond, validateNamedGraph } from './graph-builder.js';
@@ -6,7 +7,8 @@ import { IUPAC_MULTIPLIERS, internalSpelling, unenclose } from './lexicon.js';
 import { compareSeniority } from './component-seniority.js';
 import { composedOf } from './name-composition.js';
 import { comparePrefixNames, enclose } from './name-tree.js';
-import { createMoleculeView, isDoubleChalcogen, heavyEdges } from './perception.js';
+import { createMoleculeView } from './molecule-view.js';
+import { isDoubleChalcogen, heavyEdges } from './perception.js';
 import { selectPrincipalCharacteristicGroup } from './principal-group.js';
 import { recordedPrefixes } from './graph-builder.js';
 import { perceiveRings } from './ring-perception.js';
@@ -21,10 +23,13 @@ const BRIDGES = Object.freeze([
   { atoms: ['S'], word: 'tioanidrido' },
   { atoms: ['Se'], word: 'selenoanidrido' },
   { atoms: ['Te'], word: 'teluroanidrido' },
-  { atoms: ['O', 'O'], word: 'peroxianidrido' },
-  { atoms: ['S', 'S'], word: 'ditioperoxianidrido' },
-  { atoms: ['Se', 'Se'], word: 'disselenoperoxianidrido' }
+  // P-65.7.4: peroxianidrido, tioperoxianidrido, ditioperoxianidrido. The order of two atoms is told by the letters of
+  // the acids (tioperoxianidrido S-acético O-propanoico).
+  ...PEROXY_PAIRS.map(pair => pair.split('-'))
+    .filter(([first, second]) => CHALCOGENS.indexOf(first) <= CHALCOGENS.indexOf(second))
+    .map(pair => ({ atoms: pair, word: peroxyInfix(pair.join('-')).replace(/o$/, 'i') + 'anidrido' }))
 ]);
+const isLettered = atoms => new Set(atoms).size > 1;
 
 /* P-67.1.3.3, P-65.6.3.4.1: the other elements whose acids make anhydrides with those of carbon and sulfur
    (trianidrido triacético bórico, anidrido acético dimetilfosfinoso). */
@@ -42,7 +47,9 @@ function anhydrideBridges({ atoms, adj, heavy }) {
     isAcyl = atom =>
       !atoms[atom].q &&
       !ringAtoms.has(atom) &&
-      (OXOACID_ELEMENTS.includes(atoms[atom].el) ||
+      // P-14.3.4.4: with a carbon atom double-bonded to it, an atom of a chain (etilideno(metilideno)trifosfoxano).
+      ((OXOACID_ELEMENTS.includes(atoms[atom].el) &&
+        !around(atom).some(edge => edge.o === 2 && atoms[edge.i].el === 'C')) ||
         (['C', 'S', 'Se', 'Te'].includes(atoms[atom].el) &&
           adj[atom].some(edge => isDoubleChalcogen(edge, adj, atoms)))),
     isSingleAcyl = atom => {
@@ -56,10 +63,10 @@ function anhydrideBridges({ atoms, adj, heavy }) {
         (el !== 'N' || others.some(edge => edge.o === 2))
       );
     },
-    // Two of them make a chain or a polynuclear acid (diboroxano, ácido difosfórico).
-    areAcyl = (...ends) =>
+    // P-68.1.2: two boron atoms on an oxygen atom make a chain (diboroxano).
+    areAcyl = (ends, isPair = false) =>
       ends.every(isAcyl)
-        ? ends.some(end => !OXOACID_ELEMENTS.includes(atoms[end].el))
+        ? isPair || ends.some(end => atoms[end].el !== 'B')
         : ends.some(isAcyl) && ends.every(end => isAcyl(end) || isSingleAcyl(end)),
     isBridge = atom =>
       CHALCOGENS.includes(atoms[atom].el) &&
@@ -70,7 +77,7 @@ function anhydrideBridges({ atoms, adj, heavy }) {
     found = [];
   for (const start of heavy.filter(isBridge)) {
     const [left, right] = around(start).map(edge => edge.i);
-    if (areAcyl(left, right) && (atoms[start].el === 'O' || [left, right].every(isAcyl)))
+    if (areAcyl([left, right]) && (atoms[start].el === 'O' || [left, right].every(isAcyl)))
       found.push({ atoms: [start], ends: [left, right] });
     for (const [from, next] of [
       [left, right],
@@ -78,39 +85,61 @@ function anhydrideBridges({ atoms, adj, heavy }) {
     ])
       if (isAcyl(from) && start < next && isBridge(next) && !isAcyl(next)) {
         const to = around(next).find(edge => edge.i !== start).i;
-        if (isAcyl(to) && areAcyl(from, to)) found.push({ atoms: [start, next], ends: [from, to] });
+        if (isAcyl(to) && areAcyl([from, to], true)) found.push({ atoms: [start, next], ends: [from, to] });
       }
   }
-  return found.flatMap(bridge => {
-    const kind = BRIDGES.findIndex(
-      ({ atoms: elements }) =>
-        elements.length === bridge.atoms.length && elements.every((el, k) => atoms[bridge.atoms[k]].el === el)
-    );
-    return kind < 0 ? [] : [{ ...bridge, kind }];
+  return found.map(({ atoms: own, ends }) => {
+    const isReversed = CHALCOGENS.indexOf(atoms[own[0]].el) > CHALCOGENS.indexOf(atoms[own.at(-1)].el),
+      bridge = isReversed
+        ? { atoms: own.slice().reverse(), ends: ends.slice().reverse() }
+        : { atoms: own, ends },
+      elements = bridge.atoms.map(atom => atoms[atom].el).join();
+    return { ...bridge, kind: BRIDGES.findIndex(entry => entry.atoms.join() === elements) };
   });
 }
-/* P-41, P-65.7.6.1: an acid group senior to the anhydride: an -OH on an acyl group, on P or on B
+/* P-41, P-65.7.6.1: an acid group senior to the anhydride: an -OH on an acyl group, on P, As, Sb or B
    (fosfono, borono, hidroxifosfanil). */
 function hasFreeAcid({ atoms, adj }) {
   const acidic = atom =>
-    ['P', 'B'].includes(atoms[atom].el) ||
+    OXOACID_ELEMENTS.includes(atoms[atom].el) ||
     (['C', 'S', 'Se', 'Te'].includes(atoms[atom].el) &&
-      adj[atom].some(edge => edge.o === 2 && atoms[edge.i].el === 'O'));
+      adj[atom].some(edge => isDoubleChalcogen(edge, adj, atoms)));
+  // P-67.3.1: the acids of sulfur, selenium and tellurium without carbon, which no prefix can be on, make anhydrides that
+  // are acids too (anidrido selênico sulfúrico).
+  if (!atoms.some(({ el }) => !CHALCOGENS.includes(el) && el !== 'H')) return false;
   return atoms.some((atom, i) => {
-    if (atom.el !== 'O' || atom.q) return false;
+    if (!CHALCOGENS.includes(atom.el) || atom.q) return false;
     const [only, second] = heavyEdges(i, adj, atoms);
     if (!only || second || only.o !== 1) return false;
-    return atoms[only.i].el === 'O'
+    return CHALCOGENS.includes(atoms[only.i].el) && !acidic(only.i)
       ? heavyEdges(only.i, adj, atoms).some(edge => edge.i !== i && acidic(edge.i))
       : acidic(only.i);
   });
+}
+/* P-67.3.1: the class name has no words for an ester group on the central atom of an acid of an anhydride, which is then
+   the ester of a substituted acid ((acetiloxi)fosfonato de dimetila, (acetiloxi)formato de metila); one with cyanic acid is not provided. */
+function hasEsterLink(bridges, { atoms, adj }) {
+  const isEsterOxygen = (atom, bridge, center) =>
+    CHALCOGENS.includes(atoms[atom].el) &&
+    !bridge.includes(atom) &&
+    heavyEdges(atom, adj, atoms).some(edge => edge.i !== center && atoms[edge.i].el === 'C') &&
+    !bridges.some(other => other.atoms.includes(atom));
+  const isCyanic = end => adj[end].some(edge => edge.o === 3 && atoms[edge.i].el === 'N');
+  if (bridges.some(({ ends }) => ends.some(isCyanic))) return false;
+  return bridges.some(({ atoms: bridge, ends }) =>
+    ends.some(
+      end =>
+        ['C', ...OXOACID_ELEMENTS].includes(atoms[end].el) &&
+        adj[end].some(edge => edge.o === 1 && isEsterOxygen(edge.i, bridge, end))
+    )
+  );
 }
 /* P-41, P-62.5: beside an ion or an amine oxide, both senior, the anhydride is cited by prefixes
    (cloreto de 3-(acetiloxi)-N,N,N-trimetil-3-oxopropan-1-amínio). */
 function hasSeniorIon(view) {
   if (!view.atoms.some(atom => atom.q)) return false;
   const principal = selectPrincipalCharacteristicGroup(view, perceiveCharacteristicGroups(view));
-  return Boolean(principal?.charge || principal?.oxide);
+  return Boolean(principal?.charge || principal?.oxides);
 }
 /* The name of an anhydride; undefined when the structure is none or has a senior acid, null when its
    name is not provided. */
@@ -123,7 +152,10 @@ export function nameAcidAnhydride(input, namer) {
 function anhydrideName(input, view, namer) {
   const { atoms, adj, heavy, idx } = view,
     all = anhydrideBridges(view);
-  if (!all.length || hasFreeAcid(view)) return undefined;
+  if (!all.length || hasFreeAcid(view) || hasEsterLink(all, view)) return undefined;
+  // P-67.3.2: 1,3-di-hidroxi-1λ⁴,3λ⁴-ditioxano-1,3-diona.
+  const { heteroneCenters } = perceiveCharacteristicGroups(view);
+  if (all.some(({ ends }) => ends.every(end => heteroneCenters.has(end)))) return undefined;
   const kind = Math.min(...all.map(bridge => bridge.kind)),
     bridges = all.filter(bridge => bridge.kind === kind),
     bridgeAtoms = new Set(bridges.flatMap(bridge => bridge.atoms)),
@@ -143,15 +175,23 @@ function anhydrideName(input, view, namer) {
   }
   // Rings of anhydrides are not provided.
   if (sides.length !== bridges.length + 1) return null;
-  const { word } = BRIDGES[kind];
+  const { word, atoms: elements } = BRIDGES[kind];
   if (bridges.length === 1) {
-    const names = sides.map(side => acidWord(side));
-    if (names.some(name => !name)) return null;
+    const names = bridges[0].ends.map((end, k) => ({
+      name: acidWord(sides[sideOf.get(end)]),
+      letter: isLettered(elements) ? elements.at(k) + '-' : ''
+    }));
+    if (names.some(({ name }) => !name)) return null;
     // P-65.7.1: the acid names in alphanumerical order (P-14.5): letters first, locants aside
     // (anidrido acético 4-clorobenzoico).
-    names.sort(comparePrefixNames);
-    return word + ' ' + (names[0] === names[1] ? names[0] : names.join(' '));
+    names.sort((a, b) => comparePrefixNames(a.name, b.name));
+    const isSymmetric = names[0].name === names[1].name;
+    return (
+      word + ' ' + (isSymmetric ? names[0].name : names.map(({ name, letter }) => letter + name).join(' '))
+    );
   }
+  // The letters of the atoms of several are not provided.
+  if (isLettered(elements)) return null;
   // P-65.7.6.2 (1), P-65.7.6.3: the acid with the most anhydride links on the groups of its suffix, and of those the
   // senior one, is the centre; the links of its other groups are prefixes, and the acids on it are substituted by the
   // rest: dianidrido acético butanodioico 4-oxo-4-(propanoiloxi)butanoico.
@@ -331,10 +371,8 @@ const CLASS_NAME = new RegExp(
     BRIDGES.slice(1)
       .map(({ word }) => word)
       .join('|') +
-    ')\\)|(di|tri|tetra)?(' +
-    BRIDGES.map(({ word }) => word)
-      .sort((a, b) => b.length - a.length)
-      .join('|') +
+    ')\\)|(di|tri|tetra)?(anidrido)|(' +
+    BRIDGES.map(({ word }) => word).join('|') +
     '))'
 );
 const COUNTS = Object.freeze({ di: 2, tri: 3, tetra: 4, bis: 2, tris: 3, tetraquis: 4 });
@@ -343,7 +381,7 @@ export function readAnhydrideName({ s, stereo }, parseName) {
   if (!match) return undefined;
   if (stereo.length) return null;
   const count = COUNTS[match[1] ?? match[3]] ?? 1,
-    bridge = BRIDGES.find(({ word }) => word === (match[2] ?? match[4])),
+    bridge = BRIDGES.find(({ word }) => word === (match[2] ?? match[4] ?? match[5])),
     text = s.slice(match[0].length),
     acids = new Map(),
     acidOf = part => {
@@ -381,7 +419,7 @@ function divisionsOf(text, count, acidOf) {
         : [];
   return from(0, count + 1);
 }
-const LOCATED_ACID = /^((?:\d+|P′*)(?:,(?:\d+|P′*))*)-(.+)$/i,
+const LOCATED_ACID = /^((?:\d+|P′*)(?:,(?:\d+|P′*))*|O|S|Se|Te)-(.+)$/i,
   MULTIPLIED_ACID = /^(?:(di|tri|tetra)(?=[a-z])|(bis|tris|tetraquis)(?=\())(.+)$/;
 function acidWordsOf(word, acidOf) {
   const read = (text, locants) => {
@@ -405,6 +443,26 @@ function structuresOf(words, count, classWord, elements) {
     const [{ acid, times, locants }] = words;
     return acid.hydroxyls.length === 1 && !locants
       ? [join(acid, [acid], classWord, elements, times === 1 ? [[0, 1]] : [[0], [1]])]
+      : [];
+  }
+  if (count === 1 && (isLettered(elements) || words.every(({ acid }) => isChalcogenAcid(acid)))) {
+    // The acid of the first atom of the bridge, by the letters of the two; two acids of sulfur and the like have -OH
+    // groups left.
+    const cited = words.map(({ locants }) => locants?.[0].toLowerCase()),
+      places = isLettered(elements) ? elements.map(el => cited.indexOf(el.toLowerCase())) : [0, 1];
+    if (words.length !== 2 || words.some(({ times }) => times > 1) || places.includes(-1)) return [];
+    if (!isLettered(elements) && cited.some(Boolean)) return [];
+    const [first, second] = places.map(k => words[k].acid);
+    return words.every(({ acid }) => acid.hydroxyls.length === 1 || isChalcogenAcid(acid))
+      ? [
+          join(
+            first,
+            [second],
+            classWord,
+            elements,
+            places.map(k => [places.indexOf(k)])
+          )
+        ]
       : [];
   }
   return words.flatMap((central, at) => {
@@ -451,6 +509,8 @@ function structuresOf(words, count, classWord, elements) {
     });
   });
 }
+/* An acid of sulfur, selenium or tellurium without other elements. */
+const isChalcogenAcid = ({ graph }) => graph.atoms.every(({ el }) => CHALCOGENS.includes(el));
 /* The structure of acids joined by bridges: `central` with one of `leaves` in place of each -OH. `groups` are the
    words of the name, each with its copies: 0 the central acid, k + 1 the leaf k. */
 function join(central, leaves, classWord, elements, groups) {
@@ -462,7 +522,7 @@ function join(central, leaves, classWord, elements, groups) {
     copies = [
       {
         graph: central.graph,
-        atomOf: i => (central.hydroxyls.includes(i) ? undefined : i),
+        atomOf: i => (central.hydroxyls.slice(0, leaves.length).includes(i) ? undefined : i),
         part: central.part
       }
     ];

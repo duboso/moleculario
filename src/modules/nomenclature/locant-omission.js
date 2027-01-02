@@ -14,7 +14,7 @@ import { CHALCOGENS } from '../elements.js';
 import { implicitH } from '../chemistry.js';
 import { bondingNumberOf, lambdaOf } from './bonding-numbers.js';
 import { rethrowUnlessRefusal } from './errors.js';
-import { fusedHydrideSpelling, fusedTemplateNamed, readFusedHydrogenation } from './fused-rings.js';
+import { fusedHydrideSpelling, fusedTemplateNamed, readFusedHydrogenations } from './fused-rings.js';
 import { heteromonocycleHydrideName, ringDoubleLocants } from './heteromonocycles.js';
 import { namedGraphsEquivalent } from './verification.js';
 import { ringSystemNamed } from './ring-system-hydrides.js';
@@ -101,7 +101,7 @@ export function fullySubstituted(description, sameGroup) {
     all.length > 0 &&
     // P-82.6.1.1: one cited locant makes the others cited.
     !/[\dN]-/.test(isotopes?.parent ?? '') &&
-    !suffix.oxide &&
+    !suffix.oxides?.length &&
     all.every(({ prefix }) => sameGroup(prefix, all[0].prefix)) &&
     locatedAsImplied(substitutableHydrogens(description), all, sameGroup, false)
   );
@@ -159,7 +159,14 @@ function withRingDoubleBonds(parent, suffix) {
   const doubleBonded = suffixDoubleBonded(suffix.kind),
     suffixLocants = suffix.locants?.length ? suffix.locants : [];
   if (parent.fused && !parent.fused.doubles) {
-    const hydride = readFusedHydrogenation({ fused: parent.fused }, suffixLocants, doubleBonded, null, []);
+    const { dehydro = [] } = parent,
+      [hydride] = readFusedHydrogenations(
+        { fused: parent.fused },
+        suffixLocants,
+        doubleBonded,
+        { dehydro },
+        []
+      );
     return hydride && { ...parent, fused: hydride.fused };
   }
   if (parent.hetero?.mancude && !parent.hetero.doubles) {

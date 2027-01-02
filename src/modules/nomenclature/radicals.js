@@ -7,11 +7,13 @@ import {
   validateNamedGraph
 } from './graph-builder.js';
 import { norm } from '../constants.js';
-import { internalSpelling, organylGroupName, organylWord, protectStereodescriptors } from './lexicon.js';
+import { internalSpelling, organylGroupName, organylWord } from './lexicon.js';
+import { protectStereodescriptors } from './stereodescriptors.js';
 import { asOrganylWord, composedOf, copyAt, piecesOf } from './name-composition.js';
 import { reapplyStereodescriptors } from './cip.js';
 import { readPolyvalentGroup, nameHydrideGroup } from './multiplicative.js';
-import { createMoleculeView, fragmentStereodescriptors } from './perception.js';
+import { createMoleculeView } from './molecule-view.js';
+import { fragmentStereodescriptors } from './perception.js';
 import { readPrefixTree } from './prefixes.js';
 import { describeGroup, describeNitrogenSubstituent } from './substituents.js';
 /* P-71: radicals with one center, the atom with fewer hydrogen atoms than its bonds leave room for.

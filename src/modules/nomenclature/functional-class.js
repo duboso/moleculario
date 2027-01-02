@@ -72,8 +72,8 @@ export const isSulfuricEster = (sulfur, adj, atoms) =>
    keeps an OH on C, S or P (carboxylic, peroxy, sulfonic, sulfinic, phosphonic) and anhydrides. A
    phosphorus or sulfuric acid with some hydroxy groups esterified ranks with the esters, below the carboxylic
    ones (P-107.3: (2R)-3-{[(2-aminoethoxy)hydroxyphosphoryl]oxy}propane-1,2-diyl
-   di(hexadecanoate)). */
-export function hasClassSeniorToEster(atoms, adj) {
+   di(hexadecanoate)). The atoms of `formicLinks` (characteristic-groups.js) are of no anhydride. */
+export function hasClassSeniorToEster(atoms, adj, formicLinks) {
   for (let center = 0; center < atoms.length; center++) {
     if (!['C', 'S', 'P'].includes(atoms[center].el)) continue;
     const oxo = adj[center].some(
@@ -94,6 +94,7 @@ export function hasClassSeniorToEster(atoms, adj) {
         return true;
       if (
         others.length === 1 &&
+        !formicLinks.has(edge.i) &&
         atoms[center].el === 'C' &&
         atoms[others[0].i].el === 'C' &&
         adj[others[0].i].some(item => CHALCOGENS.includes(atoms[item.i].el) && item.o >= 1.75)

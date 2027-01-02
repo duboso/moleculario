@@ -1,5 +1,7 @@
+import { CHALCOGEN_ACID_PREFIXES, CHALCOGEN_ACYLS, REPLACED_ACID_PREFIXES } from './chalcogen-acyls.js';
 import { bondingNumberOf, lambdaOf } from './bonding-numbers.js';
-import { chainEndPair, heteroChainNamed } from './hetero-chains.js';
+import { CHALCOGENS } from '../elements.js';
+import { chainEndPair, heteroChainNamed, impliesAttachment } from './hetero-chains.js';
 import {
   citeLocant,
   IUPAC_COMPLEX_MULTIPLIERS,
@@ -10,14 +12,19 @@ import {
   NITROGEN_POSITION_PATTERN,
   parentBase,
   unsaturatedHydrideBase,
-  mononuclearGroupStem
+  mononuclearGroupStem,
+  withMultipleBonds,
+  citeComponentBond
 } from './lexicon.js';
-import { heteromonocycleHydrideName, hydroPrefix } from './heteromonocycles.js';
+import { heteromonocycleHydrideName, hydroPrefix, withDehydroPrefixes } from './heteromonocycles.js';
 import { fusedHydrideSpelling } from './fused-rings.js';
+import { ACIDS_OF_CARBONIC_ACYLS } from './carbonic-acyls.js';
+import { takesComplexMultiplier } from './name-multipliers.js';
 import { ringAssemblyName } from './ring-assemblies.js';
 import { phaneName } from './phanes.js';
 import { oxoacylAcid, oxoacylName, singleInfixes } from './oxoacid-names.js';
 import { comparePrefixLocants, beginsWithLocant } from './locants.js';
+import { citeStereodescriptors, withoutDescriptors } from './stereodescriptors.js';
 import { groupPrefixLocantsImplied, samePrefix } from './implied-locants.js';
 /* Substituent prefixes as a tree (P-29, P-16).
 
@@ -62,13 +69,13 @@ import { groupPrefixLocantsImplied, samePrefix } from './implied-locants.js';
                                                        (P-14.1.3), with `bond: 2` fosfanilideno
      phosphoryl   {element, infixes, organyls, groups}                   dimethoxyphosphoryl, hydroxy(methylphosphonoyl),
                                                        dimethylphosphinoyl (P-67.1.4.1.1)
-     acyl         {name, substituted}                  ethanoyl, benzoyl, methanesulfonyl (P-65.1.7)
+     acyl         {name, substituted, source?}         ethanoyl, benzoyl, methanesulfonyl (P-65.1.7)
      acyloxy      {acyl}                               ethanoyloxy (P-65.6.3.3)
      oxycarbonyl  {oxy, chalcogen}                     methoxycarbonyl, phenoxycarbonyl (P-65.6.3.2.3)
      carbamoyl    {substituents, chalcogen}                       methylcarbamoyl, ethyl(methyl)carbamoyl (P-66.1.1.4.3)
      sulfamoyl    {substituents}                       dimethylsulfamoyl (P-66.1.1.4.2)
      carbamimidoyl {amino, imino, stereo?}                N′-ethyl-N,N-dimethylcarbamimidoyl (P-66.4.1.3.1)
-     acylamino    {name, substituted}                  acetamido, propanamido (P-66.1.1.4.4)
+     acylamino    {name, substituted, source?}         acetamido, propanamido (P-66.1.1.4.4)
      cationyl     {cation, substituted}                azaniumyl, trimethylphosphaniumyl,
                                                        N,N-dimethylmethanaminiumyl (P-73.6)
      heteroChainyl {chain, attachment, prefixes}        disilanyl, disiloxanyl, trisilan-2-yl
@@ -78,8 +85,8 @@ import { groupPrefixLocantsImplied, samePrefix } from './implied-locants.js';
                                                        unit "hidrazin" or "diazen", bond the order of
                                                        the free valence at nitrogen 1
 
-   `prefixes` are lists of {loc, prefix}. Acyl and acylamino prefixes are still described by the
-   name of the acid or amide they come from; they become trees with the description of acids.
+   `prefixes` are lists of {loc, prefix}. `source` is the description of the acid, amide or hydrazide that an acyl or
+   acylamino prefix comes from (acyl-prefixes.js); the groups of the acids that are functional parents have none.
    The generator builds these trees from the structure (substituents.js), the parser reads them from
    a name (readPrefixTree in prefixes.js) and the graph builder turns them back into atoms
    (addPrefix in graph-builder.js). */
@@ -115,17 +122,18 @@ function withoutAssemblyNames(text) {
 const ADDED_HYDROGEN = /\(\d+[a-z]?\d*′*H(?:,\d+[a-z]?\d*′*H)*\)/g;
 /* P-16.5.2.1, P-16.5.4: so do the brackets of a spiro name made of component names
    (espiro[ciclo-hexano-1,1′-indeno], 1,1′-espirobi[indeno]): the text without them. */
+const SPIRO_OPENING = /spiro(?:bi|ter)?(?=[[{])/;
 function withoutSpiroBrackets(text) {
   let result = text;
-  for (let at = result.search(/espiro(?:bi)?\[/); at >= 0; at = result.search(/espiro(?:bi)?\[/)) {
-    const open = result.indexOf('[', at);
+  for (let match = SPIRO_OPENING.exec(result); match; match = SPIRO_OPENING.exec(result)) {
+    const open = match.index + match[0].length;
     let depth = 0,
       close = -1;
     for (let k = open; k < result.length && close < 0; k++)
       if ('([{'.includes(result[k])) depth++;
       else if (')]}'.includes(result[k]) && --depth === 0) close = k;
     if (close < 0) break;
-    result = result.slice(0, at) + result.slice(open + 1, close) + result.slice(close + 1);
+    result = result.slice(0, open) + result.slice(open + 1, close) + result.slice(close + 1);
   }
   return result;
 }
@@ -152,6 +160,11 @@ export function citeInComposite(prefix) {
 }
 /* P-16.3.6(a,b): mononuclear groups that also form chains (–S–S–, –O–O–…) take bis, tris…,
    since di/tri would name the polynuclear group (bis(sulfanyl), not disulfanyl). */
+/* P-65.3.2.3: the locant that tells the sulfur atom from the nitrogen one in a group with =NH: S-metoxissulfinimidoil. */
+export const acylLocant = ending =>
+  CHALCOGEN_ACYLS[ending]?.doubles.some(key => key === 'imide' || key === 'hydrazone')
+    ? CHALCOGEN_ACYLS[ending].element + '-'
+    : '';
 const IUPAC_MONONUCLEAR_CHAIN_PREFIXES = new Set([
   'sulfanil',
   'selanil',
@@ -160,6 +173,7 @@ const IUPAC_MONONUCLEAR_CHAIN_PREFIXES = new Set([
   'arsanil',
   'estibanil',
   'bismutanil',
+  ...['boranil', 'alumanil', 'galanil', 'indiganil', 'talanil'],
   'sulfanilideno',
   'selanilideno',
   'telanilideno',
@@ -174,7 +188,11 @@ const IUPAC_NUMERICAL_TERM_STEMS = Object.freeze(
   Object.values(IUPAC_STEMS).filter(stem => stem.includes('dec'))
 );
 function multiplicationNeedsComplexPrefix(prefix) {
-  return prefix.compound || IUPAC_MONONUCLEAR_CHAIN_PREFIXES.has(prefix.text) || prefix.text.startsWith('di');
+  return (
+    prefix.compound ||
+    IUPAC_MONONUCLEAR_CHAIN_PREFIXES.has(prefix.text) ||
+    takesComplexMultiplier(prefix.text)
+  );
 }
 function multipliedSimplePrefixNeedsEnclosure(text) {
   return (
@@ -204,8 +222,8 @@ export function citePrefix(prefix, locants, omitLocants = false) {
 }
 /* An organyl group cited as a separate word, the substituent name with the ending -a in
    Portuguese (metila, 2-cloroetila), multiplied like a prefix: dimetila, bis(2-cloroetila),
-   di(propan-2-ila) (P-65.6.3.2.1, P-16.3). */
-export function citeOrganylGroup(prefix, locants, citeLocants = true) {
+   di(propan-2-ila) (P-65.6.3.2.1, P-16.3). `spellLocant` writes one locant (1-S). */
+export function citeOrganylGroup(prefix, locants, citeLocants = true, spellLocant = citeLocant) {
   const word = prefix.text + 'a',
     count = locants.length;
   let body;
@@ -223,7 +241,7 @@ export function citeOrganylGroup(prefix, locants, citeLocants = true) {
       IUPAC_MULTIPLIERS[count] &&
       IUPAC_MULTIPLIERS[count] + (multipliedSimplePrefixNeedsEnclosure(prefix.text) ? enclose(word) : word);
   if (!body) return null;
-  return (citeLocants ? locants.map(citeLocant).join(',') + '-' : '') + body;
+  return (citeLocants ? locants.map(spellLocant).join(',') + '-' : '') + body;
 }
 /* P-16.5.1.3: without locants, prefixes after the first cited one are enclosed even when simple;
    a multiplying prefix stays outside (dichloro(fluoro)methyl, ethyldi(methyl)phosphane). */
@@ -237,33 +255,19 @@ export function citeUnlocatedLaterPrefix(prefix, count) {
 /* ---------------------------------------------------------------- alphanumerical order (P-14.5) */
 
 /* P-14.5.2: a prefix is alphabetized under its complete name, locants and enclosing marks aside. */
-/* P-93.5: descriptors are cited before the prefix they belong to, in parentheses with locants:
-   (1S)-1-chloroethyl, (1E)-prop-1-en-1-yl; without them on a group of one atom, as its prefixes
-   (P-92.1.4.4: (S)-(cyclopenta-1,4-dien-1-yl)(hydroxy)methyl). */
-function citeStereodescriptors(stereo, unlocated = false) {
-  return stereo.length
-    ? '(' + stereo.map(({ loc, kind }) => (unlocated ? '' : citeLocant(loc)) + kind).join(',') + ')-'
-    : '';
-}
-/* Stereodescriptors do not take part in the alphanumerical order (P-14.5). In a prefix read inside a name, their
-   letters are those of protectStereodescriptors. */
-const STEREODESCRIPTOR_LIST = new RegExp(
-  `\\((?:${LOCANT_PATTERN}′*)?[RSEZrsez\uE020-\uE025](?:,${LOCANT_PATTERN}′*[RSEZrsez\uE020-\uE025])*\\)-`,
-  'g'
-);
 const ISOTOPES = /\([^()]*[⁰¹²³⁴⁵⁶⁷⁸⁹]+[A-Z][a-z]?[₀₁₂₃₄₅₆₇₈₉]*(?:,[^()]*)?\)/g;
 function prefixAlphaKey(name) {
+  // Stereodescriptors do not take part in the alphanumerical order (P-14.5).
   return (
-    String(name)
+    withoutDescriptors(String(name))
       // P-82.2.2.1: isotope descriptors tell apart only prefixes that are otherwise the same.
       .replace(ISOTOPES, '')
-      .replace(STEREODESCRIPTOR_LIST, '')
       // P-14.5.2: the italic "terc" is not considered.
       .replace(/terc-?(?=but)/g, '')
       // Italic element locants (N,N-dimetil…, N′-, O-) are locants, not letters (P-14.5.2).
-      .replace(/(?<![A-Za-z])(?:N|O|S|P|As|Se|Te)[′\d⁰¹²³⁴⁵⁶⁷⁸⁹ᵃᵇᶜᵈᵉᶠᵍʰⁱ]*(?=[,:-])/g, '')
+      .replace(/(?<![A-Za-z])(?:N|O|S|P|As|Se|Te)[′\d⁰¹²³⁴⁵⁶⁷⁸⁹ᵃᵇᶜᵈᵉᶠᵍʰⁱʲᵏˡᵐⁿ]*(?=[,:-])/g, '')
       // The same in a prefix read inside a name, in lower case (n-benzilbenzenossulfonamido).
-      .replace(/(?<=^|[([,-])[no][′\d⁰¹²³⁴⁵⁶⁷⁸⁹ᵃᵇᶜᵈᵉᶠᵍʰⁱ]*(?=[,-])/g, '')
+      .replace(/(?<=^|[([,-])[no][′\d⁰¹²³⁴⁵⁶⁷⁸⁹ᵃᵇᶜᵈᵉᶠᵍʰⁱʲᵏˡᵐⁿ]*(?=[,-])/g, '')
       .normalize('NFD')
       .replace(/[̀-ͯ]/g, '')
       .toLowerCase()
@@ -287,10 +291,6 @@ export function comparePrefixNames(a, b) {
   }
   return String(a).localeCompare(String(b), 'pt');
 }
-/* A name without its stereodescriptors: the constitution decides before the configuration (P-45.5,
-   P-45.6), so that a structure and its mirror image have the same parent. */
-export const withoutDescriptors = name =>
-  name.replace(/\((?:[\d′]*[a-i]?[¹²³⁴⁵⁶⁷⁸⁹⁰]*′*[RSrsEZ],?)+\)-?/g, '');
 /* Two lists of prefix names, each in order of citation. */
 export function comparePrefixNameLists(left, right) {
   for (let k = 0; k < Math.max(left.length, right.length); k++) {
@@ -375,7 +375,8 @@ function isContractedAlkoxy(node) {
 function isPhenoxy(node) {
   return node.ending === 'oxi' && isPhenyl(node.group);
 }
-const isPhenyl = node => node.kind === 'ring' && node.aromatic && node.size === 6 && node.bond !== 2;
+const isPhenyl = node =>
+  node.kind === 'ring' && node.aromatic && node.size === 6 && node.bond !== 2 && !node.dehydro.length;
 /* P-62.2.1.1.1: C6H5-NH- is anilino, substituted on the ring and on the nitrogen (4-cloroanilino,
    N-metilanilino). The phenyl group of an amino prefix that makes it; of two, the one that leaves
    more prefixes, then lower locants (P-45.2). */
@@ -406,6 +407,8 @@ const citeGroupPrefixes = ({ prefixes, ...group }) =>
 const IUPAC_RING_PREFIX_ENDINGS = Object.freeze({ aromatic6: 'fenil' });
 /* The ending of a ring group named from its hydride: "-il", or "-ilideno" for a double free
    valence (P-29.2: piperidin-4-ilideno). */
+/* P-29.2: what the "-il" ending of a free valence takes for one of two or three bonds. */
+export const YL_ENDINGS = Object.freeze({ 2: 'ideno', 3: 'idino' });
 const freeValenceEnding = node => (node.bond === 2 ? '-ilideno' : '-il');
 function ringPrefixBase({ size, aromatic, doubles, triples }) {
   if (aromatic) return size === 6 ? IUPAC_RING_PREFIX_ENDINGS.aromatic6 : null;
@@ -463,7 +466,9 @@ const SPELL = {
       own =
         base &&
         (node.prefixes.length ? citePrefixGroups(groupPrefixLocants(node.prefixes), ownUnlocated) : '');
-    return base && own !== null ? citeStereodescriptors(node.stereo, node.length === 1) + own + base : null;
+    return base && own !== null
+      ? citeStereodescriptors(node.stereo, { unlocated: node.length === 1 }) + own + base
+      : null;
   },
   alkylidene: node => {
     if (!node.prefixes.length && !node.doubles.length && !node.triples.length && !node.stereo.length)
@@ -472,10 +477,17 @@ const SPELL = {
     return alkyl && alkyl + 'ideno';
   },
   ring: node => {
-    const base = ringPrefixBase(node),
+    const ring = ringPrefixBase(node),
+      base = ring && withDehydroPrefixes(node.dehydro, ring),
       own = base && citeGroupPrefixes(node);
     if (!base || own === null || (node.aromatic && node.bond === 2)) return null;
-    return citeStereodescriptors(node.stereo) + own + base + (node.bond === 2 ? 'ideno' : '');
+    return (
+      citeStereodescriptors(node.stereo) +
+      own +
+      (own && beginsWithLocant(base) ? '-' : '') +
+      base +
+      (node.bond === 2 ? 'ideno' : '')
+    );
   },
   // P-29.3, P-32.2.1: the name of the heteromonocycle without its final vowel, the locant of the
   // free valence, "il": piridin-2-il, furan-2-il, 1H-pirrol-1-il, (5-metilfuran-2-il).
@@ -488,7 +500,11 @@ const SPELL = {
       own = name && citeOwnPrefixes(node.prefixes, node.hetero.elements.length),
       hydro = hydroPrefix(node.hetero.hydro);
     if (!name || own === null || hydro === null) return null;
-    const base = hydro + (hydro && beginsWithLocant(name.base) ? '-' : '') + name.base;
+    const base = withDehydroPrefixes(
+      node.dehydro,
+      hydro + (hydro && beginsWithLocant(name.base) ? '-' : '') + name.base
+    );
+    if (base === null) return null;
     return (
       citeStereodescriptors(node.stereo) +
       own +
@@ -504,14 +520,16 @@ const SPELL = {
   // final vowel, the locant of the free valence with its added hydrogen, "il": naftalen-2-il,
   // 1H-indol-3-il, naftalen-4a(2H)-il (P-58.2.2).
   fusedRing: node => {
-    const name = fusedHydrideSpelling(node.fused),
-      own = name && citeOwnPrefixes(node.prefixes, 0);
-    if (!name || own === null) return null;
+    const hydride = fusedHydrideSpelling(node.fused),
+      name = hydride && withMultipleBonds(hydride, node.doubles, node.triples, citeComponentBond),
+      base = name && withDehydroPrefixes(node.dehydro, name.base),
+      own = base && citeOwnPrefixes(node.prefixes, 0);
+    if (!base || own === null) return null;
     return (
       citeStereodescriptors(node.stereo) +
       own +
-      (own && beginsWithLocant(name.base) ? '-' : '') +
-      name.base +
+      (own && beginsWithLocant(base) ? '-' : '') +
+      base +
       (name.closing ?? '') +
       '-' +
       citeLocant(node.attachment) +
@@ -579,7 +597,7 @@ const SPELL = {
     }
     // P-63.2.2.2: terc-butoxi.
     if (isTertButoxy(node)) return 'tercbutoxi';
-    if (!isContractedAlkoxy(node)) return citeInComposite(node.group) + node.ending;
+    if (!isContractedAlkoxy(node)) return acylLocant(node.ending) + citeInComposite(node.group) + node.ending;
     const own = citeGroupPrefixes(node.group);
     return own === null
       ? null
@@ -610,7 +628,9 @@ const SPELL = {
       true
     );
     // P-93.4.2.1.3: the double bond of the group to its nitrogen ((E)-benzilidenoamino).
-    return own === null ? null : citeStereodescriptors(node.stereo ?? NO_STEREO, true) + own + 'amino';
+    return own === null
+      ? null
+      : citeStereodescriptors(node.stereo ?? NO_STEREO, { unlocated: true }) + own + 'amino';
   },
   carbamoyl: node => {
     const own = citePrefixGroups(
@@ -636,7 +656,7 @@ const SPELL = {
     );
     return own === null
       ? null
-      : citeStereodescriptors(node.stereo ?? NO_STEREO, true) + own + 'carbamimidoil';
+      : citeStereodescriptors(node.stereo ?? NO_STEREO, { unlocated: true }) + own + 'carbamimidoil';
   },
   acyl: node => node.name,
   acyloxy: node => citeInComposite(node.acyl) + 'oxi',
@@ -649,7 +669,7 @@ const SPELL = {
   // left out when the prefixes can be on no other nitrogen (P-14.3.4: hidrazinil,
   // (propan-2-ilideno)hidrazinil, fenil-hidrazinilideno, fenildiazenil).
   mononuclearyl: node => {
-    const stem = mononuclearGroupStem(node.element) + (node.bond === 2 ? 'ideno' : '');
+    const stem = mononuclearGroupStem(node.element) + (YL_ENDINGS[node.bond] ?? '');
     if (!node.substituents.length) return stem;
     const own = citePrefixGroups(
       groupPrefixLocants(node.substituents.map(prefix => ({ prefix, loc: 1 }))),
@@ -675,13 +695,20 @@ const SPELL = {
   // when every hydrogen is replaced by the same group (P-14.3.4.5: pentametildissilanil).
   heteroChainyl: node => {
     const chain = heteroChainNamed(node.chain),
-      ending = chainEndPair(chain) ? 'il' : '-' + node.attachment + '-il';
+      ending = impliesAttachment(chain) ? 'il' : '-' + node.attachment + '-il';
     if (!node.prefixes.length) return chain.base + ending;
     const own = citePrefixGroups(
       groupPrefixLocants(node.prefixes),
-      !chain.doubles.length && chainylSubstitutedThroughout(node)
+      // With the locants of the λ-convention, all are cited.
+      !chain.doubles.length && impliesAttachment(chain) && heteroChainylLocantsImplied(node)
     );
-    return own === null ? null : citeStereodescriptors(node.stereo ?? NO_STEREO) + own + chain.base + ending;
+    return own === null
+      ? null
+      : citeStereodescriptors(node.stereo ?? NO_STEREO) +
+          own +
+          (own && beginsWithLocant(chain.base) ? '-' : '') +
+          chain.base +
+          ending;
   },
   hydrazinyl: node => {
     const ending = node.bond === 2 ? 'ilideno' : 'il';
@@ -690,7 +717,7 @@ const SPELL = {
       own = citePrefixGroups(groupPrefixLocants(node.prefixes), implied);
     return own === null
       ? null
-      : citeStereodescriptors(node.stereo ?? NO_STEREO, implied) +
+      : citeStereodescriptors(node.stereo ?? NO_STEREO, { unlocated: implied }) +
           own +
           node.unit +
           (implied ? '' : '-1-') +
@@ -699,55 +726,60 @@ const SPELL = {
 };
 /* The bonds a prefix makes to the atom that bears it: two for an "-ilideno" group. */
 const DOUBLY_BONDED = new Set(['oxo', 'imino', 'sulfanilideno', 'selanilideno', 'telanilideno']);
-export const prefixBondOrder = prefix =>
-  prefix.kind === 'alkylidene' ||
-  prefix.bond === 2 ||
-  (prefix.kind === 'simple' ? DOUBLY_BONDED.has(prefix.name) : DOUBLY_BONDED.has(prefix.ending))
-    ? 2
-    : 1;
+export function prefixBondOrder(prefix) {
+  if (prefix.bond > 1) return prefix.bond;
+  const isDouble =
+    prefix.kind === 'alkylidene' || DOUBLY_BONDED.has(prefix.kind === 'simple' ? prefix.name : prefix.ending);
+  return isDouble ? 2 : 1;
+}
 /* The bonds left on each atom of a chain group for its prefixes. */
 export const heteroChainylRoom = ({ chain, attachment }) =>
   heteroChainNamed(chain).room.map((room, k) => room - (k + 1 === attachment ? 1 : 0));
-function chainylSubstitutedThroughout(node) {
-  const total = heteroChainylRoom(node).reduce((sum, room) => sum + room, 0);
-  return (
-    node.prefixes.length === total && node.prefixes.every(entry => entry.prefix === node.prefixes[0].prefix)
+// P-14.3.4.4: pentametildissiloxanil, dibenzilidenodissilanil.
+const heteroChainylLocantsImplied = node =>
+  placementIsImplied(
+    heteroChainylRoom(node),
+    node.prefixes.map(entry => entry.prefix),
+    false
   );
-}
-/* The ways of placing prefixes on two atoms with `room` bonds left on each: lists of locants (1 or
-   2), one per prefix; an "-ilideno" prefix takes two bonds. */
-export function twoAtomPlacements(room, prefixes) {
-  const placements = [];
-  const place = (k, used, at) => {
-    if (k === prefixes.length) {
-      placements.push(at);
-      return;
-    }
-    const order = prefixBondOrder(prefixes[k]);
-    for (const loc of [1, 2])
-      if (used[loc - 1] + order <= room[loc - 1]) {
-        used[loc - 1] += order;
-        place(k + 1, used, [...at, loc]);
-        used[loc - 1] -= order;
+/* The ways of placing prefixes on the atoms of a chain with `room` bonds left on each: lists of locants, one per
+   prefix; an "-ilideno" prefix takes two bonds. Equal prefixes are interchangeable: each has a locant not
+   lower than the one before. */
+export function prefixPlacements(room, prefixes) {
+  const placements = [],
+    left = room.slice(),
+    place = at => {
+      const k = at.length;
+      if (k === prefixes.length) {
+        placements.push(at);
+        return;
       }
-  };
-  place(0, [0, 0], []);
+      const order = prefixBondOrder(prefixes[k]),
+        alike = prefixes.lastIndexOf(prefixes[k], k - 1);
+      for (let loc = k && alike >= 0 ? at[alike] : 1; loc <= room.length; loc++)
+        if (left[loc - 1] >= order) {
+          left[loc - 1] -= order;
+          place([...at, loc]);
+          left[loc - 1] += order;
+        }
+    };
+  place([]);
   return placements;
 }
-/* P-14.3.4.4: whether the prefixes on two atoms make one isomer only, wherever they are placed
-   (`symmetric`: the two atoms are equivalent, as in hydrazine, so that a placement and its mirror
+/* P-14.3.4.4: whether the prefixes on a chain make one isomer only, wherever they are placed
+   (`symmetric`: its two directions are equivalent, as in hydrazine, so that a placement and its mirror
    image are the same compound). */
-export function twoAtomLocantsImplied(room, prefixes, symmetric) {
+export function placementIsImplied(room, prefixes, symmetric) {
   const key = at =>
     at
       .map((loc, k) => loc + ':' + prefixes[k].text)
       .sort()
       .join('|');
   const isomers = new Set(
-    twoAtomPlacements(room, prefixes).map(at => {
+    prefixPlacements(room, prefixes).map(at => {
       const own = key(at);
       if (!symmetric) return own;
-      const mirror = key(at.map(loc => 3 - loc));
+      const mirror = key(at.map(loc => room.length + 1 - loc));
       return own < mirror ? own : mirror;
     })
   );
@@ -758,10 +790,10 @@ export function twoAtomLocantsImplied(room, prefixes, symmetric) {
    hydrazinylidene and diazenyl; nitrogen 2 has two in hydrazine, one in diazene. */
 const hydrazinylRoom = (unit, bond) => (unit === 'diazen' ? [0, 1] : [bond === 2 ? 0 : 1, 2]);
 export function hydrazinylPlacements(unit, bond, prefixes) {
-  return twoAtomPlacements(hydrazinylRoom(unit, bond), prefixes);
+  return prefixPlacements(hydrazinylRoom(unit, bond), prefixes);
 }
 function hydrazinylLocantsImplied(node) {
-  return twoAtomLocantsImplied(
+  return placementIsImplied(
     hydrazinylRoom(node.unit, node.bond),
     node.prefixes.map(entry => entry.prefix),
     false
@@ -782,9 +814,9 @@ export const IMIDIC_PREFIXES = Object.freeze({
    cited like compound ones (P-16.5.1.2: 2-(hidrazinacarbonil)…, bis(hidrazinacarbonil);
    P-65.1.5.2: 2-(thiocarboxy)…). */
 const COMPOUND_SIMPLE_PREFIXES = new Set([
+  ...Object.keys(REPLACED_ACID_PREFIXES),
   'hidrazinacarbonil',
   'ditiocarboxi',
-  'hidroxi(oxo)-λ⁵-azanilideno',
   ...Object.values(IMIDIC_PREFIXES).filter(name => name !== 'carbamohidrazonoil')
 ]);
 const COMPOUND = {
@@ -847,12 +879,31 @@ function intern(node) {
   prefixIdentity.set(prefix, internedPrefixes.size);
   return prefix;
 }
-const located = prefixes => Object.freeze(prefixes.map(({ loc, prefix }) => Object.freeze({ loc, prefix })));
+/* The prefixes of a node in one order, whatever that of the atoms: equal groups are the same node. */
+const located = prefixes =>
+  Object.freeze(
+    prefixes
+      .map(({ loc, prefix }) => Object.freeze({ loc, prefix }))
+      .sort(
+        (a, b) =>
+          comparePrefixLocants(a.loc, b.loc) ||
+          (a.prefix.text < b.prefix.text ? -1 : Number(a.prefix.text > b.prefix.text))
+      )
+  );
+/* A copy of a description that does not change; the prefixes in it stand for themselves. */
+function frozen(value) {
+  if (!value || typeof value !== 'object' || prefixIdentity.has(value)) return value;
+  return Object.freeze(
+    Array.isArray(value)
+      ? value.map(frozen)
+      : Object.fromEntries(Object.entries(value).map(([key, item]) => [key, frozen(item)]))
+  );
+}
 /* P-93.5: the stereodescriptors of a prefix, [{loc, kind}] in locant order. */
 const stereodescriptors = stereo =>
   Object.freeze(
     stereo
-      .map(({ loc, kind }) => Object.freeze({ loc, kind }))
+      .map(({ loc, to, kind }) => Object.freeze(to === undefined ? { loc, kind } : { loc, to, kind }))
       .sort((a, b) => a.loc - b.loc || a.kind.localeCompare(b.kind))
   );
 const NO_STEREO = stereodescriptors([]);
@@ -912,11 +963,14 @@ export function withIsotopes(prefix, isotopes) {
    ((1S)-1-chloroethoxy) belongs to its alkyl group. */
 // The groups with nitrogen, whose double bonds may have a descriptor: (E)-fenildiazenil.
 const NITROGEN_GROUP_KINDS = new Set(['amino', 'hydrazinyl', 'heteroChainyl', 'carbamimidoyl']);
+// Those whose double bonds may have a compound locant (P-93.5.2.3).
+const COMPOUND_LOCANT_KINDS = new Set(['ringSystem', 'ringAssembly', 'fusedRing']);
 export function withStereodescriptors(prefix, stereo) {
   if (!stereo.length) return prefix;
   if (prefix?.kind === 'chalcogenyl' && isContractedAlkoxy(prefix))
     return chalcogenylPrefix(withStereodescriptors(prefix.group, stereo), prefix.ending);
   if (!(prefix?.stereo ?? NITROGEN_GROUP_KINDS.has(prefix?.kind)) || prefix.stereo?.length) return null;
+  if (stereo.some(({ to }) => to !== undefined) && !COMPOUND_LOCANT_KINDS.has(prefix.kind)) return null;
   // The node without the fields that intern() derives from it.
   const node = { ...prefix, stereo: stereodescriptors(stereo) };
   delete node.text;
@@ -954,11 +1008,13 @@ export function alkylidenePrefix(length, attachment, prefixes = [], doubles = []
     stereo: stereodescriptors(stereo)
   });
 }
-export function ringPrefix(size, aromatic, prefixes = [], doubles = [], triples = []) {
+/* `dehydro`, here and in the two below: the locants of the prefixes "desidro" (P-31.2.4). */
+export function ringPrefix(size, aromatic, prefixes = [], doubles = [], triples = [], dehydro = []) {
   return intern({
     kind: 'ring',
     size,
     aromatic,
+    dehydro: Object.freeze(dehydro.slice()),
     prefixes: located(prefixes),
     doubles: Object.freeze(doubles.slice().sort((a, b) => a - b)),
     triples: Object.freeze(triples.slice().sort((a, b) => a - b)),
@@ -970,10 +1026,18 @@ export function ringPrefix(size, aromatic, prefixes = [], doubles = [], triples 
 export function heteroRingPrefix(
   { elements, indicated, mancude, hydro = [], added = [] },
   attachment,
-  prefixes = []
+  prefixes = [],
+  dehydro = []
 ) {
   const hetero = { elements, indicated, mancude, hydro, added };
-  return intern({ kind: 'heteroRing', hetero, attachment, prefixes: located(prefixes), stereo: NO_STEREO });
+  return intern({
+    kind: 'heteroRing',
+    hetero,
+    dehydro: Object.freeze(dehydro.slice()),
+    attachment,
+    prefixes: located(prefixes),
+    stereo: NO_STEREO
+  });
 }
 /* P-68.3.1.2.1, P-68.3.1.3.1: a hydrazine ("hidrazin") or diazene ("diazen") group; bond is the
    order of the free valence at nitrogen 1, prefixes [{loc (1 or 2), prefix}]. */
@@ -1007,10 +1071,24 @@ export function ylidenePrefix(prefix) {
 export const RING_PREFIX_KINDS = Object.freeze(
   new Set(['ring', 'heteroRing', 'fusedRing', 'ringSystem', 'ringAssembly', 'phane'])
 );
-/* fused: {name, indicated, hydro, added (locants), saturated}. */
-export function fusedRingPrefix({ name, indicated, hydro, added, saturated }, attachment, prefixes = []) {
-  const fused = { name, indicated, hydro, added, saturated: Boolean(saturated) };
-  return intern({ kind: 'fusedRing', fused, attachment, prefixes: located(prefixes), stereo: NO_STEREO });
+/* fused: {name, indicated, hydro, added (locants), saturated}; doubles, triples: the bond locants of its endings
+   (P-31.1.5.2.1). */
+export function fusedRingPrefix(
+  { name, indicated, hydro, added, saturated },
+  attachment,
+  prefixes = [],
+  { doubles = [], triples = [], dehydro = [] } = {}
+) {
+  return intern({
+    kind: 'fusedRing',
+    dehydro: Object.freeze(dehydro.slice()),
+    fused: { name, indicated, hydro, added, saturated: Boolean(saturated) },
+    attachment,
+    doubles: doubles.slice().sort((a, b) => a - b),
+    triples: triples.slice().sort((a, b) => a - b),
+    prefixes: located(prefixes),
+    stereo: NO_STEREO
+  });
 }
 /* system: {size, stem, replacement} (ring-system-hydrides.js); doubles, triples: bond locants. */
 export function ringSystemPrefix({ size, stem, replacement }, attachment, doubles, triples, prefixes = []) {
@@ -1066,7 +1144,7 @@ export function chalcogenylPrefix(group, ending) {
 /* P-29.3, P-68.1.2, P-68.2.2, P-68.3.2: the substituent groups of the mononuclear hydrides
    (boranil, silil, fosfanil, λ⁶-sulfanil), with the groups on that atom (trimetilsilil,
    dimetilfosfanil, pentafluoro-λ⁶-sulfanil), and a free valence of order `bond` (P-29.2:
-   dimetil(oxo)-λ⁶-sulfanilideno). `element` may have a nonstandard bonding number. */
+   dimetil(oxo)-λ⁶-sulfanilideno, oxo-λ⁵-azanilidino). `element` may have a nonstandard bonding number. */
 export function mononuclearylPrefix(element, substituents = [], bond = 1) {
   if (!mononuclearGroupStem(element) || substituents.some(prefix => !prefix)) return null;
   const used = substituents.reduce((sum, prefix) => sum + prefixBondOrder(prefix), bond);
@@ -1074,7 +1152,7 @@ export function mononuclearylPrefix(element, substituents = [], bond = 1) {
   return intern({
     kind: 'mononuclearyl',
     element,
-    ...(bond === 2 ? { bond } : {}),
+    ...(bond > 1 ? { bond } : {}),
     substituents: Object.freeze(substituents.slice().sort(comparePrefixes))
   });
 }
@@ -1175,14 +1253,16 @@ export function carbamimidoylPrefix(amino, imino) {
       })
     : null;
 }
-export function acylPrefix(name, substituted) {
-  return name ? intern({ kind: 'acyl', name, substituted }) : null;
+export function acylPrefix(name, substituted, source = null) {
+  return name ? intern({ kind: 'acyl', name, substituted, ...(source && { source: frozen(source) }) }) : null;
 }
 export function acyloxyPrefix(acyl) {
   return acyl ? intern({ kind: 'acyloxy', acyl }) : null;
 }
-export function acylaminoPrefix(name, substituted) {
-  return name ? intern({ kind: 'acylamino', name, substituted }) : null;
+export function acylaminoPrefix(name, substituted, source = null) {
+  return name
+    ? intern({ kind: 'acylamino', name, substituted, ...(source && { source: frozen(source) }) })
+    : null;
 }
 /* P-73.6: a cationic substituent group named from its cation (internal name, ending "-io") with
    the free valence at the cationic center; `substituted` when the cation has substituents. */
@@ -1205,52 +1285,68 @@ const OXY_GROUP_KINDS = new Set([
 ]);
 /* The prefixes of oxalic acid and its monoamide, -CO-COOH and -CO-CO-NH2. */
 export const OXALIC_PREFIXES = Object.freeze(['oxalo', 'oxamoil']);
-/* P-65.2.1.5: the groups -CO-X of the halogens. */
-export const CARBONOHALIDOYL_NAMES = Object.freeze([
-  'carbonofluoridoil',
-  'carbonocloridoil',
-  'carbonobromidoil',
-  'carbonoiodidoil'
-]);
+/* P-65.2.1.5: the groups -CO-X, -CS-X and -C(=NH)-X of the halogens and pseudohalogens. */
+export const CARBONIC_ACYL_NAMES = Object.freeze(Object.keys(ACIDS_OF_CARBONIC_ACYLS));
 /* P-65.2.1.6, P-65.6.3.2.3: the one-carbon groups -CO-X that an O, S, Se or Te atom may bear: carboxioxi,
    (metoxicarbonil)oxi, carbamoiloxi, carbonocloridoiloxi, (sulfanilcarbonil)oxi. */
-const CARBONIC_GROUP_NAMES = Object.freeze([
-  'carboxi',
-  'ditiocarboxi',
-  ...CARBONOHALIDOYL_NAMES,
-  'carbonocianidoil',
-  'carbonocianidotioil'
-]);
+const CARBONIC_GROUP_NAMES = Object.freeze(['carboxi', 'ditiocarboxi', ...CARBONIC_ACYL_NAMES]);
 export const isCarbonicGroup = group =>
   ['oxycarbonyl', 'carbamoyl', 'carbamimidoyl'].includes(group?.kind) ||
   [...CARBONIC_GROUP_NAMES, ...Object.values(CARBAMOYL_NAMES), 'carbamimidoil'].some(name =>
     isPrefix(group, name)
   );
-/* P-67.1.4: the acyl groups of the acids of phosphorus, arsenic, antimony and sulfur, and those of nitric and
-   nitrous acids, that an O, S, Se, Te or N atom may bear: (dimetoxifosforil)oxi, sulfooxi, (clorosulfonil)oxi,
+/* P-67.1.4: the acyl groups of the acids of phosphorus, arsenic, antimony, boron (borono) and sulfur, and those of
+   nitric and nitrous acids, that an O, S, Se, Te or N atom may bear: (dimetoxifosforil)oxi, sulfooxi, (clorosulfonil)oxi,
    (metoxisulfonil)amino, nitrooxi; and those of their anions (P-72.6.1): fosfonatooxi, sulfonatooxi. */
 export const isOxoacylGroup = group =>
   ['phosphoryl', 'sulfamoyl'].includes(group?.kind) ||
-  (group?.kind === 'chalcogenyl' && ['sulfonil', 'sulfinil'].includes(group.ending)) ||
+  (group?.kind === 'chalcogenyl' && Boolean(CHALCOGEN_ACYLS[group.ending])) ||
   [
     ...RETAINED_OXOACYL_NAMES,
-    'sulfo',
-    'sulfino',
+    ...Object.values(CHALCOGEN_ACID_PREFIXES).flatMap(Object.values),
+    ...Object.keys(REPLACED_ACID_PREFIXES),
     'sulfamoil',
+    'borono',
     'sulfonato',
     'sulfinato',
     'fosfonato',
     'arsonato'
   ].some(name => isPrefix(group, name));
-/* P-65.3.0: the acid groups of sulfur, selenium and tellurium as prefixes, by the number of =O. */
-export const CHALCOGEN_ACID_PREFIXES = Object.freeze({
-  S: { 2: 'sulfo', 1: 'sulfino' },
-  Se: { 2: 'selenono', 1: 'selenino' },
-  Te: { 2: 'telurono', 1: 'telurino' }
-});
 /* (fenilsulfanil), of a group on S, Se or Te. */
 export const isChalcogenylGroup = group =>
   group?.kind === 'chalcogenyl' && ['sulfanil', 'selanil', 'telanil'].includes(group.ending);
+/* The chalcogen atom that bears the free valence of a prefix: O of metoxi, hidroxi, metilperoxi; S of (metilsulfanil),
+   metildissulfanil, trissulfanil; null for another prefix. */
+const ENDING_ELEMENTS = Object.freeze({
+  oxi: 'O',
+  peroxi: 'O',
+  hidroxi: 'O',
+  hidroperoxi: 'O',
+  sulfanil: 'S',
+  disulfanil: 'S',
+  selanil: 'Se',
+  diselanil: 'Se',
+  telanil: 'Te',
+  ditelanil: 'Te'
+});
+export function chalcogenOfPrefix(prefix) {
+  if (prefix?.kind === 'chalcogenyl') return ENDING_ELEMENTS[prefix.ending] ?? null;
+  if (prefix?.kind === 'simple') return ENDING_ELEMENTS[prefix.name] ?? null;
+  const element =
+    prefix?.kind === 'heteroChainyl' && heteroChainNamed(prefix.chain).elements[prefix.attachment - 1];
+  return CHALCOGENS.includes(element) ? element : null;
+}
+/* The number of chalcogen atoms in a line from the free valence of a prefix: 3 of (metilperoxi)sulfanil. */
+export function chalcogenRunLength(prefix) {
+  if (!chalcogenOfPrefix(prefix)) return 0;
+  if (prefix.kind === 'heteroChainyl') {
+    const { elements } = heteroChainNamed(prefix.chain),
+      end = prefix.prefixes.find(entry => entry.loc === elements.length);
+    return elements.length + chalcogenRunLength(end?.prefix);
+  }
+  const own = /^(?:di|peroxi|hidroperoxi)/.test(prefix.ending ?? prefix.name) ? 2 : 1;
+  return own + chalcogenRunLength(prefix.group);
+}
 export const isNitroGroupPrefix = group => ['nitro', 'nitroso'].some(name => isPrefix(group, name));
 export function oxyPrefix(group) {
   if (!group) return null;
@@ -1259,8 +1355,8 @@ export function oxyPrefix(group) {
     isOxoacylGroup(group) ||
     isNitroGroupPrefix(group) ||
     isCarbonicGroup(group) ||
-    // P-63.3.2: (metilsulfanil)oxi, not of two oxygen atoms (metilperoxi).
-    isChalcogenylGroup(group) ||
+    // P-63.3.2, P-68.4.2.4: (metilsulfanil)oxi, (metildissulfanil)oxi, not of two oxygen atoms (metilperoxi).
+    !['O', null].includes(chalcogenOfPrefix(group)) ||
     ['ciano', 'amino', ...OXALIC_PREFIXES].some(name => isPrefix(group, name))
     ? chalcogenylPrefix(group, 'oxi')
     : null;
@@ -1272,14 +1368,18 @@ export const CARBONYL_NAMES = Object.freeze({
   Se: 'carbonoselenoil',
   Te: 'carbonoteluroil'
 });
+const CHALCOGEN_ENDINGS = Object.freeze([
+  ...['sulfanil', 'selanil', 'telanil'],
+  ...['peroxi', 'disulfanil', 'diselanil', 'ditelanil']
+]);
 /* P-65.2.1.6: with =S, =Se or =Te, "carbonotioil"; the group before it may also be -SR, -SH, or -OH
    on a =S carbon ((metilsulfanil)carbonil, sulfanilcarbonil, hidroxicarbonotioil). */
 export function oxycarbonylPrefix(oxy, chalcogen = 'O') {
   const bonded =
     oxy?.kind === 'acyloxy' ||
     (oxy?.kind === 'chalcogenyl'
-      ? ['oxi', 'sulfanil', 'selanil', 'telanil'].includes(oxy.ending)
-      : ['sulfanil', 'selanil', 'telanil', ...(chalcogen === 'O' ? [] : ['hidroxi'])].some(name =>
+      ? ['oxi', ...CHALCOGEN_ENDINGS].includes(oxy.ending)
+      : [...CHALCOGEN_ENDINGS, ...(chalcogen === 'O' ? [] : ['hidroxi', 'hidroperoxi'])].some(name =>
           isPrefix(oxy, name)
         ));
   return bonded ? intern({ kind: 'oxycarbonyl', chalcogen, oxy }) : null;

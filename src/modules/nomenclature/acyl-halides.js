@@ -4,6 +4,7 @@ import { acidHydroxyls, addNameAtom, addNameBond, validateNamedGraph } from './g
 import { reapplyStereodescriptors } from './cip.js';
 import { extractSubstructure } from './functional-class.js';
 import { IUPAC_MULTIPLIERS } from './lexicon.js';
+import { compareSeniority } from './component-seniority.js';
 import { composedOf } from './name-composition.js';
 import { selectPrincipalCharacteristicGroup } from './principal-group.js';
 import { perceiveCharacteristicGroups } from './characteristic-groups.js';
@@ -19,8 +20,7 @@ const CARBAMOYL_CHLORIDE = 'cloreto de carbamoila',
    halide (the halogen, not the oxygen, is ranked); the groups must account for every acid group of
    that name (otherwise a more senior acid group remains, and the name is not given here). */
 export function nameAcylHalide(view, namer) {
-  const { input, atoms, idx, heavy } = view,
-    perceived = perceiveCharacteristicGroups(view);
+  const perceived = perceiveCharacteristicGroups(view);
   if (!perceived.acylHalides.length) return null;
   // P-41: acids, anhydrides and esters are senior to acid halides; beside one of them the halide is
   // a prefix (4-cloro-4-oxobutanoato de metila).
@@ -30,16 +30,36 @@ export function nameAcylHalide(view, namer) {
     // 2-carbonocianidoil-5-metilbenzoíla).
     halogens = ofClass.filter(item => HALOGENS.includes(item.group)),
     halides = halogens.length ? halogens : ofClass;
-  if (!halides.length) return null;
+  // P-65.5.1, P-65.5.4: as many of them as the acyl group of one acid has; the others are prefixes. Of several acids, the
+  // senior one: isocianato de (4-carbonocianidotioilfenil)acetila.
+  for (let count = Math.min(halides.length, MOST_HALIDES); count; count--) {
+    const named = subsetsOf(halides, count)
+      .map(own => nameHalidesOf(own, view, namer))
+      .filter(Boolean);
+    if (named.length)
+      return named.reduce((best, next) => (compareSeniority(next.acid, best.acid, namer) < 0 ? next : best))
+        .name;
+  }
+  return null;
+}
+const MOST_HALIDES = 6;
+const subsetsOf = (items, size) =>
+  size
+    ? items.flatMap((item, k) => subsetsOf(items.slice(k + 1), size - 1).map(rest => [item, ...rest]))
+    : [[]];
+/* The name with these halides in the class words: {name, acid: {graph, name}}, or null. */
+function nameHalidesOf(halides, { input, atoms, idx, heavy }, namer) {
   const first = new Map(halides.map(item => [item.atoms[0], item])),
     removed = new Set(halides.flatMap(item => item.atoms.slice(1))),
     kept = heavy.filter(atom => !removed.has(atom)),
     acid = extractSubstructure(input, idx, new Set(kept));
   if (!acid) return null;
   kept.forEach((atom, i) => {
-    if (first.has(atom)) acid.atoms[i] = { ...acid.atoms[i], el: 'O', q: 0, rankedAs: atoms[atom].el };
+    if (first.has(atom))
+      acid.atoms[i] = { ...acid.atoms[i], el: 'O', q: 0, hx: null, rankedAs: atoms[atom].el };
   });
-  const acyl = acylGroupFromAcidName(namer.nameStructure(acid));
+  const acidName = namer.nameStructure(acid),
+    acyl = acylGroupFromAcidName(acidName);
   // P-15.3, P-65.5.1: of two or more acids multiplied by a central group (dicloreto de 3,3′-oxidipropanoíla), the
   // ending tells the groups of one.
   const units = halides.length / (acyl?.count ?? 0);
@@ -55,7 +75,10 @@ export function nameAcylHalide(view, namer) {
       .join(' e ') +
     ' de ' +
     acyl.name.replace(/\)?$/, end => 'a' + end);
-  return name === CARBAMOYL_CHLORIDE ? CARBONOCHLORIDIC_AMIDE : name;
+  return {
+    name: name === CARBAMOYL_CHLORIDE ? CARBONOCHLORIDIC_AMIDE : name,
+    acid: { graph: acid, name: acidName }
+  };
 }
 /* A count and a class word: "dicloreto". */
 const HALIDE =

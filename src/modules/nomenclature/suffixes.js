@@ -1,5 +1,7 @@
+import { REPLACEMENT_CHALCOGENS } from './replacement-chalcogens.js';
 import { IUPAC_COMPLEX_MULTIPLIERS, IUPAC_MULTIPLIERS } from './lexicon.js';
-import { ANALOGUE_SUFFIX_FORMS, analogueClassesOf, patternChalcogens } from './suffix-analogues.js';
+import { rememberByText } from './remember.js';
+import { ANALOGUE_SUFFIX_FORMS, analogueClassesOf, patternLetters } from './suffix-analogues.js';
 /* Characteristic groups cited as suffixes (P-33, P-41, P-6x).
 
    One table, IUPAC_SUFFIX_FORMS, describes every suffix: the class of characteristic group it
@@ -61,7 +63,7 @@ const OXYGEN_SUFFIX_FORMS = {
     ],
     acid: true,
     retainedChain: [
-      { length: 1, count: 1, name: 'formico', substitution: 'none' },
+      { length: 1, count: 1, name: 'formico', substitution: 'all' },
       { length: 2, count: 1, name: 'acetico', substitution: 'all' },
       { length: 2, count: 2, name: 'oxalico', substitution: 'none' }
     ],
@@ -267,7 +269,7 @@ const OXYGEN_SUFFIX_FORMS = {
     maxCount: 2,
     structure: [['O', -1, 2]],
     retainedChain: [
-      { length: 1, count: 1, name: 'formaldeido', substitution: 'none' },
+      { length: 1, count: 1, name: 'formaldeido', substitution: 'all' },
       { length: 2, count: 1, name: 'acetaldeido', substitution: 'all' }
     ],
     attachedForm: 'carbaldehyde'
@@ -332,7 +334,7 @@ const OXYGEN_SUFFIX_FORMS = {
       ['O', -1, 1, -1]
     ],
     retainedChain: [
-      { length: 1, count: 1, name: 'formato', substitution: 'none' },
+      { length: 1, count: 1, name: 'formato', substitution: 'all' },
       { length: 2, count: 1, name: 'acetato', substitution: 'all' },
       { length: 2, count: 2, name: 'oxalato', substitution: 'none' }
     ],
@@ -622,11 +624,6 @@ const OXYGEN_SUFFIX_FORMS = {
    the letter of the class word or of the ester group (S-ácido etanotioico, etanotioato de S-metila),
    and "=S-S" the acid -CS-SH (etano(ditioico)). Two such suffixes of a chain are multiplied by bis
    (hexanobis(tioico)). */
-export const REPLACEMENT_CHALCOGENS = Object.freeze({
-  S: { infix: 'tio', stem: 'ti', ketone: 'tiona', ylidene: 'sulfanilideno' },
-  Se: { infix: 'seleno', stem: 'selen', ketone: 'selona', ylidene: 'selanilideno' },
-  Te: { infix: 'teluro', stem: 'telan', ketone: 'telona', ylidene: 'telanilideno' }
-});
 /* The kind or class of the analogue of an oxygen one with `element` in place of =O. */
 export const analogueKind = (kind, element) => (element === 'O' ? kind : kind + '=' + element);
 const REPLACEMENT = /(?:=(S|Se|Te))?(?:-(S|Se|Te))?$/;
@@ -634,20 +631,22 @@ export const oxygenKind = kind => (kind ? kind.replace(REPLACEMENT, '') : kind);
 /* The element in place of =O in a kind, and that in place of the -O- of its acid group. */
 export const chalcogenOfKind = kind => REPLACEMENT.exec(kind ?? '')[1] ?? 'O';
 export const acidAtomOfKind = kind => REPLACEMENT.exec(kind ?? '')[2] ?? 'O';
+/* The letters of the acid group of a kind, where its suffix does not tell the atoms, or ''. */
+function acidLettersOfKind(kind) {
+  const pattern = IUPAC_SUFFIX_FORMS[kind]?.pattern,
+    base = oxygenKind(kind);
+  if (pattern) return IUPAC_SUFFIX_FORMS[kind].acid ? patternLetters(pattern) : '';
+  const located =
+    !['peroxyAcid', 'carboperoxoicAcid', kind].includes(base) &&
+    chalcogenOfKind(kind) !== acidAtomOfKind(kind);
+  return located ? acidAtomOfKind(kind) : '';
+}
 /* The class word of an acid (P-65.1.5.1): "ácido", with the element of the hydroxy or analogous
    group of each of its `count` suffixes when the suffix does not tell where the replacing atom is
    (S-ácido, O-ácido; P-65.2.1.5, "O,O-acid": S,S-ácido butanobis(tioico)). */
 export function acidClassWord(kind, count = 1) {
-  const pattern = IUPAC_SUFFIX_FORMS[kind]?.pattern,
-    // The analogues with nitrogen, and those of sulfur (S-ácido etanossulfonotioico): when their
-    // chalcogen atoms are not all alike.
-    located = pattern
-      ? new Set(patternChalcogens(pattern)).size > 1 && Boolean(kind.match(/[/-]/))
-      : oxygenKind(kind) !== 'peroxyAcid' &&
-        oxygenKind(kind) !== 'carboperoxoicAcid' &&
-        kind !== oxygenKind(kind) &&
-        chalcogenOfKind(kind) !== acidAtomOfKind(kind);
-  return (located ? Array(count).fill(acidAtomOfKind(kind)).join(',') + '-' : '') + 'ácido ';
+  const letters = acidLettersOfKind(kind);
+  return (letters ? Array(count).fill(letters).join(',') + '-' : '') + 'ácido ';
 }
 const CHALCOGEN_SUFFIXES = Object.freeze({
   amide: ({ infix }) => ({ suffix: infix + 'amida' }),
@@ -825,6 +824,7 @@ const OXYGEN_SENIORITY = [
   // P-41 (7b), P-66.1.6.1.1.5: the amides of carbonic acid follow those of the suffix acids.
   'urea',
   'guanidine',
+  'guanidine/NN',
   'hydrazide',
   ...analogueClassesOf(['C', 'S', 'Se', 'Te'], 'hydrazide'),
   'imide',
@@ -842,14 +842,13 @@ const OXYGEN_SENIORITY = [
 ];
 /* Table 4.4: each class is followed by its analogues with S, Se and Te; the carboxylic acids by
    their peroxy acids first, and then by their O-, S- and dithioic acids. */
-const analogueClasses = group =>
-  Object.keys(IUPAC_SUFFIX_FORMS).filter(
-    kind =>
-      !IUPAC_SUFFIX_FORMS[kind].pattern &&
-      kind !== group &&
-      oxygenKind(kind) === group &&
-      IUPAC_SUFFIX_FORMS[kind].class === kind
-  );
+const ANALOGUE_CLASSES = new Map();
+for (const [kind, { pattern, class: own }] of Object.entries(IUPAC_SUFFIX_FORMS)) {
+  const group = oxygenKind(kind);
+  if (!pattern && kind !== group && own === kind)
+    ANALOGUE_CLASSES.set(group, [...(ANALOGUE_CLASSES.get(group) ?? []), kind]);
+}
+const analogueClasses = group => ANALOGUE_CLASSES.get(group) ?? [];
 export const IUPAC_FUNCTIONAL_GROUP_SENIORITY = Object.freeze(
   OXYGEN_SENIORITY.flatMap(group =>
     group === 'acid'
@@ -862,6 +861,9 @@ export const IUPAC_FUNCTIONAL_GROUP_SENIORITY = Object.freeze(
         ]
   )
 );
+const CLASS_RANKS = new Map(IUPAC_FUNCTIONAL_GROUP_SENIORITY.map((group, rank) => [group, rank]).reverse());
+/* The place of a class in the order of seniority, 0 the senior one; −1 for what is no class. */
+export const classRank = group => CLASS_RANKS.get(group) ?? -1;
 export function suffixForm(kind) {
   return IUPAC_SUFFIX_FORMS[kind] || null;
 }
@@ -927,6 +929,68 @@ export function retainedChainParent(kind, length, count) {
       entry => entry.length === length && entry.count === count
     ) ?? null
   );
+}
+/* The suffix of the amide of an acid, -NH2 in place of its -OH (acid → amide, sulfonicAcid → sulfonamide, imidicAcid →
+   imidamide); null for an acid without -OH on its central atom (-OOH, -SH) and for a functional parent. */
+const AMIDE_OF_CARBOXYLIC = Object.freeze({ acid: 'amide', carboxylicAcid: 'carboxamide' });
+export const amideOfAcid = rememberByText(acid => {
+  const { form, pattern } = IUPAC_SUFFIX_FORMS[acid] ?? {};
+  if (!pattern) {
+    const amide = AMIDE_OF_CARBOXYLIC[oxygenKind(acid)];
+    return amide && acidAtomOfKind(acid) === 'O' ? analogueKind(amide, chalcogenOfKind(acid)) : null;
+  }
+  if (pattern.end !== 'O') return null;
+  const isAmide = ({ form: other, pattern: own }) =>
+    other === form &&
+    own?.end === 'N' &&
+    own.element === pattern.element &&
+    own.doubles.join() === pattern.doubles.join();
+  return SUFFIX_KINDS.find(kind => isAmide(IUPAC_SUFFIX_FORMS[kind])) ?? null;
+});
+/* The acid that has the suffix of `kind` and its hydrogen atom on oxygen (O-ácido etanotioico for S-ácido etanotioico):
+   the one an acyl group is formed from. */
+export function hydroxyAcid(kind) {
+  const form = IUPAC_SUFFIX_FORMS[kind];
+  if (!form?.acid || acidAtomOfKind(kind) === 'O') return kind;
+  return (
+    Object.keys(IUPAC_SUFFIX_FORMS).find(other => {
+      const { acid, charge, suffix } = IUPAC_SUFFIX_FORMS[other];
+      return acid && !charge && suffix === form.suffix && acidAtomOfKind(other) === 'O';
+    }) ?? kind
+  );
+}
+/* What a compound with a suffix is, among those that give acyl, acylamino and acylhydrazido groups: 'acid', 'amide' or
+   'hydrazide'; null for the others. */
+const ROLES = Object.freeze({
+  amide: 'amide',
+  carboxamide: 'amide',
+  hydrazide: 'hydrazide',
+  carbohydrazide: 'hydrazide'
+});
+export function suffixRole(kind) {
+  const { acid, charge, pattern } = IUPAC_SUFFIX_FORMS[kind] ?? {};
+  if (charge) return null;
+  return acid
+    ? 'acid'
+    : ((pattern ? { N: 'amide', NN: 'hydrazide' }[pattern.end] : ROLES[oxygenKind(kind)]) ?? null);
+}
+/* The endings of the groups formed from a compound with one suffix, by the group (`suffix.forms` of a description,
+   render.js), in place of that of its suffix or retained name:
+     acyl   of an acid: "-ic acid" → "-yl" (etanoil, metanossulfonil), "-carboxylic acid" → "-carbonyl", and "-oyl"
+            of an imidic or hydrazonic acid (etanimidoil; P-65.1.7.2)
+     amido  of an amide or hydrazide: "-amide" → "-amido", "-hydrazide" → "-hydrazido" (P-66.1.1.4.4, P-66.3.2.3) */
+const GROUP_ENDINGS = Object.freeze({
+  acyl: [
+    [/carboxilico$/, 'carbonil'],
+    [/(?<=imid|hidrazon)ico$/, 'oil'],
+    [/ico$/, 'il']
+  ],
+  amido: [[/(?<=amid|hidrazid)a$/, 'o']]
+});
+/* A suffix, or a retained name, with the ending of a group formed from its compound; null when it forms none. */
+export function groupEnding(word, group) {
+  const [pattern, ending] = GROUP_ENDINGS[group].find(([own]) => own.test(word)) ?? [];
+  return pattern ? word.replace(pattern, ending) : null;
 }
 /* The acyl group of a retained acid: "-ic acid" becomes "-yl" (acetyl, formyl, oxalyl; P-65.1.7.2.1). */
 export function retainedAcylName(length) {

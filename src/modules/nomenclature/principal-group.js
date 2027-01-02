@@ -1,15 +1,16 @@
 import { CHALCOGENS } from '../elements.js';
 import { STANDARD_BONDING_NUMBERS, baseElement, bondingNumberOf } from './bonding-numbers.js';
-import { isAcylAtom, isHydraziniumCenter } from './hetero-chains.js';
+import { chalcogenRun, isAcylAtom, isHydraziniumCenter, isHydrideRun } from './hetero-chains.js';
 import { MONONUCLEAR_ANION_STEMS, MONONUCLEAR_CATION_STEMS, MONONUCLEAR_YLIUM_STEMS } from './lexicon.js';
 import { ACYL_HALIDE_CLASSES } from './acyl-halide-groups.js';
 import { CARBONIC_CLASSES } from './carbonic-centers.js';
 import { polycarbonicClass } from './polycarbonic-chains.js';
 import { perceiveRings } from './ring-perception.js';
 import { heterounitCount } from './hetero-chains.js';
-import { countsPhosphates } from './replacement-chains.js';
+import { countsAcidCenters, replacementChainPaths } from './replacement-chains.js';
 import { hasClassSeniorToEster } from './functional-class.js';
 import {
+  acyclicOxides,
   chargeSeparatedPrefixAtoms,
   hasHeteroMultipleBond,
   isEsterRoot,
@@ -22,7 +23,7 @@ import { phosphorusCandidates, phosphorusParentKind } from './phosphorus-acids.j
 import {
   ACID_OF_ESTER,
   esterClass,
-  IUPAC_FUNCTIONAL_GROUP_SENIORITY,
+  classRank,
   IUPAC_MAX_MULTIPLIER_COUNT,
   PEROXOL_KINDS,
   analogueKind,
@@ -39,9 +40,6 @@ function analogueCandidates(kind, groups, centerOf, kindOf = group => analogueKi
   }
   return candidates;
 }
-/* P-41: the principal characteristic group is the senior class present, cited as the suffix.
-   Returns {kind, centers, ...} (kind null when the compound has no principal group), or null
-   when the principal group cannot be expressed by the operations provided here. */
 /* Two guanidines with one =N− between them are a condensed guanidine drawn with the double bond inside
    (P-66.4.1.2.2 gives only the other form): one is the parent and the other a (diaminometilideno) or
    carbamimidoil group on its nitrogen (N′-(diaminometilideno)-N,N-dimetilguanidina, metformin). */
@@ -49,6 +47,9 @@ function isIminoLink({ adj }, group, other) {
   const shared = group.nitrogens.filter(nitrogen => other.nitrogens.includes(nitrogen));
   return shared.length === 1 && adj[shared[0]].some(edge => edge.o === 2);
 }
+/* P-41: the principal characteristic group is the senior class present, cited as the suffix.
+   Returns {kind, centers, ...} (kind null when the compound has no principal group), or null
+   when the principal group cannot be expressed by the operations provided here. */
 export function selectPrincipalCharacteristicGroup(view, groups, { suffixesOnly = false } = {}) {
   if (suffixesOnly) return findPrincipalCharacteristicGroup(view, groups, true);
   let known = PRINCIPAL_GROUPS.get(groups);
@@ -60,53 +61,32 @@ export function selectPrincipalCharacteristicGroup(view, groups, { suffixesOnly 
 }
 /* The principal group of a structure, by its groups. */
 const PRINCIPAL_GROUPS = new WeakMap();
-function findPrincipalCharacteristicGroup(view, groups, suffixesOnly) {
-  const { atoms, adj } = view;
-  const {
-    carbonyls,
-    nitriles,
-    thiols,
-    oxoacidGroups,
-    nitrogenAnalogues,
-    phosphorusAcids,
-    imines,
-    peroxols,
-    hydrazides,
-    hydroxyCarbons,
-    olateCarbons = [],
-    amineGroups: allAmineGroups
-  } = groups;
-  // P-41, P-72, P-73: an anion is senior to a cation, and a cation to every neutral class; among
-  // ions, the class of the neutral group decides. A structure with both (a zwitterion, P-74) and an
-  // ionic group of another class than the principal one (an "oxido" or "carboxylato" prefix) are
-  // not provided.
-  const ions = suffixesOnly ? undefined : ionicCandidates(view, groups, olateCarbons);
-  if (ions === null) return null;
-  const charge = ions?.charge ?? 0,
-    neutral = group => (group.charge ?? 0) === 0,
-    amineGroups = ions?.oxide
-      ? [ions.oxide]
-      : allAmineGroups.filter(group => (group.charge ?? 0) === charge && group.oxide === undefined);
-  // P-65.6.3.2.1: when esters are the senior class, an ester is named from its acid: the acid
-  // component is chosen and numbered as the parent acid would be, and the organyl groups on its
-  // oxygen atoms are cited as separate words (butanodioato de dimetila). The other ester groups
-  // are prefixes (acyloxy, alkoxycarbonyl; P-65.6.3.3.4.2). Below a senior class, every ester
-  // group is a prefix.
-  const esters =
-    ions || hasClassSeniorToEster(atoms, adj)
-      ? []
-      : esterLinks(
-          view,
-          carbonyls.filter(x => !groups.carbonicAcids.some(group => group.center === x.c))
-        );
-  if (!esters) return null;
+/* A group that is not an ion. */
+const neutral = group => (group.charge ?? 0) === 0;
+/* The place of a class in the order of seniority. */
+const seniorityOf = kind => classRank(suffixForm(kind)?.class ?? kind);
+/* The neutral groups of the structure by class, as the centers their names take: {candidates: {class: [centers]},
+   suffixEsters: {class: [links]} for the esters of the acids whose suffix is formed by functional replacement, and the
+   carbonyl groups by class: acids, amides, acidHalides, aldehydes}. */
+function neutralCandidates(view, groups, esters, amineGroups) {
+  const { atoms, adj } = view,
+    {
+      carbonyls,
+      nitriles,
+      thiols,
+      oxoacidGroups,
+      nitrogenAnalogues,
+      phosphorusAcids,
+      imines,
+      peroxols,
+      hydrazides,
+      hydroxyCarbons
+    } = groups;
   // P-62.2.4: every amine nitrogen is a principal group when amines are the senior class. On the
   // parent it is expressed by the suffix at the carbon atom that bears it, and its other carbon
   // groups are N-prefixes (N-methylethanamine, N1,N1-dimethylethane-1,2-diamine); the parent
   // (P-44) is chosen among the carbon atoms bonded to amine nitrogens (substitutive.js).
   const amines = amineGroups.flatMap(group => group.roots);
-  let kind = null,
-    centers = [];
   // P-65.2.1.4: cyanoformic acid is carbonocyanidic acid (carbonic-acids.js).
   const ofCarbonicAcid = new Set(groups.carbonicAcids.map(group => group.center)),
     acids = carbonyls.filter(x => x.isAcid && neutral(x) && !ofCarbonicAcid.has(x.c)),
@@ -141,7 +121,7 @@ function findPrincipalCharacteristicGroup(view, groups, suffixesOnly) {
     isEsterRoot(root, atoms, atom => groups.cyclicAtoms.has(atom)) &&
     !hasHeteroMultipleBond(root, adj, atoms);
   const carbonicCenters = test => groups.carbonicAcids.filter(test).map(group => group.center);
-  const functionalGroupCandidates = {
+  const candidates = {
     ...analogueCenters,
     ...analogueCandidates(
       'acid',
@@ -186,6 +166,7 @@ function findPrincipalCharacteristicGroup(view, groups, suffixesOnly) {
       x => x.kind
     ),
     guanidine: analogues('guanidine'),
+    'guanidine/NN': analogues('guanidine/NN'),
     ...analogueCandidates('hydrazide', hydrazides, x => x.carbonyl),
     imide: [],
     nitrile: nitriles.map(x => x.c),
@@ -199,33 +180,95 @@ function findPrincipalCharacteristicGroup(view, groups, suffixesOnly) {
     amine: amines,
     imine: imines.filter(neutral).map(x => x.c)
   };
-  if (ions) {
-    kind = ions.kind;
-    centers = ions.centers;
-  } else
-    for (const group of IUPAC_FUNCTIONAL_GROUP_SENIORITY) {
-      if (functionalGroupCandidates[group]?.length) {
-        // P-65.1.5.1: a -CS-OH and a -CO-SH group of one structure have the same suffix;
-        // a name with both is refused.
-        const other = group.replace(/[=-](?=\w+$)/, link => (link === '=' ? '-' : '='));
-        if (other !== group && !/=.*-/.test(group) && functionalGroupCandidates[other]?.length) return null;
-        kind = group;
-        centers = functionalGroupCandidates[group].slice();
-        break;
-      }
-    }
-  // P-65.1.2.1, P-66.1.1.1, P-66.5.1.1, P-66.6.1.1: a chain-end suffix expresses at most the two
-  // ends of a chain; more groups of the class take the attached suffix (-carboxylic acid…) on the
-  // carbon atoms that bear them (propane-1,2,3-tricarboxylic acid).
-  let attachedGroups = [];
+  return { candidates, suffixEsters, acids, amides, acidHalides, aldehydes };
+}
+/* The senior class with candidates: {kind, centers}, the kind null when there is none. P-43.1 (Table 4.3): -CS-OH is
+   senior to -CO-SH, which is then a prefix (sulfanilcarbonil). */
+function seniorCandidates(candidates) {
+  const [kind = null] = Object.keys(candidates)
+    .filter(group => candidates[group]?.length && classRank(group) >= 0)
+    .sort((a, b) => classRank(a) - classRank(b));
+  return { kind, centers: kind ? candidates[kind].slice() : [] };
+}
+/* P-65.1.2.1, P-66.1.1.1, P-66.5.1.1, P-66.6.1.1: a chain-end suffix expresses at most the two ends of a chain; more
+   groups of the class take the attached suffix (-carboxylic acid…) on the carbon atoms that bear them
+   (propane-1,2,3-tricarboxylic acid). Null when they cannot. */
+function withAttachedSuffix(view, { kind, centers }) {
   const form = suffixForm(kind);
-  if (form?.attachedForm && centers.length > 2 && mostGroupsOnOneChain(view, centers) > 2) {
-    const centerSet = new Set(centers);
+  if (!form?.attachedForm || centers.length <= 2 || mostGroupsOnOneChain(view, centers) <= 2)
+    return { kind, centers, attachedGroups: [] };
+  const centerSet = new Set(centers),
     attachedGroups = attachGroupsToParent(view, centers, atom => !centerSet.has(atom));
-    if (!attachedGroups) return null;
-    centers = attachedGroups.map(group => group.attachment);
-    kind = form.attachedForm;
-  }
+  return (
+    attachedGroups && {
+      kind: form.attachedForm,
+      centers: attachedGroups.map(group => group.attachment),
+      attachedGroups
+    }
+  );
+}
+/* P-66.1.6.1.4, P-66.4.1.2.2: whether two ureas or two guanidines share a nitrogen atom, outside the chains of those
+   names. */
+const hasCondensedUreas = (view, { nitrogenAnalogues }) =>
+  nitrogenAnalogues.some(
+    (group, k) =>
+      ['urea', 'guanidine'].includes(oxygenKind(group.kind)) &&
+      nitrogenAnalogues.some(
+        (other, j) =>
+          j > k &&
+          oxygenKind(other.kind) === oxygenKind(group.kind) &&
+          !(group.kind === 'guanidine' && isIminoLink(view, group, other)) &&
+          other.nitrogens.some(nitrogen => group.nitrogens.includes(nitrogen))
+      )
+  );
+/* P-65.1.3.1, P-66.4: an analogue of an acid or amide that is not provided (an imidic ester, an amidrazone, an
+   isothiourea) must be below the principal group; so must every one of them beside an ion. Whether one is not. */
+const hasUnprovidedAnalogue = ({ atoms }, { nitrogenAnalogues }, { kind, centers, ions }) =>
+  nitrogenAnalogues.some(
+    group =>
+      (ions &&
+        !centers.includes(group.center) &&
+        [group.center, ...group.atoms].some(atom => atoms[atom].q) &&
+        !(ions.charge < 0 && atoms[group.center].q === 0 && !group.atoms.some(atom => atoms[atom].q < 0))) ||
+      (group.kind === null && (!kind || classRank(group.seniority) <= seniorityOf(kind)))
+  );
+function findPrincipalCharacteristicGroup(view, groups, suffixesOnly) {
+  const { atoms, adj } = view,
+    { carbonyls, olateCarbons = [], amineGroups: allAmineGroups } = groups;
+  // P-41, P-72, P-73: an anion is senior to a cation, and a cation to every neutral class; among
+  // ions, the class of the neutral group decides. A structure with both (a zwitterion, P-74) and an
+  // ionic group of another class than the principal one (an "oxido" or "carboxylato" prefix) are
+  // not provided.
+  const ions = suffixesOnly ? undefined : ionicCandidates(view, groups, olateCarbons);
+  if (ions === null) return null;
+  const charge = ions?.charge ?? 0,
+    amineGroups = ions?.oxides
+      ? ions.oxides
+      : allAmineGroups.filter(group => (group.charge ?? 0) === charge && group.oxide === undefined);
+  // P-65.6.3.2.1: when esters are the senior class, an ester is named from its acid: the acid
+  // component is chosen and numbered as the parent acid would be, and the organyl groups on its
+  // oxygen atoms are cited as separate words (butanodioato de dimetila). The other ester groups
+  // are prefixes (acyloxy, alkoxycarbonyl; P-65.6.3.3.4.2). Below a senior class, every ester
+  // group is a prefix.
+  const esters =
+    ions || hasClassSeniorToEster(atoms, adj, groups.formicLinks)
+      ? []
+      : esterLinks(
+          view,
+          carbonyls.filter(
+            x =>
+              !groups.carbonicAcids.some(group => group.center === x.c) &&
+              !x.esterO.some(oxygen => groups.formicLinks.has(oxygen))
+          )
+        );
+  if (!esters) return null;
+  const found = neutralCandidates(view, groups, esters, amineGroups),
+    { acids, amides, acidHalides, aldehydes } = found,
+    senior = ions ?? seniorCandidates(found.candidates),
+    chosen = senior && withAttachedSuffix(view, senior);
+  if (!chosen) return null;
+  const { centers, attachedGroups } = chosen;
+  let { kind } = chosen;
   if (kind && centers.length > IUPAC_MAX_MULTIPLIER_COUNT) return null;
   // An ester is ranked as such, not as the acid it is named from.
   if (
@@ -234,57 +277,20 @@ function findPrincipalCharacteristicGroup(view, groups, suffixesOnly) {
     heteroatomGroupsOutrank(view, groups, oxygenKind(kind) === 'acid' && esters.length ? 'ester' : kind)
   )
     return null;
-  const derived = suffixEsters[kind] ?? null;
+  const derived = found.suffixEsters[kind] ?? null;
   if (derived) {
     // Two groups on one atom would need locants of their own.
     if (new Set(centers).size !== centers.length) return null;
     kind = ACID_OF_ESTER[kind];
   }
-  // Named by acyl-halides.js, carbonic-acids.js and polycarbonic-acids.js.
-  if ([...ACYL_HALIDE_CLASSES, ...CARBONIC_CLASSES, 'polycarbonicAmide'].includes(kind))
+  // Named by acyl-halides.js, carbonic-acids.js, polycarbonic-acids.js and carbonohydrazonic-amides.js.
+  if ([...ACYL_HALIDE_CLASSES, ...CARBONIC_CLASSES, 'polycarbonicAmide', 'guanidine/NN'].includes(kind))
     return {
       ...{ kind, charge, centers, acids: [], amides: [], acidHalides: [], aldehydes: [], amineGroups: [] },
-      ...{ oxide: null, ringOxide: null, skeletalIons: [], esters: [], attachedGroups: [] }
+      ...{ oxides: null, ringOxide: null, skeletalIons: [], esters: [], attachedGroups: [] }
     };
-  // P-66.1.6.1.4, P-66.4.1.2.2: condensed ureas and guanidines outside those chains, as principal
-  // groups: two of one kind may not share a nitrogen.
-  if (
-    IUPAC_FUNCTIONAL_GROUP_SENIORITY.indexOf(suffixForm(kind)?.class ?? kind) >=
-      IUPAC_FUNCTIONAL_GROUP_SENIORITY.indexOf('polycarbonicAmide') &&
-    nitrogenAnalogues.some(
-      (group, k) =>
-        ['urea', 'guanidine'].includes(oxygenKind(group.kind)) &&
-        nitrogenAnalogues.some(
-          (other, j) =>
-            j > k &&
-            oxygenKind(other.kind) === oxygenKind(group.kind) &&
-            !(group.kind === 'guanidine' && isIminoLink(view, group, other)) &&
-            other.nitrogens.some(nitrogen => group.nitrogens.includes(nitrogen))
-        )
-    )
-  )
-    return null;
-  // P-65.1.3.1, P-66.4: an analogue of an acid or amide that is not provided (an imidic ester, an
-  // amidrazone, an isothiourea) must be below the principal group; so must every one of them
-  // beside an ion.
-  if (
-    nitrogenAnalogues.some(
-      group =>
-        (ions &&
-          !centers.includes(group.center) &&
-          [group.center, ...group.atoms].some(atom => atoms[atom].q) &&
-          !(
-            ions.charge < 0 &&
-            atoms[group.center].q === 0 &&
-            !group.atoms.some(atom => atoms[atom].q < 0)
-          )) ||
-        (group.kind === null &&
-          (!kind ||
-            IUPAC_FUNCTIONAL_GROUP_SENIORITY.indexOf(group.seniority) <=
-              IUPAC_FUNCTIONAL_GROUP_SENIORITY.indexOf(suffixForm(kind)?.class ?? kind)))
-    )
-  )
-    return null;
+  if (seniorityOf(kind) >= seniorityOf('polycarbonicAmide') && hasCondensedUreas(view, groups)) return null;
+  if (hasUnprovidedAnalogue(view, groups, { kind, centers, ions })) return null;
   return {
     kind,
     // P-72, P-73: the charge of the principal groups (−1 anions, +1 cations, 0 neutral groups).
@@ -295,8 +301,8 @@ function findPrincipalCharacteristicGroup(view, groups, suffixesOnly) {
     acidHalides,
     aldehydes,
     amineGroups: kind === 'amine' ? amineGroups : [],
-    // P-62.5: the amine group whose nitrogen bears the oxide.
-    oxide: ions?.oxide ?? null,
+    // P-62.5: the amine groups whose nitrogen bears an oxide, or null.
+    oxides: ions?.oxides ?? null,
     // The O⁻ of a ring nitrogen oxide, whose nitrogen is the center.
     ringOxide: ions?.ringOxide ?? null,
     // P-73.5, P-74.1: the charged skeletal atoms of the parent cited before the suffix, [{kind, atom}].
@@ -306,10 +312,6 @@ function findPrincipalCharacteristicGroup(view, groups, suffixesOnly) {
     attachedGroups
   };
 }
-/* P-72.2.2.2, P-73.1.2: the ionic groups (charged forms of characteristic groups):
-   {kind (the neutral class, P-41), charge, centers} for the senior ones, undefined when there is
-   none, null when they cannot be expressed here (anions with cations, or ionic groups of more
-   than one class). */
 /* The O⁻ atom on a cationic ring nitrogen (piridina 1-óxido), or undefined. */
 function ringOxideOf({ atoms, adj }, groups, nitrogen) {
   if (atoms[nitrogen].el !== 'N' || !groups.cyclicAtoms.has(nitrogen)) return undefined;
@@ -330,6 +332,10 @@ const peroxolCandidates = groups =>
     ])
   );
 const ANIONIC_PREFIX_KINDS = new Set(['sulfonicAcid', 'sulfinicAcid', 'alcohol', 'thiol']);
+/* P-72.2.2.2, P-73.1.2: the ionic groups (charged forms of characteristic groups):
+   {kind (the neutral class, P-41), charge, centers} for the senior ones, undefined when there is
+   none, null when they cannot be expressed here (anions with cations, or ionic groups of more
+   than one class). */
 function ionicCandidates(view, groups, olateCarbons) {
   const { carbonyls, oxoacidGroups, thiols, peroxols, amineGroups } = groups,
     charged = group => (group.charge ?? 0) !== 0,
@@ -428,7 +434,11 @@ function ionicCandidates(view, groups, olateCarbons) {
       )
         return null;
       cationKinds.splice(0, cationKinds.length, 'amine');
-    } else if (cations.ium.length > 1 && acyclic.length === cations.ium.length) {
+    } else if (
+      cations.ium.length > 1 &&
+      acyclic.length === cations.ium.length &&
+      !areInReplacementChain(view, acyclic)
+    ) {
       const rank = atom => CATION_ELEMENT_SENIORITY.indexOf(view.atoms[atom].el),
         best = Math.min(...acyclic.map(rank)),
         senior = acyclic.filter(atom => rank(atom) === best);
@@ -453,12 +463,14 @@ function ionicCandidates(view, groups, olateCarbons) {
     cationKinds.splice(0, cationKinds.length, nitrogenCation);
   }
   // P-62.5, P-41: an amine oxide is placed with the zwitterions, senior to cations and to every
-  // neutral class; it is named as its amine with "N-óxido", the other amino groups as prefixes.
-  // Two of them, or one with other ions, are not provided (oxo-λ⁵-azanil prefixes, P-74).
-  const oxides = amineGroups.filter(group => group.oxide !== undefined);
-  if (oxides.length) {
-    if (oxides.length > 1 || anionKinds.length || cationKinds.length) return null;
-    return { kind: 'amine', charge: 0, centers: oxides[0].roots.slice(), oxide: oxides[0] };
+  // neutral class; it is named as its amine with "N-óxido", the other amino groups as prefixes. So are the
+  // oxides that are not on the parent ([dimetil(oxo)-λ⁵-azanil]metil), and all of them below an anion. Those of
+  // imines and nitriles are parents of other names (imine-oxides.js). An oxide beside a cation is not provided.
+  const oxides = amineGroups.filter(group => group.oxide !== undefined),
+    allOxides = acyclicOxides(view, groups.cyclicAtoms);
+  if ((oxides.length || allOxides.length) && !anionKinds.length) {
+    if (!oxides.length || cationKinds.length) return null;
+    return { kind: 'amine', charge: 0, centers: oxides.flatMap(group => group.roots), oxides };
   }
   const [table, kinds, charge] = anionKinds.length ? [anions, anionKinds, -1] : [cations, cationKinds, 1];
   if (!kinds.length) return undefined;
@@ -476,6 +488,12 @@ function ionicCandidates(view, groups, olateCarbons) {
     return null;
   return { kind: kinds[0], charge, centers: table[kinds[0]].slice(), skeletalIons: skeletal };
 }
+/* P-73.4: whether the cationic atoms are in one chain named by skeletal replacement
+   (3,12-dimetil-6,9-dioxa-3,12-ditiatetradecano-3,12-di-io). */
+const areInReplacementChain = ({ atoms, adj }, cationic) =>
+  replacementChainPaths(atoms, adj, () => true, cationic).some(({ path }) =>
+    cationic.every(atom => path.includes(atom))
+  );
 /* P-73.7: the parent of the cations of rings beside aminium groups or carbocations: {kind, centers, cited (the
    ring atoms that may be cited before the suffix)}, or null. (a) The ring system or the chain with the most
    centers; then (b) that of the carbocations, and (d) that of the suffix, aminium. */
@@ -525,9 +543,10 @@ const HETEROATOM_GROUP_CLASSES = Object.freeze({
   O: { P: 'phosphonicAcid', As: 'phosphonicAcid', Sb: 'phosphonicAcid', B: 'boronicAcid' },
   N: { P: 'amine', As: 'amine', Sb: 'amine' }
 });
-/* P-68.4.1.1: whether an atom ends a chain of three or more identical chalcogen atoms, a parent hydride
-   (metiltrissulfano), and so is no characteristic group. */
+/* P-68.4.1.1, P-68.4.2.1: whether an atom ends a chain of three or more identical chalcogen atoms, or of alternating
+   ones, a parent hydride (metiltrissulfano, metilditioxano), and so is no characteristic group. */
 function endsChalcogenChain({ atoms, adj }, atom) {
+  if (isHydrideRun(chalcogenRun(atom, adj, atoms), atoms)) return true;
   const next = (from, before) =>
       adj[from].find(edge => edge.i !== before && edge.o === 1 && atoms[edge.i].el === atoms[atom].el)?.i,
     second = next(atom);
@@ -537,8 +556,7 @@ function heteroatomGroupsOutrank(view, groups, kind) {
   const { atoms, adj } = view,
     // The acids of phosphorus(V) and their partial esters are candidates of their own.
     perceived = new Set(groups.phosphorusAcids.map(item => item.phosphorus)),
-    rank = group => IUPAC_FUNCTIONAL_GROUP_SENIORITY.indexOf(group),
-    chosen = kind ? rank(kind) : Infinity;
+    chosen = kind ? classRank(kind) : Infinity;
   if (chosen < 0) return false;
   for (const [atom, { el, q }] of atoms.entries()) {
     // P-63.4.2: an analogue of the peroxols on another atom than carbon (metildissulfanol, P-68.4.2).
@@ -550,7 +568,7 @@ function heteroatomGroupsOutrank(view, groups, kind) {
         !endsChalcogenChain(view, atom) &&
         !groups.peroxols.some(({ oxygens }) => oxygens[1] === atom) &&
         heavyEdges(link.i, adj, atoms).every(edge => edge.o === 1) &&
-        rank('hydroperoxide') <= chosen
+        classRank('hydroperoxide') <= chosen
       )
         return true;
     }
@@ -562,10 +580,11 @@ function heteroatomGroupsOutrank(view, groups, kind) {
     if (el === 'O' && (heavy.length !== 1 || view.hydrogenCount(atom) !== 1)) continue;
     for (const edge of heavy) {
       const group = classes[atoms[edge.i].el];
-      if (!group || (el === 'O' && perceived.has(edge.i))) continue;
+      // On a ring atom it is an alcohol (characteristic-groups.js).
+      if (!group || (el === 'O' && (perceived.has(edge.i) || groups.cyclicAtoms.has(edge.i)))) continue;
       // P-42: phosphorus is senior to arsenic and antimony in acids of one type.
       const isJunior = el === 'O' && ['As', 'Sb'].includes(atoms[edge.i].el) && perceived.size > 0;
-      if (rank(group) < chosen + (isJunior ? 0 : 1)) return true;
+      if (classRank(group) < chosen + (isJunior ? 0 : 1)) return true;
     }
   }
   return false;
@@ -592,10 +611,10 @@ export function principalHeteroatoms(view, groups, { kind, centers, attachedGrou
   const carbons = attachedGroups.length ? attachedGroups.map(group => group.carbon) : centers;
   return new Set(carbons.flatMap(carbon => beside(carbon, [1, 2, 3])));
 }
-/* P-51.4.1.1: whether the phosphorus atoms of a structure can be heterounits of a chain: its principal
-   group is of another, senior class. */
-export const phosphatesJoinChains = ({ kind }) =>
-  Boolean(kind) && !phosphorusParentKind(kind) && countsPhosphates();
+/* P-51.4.1.1: whether the phosphorus and sulfur atoms of acids can be heterounits of a chain: the principal
+   group of the structure is of another, senior class. */
+export const acidCentersJoinChains = ({ kind }) =>
+  Boolean(kind) && !phosphorusParentKind(kind) && countsAcidCenters();
 /* The classes whose groups hold a carbon atom with their heteroatoms on it. */
 const CARBON_GROUP_CLASSES = new Set([
   'acid',
@@ -612,8 +631,10 @@ const CARBON_GROUP_CLASSES = new Set([
    and a carbon atom: the substitutive name would not be the preferred one. (Chains of O, S and N alone
    are named substitutively.) A phosphorus acid or ester that is the parent, with
    its oxygen atoms, belongs to no chain: only its organyl groups are examined (P-51.4: dimethyl
-   2,4,6,8-tetrasilanonan-1-yl phosphate). */
-export function needsReplacementChain(view, groups, principal, phosphonoCounts) {
+   2,4,6,8-tetrasilanonan-1-yl phosphate). `groupsCount`: whether the units of the chain include the atoms that only a
+   chain with the principal groups takes, those of phosphono groups and the nitrogen atoms of the amines
+   (P-51.4.1.3: N¹,N²-bis(difenilboranil)etano-1,2-diamina, and no diazadiborahexano). */
+export function needsReplacementChain(view, groups, principal, groupsCount) {
   const { kind, centers } = principal,
     { atoms, adj, heavy } = view,
     parents = phosphorusParentKind(kind) ? centers : [],
@@ -630,6 +651,7 @@ export function needsReplacementChain(view, groups, principal, phosphonoCounts) 
         .concat(
           (principal.esters ?? []).map(({ oxygen }) => oxygen),
           [...principalHeteroatoms(view, groups, principal)],
+          kind === 'amine' && !groupsCount ? principal.amineGroups.map(({ nitrogen }) => nitrogen) : [],
           kind?.startsWith('carbonic')
             ? groups.carbonicAcids.flatMap(({ center }) =>
                 adj[center].filter(edge => atoms[edge.i].el !== 'C').map(edge => edge.i)
@@ -640,9 +662,9 @@ export function needsReplacementChain(view, groups, principal, phosphonoCounts) 
     special = atom => ['Si', 'P', 'B'].includes(atoms[atom].el),
     // The phosphorus of -P(O)(OH)2 or of its anion, fosfono and fosfonato (P-67.1.4.1.1.1, P-72.6.1), is of
     // a characteristic group, as the sulfur of -SO3H.
-    // Below a senior principal group it is a unit of the chain (P-51.4.1.1): `phosphonoCounts`.
+    // Below a senior principal group it is a unit of the chain (P-51.4.1.1).
     isPhosphono = atom =>
-      !(phosphonoCounts && phosphatesJoinChains(principal)) &&
+      !(groupsCount && acidCentersJoinChains(principal)) &&
       atoms[atom].el === 'P' &&
       adj[atom].filter(
         edge => atoms[edge.i].el === 'O' && adj[edge.i].every(({ i }) => i === atom || atoms[i].el === 'H')
@@ -654,8 +676,9 @@ export function needsReplacementChain(view, groups, principal, phosphonoCounts) 
       !['F', 'Cl', 'Br', 'I', 'H'].includes(atoms[atom].el),
     chainHetero = atom =>
       atoms[atom].el !== 'C' &&
-      // P-51.4.1.4: a chain may end in silicon, phosphorus or boron, but not in O, S or N.
-      (special(atom) || heavyEdges(atom, adj, atoms).length >= 2);
+      // P-51.4.1.4: a chain may end in silicon, phosphorus or boron, but not in O, S or N, as beside the nitrogen
+      // atom of a principal amine.
+      (special(atom) || heavyEdges(atom, adj, atoms).filter(edge => inChain(edge.i)).length >= 2);
   if (!heavy.some(atom => special(atom) && inChain(atom))) return false;
   // The units of the runs of heteroatoms before the present one are counted in `units`.
   const walk = (atom, from, units, run, found, carbon) => {

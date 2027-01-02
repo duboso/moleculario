@@ -17,7 +17,8 @@ import {
   LOCANT_PATTERN,
   readLocant
 } from './lexicon.js';
-import { compareNumberingKeys } from './locants.js';
+import { beginsWithLocant, compareNumberingKeys } from './locants.js';
+import { perfectMatching } from './ring-matching.js';
 /* Names of heteromonocyclic parent hydrides (P-22.2): retained names and Hantzsch–Widman names,
    saturated and mancude, with their numbering (P-22.2.2.1.3, P-14.4) and indicated hydrogen
    (P-14.7); the rings as parents of substitutive names and as fusion components. Depends on no
@@ -458,15 +459,59 @@ export function hydrogenationSplits(saturatedLocants, exo, indicatedCount, kekul
   ];
   return found.sort((a, b) => compareNumberingKeys(key(a), key(b)));
 }
-function subsetsOf(items, count) {
-  if (count === 0) return [[]];
-  return items.flatMap((item, k) => subsetsOf(items.slice(k + 1), count - 1).map(rest => [item, ...rest]));
+/* The sets of `count` of the items, in their order. */
+export function subsetsOf(items, count) {
+  const sets = [],
+    chosen = [];
+  (function choose(from) {
+    const missing = count - chosen.length;
+    if (!missing) {
+      sets.push(chosen.slice());
+      return;
+    }
+    for (let k = from; k <= items.length - missing; k++) {
+      chosen.push(items[k]);
+      choose(k + 1);
+      chosen.pop();
+    }
+  })(0);
+  return sets;
 }
 /* P-31.2.1: hydro prefixes, cited just before the parent name: 3,4-di-hidro, 1,2,3,4-tetra-hidro. */
-export function hydroPrefix(hydro) {
-  if (!hydro.length) return '';
-  const multiplier = IUPAC_MULTIPLIERS[hydro.length];
-  return multiplier ? hydro.map(citeLocant).join(',') + '-' + multiplier + 'hidro' : null;
+export const hydroPrefix = hydro => hydrogenationPrefix(hydro, 'hidro');
+function hydrogenationPrefix(locants, term) {
+  if (!locants.length) return '';
+  const multiplier = IUPAC_MULTIPLIERS[locants.length];
+  return multiplier ? locants.map(citeLocant).join(',') + '-' + multiplier + term : null;
+}
+/* P-31.2.1, P-31.2.4: the name of a parent hydride, hydro prefixes included, with the prefixes "desidro" cited in
+   front of them: 1,2-didesidrobenzeno, 3,4-didesidro-1,2,5,6-tetra-hidro-…; or null. */
+export function withDehydroPrefixes(dehydro, name) {
+  const prefix = hydrogenationPrefix(dehydro, 'desidro');
+  return prefix === null ? null : prefix + (prefix && beginsWithLocant(name) ? '-' : '') + name;
+}
+/* The prefixes "desidro" that end the text in front of a parent hydride, hydro prefixes left out: {rest, dehydro
+   (locants)}; null when their number is not that of their locants. */
+const DEHYDRO_PREFIXES = new RegExp(`(?:^|-)(${LOCANT_PATTERN}(?:,${LOCANT_PATTERN})*)-([a-z]+)desidro-?$`);
+export function takeDehydroPrefixes(text) {
+  const match = DEHYDRO_PREFIXES.exec(text);
+  if (!match) return { rest: text, dehydro: [] };
+  const dehydro = readHydroLocants(match);
+  return dehydro && { rest: text.slice(0, match.index), dehydro };
+}
+/* The hydro prefixes that end the text in front of a parent hydride, with the prefixes "desidro" before them:
+   {prefixText (what is left), hydro (the match of HYDRO_PREFIXES, or null), dehydro (locants)}, or null. */
+export function takeHydrogenationPrefixes(text) {
+  const hydro = HYDRO_PREFIXES.exec(text),
+    taken = takeDehydroPrefixes(hydro ? text.slice(0, hydro.index) : text);
+  return taken && { prefixText: taken.rest.replace(/-$/, ''), hydro, dehydro: taken.dehydro };
+}
+/* The bonds of a monocycle named by "desidro" at these locants, by bond locant; null when they do not join them two
+   by two. */
+export function dehydroBondLocants(dehydro, size) {
+  const follows = (a, b) => b === (a % size) + 1,
+    pairs = perfectMatching(dehydro, a => dehydro.filter(b => follows(a, b) || follows(b, a)));
+  return pairs && pairs.map(([a, b]) => (follows(a, b) ? a : b));
 }
 /* P-31.2.1: hydro prefixes at the end of the prefixes, just before the parent name:
    "3,4-di-hidro-", "1,2-dihidro", "4a,8a-di-hidro"; without locants when they saturate a fused
@@ -551,7 +596,7 @@ function hantzschStemsIn(text) {
 /* P-25.2.2.1.2: a mancude ring of more than ten members as a component of a fusion name, named from the
    saturated ring with the ending "ina": 1,4,8,11-oxatriazaciclotetradecina, 1,8-dioxaciclooctadecina.
    No vowel is elided and the locants are always cited. */
-const MAX_HANTZSCH_SIZE = 10;
+export const MAX_HANTZSCH_SIZE = 10;
 function macrocycleStem(size, counts) {
   if (!IUPAC_STEMS[size] || !counts.length) return null;
   const terms = counts.map(([element, count]) =>
@@ -749,20 +794,15 @@ function readHeteroLocants(text) {
     marks: items.map(([, , mark]) => mark)
   };
 }
-/* Every way to read a heteromonocycle parent hydride in `text`: [{at, end, hydride}], where `at`
-   is where its name begins (indicated hydrogen and heteroatom locants included), `end` where its
-   stem ends, and `hydride` the hydride of the substitutive grammar with its `hetero` description
-   {elements, indicated (locants), mancude}. Without indicated hydrogen, a mancude ring that needs
-   it takes the lowest locant possible. */
-export const readHeteromonocycleHydrides = rememberByText(text => {
+/* The rings that the heteromonocycle stems in `text` name with the heteroatom locants before them: [{at (where those
+   begin), end (where the stem ends), entry, elements, hydrogenText (the indicated hydrogen just before, or undefined)}]. */
+export const readHeteromonocycles = rememberByText(text => {
   const readings = [];
   for (const [stem, entry] of heteromonocycleStemsFor(text)) {
     for (let at = text.indexOf(stem); at >= 0; at = text.indexOf(stem, at + 1)) {
       const before = BEFORE_STEM.exec(text.slice(0, at)),
-        hydrogenText = before[1],
         cited = readHeteroLocants(before[2]),
         locantText = cited.locants.some(loc => loc !== null);
-      if (hydrogenText && !entry.mancude) continue;
       let heteroAt = entry.retained;
       if (heteroAt) {
         // Only the atoms with a nonstandard bonding number are located in a retained name (1H-1λ⁴-tiofeno).
@@ -801,16 +841,36 @@ export const readHeteromonocycleHydrides = rememberByText(text => {
       }
       const elements = Array.from({ length: entry.size }, (_, k) => heteroAt.get(k + 1) || 'C');
       if (elements.some(symbol => bondingNumberOf(symbol) < 2)) continue;
-      let indicated = [];
-      if (entry.mancude) {
-        const given = hydrogenText ? hydrogenText.split(',').map(item => parseInt(item, 10)) : null,
-          tries = given ? [given] : [[], ...Array.from({ length: entry.size }, (_, k) => [k + 1])];
-        indicated = tries.find(candidate => mancudeDoubleLocants(elements, candidate));
-        if (!indicated) continue;
-      }
       readings.push({
-        at: at - before[0].length,
+        at: at - (before[2] ? before[2].length + 1 : 0),
         end: at + stem.length,
+        entry,
+        elements,
+        hydrogenText: before[1]
+      });
+    }
+  }
+  return readings;
+});
+/* Every way to read a heteromonocycle parent hydride in `text`: [{at, end, hydride}], where `at`
+   is where its name begins (indicated hydrogen and heteroatom locants included), `end` where its
+   stem ends, and `hydride` the hydride of the substitutive grammar with its `hetero` description
+   {elements, indicated (locants), mancude}. Without indicated hydrogen, a mancude ring that needs
+   it takes the lowest locant possible. */
+export const readHeteromonocycleHydrides = rememberByText(text =>
+  readHeteromonocycles(text).flatMap(({ at, end, entry, elements, hydrogenText }) => {
+    if (hydrogenText && !entry.mancude) return [];
+    let indicated = [];
+    if (entry.mancude) {
+      const given = hydrogenText ? hydrogenText.split(',').map(item => parseInt(item, 10)) : null,
+        tries = given ? [given] : [[], ...Array.from({ length: entry.size }, (_, k) => [k + 1])];
+      indicated = tries.find(candidate => mancudeDoubleLocants(elements, candidate));
+      if (!indicated) return [];
+    }
+    return [
+      {
+        at: at - (hydrogenText ? hydrogenText.length + 1 : 0),
+        end,
         hydride: {
           length: entry.size,
           cyclic: true,
@@ -825,11 +885,10 @@ export const readHeteromonocycleHydrides = rememberByText(text => {
             doubles: entry.mancude ? mancudeDoubleLocants(elements, indicated) : []
           }
         }
-      });
-    }
-  }
-  return readings;
-});
+      }
+    ];
+  })
+);
 
 /* ================= Heteromonocycles as fusion components (P-25.3.2.1) =================
    A mancude heteromonocycle named as a component of a fused system: its name without indicated

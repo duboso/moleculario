@@ -9,7 +9,9 @@ import {
 import { MAX_SEARCH_CHARS, norm } from '../constants.js';
 import { NomenclatureError, rethrowUnlessRefusal } from './errors.js';
 import { readMultipliedCarbamicAcid } from './carbamic-units.js';
-import { oxoacidOfAnion, readOxoacidName } from './oxoacids.js';
+import { oxoacidOfAnion } from './oxoacid-names.js';
+import { readMultipliedOxoacids } from './multiplied-oxoacids.js';
+import { readOxoacidName } from './oxoacid-reader.js';
 import { placesOf } from './locants.js';
 import { namedGraphsEquivalent } from './verification.js';
 import {
@@ -32,21 +34,25 @@ import {
   internalSpelling,
   IUPAC_COMPLEX_MULTIPLIERS,
   IUPAC_MULTIPLIERS,
+  readOxideWord,
   IUPAC_ROOTS,
   citeLocant,
-  LOCANT_PATTERN,
   withoutNestedSuperscripts,
   nitrogenLocant,
   normalizeEnclosingMarks,
   normalizeEnglishIUPACName,
   organylGroupName,
   organylWord,
+  readLocant,
+  SUPERSCRIPT_DIGITS,
+  readSuperscript
+} from './lexicon.js';
+import {
   protectStereodescriptors,
   readStereodescriptorList,
-  readLocant,
   restoreStereodescriptors,
-  SUPERSCRIPT_DIGITS
-} from './lexicon.js';
+  readWrittenStereodescriptors
+} from './stereodescriptors.js';
 import {
   hasLongestNamedParent,
   hasPreferredNumbering,
@@ -77,22 +83,23 @@ import { readOrganometallicName } from './organometallics.js';
 import { readAnhydrideName } from './anhydrides.js';
 import { isAcylHalideName, readAcylHalideName } from './acyl-halides.js';
 import { readCarbonicAcid } from './carbonic-acids.js';
+import { readCarbonohydrazonicAmide } from './carbonohydrazonic-amides.js';
 import { readClassWords, readPolycarbonicAcid } from './polycarbonic-acids.js';
 import { readHydroxylamineName, readSuffixedHydroxylamine } from './hydroxylamine.js';
 import { readCommonHydrideName, readMononuclearHydrideName } from './mononuclear.js';
 import { readRetainedName } from './retained-names.js';
 import { expandOxamic, expandRetainedYlium } from './render.js';
 import { readAcyliumName } from './acylium.js';
-import { readPolynuclearOxoacid } from './polynuclear-oxoacids.js';
+import { readPolynuclearOxoacid } from './polynuclear-reader.js';
 import { readFunctionalOxide } from './imine-oxides.js';
 import { readCyanamide, readCyanate, readCyanicAcid, readCyanicDerivative } from './cyanates.js';
-import { readThioateAnion } from './thioate-anions.js';
+import { readAcidAnion } from './acid-anions.js';
 import { readAmidiniumName } from './amidinium.js';
 import { fusedTemplateNamed } from './fused-rings.js';
 import { phaneReadLocant } from './phanes.js';
 import { assemblyReadLocant, readHydrideEnding, readSubstitutiveParents } from './substitutive-grammar.js';
-import { twoAtomLocantsImplied, twoAtomPlacements } from './name-tree.js';
-import { chainEndPair, heteroChainNamed } from './hetero-chains.js';
+import { placementIsImplied, prefixPlacements } from './name-tree.js';
+import { heteroChainNamed, isReversible } from './hetero-chains.js';
 import { readAdduct } from './adducts.js';
 import { readWithoutCharge } from './metal-charges.js';
 import { readInorganicIon, readSaltName, readUsualAnion } from './salts.js';
@@ -105,13 +112,10 @@ import {
   isHalideWord,
   readEsterWords,
   extractNitrogenLocatedPrefixes,
-  readOrganylWord
+  readOrganylWord,
+  ORGANYL_LETTERS
 } from './located-prefixes.js';
-// The primes of a stereodescriptor's locant say which unit of a multiplicative name it is on, or
-// which component of a spiro system; they follow the number (6′aR, P-14.3.5) or the locant (6a′R).
-const STEREODESCRIPTOR_PART = new RegExp(
-  `^(?:(\\d+)([′']*)((?:[a-i][${SUPERSCRIPT_DIGITS}]*|[${SUPERSCRIPT_DIGITS}]+)?))?([′']*)([RSEZrsez])$`
-);
+import { GROUP_LETTERS, groupOfLetters } from './peroxy-groups.js';
 function parseLocantList(raw, expected = null) {
   const locants = raw.split(',').map(Number);
   return locants.every(x => Number.isInteger(x) && x >= 1) && (!expected || locants.length === expected)
@@ -274,7 +278,7 @@ function readSubstitutiveName(name) {
   const { s, stereo, describe, nitrogenPrefixes } = name;
   // Substitutive names: prefixes + parent hydride + unsaturation + suffix (substitutive-grammar.js).
   let nonPreferredCandidate = null;
-  for (const { prefixText, hydride, parent, retained } of readSubstitutiveParents(s)) {
+  for (const { prefixText, hydride, parent, retained, hasOtherForm } of readSubstitutiveParents(s)) {
     const { length: n, cyclic, aromatic } = hydride,
       assembly = hydride.assembly ?? null,
       phane = hydride.phane ?? null;
@@ -346,7 +350,7 @@ function readSubstitutiveName(name) {
     // P-14.3.4.4: on hydrazine and diazene the prefixes without locants are those that make one
     // isomer only (fenilhidrazina, di(propan-2-ilideno)hidrazina).
     const chain = hydride.heteroChain && heteroChainNamed(hydride.heteroChain),
-      endPair = chain && chainEndPair(chain);
+      reversible = chain && isReversible(chain);
     const filled =
       prefixes.hasUnlocated &&
       chain &&
@@ -362,17 +366,17 @@ function readSubstitutiveName(name) {
         'hasUnlocated',
         { value: false }
       );
-    if (prefixes.hasUnlocated && prefixes.length && endPair) {
+    if (prefixes.hasUnlocated && prefixes.length && reversible) {
       // A suffix takes one place of its atom (fenildiazenocarbonitrila).
-      const room = endPair.map(
-          k => chain.room[k] - (parent.kind ? parent.locants.filter(loc => loc === k + 1).length : 0)
+      const room = chain.room.map(
+          (bonds, k) => bonds - (parent.kind ? parent.locants.filter(loc => loc === k + 1).length : 0)
         ),
         trees = prefixes.map(entry => entry.prefix),
-        placements = twoAtomPlacements(room, trees);
+        placements = prefixPlacements(room, trees);
       if (!prefixes.every(entry => entry.unlocated) || !placements.length) continue;
-      if (!twoAtomLocantsImplied(room, trees, true)) continue;
+      if (!placementIsImplied(room, trees, true)) continue;
       prefixes = Object.defineProperty(
-        prefixes.map((entry, k) => ({ ...entry, loc: endPair[placements[0][k] - 1] + 1 })),
+        prefixes.map((entry, k) => ({ ...entry, loc: placements[0][k] })),
         'hasUnlocated',
         { value: false }
       );
@@ -420,6 +424,7 @@ function readSubstitutiveName(name) {
             ...assembly.junctions.flat(),
             ...assembly.indicated,
             ...(assembly.hydro ?? []),
+            ...(assembly.dehydro ?? []),
             ...(assembly.added ?? [])
           ])
         : fusedLocants
@@ -449,7 +454,13 @@ function readSubstitutiveName(name) {
           hydride.heteroChain ||
           assembly
         ) || hasPreferredNumbering(parent, prefixes, n, cyclic, aromatic, stereo);
-    const graph = buildSubstitutiveStructure(describe(hydride, parent, prefixes), parseIUPACName);
+    let graph = null;
+    try {
+      graph = buildSubstitutiveStructure(describe(hydride, parent, prefixes), parseIUPACName);
+    } catch (error) {
+      rethrowUnlessRefusal(error);
+      if (!hasOtherForm) throw error;
+    }
     if (!graph) continue;
     if (!longestParent || !preferredNumbering) {
       if (!nonPreferredCandidate) {
@@ -472,14 +483,14 @@ function readSubstitutiveName(name) {
 // The organyl groups of an ester name (esterOrganyls) are attached only by the readers that build
 // through `finish` or `describe`, and by readMultiplicativeEster; the others refuse such a name.
 const withoutEsterOrganyls = read => (reading, parseName) =>
-  reading.esterOrganyls.length || reading.oxide ? undefined : read(reading, parseName);
+  reading.esterOrganyls.length || reading.oxides.length ? undefined : read(reading, parseName);
 const readMultiplicativeReading = withoutEsterOrganyls(readMultiplicativeName);
 /* P-51.3.1, P-65.6.3.3.2: the ester of an acid named by multiplicative nomenclature
    (3,3′-oxidibenzoato de dimetila), one organyl group on each acid group; different ones are cited
    without locants, so they must give one structure in any order. */
 function readMultiplicativeEster(reading) {
   const { esterOrganyls, acidAtom } = reading;
-  if (!esterOrganyls.length || reading.oxide) return undefined;
+  if (!esterOrganyls.length || reading.oxides.length) return undefined;
   const acid =
     readMultipliedCarbamicAcid(reading, parseIUPACName) ??
     readMultiplicativeName({ ...reading, esterOrganyls: [] }, parseIUPACName);
@@ -524,6 +535,7 @@ const NAME_READERS = Object.freeze([
    propanedioate), in the Portuguese form readEsterWords reads ("acetato de etila"); undefined for
    other names. Without it the words would be read run together, as a substituted anion
    (ethylacetate). */
+const LETTERED_ORGANYL = new RegExp(`^(${ORGANYL_LETTERS}-)?(.*)$`, 'i');
 function englishEsterWords(source) {
   const words = source.trim().split(/\s+/),
     // P-67.1.3.2: a partial ester, "methyl dihydrogen phosphate".
@@ -541,7 +553,7 @@ function englishEsterWords(source) {
     ' de ' +
     organyls
       .map(word => {
-        const [, letters = '', group] = /^((?:Se|Te|O|S)(?:,(?:Se|Te|O|S))*-)?(.*)$/i.exec(word);
+        const [, letters = '', group] = LETTERED_ORGANYL.exec(word);
         const own = normalizeEnglishIUPACName(group);
         return letters + (isOxime(word) ? own : organylWord(own));
       })
@@ -555,13 +567,13 @@ function englishEsterWords(source) {
    of its acid group. Undefined when the name does not have this form. */
 function readPolyolEster(source) {
   const match = /^(\S.*[ai]to[)\]}]*)\s+de\s+(\S+)$/i.exec(source.trim());
-  if (!match || isHalideWord(match[1])) return undefined;
+  if (!match || match[1].split(/\s+e\s+/).every(isHalideWord)) return undefined;
   const word = normalizeEnclosingMarks(internalSpelling(norm(protectStereodescriptors(match[2])))),
     // P-93.4.2.4: diacetato de (2R)-propano-1,2-di-ila.
     { stereo, rest: organyl } = readStereodescriptorList(word) ?? { stereo: [], rest: word },
     central = readPolyvalentGroup(organylGroupName(organyl), parseIUPACName);
   if (!central) return undefined;
-  if (stereo.some(({ loc }) => loc === null)) return null;
+  if (stereo.some(({ loc, to }) => loc === null || to !== undefined)) return null;
   central.stereo = stereo;
   const cited = match[1]
       .trim()
@@ -741,11 +753,6 @@ function readBridgedEster(source) {
   });
   return others.every(other => namedGraphsEquivalent(first, other)) ? first : null;
 }
-// The stereodescriptors that open a name: (2R,3S)-, (E)-.
-const LOCATED_DESCRIPTOR = `(?:${LOCANT_PATTERN}[′']*[RSEZrsez]|[RSEZrsez])`,
-  LEADING_STEREODESCRIPTORS = new RegExp(
-    `^\\(\\s*(${LOCATED_DESCRIPTOR}(?:\\s*,\\s*${LOCATED_DESCRIPTOR})*)\\s*\\)\\s*-`
-  );
 export function parseIUPACName(name) {
   let refusal = null;
   try {
@@ -766,142 +773,211 @@ export function parseIUPACName(name) {
   if (refusal) throw refusal;
   return null;
 }
+/* A refusal (null) of these readers leaves the name to the next ones. */
+const unlessRead = read => text => read(text) || undefined;
+/* The readers of a name that is of a class of its own or has its own word order, tried in this order: each gives its
+   structure, null when the name is of that class but cannot be read, or undefined when it is not of it. */
+const WHOLE_NAME_READERS = [
+  // P-14.8, IR-5.5: sulfato de cobre(2+)—água (1/5), sulfato de cobre(2+) penta-hidratado.
+  text => readAdduct(text, parseIUPACName),
+  // P-21.1.1.2: amônia, água, sulfeto de hidrogênio.
+  unlessRead(readCommonHydrideName),
+  // Tolueno, anisol, acetileno.
+  text => readRetainedName(text, parseIUPACName),
+  // P-72.2.2.3, P-77.1: a salt, "<ânion> de <cátion>" or "<cation> <anion>", each ion read as a
+  // name of its own.
+  unlessRead(readInorganicIon),
+  // Tiossulfato, persulfato.
+  text => readUsualAnion(text, parseIUPACName),
+  text => readSaltName(text, parseIUPACName),
+  // P-82: (2-²H₁)etan-1-ol.
+  text => (hasIsotopeDescriptor(text) ? readIsotopicName(text, parseIUPACName) : undefined)
+];
+/* P-71: metila, metanaminila, metoxila. */
+const readRadical = text =>
+  readRadicalName(
+    text,
+    parseIUPACName,
+    (graph, own) =>
+      suffixNitrogen(graph, null) ?? letteredNitrogen(graph, own, { primes: 0, at: null }, 1, parseIUPACName)
+  );
+/* Those that take the stereodescriptors as they are written. P-91, P-93: CIP descriptors are case-sensitive (R/S differ
+   from pseudoasymmetric r/s), so they are read before the name body is case-folded; a name rebuilt from parts of
+   another (an acyl group's acid) may carry protected ones. */
+const DESCRIBED_NAME_READERS = [
+  unlessRead(readSuffixedHydroxylamine),
+  // P-67.2.1: ácido difosfórico, trifosfato.
+  text => readPolynuclearOxoacid(text, parseIUPACName),
+  // P-74.2.2.2.1.2, P-68.3.1.3.3: acetonitrila óxido, difenildiazeno óxido.
+  text => readFunctionalOxide(text, parseIUPACName),
+  // P-72.2.2.2.1.1: etanotioato, etanoperoxoato.
+  text => readAcidAnion(text, parseIUPACName),
+  // P-73.1.2.1: guanidínio, etanimidamídio.
+  text => readAmidiniumName(text, parseIUPACName),
+  // P-73.1.2.2: N,N′-dimetil-O-feniluronio.
+  text => readUronium(text, parseIUPACName),
+  // P-69: metil-lítio, brometo de metilmagnésio, ferroceno.
+  text => readOrganometallicName(text, parseIUPACName),
+  // P-72.3: hexafluoro-λ⁵-fosfanueto.
+  text => readLambdaIon(text, parseIUPACName),
+  // P-73.5.1.1: (1,4-fenileno)bis(fosfânio).
+  text => readMultipliedIon(text, parseIUPACName),
+  // P-68.4.2: metildissulfanol.
+  text => readChalcogenChain(text, parseIUPACName),
+  // P-73.2: metoxílio, etanaminílio.
+  text => readRadical(text) ?? readYliumName(text, readRadical),
+  // P-65.2.2: tiocianato de benzila.
+  unlessRead(
+    text =>
+      readCyanicAcid(text) ??
+      readCyanicDerivative(text) ??
+      readCyanate(text, parseIUPACName) ??
+      readCyanamide(text, parseIUPACName)
+  ),
+  // P-67.1: the acids of the elements other than carbon, their esters, halides and amides.
+  unlessRead(text => readOxoacidName(text, parseIUPACName)),
+  unlessRead(text => readMultipliedOxoacids(text, parseIUPACName))
+];
+function firstReading(readers, text) {
+  for (const read of readers) {
+    const graph = read(text);
+    if (graph !== undefined) return graph;
+  }
+  return undefined;
+}
+/* The text of a name as the readers take it; null when it is no name. */
+function readableText(name) {
+  // Double and triple primes may be written as one character (2″, 2‴); names have them as repeated
+  // primes (P-16.9.6), and so do all the readers from here on.
+  const primed = withoutNestedSuperscripts(name.replaceAll('″', '′′').replaceAll('‴', '′′′')),
+    // P-14.1.3: the λ of a nonstandard bonding number may be written in full (lambda5, lambda^5).
+    lettered = primed.replace(/lambda\^?(?=\d)/gi, 'λ'),
+    // Ácido S-etanotioico, óxido de acetonitrila, 1-óxido de piridina: the readers take the class word in its
+    // internal place.
+    text = internalOrder(lettered.trim().replace(/\s+/g, ' ').normalize('NFC'));
+  // Two hyphens in a row are what is left of a locant (3,3-dimetil--metoxibutanal).
+  return /[-‐‑]{2}/.test(text) ? null : text;
+}
+/* P-65.1.5.1: the class word of an acid, and its letter, "S-ácido", "O-ácido" ("ethanethioic S-acid"): the atom that
+   bears the hydrogen. {rest: the name without them, letters: null without any, acidWord: the letter of every acid group,
+   'mixed' when they differ, 'any' without letter: read as the S-acid (Se-, Te-)}; null when the name is not of an
+   acid. */
+const SUPERSCRIPT = new RegExp(`[${SUPERSCRIPT_DIGITS}]+$`),
+  ACID_LETTER = `(?:${GROUP_LETTERS})[${SUPERSCRIPT_DIGITS}]*`;
+const ACID_LETTERS = new RegExp(
+  `^(${ACID_LETTER}(?:,${ACID_LETTER})*)-(?=[áa]cido\\s)|\\s(${ACID_LETTER}(?:,${ACID_LETTER})*)-(?=acid$)`,
+  'i'
+);
+function takeAcidWord(source) {
+  const letter = ACID_LETTERS.exec(source),
+    // One letter for alike acids (S,S-ácido); the letters of different atoms are those of the
+    // carbonic acids (O,S-ácido carbonoditioico; carbonic-acids.js).
+    written = (letter?.[1] ?? letter?.[2])?.split(','),
+    letters = written?.map(text => groupOfLetters(text.replace(SUPERSCRIPT, ''))),
+    // P-65.2.3.1.2.2: those of the acids of several centers have locants (S¹,S³-ácido 1,3-ditiodicarbônico).
+    locants = written
+      ?.map(text => SUPERSCRIPT.exec(text)?.[0])
+      .map(text => (text ? readSuperscript(text) : null)),
+    acidWord = letters
+      ? new Set(letters).size > 1 || locants.some(locant => locant !== null)
+        ? 'mixed'
+        : letters[0]
+      : 'any',
+    text = letter ? source.replace(letter[0], letter[1] ? '' : ' ') : source,
+    word = /^[áa]cido\s*/i.exec(text)?.[0] ?? '',
+    rest = text.slice(word.length);
+  // The word belongs to the name of an acid ("-ico", "-oso"), which may be an oxide too.
+  return word && !/(?:ico|oso)[)\]}]*(?:\s+\S+[óo]xido)?$/i.test(rest)
+    ? null
+    : { rest, letters, locants, acidWord };
+}
+/* The stereodescriptors at the front of a name: {rest, text, stereo: [{loc, to?, kind, primes?}]}; null for one that
+   cannot be read. The primes of a locant say which unit of a multiplicative name it is on (P-15.3), or which component
+   of a spiro system or ring assembly, so they are counted apart from it. */
+function takeStereodescriptors(source) {
+  const read = readWrittenStereodescriptors(source.replace(/'/g, '′'));
+  if (!read) return { rest: source, text: '', stereo: [] };
+  const locants = read.list.split(',').map(item => /^[^(RSEZrsez]*/.exec(item.trim())[0]);
+  // A prime between the number and a superscript is not a locant (8′¹).
+  if (locants.some(locant => MISPLACED_PRIME.test(locant))) return null;
+  return {
+    rest: source.slice(read.text.length),
+    text: source.slice(0, read.text.length),
+    stereo: read.stereo.map((item, k) => {
+      const primes = locants[k].match(/′/g)?.length ?? 0;
+      return primes ? { ...item, loc: readLocant(locants[k].replace(/′/g, '')), primes } : item;
+    })
+  };
+}
+const MISPLACED_PRIME = new RegExp(`^\\d+′+[${SUPERSCRIPT_DIGITS}]`);
+/* P-62.5: an amine oxide, "<amine> N-óxido" ("<amine> N-oxide"): the amine with an O⁻ on the
+   suffix nitrogen of the locant, or on those of several (N¹,N²-dióxido); "<hydride> 1-óxido", that of a ring
+   nitrogen. {rest, oxides: their locants, oxideElement: S in a sulfide}. */
+function takeOxideWord(source) {
+  const word = readOxideWord(source);
+  return word
+    ? {
+        rest: source.slice(0, word.start),
+        oxides: word.locants.map(locant => (/^\d/.test(locant) ? readLocant(locant) : locant)),
+        oxideElement: word.element
+      }
+    : { rest: source, oxides: [], oxideElement: 'O' };
+}
+/* The structure a substitutive name describes, as renderSubstitutiveName writes it: the parent
+   hydride read (substitutive-grammar.js) with its ending `parent`, the prefixes, and what was read of the rest of the
+   name. */
+const describeReading = (hydride, parent, prefixes, { stereo, ...ownSuffix }) => ({
+  parent: {
+    hetero: hydride.hetero ?? null,
+    fused: hydride.fused ?? null,
+    system: hydride.system ?? null,
+    phane: hydride.phane ?? null,
+    mononuclear: hydride.mononuclear ?? null,
+    heteroChain: hydride.heteroChain ?? null,
+    length: hydride.length,
+    cyclic: hydride.cyclic,
+    aromatic: hydride.aromatic,
+    doubles: hydride.aromatic ? [] : parent.doubles || [],
+    triples: hydride.aromatic ? [] : parent.triples || [],
+    assembly: hydride.assembly ?? null,
+    dehydro: hydride.dehydro ?? hydride.assembly?.dehydro ?? []
+  },
+  suffix: {
+    kind: parent.kind ?? null,
+    locants: parent.locants || [],
+    skeletalIons: parent.skeletalIons ?? [],
+    acidHydrogens: parent.acidHydrogens ?? 0,
+    ...ownSuffix
+  },
+  prefixes,
+  stereo
+});
 function parseWholeName(name) {
   if (typeof name !== 'string') throw new NomenclatureError('O nome IUPAC deve ser texto.');
   if (name.length > MAX_SEARCH_CHARS)
     throw new NomenclatureError('A entrada excede o limite de ' + MAX_SEARCH_CHARS + ' caracteres.');
-  // Double and triple primes may be written as one character (2″, 2‴); names have them as repeated
-  // primes (P-16.9.6), and so do all the readers from here on.
-  name = withoutNestedSuperscripts(name.replaceAll('″', '′′').replaceAll('‴', '′′′'));
-  // P-14.1.3: the λ of a nonstandard bonding number may be written in full (lambda5, lambda^5).
-  name = name.replace(/lambda\^?(?=\d)/gi, 'λ');
-  // Ácido S-etanotioico, óxido de acetonitrila, 1-óxido de piridina: the readers take the class word in its
-  // internal place.
-  name = internalOrder(name.trim().replace(/\s+/g, ' ').normalize('NFC'));
-  // Two hyphens in a row are what is left of a locant (3,3-dimetil--metoxibutanal).
-  if (/[-‐‑]{2}/.test(name)) return null;
-  // P-14.8, IR-5.5: sulfato de cobre(2+)—água (1/5), sulfato de cobre(2+) penta-hidratado.
-  const adduct = readAdduct(name, parseIUPACName);
-  if (adduct !== undefined) return adduct;
-  // P-21.1.1.2: amônia, água, sulfeto de hidrogênio.
-  const hydride = readCommonHydrideName(name);
-  if (hydride) return hydride;
-  // Tolueno, anisol, acetileno.
-  const retainedWhole = readRetainedName(name, parseIUPACName);
-  if (retainedWhole !== undefined) return retainedWhole;
-  // P-91/P-93: CIP descriptors are case-sensitive (R/S differ from pseudoasymmetric r/s),
-  // so they are read from the original text before the name body is case-folded.
-  // A name rebuilt from parts of another (an acyl group's acid) may carry protected descriptors.
-  // P-72.2.2.3, P-77.1: a salt, "<ânion> de <cátion>" or "<cation> <anion>", each ion read as a
-  // name of its own.
-  const ion = readInorganicIon(name);
-  if (ion) return ion;
-  // Tiossulfato, persulfato.
-  const usual = readUsualAnion(name, parseIUPACName);
-  if (usual !== undefined) return usual;
-  const salt = readSaltName(name, parseIUPACName);
-  if (salt !== undefined) return salt;
-  // P-82: (2-²H₁)etan-1-ol.
-  if (hasIsotopeDescriptor(name)) return readIsotopicName(name, parseIUPACName);
-  let source = restoreStereodescriptors(name.trim());
-  // P-67.2.1: ácido difosfórico, trifosfato.
-  const suffixedHydroxylamine = readSuffixedHydroxylamine(source);
-  if (suffixedHydroxylamine) return suffixedHydroxylamine;
-  const polynuclear = readPolynuclearOxoacid(source, parseIUPACName);
-  if (polynuclear !== undefined) return polynuclear;
-  // P-74.2.2.2.1.2, P-68.3.1.3.3: acetonitrila óxido, difenildiazeno óxido.
-  const oxideOfNeutral = readFunctionalOxide(source, parseIUPACName);
-  if (oxideOfNeutral !== undefined) return oxideOfNeutral;
-  // P-72.2.2.2.1.1: etanotioato, etanoperoxoato.
-  const thioate = readThioateAnion(source, parseIUPACName);
-  if (thioate !== undefined) return thioate;
-  // P-73.1.2.1: guanidínio, etanimidamídio.
-  const amidinium = readAmidiniumName(source, parseIUPACName);
-  if (amidinium !== undefined) return amidinium;
-  // P-73.1.2.2: N,N′-dimetil-O-feniluronio.
-  const uronium = readUronium(source, parseIUPACName);
-  if (uronium !== undefined) return uronium;
-  // P-69: metil-lítio, brometo de metilmagnésio, ferroceno.
-  const organometallic = readOrganometallicName(source, parseIUPACName);
-  if (organometallic !== undefined) return organometallic;
-  // P-72.3: hexafluoro-λ⁵-fosfanueto.
-  const lambdaIon = readLambdaIon(source, parseIUPACName);
-  if (lambdaIon !== undefined) return lambdaIon;
-  // P-73.5.1.1: (1,4-fenileno)bis(fosfânio).
-  const cations = readMultipliedIon(source, parseIUPACName);
-  if (cations !== undefined) return cations;
-  // P-68.4.2: metildissulfanol.
-  const chalcogenChain = readChalcogenChain(source, parseIUPACName);
-  if (chalcogenChain !== undefined) return chalcogenChain;
-  // P-71: metila, metanaminila, metoxila.
-  const readRadical = text =>
-    readRadicalName(
-      text,
-      parseIUPACName,
-      (graph, own) =>
-        suffixNitrogen(graph, null) ??
-        letteredNitrogen(graph, own, { primes: 0, at: null }, 1, parseIUPACName)
-    );
-  // P-73.2: metoxílio, etanaminílio.
-  const radical = readRadical(source) ?? readYliumName(source, readRadical);
-  if (radical !== undefined) return radical;
-  // P-65.2.2: tiocianato de benzila.
-  const cyanate =
-    readCyanicAcid(source) ??
-    readCyanicDerivative(source) ??
-    readCyanate(source, parseIUPACName) ??
-    readCyanamide(source, parseIUPACName);
-  if (cyanate) return cyanate;
-  // P-67.1: the acids of the elements other than carbon, their esters, halides and amides.
-  const oxoacid = readOxoacidName(source, parseIUPACName);
-  if (oxoacid) return oxoacid;
-  // P-65.1.5.1: "S-ácido", "O-ácido" ("ethanethioic S-acid"): the atom that bears the hydrogen. An
-  // acid without the letter is read as the S-acid (Se-, Te-).
-  const acidLetter =
-      /^((?:Se|Te|O|S)(?:,(?:Se|Te|O|S))*)-(?=[áa]cido\s)|\s(?:((?:Se|Te|O|S)(?:,(?:Se|Te|O|S))*)-)(?=acid$)/i.exec(
-        source
-      ),
-    // One letter for alike acids (S,S-ácido); the letters of different atoms are those of the
-    // carbonic acids (O,S-ácido carbonoditioico; carbonic-acids.js).
-    acidLetters = (acidLetter?.[1] ?? acidLetter?.[2])
-      ?.split(',')
-      .map(letter => letter[0].toUpperCase() + letter.slice(1).toLowerCase()),
-    acidWord = acidLetters ? (new Set(acidLetters).size > 1 ? 'mixed' : acidLetters[0]) : 'any';
-  if (acidLetter) source = source.replace(acidLetter[0], acidLetter[1] ? '' : ' ');
-  const acidName = /^[áa]cido\s*/i.exec(source);
-  if (acidName) {
-    source = source.slice(acidName[0].length);
-    // The word belongs to the name of an acid ("-ico", "-oso"), which may be an oxide too.
-    if (!/(?:ico|oso)[)\]}]*(?:\s+\S+[óo]xido)?$/i.test(source)) return null;
-  }
-  const stereo = [];
-  const descriptor = LEADING_STEREODESCRIPTORS.exec(source);
-  if (descriptor) {
-    for (const part of descriptor[1].split(',')) {
-      // A fusion atom has a letter locant (4aR, P-25.3.1.3), an interior one a superscript too.
-      const m = STEREODESCRIPTOR_PART.exec(part.trim());
-      if (!m) return null;
-      // E/Z have no lowercase meaning, so their case is normalized; r/s keep theirs.
-      const kind = m[5] === 'e' || m[5] === 'z' ? m[5].toUpperCase() : m[5],
-        primes = (m[2] ?? '').length + m[4].length;
-      // A prime between the number and a superscript is not a locant (8′¹).
-      if (m[2] && m[3] && !/^[a-i]/.test(m[3])) return null;
-      // Primed locants belong to the units of a multiplicative name (P-15.3).
-      stereo.push({ loc: m[1] ? readLocant(m[1] + m[3]) : null, kind, ...(primes ? { primes } : {}) });
-    }
-    source = source.slice(descriptor[0].length);
-  }
-  // P-62.5: an amine oxide, "<amine> N-óxido" ("<amine> N-oxide"): the amine with an O⁻ on the
-  // suffix nitrogen of the locant; "<hydride> 1-óxido", that of a ring nitrogen.
-  const oxideWord = /\s+(n[′']*[0-9⁰¹²³⁴⁵⁶⁷⁸⁹]*[′']*|\d+[a-i]?[′']*)-[óo]xid[oe]$/i.exec(source);
-  const oxideLocant = oxideWord ? oxideWord[1].replace(/'/g, '′') : null,
-    oxide = /^\d/.test(oxideLocant ?? '') ? readLocant(oxideLocant) : oxideLocant;
-  if (oxideWord) source = source.slice(0, oxideWord.index);
+  const text = readableText(name);
+  if (text === null) return null;
+  const whole = firstReading(WHOLE_NAME_READERS, text);
+  if (whole !== undefined) return whole;
+  const source = restoreStereodescriptors(text.trim()),
+    described = firstReading(DESCRIBED_NAME_READERS, source);
+  return described === undefined ? parseSubstitutiveName(source) : described;
+}
+/* A name of a parent hydride with its prefixes and suffix, or of an ester of an acid of that kind. */
+function parseSubstitutiveName(name) {
+  const acid = takeAcidWord(name),
+    descriptors = acid && takeStereodescriptors(acid.rest);
+  if (!descriptors) return null;
+  const { letters: acidLetters, locants: acidLocants, acidWord } = acid,
+    { stereo } = descriptors,
+    { rest, oxides, oxideElement } = takeOxideWord(descriptors.rest);
+  let source = rest;
   // The descriptors before a polyol ester are those of its first anion ((2E)-but-2-enoato e acetato de …).
-  const polyolEster = readPolyolEster((descriptor?.[0] ?? '') + source);
-  if (polyolEster !== undefined) return oxide ? null : polyolEster;
-  const bridgedEster = readBridgedEster((descriptor?.[0] ?? '') + source);
-  if (bridgedEster !== undefined) return oxide ? null : bridgedEster;
+  const polyolEster = readPolyolEster(descriptors.text + source);
+  if (polyolEster !== undefined) return oxides.length ? null : polyolEster;
+  const bridgedEster = readBridgedEster(descriptors.text + source);
+  if (bridgedEster !== undefined) return oxides.length ? null : bridgedEster;
   // P-65.6.3.2.1: an ester, "<anion> de <organyl groups>", is read as its acid with the organyl
   // groups on the oxygen atoms of the acid groups.
   const ester = readEsterWords(englishEsterWords(source) ?? source, parseIUPACName);
@@ -930,65 +1006,34 @@ function parseWholeName(name) {
     loc,
     prefix: requirePrefixTree(name, parseIUPACName)
   }));
-  const finish = (g, n, cyclic, parent) =>
-    completeNamedStructure(
-      g,
-      {
-        kind: parent?.kind ?? null,
-        locants: parent?.locants || [],
-        nitrogenPrefixes,
-        esterOrganyls,
-        oxide,
-        acidAtom
-      },
-      stereo,
-      n,
-      cyclic,
-      parseIUPACName
-    );
-  // The structure a substitutive name describes, as renderSubstitutiveName writes it: the parent
-  // hydride read (substitutive-grammar.js) with its ending, and the prefixes.
-  const describe = (hydride, parent, prefixes) => ({
-    parent: {
-      hetero: hydride.hetero ?? null,
-      fused: hydride.fused ?? null,
-      system: hydride.system ?? null,
-      phane: hydride.phane ?? null,
-      mononuclear: hydride.mononuclear ?? null,
-      heteroChain: hydride.heteroChain ?? null,
-      length: hydride.length,
-      cyclic: hydride.cyclic,
-      aromatic: hydride.aromatic,
-      doubles: hydride.aromatic ? [] : parent.doubles || [],
-      triples: hydride.aromatic ? [] : parent.triples || [],
-      assembly: hydride.assembly ?? null
-    },
-    suffix: {
-      kind: parent.kind ?? null,
-      locants: parent.locants || [],
-      skeletalIons: parent.skeletalIons ?? [],
-      acidHydrogens: parent.acidHydrogens ?? 0,
-      nitrogenPrefixes,
-      esterOrganyls,
-      oxide,
-      acidAtom
-    },
-    prefixes,
-    stereo
-  });
+  const ownSuffix = { nitrogenPrefixes, esterOrganyls, oxides, oxideElement, acidAtom },
+    finish = (g, n, cyclic, parent) =>
+      completeNamedStructure(
+        g,
+        { kind: parent?.kind ?? null, locants: parent?.locants || [], ...ownSuffix },
+        stereo,
+        n,
+        cyclic,
+        parseIUPACName
+      ),
+    describe = (hydride, parent, prefixes) =>
+      describeReading(hydride, parent, prefixes, { stereo, ...ownSuffix });
   const reading = {
     s,
     stereo,
     finish,
     describe,
-    nitrogenPrefixes,
-    esterOrganyls,
-    oxide,
-    acidAtom,
+    ...ownSuffix,
     acidLetters,
+    acidLocants,
     classWords
   };
-  if (classWords) return readPolycarbonicAcid(reading, parseIUPACName) ?? null;
+  if (classWords)
+    return (
+      readCarbonohydrazonicAmide(reading, parseIUPACName) ??
+      readPolycarbonicAcid(reading, parseIUPACName) ??
+      null
+    );
   // Primed descriptor locants are those of a multiplicative name's units, or primed locants of a
   // parent with two components (espiro[…], P-24.5.1).
   if (stereo.some(item => item.primes)) {

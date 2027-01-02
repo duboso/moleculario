@@ -19,8 +19,11 @@ import {
 import { readPolyvalentGroup, nameMultiplicative, namePolyvalentGroup } from './multiplicative.js';
 import { placesOf } from './locants.js';
 import { citeOrganylGroup, comparePrefixes, enclose, groupPrefixLocants } from './name-tree.js';
-import { fullOxoacidEsters, oxoacidAnion, oxoacidEsters, readOxoacidName } from './oxoacids.js';
-import { collectSubstituentAtoms, createMoleculeView } from './perception.js';
+import { fullOxoacidEsters, oxoacidEsters } from './oxoacid-centers.js';
+import { oxoacidAnion } from './oxoacid-names.js';
+import { readOxoacidName } from './oxoacid-reader.js';
+import { createMoleculeView } from './molecule-view.js';
+import { collectSubstituentAtoms } from './perception.js';
 import { perceiveRings } from './ring-perception.js';
 import { describeGroup } from './substituents.js';
 import {
@@ -37,7 +40,7 @@ function principalEsters(view) {
   const { principal, groups } = analyzeCharacteristicGroups(view) ?? {};
   if (principal?.kind !== 'carbonicEster') return principal?.esters ?? [];
   const links = groups.carbonicAcids.map(({ center, hydroxyls: [first, second], amino }) =>
-    amino && !second && first.element === 'O' && !first.peroxy && first.root !== null
+    amino && !second && first.key === 'O' && first.root !== null
       ? { carbonyl: center, oxygen: first.atoms[0], root: first.root }
       : null
   );

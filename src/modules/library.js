@@ -85,8 +85,6 @@ export const LIB = Object.freeze([
     'tetraóxido de dinitrogênio',
     ['tetróxido de dinitrogênio', 'N2O4']
   ],
-  [['tricloreto de nitrogênio'], 'ClN(Cl)Cl', 'tricloreto de nitrogênio'],
-  [['trifluoreto de nitrogênio'], 'FN(F)F', 'trifluoreto de nitrogênio'],
   [['difluoreto de oxigênio'], 'FOF', 'difluoreto de oxigênio'],
   [['dicloreto de enxofre'], 'ClSCl', 'dicloreto de enxofre'],
   [
@@ -201,6 +199,12 @@ export const LIB_ALIASES = Object.freeze([
     'ácido 2,2′,2′′,2′′′-(etano-1,2-di-ildinitrilo)tetra-acético',
     ['ethylenediaminetetraacetic acid', 'edetic acid']
   ],
+  // Configuração conferida no PubChem (CID 5284549).
+  [
+    ['dorzolamida'],
+    '(4S,6S)-4-(etilamino)-6-metil-7,7-dioxo-4,5,6,7-tetra-hidro-7λ⁶-tieno[2,3-b]tiopirano-2-sulfonamida',
+    ['dorzolamide']
+  ],
   [['estireno', 'vinilbenzeno'], 'etenilbenzeno', ['styrene']],
   [['éter dietílico'], 'etoxietano'],
   [['éter dimetílico'], 'metoximetano'],
@@ -257,6 +261,8 @@ export const LIB_ALIASES = Object.freeze([
   [['paracetamol'], 'N-(4-hidroxifenil)acetamida', ['acetaminophen']],
   [['prolina', 'L-prolina'], 'ácido (2S)-pirrolidina-2-carboxílico', ['proline', 'L-proline']],
   [['trifluoreto de boro'], 'trifluoroborano'],
+  [['tricloreto de nitrogênio'], 'amida dicloro-hipoclorosa'],
+  [['trifluoreto de nitrogênio'], 'amida difluoro-hipofluorosa'],
   [['pentafluoreto de fósforo'], 'pentafluoro-λ⁵-fosfano'],
   [['tetrafluoreto de enxofre'], 'tetrafluoro-λ⁴-sulfano'],
   [['hexafluoreto de enxofre'], 'hexafluoro-λ⁶-sulfano'],

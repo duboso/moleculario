@@ -12,7 +12,7 @@ import {
 } from './phanes.js';
 import { assemblyComponent, blockedPositions, fewestIndicated } from './ring-assemblies.js';
 import { perceiveRings } from './ring-perception.js';
-import { isChainHeteroatom, isCumulated, principalHeteroatomsOf } from './replacement-chains.js';
+import { chainSymbol, isChainHeteroatom, isCumulated, principalHeteroatomsOf } from './replacement-chains.js';
 import { baseElement } from './bonding-numbers.js';
 import { HANTZSCH_ELEMENTS } from './heteromonocycles.js';
 import { perceiveNamedRingSystem } from './ring-system-hydrides.js';
@@ -48,6 +48,7 @@ function componentSaturation(unit, junctionAtoms, cadj, atoms) {
    (P-31.1.6, P-31.2.3.3.4): the unit with `description`, `mancude`, `saturated` (atoms), `name` and
    `seniority` (P-44.2.1, the greater first); or null. */
 function amplificant(unit, junctionAtoms, view, cadj, heteroatomKey) {
+  if (unit.localized) return null;
   const { atoms } = view,
     mancude =
       unit.type === 'benzene' ||
@@ -188,7 +189,6 @@ export function linearPhaneParents(view, { units, cadj, admits, heldBy, heteroat
       ),
       rings = nodes.filter(node => node < systems.length),
       junctionAtoms = links.flatMap(link => [link.from, link.to]),
-      ringLink = link => [link.from, link.to].some(atom => systems.some(system => system.atoms.has(atom))),
       amplificants = new Map(
         rings.map(node => [
           node,
@@ -204,9 +204,7 @@ export function linearPhaneParents(view, { units, cadj, admits, heldBy, heteroat
       supported:
         nodes.every(node => node < systems.length || chainAtom(atomOf[node])) &&
         [...amplificants.values()].every(Boolean) &&
-        // P-31.1.6.1: a double bond between the chain and a ring has a compound locant, 8(9¹); not
-        // provided.
-        links.every(link => link.order === 1 || !ringLink(link)),
+        links.every(link => admitsLinkOrder(link, link.order, [...amplificants.values()])),
       // (a), (b): the senior amplificants; (c) the number of nodes.
       ranks: [...amplificants.values()]
         .map(unit => unit?.seniority ?? [])
@@ -274,7 +272,8 @@ function describePhane({ nodes, links, members, amplificants }, view, systemCoun
       nodes: list,
       links: links.map(({ from, to }, k) => ({ a: k, b: k + 1, from, to })),
       orders: [forward, [...forward].reverse()],
-      elementOf: atom => atoms[atom].el
+      // P-15.4.3.2.5: with its mark when its bonding number is not the standard one.
+      elementOf: atom => chainSymbol(atom, atoms, adj)
     });
   return numbered && { ...numbered, skeleton: { type: 'linear', size: nodes.length } };
 }
@@ -301,15 +300,46 @@ function shortestRings(members, neighbours) {
     }
   return found;
 }
-/* A ring system as a cyclophane: at least six nodes, two of them rings or ring systems not ortho-fused to the
-   large ring, one of these mancude: {phane, multiple, doubles}, `phane` null when it is not provided;
-   undefined when the system is not one. Its amplificants are the parts made by its smaller rings, in the
-   division that gives the most of them; its simplified skeleton is one ring, or a von Baeyer or spiro
-   system. `unitOf(atoms)`: a set of atoms as a unit (parent-hydride.js), or null. */
-export function cyclophaneOf(system, view, { cadj, unitOf, heteroatomKey }) {
-  const { atoms, adj } = view,
-    members = [...system.atoms],
-    neighbours = atom => cadj.get(atom).flatMap(edge => (system.atoms.has(edge.i) ? [edge.i] : [])),
+/* A test of whether a ring system `part` is fused to a large ring that leaves it at `end` and at another of its atoms
+   `ends`: ortho-fused by neighbouring atoms, or ortho- and peri-fused by atoms that one bond of each of its successive
+   rings joins (1 and 8 of naphthalene, 4 and 5 of phenanthrene). `bonds` as shortestRings gives them. */
+function fusedAttachments(neighbours, bonds) {
+  const lengths = new Map(
+      bonds.flatMap(({ a, b, length }) => [`${a},${b}`, `${b},${a}`].map(key => [key, length]))
+    ),
+    ringLength = (a, b) => lengths.get(`${a},${b}`);
+  // Whether the bonds a–b and b–c are in one of the smallest rings.
+  const inOneRing = (a, b, c) => {
+    const most = Math.max(ringLength(a, b), ringLength(b, c)) - 2,
+      distance = new Map([[a, 0]]);
+    for (const [atom, steps] of distance)
+      if (steps < most)
+        for (const next of neighbours(atom))
+          if (next !== b && !distance.has(next)) distance.set(next, steps + 1);
+    return distance.has(c);
+  };
+  return (part, end, ends) => {
+    const walks = [[end]];
+    for (const walk of walks) {
+      const [atom, before] = [walk.at(-1), walk.at(-2)];
+      for (const next of neighbours(atom)) {
+        if (!part.has(next) || walk.includes(next)) continue;
+        if (before !== undefined && inOneRing(before, atom, next)) continue;
+        if (ends.has(next)) return true;
+        walks.push([...walk, next]);
+      }
+    }
+    return false;
+  };
+}
+/* The division of a ring system that is a cyclophane into nodes: {rings (the sets of atoms of its amplificants),
+   nodeOf, links, count, bonds}, or null when it is not one. A cyclophane has at least six nodes, two of them rings or
+   ring systems not ortho-fused to the large ring, one of these mancude. Its amplificants are the parts made by its
+   smaller rings, in the division that gives the most of them. `system`: its set of atoms; `edgesOf(atom)`: the bonds
+   of an atom inside it. */
+export function cyclophaneDivision(system, edgesOf, atoms) {
+  const members = [...system],
+    neighbours = atom => edgesOf(atom).map(edge => edge.i),
     bonds = shortestRings(members, neighbours),
     lengths = [...new Set(bonds.map(bond => bond.length))].sort((a, b) => a - b).slice(0, -1);
   let best = null;
@@ -317,38 +347,48 @@ export function cyclophaneOf(system, view, { cadj, unitOf, heteroatomKey }) {
     const parts = contract(members, bonds, limit);
     if (parts && (!best || parts.rings.length > best.rings.length)) best = parts;
   }
-  if (!best) return undefined;
-  const { rings, nodeOf, links, count } = best;
-  // Two rings at least joined at atoms that are not neighbours, one of them mancude.
-  const joined = rings.map(ring =>
-      links.flatMap(link => [link.from, link.to].filter(atom => ring.has(atom)))
-    ),
-    apart = rings.filter((ring, k) => {
-      const ends = [...new Set(joined[k])];
-      return ends.length > 1 && !ends.some(atom => ends.some(other => neighbours(atom).includes(other)));
+  if (!best) return null;
+  const { rings, links, count } = best;
+  // P-52.2.5.1 (1): two rings or ring systems at least are not fused to the large ring, one of these mancude.
+  const isFused = fusedAttachments(neighbours, bonds),
+    apart = rings.filter(ring => {
+      const ends = new Set(links.flatMap(link => [link.from, link.to].filter(atom => ring.has(atom))));
+      return ends.size > 1 && ![...ends].some(end => isFused(ring, end, ends));
     }),
     mancude = ring =>
       [...ring].every(
-        atom => atoms[atom].el !== 'C' || cadj.get(atom).some(edge => ring.has(edge.i) && edge.o > 1)
+        atom => atoms[atom].el !== 'C' || edgesOf(atom).some(edge => ring.has(edge.i) && edge.o > 1)
       );
-  if (apart.length < 2 || count < CYCLOPHANE_NODES || !apart.some(mancude)) return undefined;
-  const orderOf = (a, b) => cadj.get(a).find(edge => edge.i === b).o,
+  return apart.length < 2 || count < CYCLOPHANE_NODES || !apart.some(mancude) ? null : { ...best, bonds };
+}
+/* A ring system as a cyclophane: {phane, multiple, doubles}, `phane` null when it is not provided; undefined when the
+   system is not one. Its simplified skeleton is one ring, or a von Baeyer or spiro system. `unitOf(atoms)`: a set of
+   atoms as a unit (parent-hydride.js), or null. */
+export function cyclophaneOf(system, view, { cadj, unitOf, heteroatomKey }) {
+  const { atoms, adj } = view,
+    members = [...system.atoms],
+    division = cyclophaneDivision(
+      system.atoms,
+      atom => cadj.get(atom).filter(edge => system.atoms.has(edge.i)),
+      atoms
+    );
+  if (!division) return undefined;
+  const { rings, nodeOf, links, count, bonds } = division,
+    orderOf = (a, b) => cadj.get(a).find(edge => edge.i === b).o,
     order = bonds.map(({ a, b }) => orderOf(a, b)),
     totals = {
       multiple: order.filter(o => o > 1).length,
       doubles: order.filter(o => o > 1 && o < 2.75).length
     },
-    refused = { phane: null, ...totals },
-    ringLink = link => [link.from, link.to].some(atom => rings.some(ring => ring.has(atom)));
-  // P-31.1.6.1: a double bond between the chain and a ring would have a compound locant, 8(9¹): not provided;
-  // the von Baeyer name is given.
-  if (links.some(link => ringLink(link) && orderOf(link.from, link.to) !== 1)) return undefined;
+    refused = { phane: null, ...totals };
   const junctionAtoms = links.flatMap(link => [link.from, link.to]),
     units = rings.map(ring => {
       const unit = unitOf(ring);
       return unit && amplificant(unit, junctionAtoms, view, cadj, heteroatomKey);
     });
   if (!units.every(Boolean)) return refused;
+  // Otherwise the von Baeyer name is given.
+  if (!links.every(link => admitsLinkOrder(link, orderOf(link.from, link.to), units))) return undefined;
   const inside = new Set(members),
     nodes = Array.from({ length: count }, (_, n) =>
       n < rings.length
@@ -361,10 +401,15 @@ export function cyclophaneOf(system, view, { cadj, unitOf, heteroatomKey }) {
     nodes,
     links,
     orders: skeleton.orders,
-    elementOf: atom => atoms[atom].el
+    elementOf: atom => chainSymbol(atom, atoms, adj)
   });
   return { phane: numbered && { ...numbered, skeleton: skeleton.description }, ...totals };
 }
+/* P-31.1.6.1: whether the bond between two nodes of a phane may have this order. A double bond between the chain and
+   a ring has a compound locant, 8(9¹); with a mancude ring it would take added hydrogen, not provided. */
+const admitsLinkOrder = ({ from, to }, order, units) =>
+  order === 1 ||
+  units.every(unit => !(unit.atoms.has(from) || unit.atoms.has(to)) || (order === 2 && !unit.mancude));
 /* A ring system divided into the parts made by its rings of `limit` atoms or fewer and the atoms left:
    {rings (sets of atoms, the first nodes), nodeOf, links, count}; null when two nodes share more than one
    bond, or a part would be a node only by its own atoms. */

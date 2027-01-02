@@ -2,8 +2,14 @@
    (hidroxi, nitro, isocianato), the links of the compound ones (oxi, sulfanil) and the alkanesulfinyl and
    alkanesulfonyl groups. The reader (prefixes.js) recognizes a prefix by these tables, and graph-builder.js builds
    it from them. */
-import { IMIDIC_PREFIXES, HALOGENYL_GROUPS, CARBAMOYL_NAMES, CHALCOGEN_ACID_PREFIXES } from './name-tree.js';
-import { REPLACEMENT_CHALCOGENS } from './suffixes.js';
+import {
+  CHALCOGEN_ACID_PREFIXES,
+  CHALCOGEN_ACYLS,
+  REPLACED_ACID_PREFIXES,
+  chalcogenAcylAtoms
+} from './chalcogen-acyls.js';
+import { IMIDIC_PREFIXES, HALOGENYL_GROUPS, CARBAMOYL_NAMES } from './name-tree.js';
+import { REPLACEMENT_CHALCOGENS } from './replacement-chalcogens.js';
 import { IUPAC_STEMS } from './lexicon.js';
 /* The tables have the groups of a longer chain with the free valence on an end only: they would grow with the
    square of the length. */
@@ -115,12 +121,6 @@ export const IUPAC_SIMPLE_PREFIX_STRUCTURES = Object.freeze({
     ['N', -1, 1],
     ['O', 0, 2]
   ],
-  // P-67.1.6: the aci-nitro group, =N⁺(OH)-O⁻.
-  'hidroxi(oxo)-λ⁵-azanilideno': [
-    ['N', -1, 2, 1],
-    ['O', 0, 1, -1],
-    ['O', 0, 1]
-  ],
   // P-61.9: -N⁺≡C⁻.
   isociano: [
     ['N', -1, 1, 1],
@@ -165,6 +165,7 @@ export const IUPAC_SIMPLE_PREFIX_STRUCTURES = Object.freeze({
       ])
     )
   ),
+  ...REPLACED_ACID_PREFIXES,
   carbamimidoil: [
     ['C', -1, 1],
     ['N', 0, 1],
@@ -333,20 +334,11 @@ export const IUPAC_CHALCOGENYL_LINKS = Object.freeze({
   sulfanil: { atoms: [['S', -1, 1]], groupAt: 0 },
   selanil: { atoms: [['Se', -1, 1]], groupAt: 0 },
   telanil: { atoms: [['Te', -1, 1]], groupAt: 0 },
-  sulfinil: {
-    atoms: [
-      ['S', -1, 1],
-      ['O', 0, 2]
-    ],
-    groupAt: 0
-  },
-  sulfonil: {
-    atoms: [
-      ['S', -1, 1],
-      ['O', 0, 2],
-      ['O', 0, 2]
-    ],
-    groupAt: 0
-  },
+  ...Object.fromEntries(
+    Object.entries(CHALCOGEN_ACYLS).map(([name, group]) => [
+      name,
+      { atoms: chalcogenAcylAtoms(group), groupAt: 0 }
+    ])
+  ),
   imino: { atoms: [['N', -1, 2]], groupAt: 0 }
 });

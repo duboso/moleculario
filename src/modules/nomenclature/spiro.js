@@ -2,12 +2,12 @@
    "dispiro[4.1.4^7.2^5]tridec"): the numberings P-24.2.1 – P-24.2.3 admit, the descriptor, and the
    reverse, from a descriptor to the numbered skeleton. Heteroatoms, unsaturation (P-31.1.5.1) and
    substituents are added by ring-system-hydrides.js and the general rules. Spiro unions of
-   polycyclic components (P-24.3 – P-24.7) are not provided. Depends on no naming operation. */
+   polycyclic components (P-24.3 – P-24.8) are in spiro-systems.js. Depends on no naming operation. */
 import { IUPAC_MULTIPLIERS, IUPAC_STEMS } from './lexicon.js';
 import { compareNumberingKeys } from './locants.js';
 
 /* Bound on the number of rings, a guard on search cost (2^spiro atoms walks per start). */
-const MAX_RINGS = 8;
+const MAX_RINGS = 10;
 
 const edgeKey = (a, b) => (a < b ? a + ',' + b : b + ',' + a);
 

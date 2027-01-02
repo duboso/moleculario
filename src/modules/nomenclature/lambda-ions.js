@@ -15,12 +15,13 @@ import {
   MONONUCLEAR_ANION_STEMS,
   MONONUCLEAR_CATION_STEMS,
   internalSpelling,
-  normalizeEnclosingMarks,
-  protectStereodescriptors
+  normalizeEnclosingMarks
 } from './lexicon.js';
+import { protectStereodescriptors } from './stereodescriptors.js';
 import { functionalName } from './name-composition.js';
 import { citePrefixGroups, groupPrefixLocants } from './name-tree.js';
-import { createMoleculeView, heavyEdges } from './perception.js';
+import { createMoleculeView } from './molecule-view.js';
+import { heavyEdges } from './perception.js';
 import { isRingAtom } from './ring-perception.js';
 import { describeAlkylidene, describeGroup } from './substituents.js';
 import { parsePrefixNames } from './prefixes.js';

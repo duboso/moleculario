@@ -1,6 +1,8 @@
 /* The spellings of the substituent prefixes known before any name is read: the simple prefixes and those
    generated from the stems, with the traditional and retained groups. The tables are completed when this module
    loads and do not change after that; the other prefixes are read by their grammar (prefixes.js). */
+import { ACIDS_OF_CARBONIC_ACYLS } from './carbonic-acyls.js';
+import { REPLACED_ACID_PREFIXES } from './chalcogen-acyls.js';
 import {
   IUPAC_BASE_PREFIX_SPELLINGS,
   IUPAC_BASE_SIMPLE_PREFIXES,
@@ -16,6 +18,7 @@ import {
   alkylidenePrefix,
   chalcogenylPrefix,
   heteroChainylPrefix,
+  hydrazinylPrefix,
   IUPAC_CONTRACTED_ALKOXY_MAX_LENGTH
 } from './name-tree.js';
 import { retainedChainParent, retainedAcylName } from './suffixes.js';
@@ -80,6 +83,8 @@ function registerGeneratedPrefixes() {
     RETAINED_GROUPS.set(prefix.text, prefix);
     registerPrefix(prefix);
   }
+  // P-68.3.1.2.1: N-hidrazinilacetamida.
+  registerPrefix(hydrazinylPrefix('hidrazin', 1, []));
   // P-68.4.1.1: trissulfanil is -S-S-SH; three -SH groups are tris(sulfanil).
   for (const element of ['oxidan', 'sulfan', 'selan', 'telan'])
     for (let count = 3; count <= 10; count++) {
@@ -122,6 +127,8 @@ function registerGeneratedPrefixes() {
   registerPrefix(aminoPrefix([tertButyl]));
   // P-65.1.7.1: benzoyl comes from the retained benzoic acid; acetyl and formyl are accepted on input.
   registerSimplePrefix('benzoil');
+  // P-65.2.1.5: N-carbonocianidoil-N-metil…
+  for (const name of Object.keys(ACIDS_OF_CARBONIC_ACYLS)) registerSimplePrefix(name);
   for (const [spelling, name] of [
     ['acetil', 'etanoil'],
     ['acetyl', 'etanoil'],
@@ -170,7 +177,8 @@ function registerGeneratedPrefixes() {
       if (attachment === 1) registerPrefix(aminoPrefix([alkyl]));
     }
   }
-  for (const name of Object.keys(IUPAC_SULFUR_ACYL_SUBSTITUENTS)) registerPrefixSpelling(name, name);
+  for (const name of [...Object.keys(IUPAC_SULFUR_ACYL_SUBSTITUENTS), ...Object.keys(REPLACED_ACID_PREFIXES)])
+    registerPrefixSpelling(name, name);
   for (const [lengthText] of Object.entries(IUPAC_STEMS)) {
     const length = +lengthText;
     for (let attachment = 1; attachment <= length; attachment++) {

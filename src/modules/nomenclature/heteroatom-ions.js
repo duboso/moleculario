@@ -19,13 +19,14 @@ import {
   MONONUCLEAR_CATION_STEMS,
   MONONUCLEAR_PARENT_STEMS,
   internalSpelling,
-  normalizeEnclosingMarks,
-  protectStereodescriptors
+  normalizeEnclosingMarks
 } from './lexicon.js';
+import { protectStereodescriptors } from './stereodescriptors.js';
 import { compareNumberingKeys } from './locants.js';
 import { functionalName } from './name-composition.js';
 import { citePrefixGroups, comparePrefixes, groupPrefixLocants } from './name-tree.js';
-import { chargeSeparatedPrefixAtoms, createMoleculeView, heavyEdges } from './perception.js';
+import { createMoleculeView } from './molecule-view.js';
+import { chargeSeparatedPrefixAtoms, heavyEdges } from './perception.js';
 import { parsePrefixNames } from './prefixes.js';
 import { isRingAtom } from './ring-perception.js';
 import { describeAlkylidene, describeGroup } from './substituents.js';

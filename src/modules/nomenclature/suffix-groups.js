@@ -129,27 +129,32 @@ export function perceiveOxoacidGroups(view, { isBearer, inRing, organylBeyond })
   return groups;
 }
 const rootCount = unit => unit.located.reduce((sum, [, roots]) => sum + roots.length, 0);
-/* What is in place of the -OH of an acid group: {item, atoms, located, ester: {oxygen, root}, charge}, or
-   null. */
+/* What is in place of the -OH of an acid group: {item (as the end of a pattern of suffix-analogues.js), atoms,
+   located, ester: {oxygen (the atom that bears the organyl group), root}, charge}, or null. */
 export function acidEnd(edge, center, view, { inRing, organylBeyond }) {
   const { atoms, adj } = view,
     { el, q } = atoms[edge.i];
   if (edge.o !== 1) return null;
   if (el === 'N') return nitrogenUnit(edge, center, view, inRing);
   if (!CHALCOGENS.includes(el)) return null;
-  if (heavyEdges(edge.i, adj, atoms).length === 1)
+  const beyondOf = (atom, from) => heavyEdges(atom, adj, atoms).filter(other => other.i !== from),
+    [beyond, ...others] = beyondOf(edge.i, center);
+  // The sulfur atom of a sulfinyl or sulfonyl group: ácido 1-iminoetano-1-sulfônico.
+  if (others.length) return null;
+  if (!beyond)
     // P-72.2.2.2.1: the anion of an acid (charge −1).
     return !q || (q === -1 && el === 'O') ? { item: el, atoms: [edge.i], located: [], charge: q || 0 } : null;
-  // P-65.3.1.2: a peroxy acid.
-  const [beyond] = heavyEdges(edge.i, adj, atoms).filter(other => other.i !== center);
-  if (
-    el === 'O' &&
-    !q &&
-    atoms[beyond.i].el === 'O' &&
-    !atoms[beyond.i].q &&
-    heavyEdges(beyond.i, adj, atoms).length === 1
-  )
-    return { item: 'OO', atoms: [edge.i, beyond.i], located: [], charge: 0 };
-  const root = organylBeyond(edge, center);
-  return root === null ? null : { item: el, atoms: [edge.i], located: [], ester: { oxygen: edge.i, root } };
+  // P-65.1.5.3, P-65.3.1.2: a peroxy acid, or its ester.
+  const isPeroxy =
+      CHALCOGENS.includes(atoms[beyond.i].el) &&
+      beyond.o === 1 &&
+      !atoms[beyond.i].q &&
+      !q &&
+      !inRing(edge.i),
+    group = isPeroxy
+      ? { item: el + '-' + atoms[beyond.i].el, atoms: [edge.i, beyond.i], located: [] }
+      : { item: el, atoms: [edge.i], located: [] };
+  if (isPeroxy && !beyondOf(beyond.i, edge.i).length) return { ...group, charge: 0 };
+  const root = isPeroxy ? organylBeyond(beyond, edge.i) : organylBeyond(edge, center);
+  return root === null ? null : { ...group, ester: { oxygen: group.atoms.at(-1), root } };
 }

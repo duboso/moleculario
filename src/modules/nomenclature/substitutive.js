@@ -1,3 +1,4 @@
+import { heteroChainPaths } from './hetero-chains.js';
 import { CHALCOGENS, EL } from '../elements.js';
 import { ACYL_HALIDE_CLASSES } from './acyl-halide-groups.js';
 import { CARBONIC_CLASSES } from './carbonic-centers.js';
@@ -13,34 +14,34 @@ import {
   hasEquivalentTetrahedralLigands
 } from './cip.js';
 import { IUPAC_MAX_NAMED_ATOMS, IUPAC_MAX_STEM_LENGTH } from './lexicon.js';
-import {
-  compareNamesAlphanumerically,
-  containsPrefixKind,
-  withYlideneDescriptor,
-  withoutDescriptors
-} from './name-tree.js';
+import { compareNamesAlphanumerically, containsPrefixKind, withYlideneDescriptor } from './name-tree.js';
+import { withoutDescriptors } from './stereodescriptors.js';
 import {
   chooseParentNumbering,
   createOrientationScorer,
   namesHydrogenation,
-  ringHydrogenation
+  ringHydrogenation,
+  unsaturationLocants
 } from './numbering.js';
-import { citedMultipleBonds, describeParent } from './parent-description.js';
+import { describeParent } from './parent-description.js';
+import { templateOfStructure } from './fused-rings.js';
 import { createNameAccount, describeSuffix, markPrincipalGroups } from './suffix-description.js';
 import { compareNumberingKeys, configurationKey, constitutionKey } from './locants.js';
 import {
   hydrideBonds,
   hydrideLocant,
   hydrideNumberingKey,
+  doubleBondPlace,
   namesSmallRingDoubles,
   parentHydride,
   selectParentChain,
   replacementChainParents,
   selectParentSkeleton
 } from './parent-hydride.js';
+import { createMoleculeView, fragmentLocalization } from './molecule-view.js';
 import {
+  hasNitrogenChain,
   collectConnectedAtoms,
-  createMoleculeView,
   fragmentStereodescriptors,
   stereodescriptorsOf,
   isCarboxyCarbon,
@@ -49,15 +50,15 @@ import {
 import {
   expressPrincipalGroupOnParent,
   needsReplacementChain,
-  phosphatesJoinChains,
+  acidCentersJoinChains,
   principalHeteroatoms,
   selectPrincipalCharacteristicGroup
 } from './principal-group.js';
-import { countsPhosphates, readChainSkeletons, setPrincipalHeteroatoms } from './replacement-chains.js';
+import { countsAcidCenters, readChainSkeletons, setPrincipalHeteroatoms } from './replacement-chains.js';
 import { renderSubstitutiveName } from './render.js';
 import { phosphorusParentKind } from './phosphorus-acids.js';
 import { anionicGroupAtoms } from './substituents.js';
-import { IUPAC_FUNCTIONAL_GROUP_SENIORITY, suffixForm } from './suffixes.js';
+import { classRank, suffixForm } from './suffixes.js';
 import { createIUPACCoverageLedger, namedGraphsEquivalent } from './verification.js';
 import { perceiveCharacteristicGroups } from './characteristic-groups.js';
 import { createPrefixLabeler } from './prefix-labeler.js';
@@ -88,6 +89,25 @@ export function nameSubstitutive(view, namer) {
    3-carboxipropanamida). Undefined when the general rules already choose that group, or when it is
    of another class. */
 export function nameSuffixedAt(view, carbon, namer) {
+  const description = describeSuffixedAt(view, carbon, namer, { chosen: false });
+  return description && renderSubstitutiveName(description);
+}
+/* The description of the compound of an acyl, acylamino or acylhydrazido group: the acid, amide or hydrazide whose
+   suffix is the group of the atom `center`; null when it has none. */
+export function describeCompoundOfGroup(view, center, namer) {
+  const suffixed = center === null ? undefined : describeSuffixedAt(view, center, namer);
+  if (suffixed !== undefined) return suffixed;
+  const analysis = analyzeCharacteristicGroups(view);
+  if (!analysis) return null;
+  const { groups, principal } = analysis,
+    [own, ...others] = principal.centers,
+    oxoacid = groups.oxoacidGroups.find(group => group.sulfur === center);
+  return (center === null || own === (oxoacid ? oxoacid.center : center)) && !others.length
+    ? describeSubstitutiveStructure(view, analysis, namer)
+    : null;
+}
+/* Its description; with `chosen`, also when the general rules choose that group. */
+function describeSuffixedAt(view, carbon, namer, { chosen: evenChosen = true } = {}) {
   const analysis = analyzeCharacteristicGroups(view),
     group = analysis?.groups.carbonyls.find(item => item.c === carbon && (item.isAcid || item.isAmide)),
     // P-73.1.2.1: the amidine or guanidine whose cation is senior to the other groups.
@@ -104,7 +124,7 @@ export function nameSuffixedAt(view, carbon, namer) {
   const kind = (amidine ?? sulfonamide)?.kind ?? (group.isAcid ? 'acid' : 'amide') + group.replacement,
     { groups, principal } = analysis;
   if (principal.kind === kind && principal.centers.length === 1 && principal.centers[0] === carbon)
-    return undefined;
+    return evenChosen ? describeSubstitutiveStructure(view, analysis, namer) : undefined;
   const chosen = {
     ...principal,
     kind,
@@ -117,13 +137,13 @@ export function nameSuffixedAt(view, carbon, namer) {
   setPrincipalHeteroatoms(
     view.atoms,
     principalHeteroatoms(view, groups, chosen),
-    phosphatesJoinChains(chosen)
+    acidCentersJoinChains(chosen)
   );
-  const description = describeSubstitutiveStructure(view, { groups, principal: chosen }, namer);
-  return description && renderSubstitutiveName(description);
+  return describeSubstitutiveStructure(view, { groups, principal: chosen }, namer);
 }
 /* The name of a structure by the suffix of the amine, imine, amide or nitrile of the nitrogen atom `nitrogen`, the
-   other groups as prefixes: that of its radical is made from it (P-71.3.2). Null when it has none. */
+   other groups as prefixes, or as a diazene: that of its radical (P-71.3.2) or of its oxide is made from it. Null
+   when it has none. */
 export function nameSuffixedAtNitrogen(view, nitrogen, namer) {
   const analysis = analyzeCharacteristicGroups(view);
   if (!analysis) return null;
@@ -146,7 +166,9 @@ export function nameSuffixedAtNitrogen(view, nitrogen, namer) {
             : nitrile
               ? ['nitrile', [nitrile.c]]
               : [null, []];
-  if (!kind) return null;
+  // P-68.3.1.3.3: a diazene is the parent hydride itself.
+  const isDiazene = view.adj[nitrogen].some(edge => edge.o === 2 && view.atoms[edge.i].el === 'N');
+  if (!kind && !isDiazene) return null;
   const chosen = {
     ...principal,
     kind,
@@ -159,9 +181,15 @@ export function nameSuffixedAtNitrogen(view, nitrogen, namer) {
   setPrincipalHeteroatoms(
     view.atoms,
     principalHeteroatoms(view, groups, chosen),
-    phosphatesJoinChains(chosen)
+    acidCentersJoinChains(chosen)
   );
-  const description = describeSubstitutiveStructure(view, { groups, principal: chosen }, namer);
+  const description = describeSubstitutiveStructure(
+    view,
+    { groups, principal: chosen },
+    namer,
+    [],
+    kind ? {} : { containing: [nitrogen] }
+  );
   return description && renderSubstitutiveName(description);
 }
 /* P-51.1.3, P-51.1.4, P-51.4.1.1: the substitutive name of a structure whose parent hydride is a chain
@@ -169,22 +197,24 @@ export function nameSuffixedAtNitrogen(view, nitrogen, namer) {
    be described, undefined when the parent is another. */
 export function nameReplacementChain(view, namer) {
   const analysis = analyzeCharacteristicGroups(view);
-  if (!analysis || !replacementChainParents(view, analysis.groups, analysis.principal).length)
-    return undefined;
-  const parent = selectParentSkeleton(view, analysis.groups, { ...analysis.principal });
-  return parent?.system?.acyclic ? nameSubstitutive(view, namer) : undefined;
+  return analysis && hasReplacementChainParent(view, analysis) ? nameSubstitutive(view, namer) : undefined;
+}
+/* Whether the parent hydride chosen for a structure is a chain named by skeletal replacement. */
+function hasReplacementChainParent(view, { groups, principal }) {
+  if (!replacementChainParents(view, groups, principal).length) return false;
+  return Boolean(selectParentSkeleton(view, groups, { ...principal })?.system?.acyclic);
 }
 /* P-51.4.1.1: whether a name leaves out a chain that is to be named by skeletal replacement. */
 export function omitsReplacementChain(view, name) {
-  if (!countsPhosphates()) return false;
+  if (!countsAcidCenters()) return false;
   const analysis = analyzeCharacteristicGroups(view);
   if (!analysis || readChainSkeletons(name).length) return false;
   const { groups, principal } = analysis;
   return (
     needsReplacementChain(view, groups, principal, false) ||
-    // A chain that ends in a phosphono group is the parent only when it bears the principal groups.
-    (needsReplacementChain(view, groups, principal, true) &&
-      replacementChainParents(view, groups, principal).length > 0)
+    // A chain that ends in a phosphono group, or with the nitrogen of an amine, is the parent only when none bears
+    // more of the principal groups (P-44.1.1).
+    (needsReplacementChain(view, groups, principal, true) && hasReplacementChainParent(view, analysis))
   );
 }
 /* P-65.6.3.3.2: whether the locants of the organyl groups of an ester can be left out: every way
@@ -223,21 +253,26 @@ function distinctPermutations(items) {
 }
 /* Perception and P-41: the characteristic groups and the principal one, or null. */
 export function analyzeCharacteristicGroups(view) {
-  // A carbon skeleton is needed, except for hydrazine and diazene themselves (P-68.3.1.2.1).
+  // A carbon skeleton is needed, except for hydrazine and the longer chains of nitrogen themselves (P-68.3.1.2.1).
   // So are the acids of phosphorus themselves (P-67.1.1), functional parents.
-  const nitrogenPair = view.heavy.length === 2 && view.heavy.every(atom => view.atoms[atom].el === 'N');
   if (view.carbons.length > IUPAC_MAX_NAMED_ATOMS) return null;
   const groups = perceiveCharacteristicGroups(view);
-  const mononuclear = view.heavy.some(atom =>
-    mononuclearParentStem(bondingSymbol(atom, view.adj, view.atoms))
-  );
-  if (!view.carbons.length && !nitrogenPair && !mononuclear && !groups.phosphorusAcids.length) return null;
+  const isParentAtom = atom => mononuclearParentStem(bondingSymbol(atom, view.adj, view.atoms));
+  if (
+    !view.carbons.length &&
+    !hasNitrogenChain(view) &&
+    !view.heavy.some(isParentAtom) &&
+    !groups.phosphorusAcids.length &&
+    // P-68.4.1.1: trissulfano, ditioxano.
+    !heteroChainPaths(view.atoms, view.adj).length
+  )
+    return null;
   const principal = selectPrincipalCharacteristicGroup(view, groups);
   if (!principal) return null;
   setPrincipalHeteroatoms(
     view.atoms,
     principalHeteroatoms(view, groups, principal),
-    phosphatesJoinChains(principal)
+    acidCentersJoinChains(principal)
   );
   return { groups, principal };
 }
@@ -410,8 +445,8 @@ function selectNumberedParents(view, groups, principal, namer, attachments = [],
    that ties: a multiplicative name comes before the choice among them by their prefixes (P-45.1.1,
    P-45.2). null without a parent. */
 export function substitutiveParentAtoms(view, { groups, principal }, namer) {
-  let best = [],
-    ties = 1;
+  const candidates = [];
+  let ties = 1;
   for (let tieIndex = 0; tieIndex < ties; tieIndex++) {
     const attempt = { ...principal },
       parent = selectParentSkeleton(view, groups, attempt, { tieIndex, beforePrefixes: true });
@@ -420,18 +455,26 @@ export function substitutiveParentAtoms(view, { groups, principal }, namer) {
     const labeler = createPrefixLabeler(view, groups, attempt, parent, namer),
       orientationScore = createOrientationScorer(view, attempt, parent, labeler);
     if (!parent.isCycle && !parent.system && !selectParentChain(parent, attempt, orientationScore)) continue;
-    chooseParentNumbering(parent, orientationScore);
-    // P-44.4.1: those with the principal groups and the multiple bonds at the lowest locants.
-    const key = [
+    candidates.push({ parent, orientationScore });
+  }
+  const pathsOf = ({ parent }) => parent.equalPaths ?? [parent.parentPath];
+  // The numbering of a large ring system takes long, and only tells several parents apart.
+  if (candidates.length < 2) return candidates.length ? pathsOf(candidates[0]) : null;
+  // P-44.4.1: those with the principal groups and the multiple bonds at the lowest locants.
+  const keyed = candidates
+    .map(candidate => {
+      const { parent, orientationScore } = candidate;
+      chooseParentNumbering(parent, orientationScore);
+      const key = [
         ...hydrideNumberingKey(parentHydride(parent)),
         ...orientationScore.ofHydride(parent.parentPath)
-      ],
-      comparison = best.length ? compareNumberingKeys(key, best[0].key) : -1,
-      candidate = { key, paths: parent.equalPaths ?? [parent.parentPath] };
-    if (comparison < 0) best = [candidate];
-    else if (comparison === 0) best.push(candidate);
-  }
-  return best.length ? best.flatMap(candidate => candidate.paths) : null;
+      ];
+      return { candidate, key };
+    })
+    .sort((a, b) => compareNumberingKeys(a.key, b.key));
+  return keyed
+    .filter(({ key }) => !compareNumberingKeys(key, keyed[0].key))
+    .flatMap(({ candidate }) => pathsOf(candidate));
 }
 /* The description of a substitutive name, independent of its spelling:
      parent   {length, cyclic, aromatic, doubles, triples,   (locants of multiple bonds)
@@ -458,16 +501,18 @@ function describeSubstitutiveName(view, groups, principal, parent, labeler, name
   const namedHydrogenation = namesHydrogenation(parent),
     hydrogenation = namedHydrogenation ? ringHydrogenation(view, principal, parent, parentPath) : null;
   if (namedHydrogenation && !hydrogenation) return null;
+  if (parent.fused && !templateOfStructure(parent.fused.template, parentPath, atoms)) return null;
   for (const atom of parentPath) if (!coverage.markAtom(atom)) return null;
   for (const [k, j] of bondPairs) if (!coverage.markBond(parentPath[k], parentPath[j])) return null;
   const tetrahedral = tetrahedralDescriptors(view, positions),
-    multipleBonds = tetrahedral && citedMultipleBonds(parent, hydride);
+    multipleBonds = tetrahedral && unsaturationLocants(parent, hydride);
   if (!multipleBonds) return null;
   // P-52.2.4.3: an unsaturated ortho-fused system has a fusion name, but fusion perception does not
   // admit a charged skeletal atom; its von Baeyer name would not be the PIN.
   if (
     suffixForm(kind)?.skeletal &&
     parent.system &&
+    !parent.system.acyclic &&
     (multipleBonds.doubles.length || multipleBonds.triples.length)
   )
     return null;
@@ -479,7 +524,7 @@ function describeSubstitutiveName(view, groups, principal, parent, labeler, name
   const stereo = parentStereodescriptors(account, hydride, parentPath, bondPairs, tetrahedral);
   if (!stereo) return null;
   return {
-    parent: describeParent(parent, multipleBonds, locant, hydrogenation, atoms),
+    parent: describeParent(parent, multipleBonds, locant, hydrogenation, view),
     suffix: describeSuffix(account, groups),
     prefixes,
     stereo
@@ -515,16 +560,16 @@ function tetrahedralDescriptors({ atoms, cipGraph, citesStereo }, positions) {
   return tetraDescriptors;
 }
 const isSeniorToHalides = kind => {
-  const at = name => IUPAC_FUNCTIONAL_GROUP_SENIORITY.indexOf(name),
-    rank = at(suffixForm(kind)?.class ?? kind);
-  return rank >= 0 && rank < at('acidHalide');
+  const rank = classRank(suffixForm(kind)?.class ?? kind);
+  return rank >= 0 && rank < classRank('acidHalide');
 };
 /* Whether a carbonyl group is of no class that a suffix or a prefix expresses. */
-function hasUnnamedCarbonyl({ atoms, adj }, groups, principal, { mononuclear, parentPath }) {
+function hasUnnamedCarbonyl({ atoms, adj }, groups, principal, { mononuclear, system, parentPath }) {
   return groups.carbonyls.some(
     d =>
       !d.isAcid &&
       !d.isPeroxyAcid &&
+      !d.peroxyEster &&
       !principal.esters?.some(link => link.carbonyl === d.c) &&
       !d.isEster &&
       !d.isAmide &&
@@ -532,15 +577,26 @@ function hasUnnamedCarbonyl({ atoms, adj }, groups, principal, { mononuclear, pa
       !d.isAldehyde &&
       !d.isKetone &&
       !d.isAcidHalide &&
+      // P-65.5.4: with a pseudohalogen group, 4-carbonazidoilbenzoico.
+      !groups.acylHalides.some(halide => halide.center === d.c) &&
       !d.isUrea &&
       // P-65.7.6.4.2: a thioanhydride below the principal group (5-(acetilsulfanil)-5-oxopentanoico).
       !isThioanhydrideCarbon(d.c, adj, atoms) &&
+      // P-65.1.5.3: a peroxy acid with other chalcogen atoms, 4-oxo-4-(sulfaniloxi)butanoico.
+      !groups.nitrogenAnalogues.some(group => group.center === d.c && group.kind) &&
       // P-65.2.1.6: carboxiamino, (metoxicarbonil)oxi, carbamoiloxi.
       !groups.carbonicAcids.some(group => group.center === d.c) &&
       // P-65.2.1.5: (carbonocloridoil)amino, beside a class senior to the halide of carbamic acid.
       !(isSeniorToHalides(principal.kind) && d.halides.length === 1 && d.nSingle.length === 1) &&
       // P-73.1.2.1: an acyl group on a mononuclear cation (benzoildi(metil)sulfânio).
-      !(mononuclear && adj[d.c].some(edge => edge.i === parentPath[0]))
+      !(mononuclear && adj[d.c].some(edge => edge.i === parentPath[0])) &&
+      // P-51.1.3: a carbon atom of a chain named by skeletal replacement, whose oxygen is a prefix below a senior class
+      // (3-oxo-…-2-tia…-2-io).
+      !(
+        (principal.charge !== 0 || isSeniorToHalides(principal.kind)) &&
+        system?.acyclic &&
+        parentPath.includes(d.c)
+      )
   );
 }
 /* The substituents of the parent, [{loc, prefix}], marked in the account; null when one has no name. */
@@ -573,37 +629,35 @@ function describeSubstituents(account, parentPath, labeler) {
    leaving it. Those of the groups on the suffix nitrogen atoms go into the groups; null when one cannot. */
 function parentStereodescriptors(account, hydride, parentPath, bondPairs, tetrahedral) {
   const { positions, nitrogenGroups, groupCarbons } = account,
-    { cipGraph } = account.view,
+    { atoms, cipGraph, citesStereo } = account.view,
     locant = k => positions.get(parentPath[k]);
   const stereo = [...tetrahedral],
+    // The bonds of a fragment have no marks: their descriptors are those of the whole molecule.
+    source = citesStereo ? stereodescriptorsOf(atoms) : null,
+    descriptorOf = bond => (source ? source.double(bond.a, bond.b) : cipDoubleDescriptor(context, bond)),
     doubleAt = (a, b) =>
       cipGraph.bonds.find(e => e.o === 2 && ((e.a === a && e.b === b) || (e.a === b && e.b === a))),
     doubles = bondPairs.flatMap(([k, next]) => {
       const bond = doubleAt(parentPath[k], parentPath[next]);
-      return bond ? [{ bond, inSystem: namesSmallRingDoubles(hydride, k, next) }] : [];
+      return bond ? [{ k, next, bond }] : [];
     }),
-    // One with a compound locant, 11(18), is not provided: those of small rings are cited all or none. Those of a
-    // cyclophane only beside another that needs its descriptor (P-31.2.3.3.4, P-93.5.5.3).
-    citesAll =
-      hydride.type === 'system'
-        ? doubles.every(({ inSystem }) => inSystem)
-        : doubles.some(({ bond }) => cipDoubleDescriptor(cipGraphContext(cipGraph), bond));
-  for (const [k, next] of bondPairs) {
-    const a = parentPath[k],
-      b = parentPath[next],
-      bond = doubleAt(a, b);
-    if (!bond) continue;
-    const context = cipGraphContext(cipGraph),
-      descriptor =
-        citesAll && namesSmallRingDoubles(hydride, k, next)
-          ? ringSystemDoubleDescriptor(context, bond, parentPath)
-          : cipDoubleDescriptor(context, bond);
-    if (descriptor) stereo.push({ loc: locant(k), kind: descriptor });
+    context = cipGraphContext(cipGraph),
+    // Those of the small rings of a cyclophane, only beside another that needs its descriptor (P-31.2.3.3.4,
+    // P-93.5.5.3).
+    citesSmallRings = hydride.type !== 'phane' || doubles.some(({ bond }) => descriptorOf(bond));
+  for (const { k, next, bond } of doubles) {
+    const descriptor =
+      citesSmallRings && namesSmallRingDoubles(hydride, k, next)
+        ? source
+          ? source.inSystem(bond.a, bond.b, parentPath)
+          : ringSystemDoubleDescriptor(context, bond, parentPath)
+        : descriptorOf(bond);
+    if (descriptor) stereo.push({ ...doubleBondPlace(hydride, k, next), kind: descriptor });
   }
   // P-93.5.1.4.2.1 (a), P-93.4.2.1.3: a double bond that leaves the parent (ylidene groups, imines)
   // is cited with the locant of its parent atom.
   for (const { from, bond } of doubleBondsLeaving(cipGraph, parentPath)) {
-    const descriptor = cipDoubleDescriptor(cipGraphContext(cipGraph), bond);
+    const descriptor = descriptorOf(bond);
     if (descriptor) stereo.push({ loc: locant(parentPath.indexOf(from)), kind: descriptor });
   }
   // P-93.4.2.1.3: that of an "-ilideno" group on a nitrogen atom of the suffix is cited before the name,
@@ -688,11 +742,13 @@ export function describeFragment(
   { asSubstituent = false, containing = null, ketone = false, citesStereo = false } = {}
 ) {
   const { fragment, map } = fragmentOf(atomIndices, view),
-    // The groups of the fragment keep the stereodescriptors they have in the whole molecule.
+    // The groups of the fragment keep the stereodescriptors they have in the whole molecule, and so the symbols Δ.
     fragmentView = createMoleculeView(fragment, {
-      stereo: fragmentStereodescriptors(view.atoms, index => atomIndices[index])
+      stereo: fragmentStereodescriptors(view.atoms, index => atomIndices[index]),
+      localization: fragmentLocalization(view.atoms, map)
     });
   if (!fragmentView) return null;
+  fragmentView.isFragment = true;
   fragmentView.citesStereo = citesStereo;
   fragmentView.freeValences = new Set(valences.map(atom => map.get(atom)));
   if (ketone) fragmentView.ketoneValences = fragmentView.freeValences;
@@ -705,7 +761,8 @@ export function describeFragment(
         centers: [],
         attachedGroups: [],
         amineGroups: [],
-        esters: []
+        esters: [],
+        formsPrefix: true
       }
     : analysis.principal;
   const description = describeSubstitutiveStructure(

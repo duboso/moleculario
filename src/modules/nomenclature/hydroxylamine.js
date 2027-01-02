@@ -1,18 +1,20 @@
 import { norm } from '../constants.js';
 import { addNameAtom, addNameBond, addPrefix, validateNamedGraph } from './graph-builder.js';
 import { internalSpelling } from './lexicon.js';
-import { composedOf } from './name-composition.js';
+import { composedOf, copyAt } from './name-composition.js';
 import {
   isAminoNitrogen,
   isSulfurAcyl,
   hydrazineParentAtoms,
   skeletalRingHeteroatoms,
+  hasHeteroMultipleBond,
   heavyEdges
 } from './perception.js';
 import { analyzeCharacteristicGroups } from './substitutive.js';
 import { describeAlkyl, describeGroup } from './substituents.js';
 import { enclose } from './name-tree.js';
 import { parsePrefixNames } from './prefixes.js';
+import { appendGraph, namePolyvalentGroup, readPolyvalentGroup } from './multiplicative.js';
 /* P-68.3.1.1.1: hydroxylamine, H2N-OH, a functional parent compound that is substituted on its
    oxygen, exceptionally, with the locant O (O-metilhidroxilamina), and thiohydroxylamine, H2N-SH, with
    S (S-metil(tio-hidroxilamina), P-68.3.1.1.1.6). With a carbon group on the nitrogen the compound is
@@ -116,6 +118,8 @@ export function nameHydroxylamine(view, namer) {
     heavy.some(atom => atoms[atom].el === 'N' && adj[atom].some(edge => atoms[edge.i].el === 'N'))
   )
     return undefined;
+  const joined = nameJoinedHydroxylamines(view, groups, namer);
+  if (joined) return joined;
   // P-68.3.1.1.1.2: O-(metanossulfonil)hidroxilamina.
   const sulfonyl = others.length === 1 && isSulfurAcyl(others[0].i, chalcogen, adj, atoms);
   if (
@@ -135,9 +139,53 @@ export function nameHydroxylamine(view, namer) {
   const cited = group.compound || /\d/.test(group.text) ? enclose(group.text) : group.text;
   return atoms[chalcogen].el === 'O' ? `O-${cited}${PARENTS.O}` : `S-${cited}(${PARENTS.S})`;
 }
+/* P-68.3.1.1.1.2, P-15.3: two hydroxylamines joined by one group, O,O′-(etano-1,2-di-il)bis(hidroxilamina); null for
+   any other structure. */
+function nameJoinedHydroxylamines(view, groups, namer) {
+  const { atoms, adj, heavy } = view;
+  if (groups.length !== 2 || groups.some(({ chalcogen }) => atoms[chalcogen].el !== 'O')) return null;
+  const roots = groups.map(
+      ({ chalcogen, nitrogen }) => heavyEdges(chalcogen, adj, atoms).find(edge => edge.i !== nitrogen)?.i
+    ),
+    own = new Set(groups.flatMap(({ chalcogen, nitrogen }) => [chalcogen, nitrogen]));
+  if (roots.some(root => atoms[root]?.el !== 'C' || hasHeteroMultipleBond(root, adj, atoms))) return null;
+  const group = namePolyvalentGroup(
+    heavy.filter(atom => !own.has(atom)),
+    roots,
+    view,
+    namer
+  )?.name;
+  return group ? `O,O′-${/\d/.test(group) ? enclose(group) : group}bis(${PARENTS.O})` : null;
+}
+/* Name reader of nameJoinedHydroxylamines; undefined for another name. */
+function readJoinedHydroxylamines(s, parseName) {
+  const [, text] = /^o,o′-(.+)bis\(hidroxilamina\)$/.exec(s) ?? [];
+  if (!text) return undefined;
+  const group = readPolyvalentGroup(text, parseName);
+  if (group?.valences.length !== 2) return null;
+  const { graph, valences } = group,
+    unit = parseName(PARENTS.O),
+    oxygen = unit.atoms.findIndex(({ el }) => el === 'O'),
+    centralGroup = { ...graph, atoms: [...graph.atoms], bonds: [...graph.bonds] },
+    copies = valences.map(valence => {
+      const offset = appendGraph(graph, unit);
+      addNameBond(graph, valence, offset + oxygen);
+      return copyAt(unit, offset);
+    });
+  return composedOf(validateNamedGraph(graph), [
+    {
+      text: 'o,o′-' + text,
+      atoms: centralGroup.atoms.map((_, i) => i),
+      inside: { text, copies: [copyAt(centralGroup, 0)] }
+    },
+    { text: PARENTS.O, copies }
+  ]);
+}
 /* Name reader: hydroxylamine or thiohydroxylamine, with prefixes on its nitrogen, N, and on its
    chalcogen, O or S (O-etil-N-fenilhidroxilamina, a name of general nomenclature). */
 export function readHydroxylamineName({ s, stereo, nitrogenPrefixes, esterOrganyls, oxide }, parseName) {
+  const joined = readJoinedHydroxylamines(s, parseName);
+  if (joined !== undefined) return stereo.length || nitrogenPrefixes.length ? null : joined;
   const match = /^(.*?)-?(\()?(tio)?hidroxilamina(\))?$/.exec(s);
   if (!match || Boolean(match[2]) !== Boolean(match[4])) return undefined;
   if (stereo.length || esterOrganyls.length || oxide) return null;

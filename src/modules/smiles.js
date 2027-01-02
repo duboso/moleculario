@@ -167,8 +167,8 @@ export function parseSMILES(s, normalizeNonStereogenicTetrahedralMarks) {
       if (isotope && !(isotope >= 1 && isotope <= 999))
         throw new Error('Número de massa inválido: ' + isotope);
       if (Math.abs(q) > MAX_CHARGE) throw new Error('Carga inválida: ' + s.slice(i, j + 1));
-      // [*:1] é a escrita de R1 que outros programas leem.
-      const group = el === '*' && !isotope && map ? 'R' + Number(map) : '';
+      // [*:1] e [*] são as escritas de R1 e R que outros programas leem.
+      const group = el === '*' && !isotope ? 'R' + (map ? Number(map) : '') : '';
       if (map && !EL[group]) notices.add(NOTICES.map);
       const tetrahedral = mark && (!shape || shape === 'TH');
       if (mark && !tetrahedral) notices.add(NOTICES.shape);
@@ -193,7 +193,7 @@ export function parseSMILES(s, normalizeNonStereogenicTetrahedralMarks) {
         addA(c.toUpperCase(), 0, true, null);
         i++;
       } else if (c === '*') {
-        addA('*', 0, false, null);
+        addA('R', 0, false, null);
         i++;
       } else throw new Error('O caractere "' + c + '" não é um átomo ou operador SMILES reconhecido.');
     }

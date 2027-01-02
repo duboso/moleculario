@@ -6,7 +6,7 @@
 
 ## Sobre o app
 
-Olá, tudo bem? Sou professor de Química e, há muito tempo, sentia falta de um app como o **_moleculário_**, com toda a sua funcionalidade e, ainda por cima, grátis (sem anúncios!) e de código aberto. Com a chegada das IAs, vi a oportunidade de tirar esse app do papel. Assim nasceu o **_moleculário_**: um app feito por um professor, para outros professores, pensando no uso em sala de aula e como apoio de forma geral.
+Olá, tudo bem? Sou professor de Química e, há muito tempo, sentia falta de um app como o **_moleculário_**, com toda a sua funcionalidade e, ainda por cima, grátis (sem anúncios!) e de código aberto. Com a chegada das IAs, vi a oportunidade de tirar esse app do papel. Assim nasceu o **_moleculário_**: um app feito por um professor, para outros professores e estudantes, pensando no uso em sala de aula e como apoio de forma geral.
 
 Esse app está sendo desenvolvido por mim em parceria com algumas IAs. A principal hoje é o Claude (Opus 5.6 e 5.5, e Sonnet 5.5), mas já usei também o GPT (6.2 Sol e 6 Luna), e um pouquinho do Gemini (4 Hydrogen). Falo de desenvolvimento _em parceria_ porque as IAs desempenham um papel extremamente importante aqui (sei apenas o básico de programação e não sou capaz de programar um app como esse).
 
@@ -14,21 +14,25 @@ Enfim, espero que o app seja útil a todos os profs e estudantes de Química. Se
 
 ## Nomenclatura IUPAC em português
 
-O **_moleculário_** tem um algoritmo próprio de nomenclatura. Ele não procura o nome no PubChem nem em outra base: constrói-o a partir do desenho, no seu navegador, pelas recomendações da IUPAC (o _Blue Book_, de 2013, e, na ausência de recomendações nele, o _Red Book_, de 2005). **Até onde sei, é o primeiro app brasileiro gratuito com algoritmo próprio de nomenclatura IUPAC em português.**
+O **_moleculário_** tem um algoritmo próprio de nomenclatura. Ele não procura o nome no PubChem nem em outra base: constrói-o a partir do desenho, no seu navegador, pelas recomendações da IUPAC (o _Blue Book_, de 2013, e, na ausência de recomendações nele, o _Red Book_, de 2005). O inverso também funciona: se você buscar por um nome (conforme as recomendações da IUPAC), ele desenha a molécula para você. **Até onde sei, é o primeiro app brasileiro gratuito com algoritmo próprio de nomenclatura IUPAC em português.**
 
 Eu tentei usar a edição PT-BR do _Blue Book_ como referência (o que facilitaria muito o trabalho), mas _não existe_ uma edição brasileira da versão mais recente dele (que é de 2013!) e, considerando o _Blue Book_ atual, a última edição brasileira possui muitas limitações, então estou me baseando nas referências originais, em inglês. Por isso, a grafia em português não é oficial (mas estou dando o meu melhor).
 
-A propósito, até onde vai o meu conhecimento, **essa é também a primeira tentativa (pelo menos pública) de uma localização das recomendações mais recentes de nomenclatura orgânica da IUPAC** (que, novamente, são de 2013!). Por conta disso, alguns nomes podem estar diferentes do que você espera, mas na maioria das vezes é porque as normas mudaram. Por exemplo: desde 2013, a cadeia principal em hidrocarbonetos insaturados é a que possui mais átomos de carbono, independentemente de possuir ou não uma insaturação. Enfim, estou (junto das IAs) me esforçando para chegar a uma grafia bacana em português, mas isso é trabalhoso e tem levado muito tempo, então não sei quando o app será concluído, mas sei que não é tão cedo (seria simples pedir para alguma IA fazer isso por conta própria, mas eu já peguei várias decisões estranhas e nomes esquisitos gerados por elas, então isso _não é uma opção_). De qualquer forma, a versão atual do app já é bastante usável e confiável.
+A propósito, até onde vai o meu conhecimento, **essa é também a primeira tentativa de uma localização das recomendações mais recentes de nomenclatura orgânica da IUPAC** (que, novamente, são de 2013!). Por conta disso, alguns nomes podem estar diferentes do que você espera, mas na maioria das vezes é porque as normas que você conhece estão desatualizadas. Por exemplo: desde 2013, a cadeia principal em hidrocarbonetos insaturados é a que possui _mais átomos de carbono_, independentemente de possuir ou não uma insaturação. Enfim, estou (junto das IAs) me esforçando para chegar a uma grafia bacana em português, mas isso é trabalhoso e tem levado muito tempo, então não sei quando o app será concluído, mas sei que não é tão cedo (seria mais simples pedir para alguma IA fazer isso por conta própria, mas eu já peguei várias decisões estranhas e nomes esquisitos gerados por elas, então isso _não é uma opção_). De qualquer forma, a versão atual do app já é bastante usável (mas não exatamente confiável... aguarde próximas atualizações). Veja um exemplo de nome _nada trivial_ gerado pelo app:
+
+<p align="center"><img src="assets/dorzolamida.png" alt="Imagem exportada pelo app: a fórmula estrutural da dorzolamida, com dois anéis fundidos e duas cunhas, e, embaixo, o nome IUPAC (4S,6S)-4-(etilamino)-6-metil-7,7-dioxo-4,5,6,7-tetra-hidro-7λ⁶-tieno[2,3-b]tiopirano-2-sulfonamida, o nome comum, a fórmula molecular C₁₀H₁₆N₂O₄S₃ e a massa molar, 324,43 g/mol" width="800"></p>
 
 **Exemplos de nomes gerados pelo app:**
 
-| Estrutura (SMILES)                            | Nome gerado                                              |
-| --------------------------------------------- | -------------------------------------------------------- |
-| `CN1CCC[C@H]1c1cccnc1` (nicotina)             | 3-[(2*S*)-1-metilpirrolidin-2-il]piridina                |
-| `C[C@@]12CC[C@@H](C1(C)C)C[C@@H]2O` (borneol) | (1*R*,2*S*,4*R*)-1,7,7-trimetilbiciclo[2.2.1]heptan-2-ol |
-| `O=C1CCC2(CC1)OCCO2`                          | 1,4-dioxaespiro[4.5]decan-8-ona                          |
-| `c1ccc2c(c1)oc1ncccc12`                       | [1]benzofuro[2,3-_b_]piridina                            |
-| `OP(=O)(O)CP(=O)(O)O`                         | ácido metilenobis(fosfônico)                             |
+| Estrutura (SMILES)                                                       | Nome gerado                                                                                                                |
+| ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| `Cn1cnc2c1c(=O)n(C)c(=O)n2C` (cafeína)                                   | 1,3,7-trimetil-3,7-di-hidro-1*H*-purina-2,6-diona                                                                          |
+| `CC(C)Cc1ccc(cc1)C(C)C(=O)O` (ibuprofeno)                                | ácido 2-[4-(2-metilpropil)fenil]propanoico                                                                                 |
+| `CC1(C)S[C@@H]2[C@H](NC(=O)Cc3ccccc3)C(=O)N2[C@H]1C(=O)O` (penicilina G) | ácido (2*S*,5*R*,6*R*)-6-(2-fenilacetamido)-3,3-dimetil-7-oxo-4-tia-1-azabiciclo[3.2.0]heptano-2-carboxílico               |
+| `CN1CC[C@]23c4c5ccc(O)c4O[C@H]2[C@@H](O)C=C[C@H]3[C@H]1C5` (morfina)     | (4*R*,4a*R*,7*S*,7a*R*,12b*S*)-3-metil-2,3,4,4a,7,7a-hexa-hidro-1*H*-4,12-metano[1]benzofuro[3,2-_e_]isoquinolina-7,9-diol |
+| `COC1=CC(=O)C[C@@H](C)[C@]12Oc1c(Cl)c(OC)cc(OC)c1C2=O` (griseofulvina)   | (1′_S_,6′_R_)-7-cloro-6′-metil-2′,4,6-trimetoxi-3*H*-espiro[[1]benzofurano-2,1′-ciclo-hexan]-2′-eno-3,4′-diona             |
+| `C1=S=CC2=CSC=C12`                                                       | 2λ⁴δ²-tieno[3,4-_c_]tiofeno                                                                                                |
+| `CC1=CC=CC=C2C(C)=CC=CC=C12`                                             | 1,6-dimetil-Δ¹-heptaleno                                                                                                   |
 
 - **Nos dois sentidos:** o app lê um nome IUPAC e desenha a estrutura, e lê o desenho e dá o nome IUPAC.
 - **Nomes conferidos:** cada nome gerado é lido de volta e só aparece se reconstruir a mesma molécula (o que falha se houver um bug nos dois caminhos, mas já é algo).
@@ -60,7 +64,7 @@ Passe o mouse sobre um trecho do nome, e os átomos que ele nomeia se acendem no
 
 <p align="center"><img src="assets/acetic-acid-potential.png" alt="Mapa de potencial eletrostático do ácido acético no visualizador 3D: uma superfície lisa em volta da molécula, laranja no oxigênio da carbonila, azul no hidrogênio do OH e verde-azulada no CH₃, com a escala de −160 a +160 kJ/mol" width="420"></p>
 
-- **Elétrons como ondas:** neste estilo, o modelo 3D troca os bastões por uma nuvem, que mostra a densidade dos orbitais ocupados. Ela pode aparecer inteira, com a parte π colorida ou com os orbitais σ e π separados. Os pares livres aparecem como gotas ou, se você desligar a opção **Pares livres**, dentro da nuvem. A forma é aproximada: vem do método de Hückel estendido, com parâmetros ajustados a cálculos quânticos (B3LYP/def2-SVP) feitos com o [PySCF](https://pyscf.org). Em 138 moléculas e íons, parte deles usada também no ajuste, a nuvem tem em média cerca de 90% do volume em comum com a do cálculo quântico. Aqui, o benzeno, com a parte π da nuvem em magenta e o resto em azul:
+- **Elétrons como ondas:** neste estilo, o modelo 3D troca os bastões por uma nuvem, que mostra a densidade dos orbitais ocupados. Ela pode aparecer inteira, com a parte π colorida ou com os orbitais σ e π separados. Os pares livres aparecem como gotas ou dentro da nuvem (se você desligar a opção **Pares livres**). A forma é aproximada: vem do método de Hückel estendido, com parâmetros ajustados a cálculos quânticos (B3LYP/def2-SVP) feitos com o [PySCF](https://pyscf.org). Em 138 moléculas e íons, parte deles usada também no ajuste, a nuvem tem em média cerca de 90% do volume em comum com a do cálculo quântico. Aqui, o benzeno, com a parte π da nuvem em magenta e o resto em azul:
 
 <p align="center"><img src="assets/benzeno-eletrons-como-ondas.png" alt="Modelo 3D do benzeno, um pouco inclinado, em fundo escuro, no estilo Elétrons como ondas: uma nuvem translúcida envolve todos os átomos, magenta sobre o anel e azul em volta dos hidrogênios" width="420"></p>
 

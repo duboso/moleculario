@@ -17,12 +17,16 @@ export function impliedGroupPrefixLocants(group, sameGroup) {
 }
 const groupHydrogens = group => (group.size ? ringGroupHydrogens(group) : chainGroupHydrogens(group));
 /* The same of a carbocyclic group, with its free valence at locant 1. */
-function ringGroupHydrogens({ size, aromatic, doubles = [], triples = [], bond = 1 }) {
+function ringGroupHydrogens({ size, aromatic, doubles = [], triples = [], dehydro = [], bond = 1 }) {
   const order = loc => (doubles.includes(loc) ? 2 : triples.includes(loc) ? 3 : 1);
   return Array.from({ length: size }, (_, k) => k + 1)
     .map(loc => ({
       loc,
-      count: 4 - (aromatic ? 3 : order(loc) + order(loc === 1 ? size : loc - 1)) - (loc === 1 ? bond : 0)
+      count:
+        4 -
+        (aromatic ? 3 : order(loc) + order(loc === 1 ? size : loc - 1)) -
+        (dehydro.includes(loc) ? 1 : 0) -
+        (loc === 1 ? bond : 0)
     }))
     .filter(({ count }) => count > 0);
 }

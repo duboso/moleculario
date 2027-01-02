@@ -11,10 +11,12 @@ import {
   completePrefixStereodescriptors,
   validateNamedGraph
 } from './graph-builder.js';
-import { internalSpelling, normalizeEnclosingMarks, protectStereodescriptors } from './lexicon.js';
+import { internalSpelling, normalizeEnclosingMarks } from './lexicon.js';
+import { protectStereodescriptors } from './stereodescriptors.js';
 import { functionalName } from './name-composition.js';
 import { citePrefix, comparePrefixNames } from './name-tree.js';
-import { createMoleculeView, heavyEdges } from './perception.js';
+import { createMoleculeView } from './molecule-view.js';
+import { heavyEdges } from './perception.js';
 import { isRingAtom } from './ring-perception.js';
 import { describeGroup } from './substituents.js';
 import { parsePrefixNames } from './prefixes.js';

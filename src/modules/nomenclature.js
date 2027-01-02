@@ -1,5 +1,6 @@
 /* IUPAC nomenclature (Blue Book 2013): public entry point.
    The implementation lives in ./nomenclature/, organized in layers:
+     stereodescriptors  the stereodescriptors of a name, written and read (P-91, P-93)
      lexicon        stems, multipliers, prefix spellings, English input, Portuguese spelling
      name-tree      substituent prefixes as trees: enclosing marks, multiplication, alphanumerical order (P-14, P-16)
      prefix-spellings, prefix-structures, acyl-names   tables of the prefixes, and the groups named from an acid
@@ -8,15 +9,34 @@
      locant-omission, implied-locants   the locants a name leaves out (P-14.3.4)
      suffixes       suffixes and the seniority order of classes (P-41)
      numbering      numbering rules and their comparisons (P-31)
-     perception     structural perception: the view of the molecule, tests of single atoms and groups
+     perception     structural perception: tests of single atoms and groups
+     molecule-view, dehydrogenation   the view of the molecule the naming stages share, with the ring triple bonds
+                    that the prefix "desidro" names (P-31.2.4)
      characteristic-groups, carbonyl-groups, nitrogen-analogues   the characteristic groups of the structure (P-33)
      substituents, prefix-labeler   substituent prefixes described from the structure (P-29, P-6x), and those on a parent
      principal-group   choice and expression of the principal characteristic group (P-41)
      parent-hydride    choice of the parent hydride (P-44)
+     acyl-prefixes  the acyl, acylamino and acylhydrazido groups, from the description of their compound (P-65, P-66)
      substitutive   substitutive names: the stages above, then the name's description, with its parent
                     (parent-description) and its suffix (suffix-description)
-     ring parents   heteromonocycles (P-22), von Baeyer (P-23) and fused systems (P-25)
-     functional-class, replacement, hydroxylamine   other nomenclature operations
+     ring parents   heteromonocycles (P-22), von Baeyer (P-23), fused systems (P-25: fused-rings, polycyclic-fusion
+                    and its reader, fusion-numbering, bridged-fusion) and phanes (P-26: phanes, phane-parents)
+     bond-shift, localized-bonds   the isomers of a ring system by the position of its double bonds, and the symbol Δ
+                    that tells them apart (P-25.7.1.2)
+     spiro-components, spiro-systems   spiro systems with polycyclic components: the choice of the components, and
+                    the name and numbering (P-24)
+     functional-class, replacement, hydroxylamine, amine-sulfides   other nomenclature operations
+     multiplicative, name-multipliers   multiplicative names (P-15.3, P-51.3), and the choice of di or bis (P-16.3)
+     oxoacids       the acids of the other elements (P-67.1) and their derivatives: oxoacid-centers, oxoacid-names,
+                    oxoacid-reader; several on one parent, multiplied-oxoacids
+     polynuclear-oxoacids   the acids with several centers (P-67.2): polynuclear-centers, polynuclear-placements,
+                    polynuclear-names, polynuclear-reader
+     replacement-infixes, replacement-chalcogens, suffix-analogues, peroxy-groups   the acids with S, Se, Te, N or
+                    -O-O- in the place of O, and the letters of their hydrogens (P-65.1.5, P-67.1.2)
+     carbonic-acids, polycarbonic-acids, carbonohydrazonic-amides, carbonic-acyls   carbonic acid, its derivatives and
+                    their acyl groups (P-65.2, P-66.1.6)
+     chalcogen-acyls   sulfonyl, sulfinyl and the groups like them, also with other atoms in place of O (P-65.3.2.3)
+     hetero-chains, replacement-chains   chains of heteroatoms (P-68) and with skeletal replacement (P-15.4)
      heteroatom-ions   ions of an acyclic heteroatom or of a chain of them (P-72 to P-74)
      render         assembly of the name from parent, suffixes and prefixes
      parser, graph-builder   reading a name back into a structure

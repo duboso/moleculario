@@ -11,5 +11,7 @@ export const workingAtom = (atom, id = atom.id) => ({
   isotope: atom.isotope,
   stereo: atom.stereo ? { parity: atom.stereo.parity, refs: atom.stereo.refs.slice() } : null,
   rankedAs: atom.rankedAs,
+  // On a ring triple bond named by "desidro", which the view has as a double one (dehydrogenation.js).
+  dehydro: atom.dehydro,
   _valenceWarning: atom._valenceWarning
 });

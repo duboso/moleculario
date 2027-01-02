@@ -6,16 +6,25 @@
    valences in the same way. Depends on no naming operation. */
 import { heavyEdges } from './perception.js';
 import { CHALCOGENS } from '../elements.js';
-import { baseElement, bondingSymbol } from './bonding-numbers.js';
-import { heterounitCount } from './hetero-chains.js';
+import { hydrogensOf } from '../chemistry.js';
+import {
+  LAMBDA_ELEMENTS,
+  STANDARD_BONDING_NUMBERS,
+  baseElement,
+  bondingSymbol,
+  hasHigherBondingNumber,
+  lambdaOf,
+  lambdaSeniority
+} from './bonding-numbers.js';
+import { heterounitCount, isDisulfiteCenter } from './hetero-chains.js';
 import { HANTZSCH_ELEMENTS, HANTZSCH_PREFIXES } from './heteromonocycles.js';
 import { IUPAC_MAX_STEM_LENGTH, IUPAC_ROOTS, IUPAC_STEMS } from './lexicon.js';
 
 const HETEROUNITS = 4;
 /* P-51.4.1.4: the elements that may end a chain. */
-const CHAIN_ENDS = ['C', 'P', 'Si', 'B'];
-/* P-44.3 (c). */
-const CHAIN_SENIORITY = ['O', 'S', 'Se', 'Te', 'N', 'P', 'Si', 'B'];
+const CHAIN_ENDS = ['C', 'P', 'As', 'Sb', 'Bi', 'Si', 'Ge', 'Sn', 'Pb', 'B'];
+/* P-44.3 (c): the heteroatoms of such chains, in order of seniority. */
+const CHAIN_SENIORITY = [...CHALCOGENS, 'N', ...CHAIN_ENDS.slice(1)];
 
 /* P-51.4.1.1: whether a chain of these elements is named by skeletal replacement. */
 export function isReplacementChain(symbols) {
@@ -24,36 +33,58 @@ export function isReplacementChain(symbols) {
     return false;
   let units = 0,
     run = [];
-  for (const element of [...elements, 'C'])
-    if (element === 'C') {
-      units += heterounitCount(run);
+  for (const symbol of [...symbols, 'C'])
+    if (symbol === 'C') {
+      // P-67.2.6: the atoms of a run with the center of a sulfur acid count one by one (tetraoxa-tritia,
+      // pentatia).
+      units += run.some(isChalcogenCenter) ? run.length : heterounitCount(run.map(baseElement));
       run = [];
-    } else run.push(element);
+    } else run.push(symbol);
   return units >= HETEROUNITS;
 }
-/* Whether a heteroatom may be a skeletal atom of such a chain: neutral, with its standard bonding
-   number and more than one neighbour unless it may end a chain. Hydrazines, and boron with oxygen or
-   nitrogen, make classes of their own (P-68.1, P-68.3) and are not provided. Phosphorus with
-   them is a skeletal atom only with `phosphates`: below a senior principal group. */
-const BONDING = Object.freeze({ O: 2, S: 2, Se: 2, Te: 2, N: 3, P: 3, B: 3, Si: 4 });
-export function isChainHeteroatom(atom, atoms, adj, phosphates = false) {
+const isChalcogenCenter = (symbol, k, run) =>
+  lambdaOf(symbol) !== null &&
+  [symbol, run[k - 1], run[k + 1]].every(other => other && CHALCOGENS.includes(baseElement(other)));
+/* Whether a heteroatom may be a skeletal atom of such a chain: neutral, with more than one neighbour
+   unless it may end a chain, and with its standard bonding number or, where its element has one, a higher
+   one (P-15.4.3.2.5). Hydrazines, and the elements of acids with oxygen or nitrogen, make classes of their
+   own (P-67.1, P-68.1, P-68.3) and are not provided. Phosphorus and sulfur with them are skeletal atoms
+   only with `acidCenters`: below a senior principal group. */
+const ACID_ELEMENTS = ['P', 'As', 'Sb', 'B'];
+export function isChainHeteroatom(atom, atoms, adj, acidCenters = false) {
   const { el, q } = atoms[atom],
     heavy = heavyEdges(atom, adj, atoms),
     bonds = adj[atom].reduce((sum, edge) => sum + edge.o, 0),
     beside = elements => heavy.some(edge => elements.includes(atoms[edge.i].el));
-  if (el === 'P' && phosphates && !q && isPhosphateCenter(atom, atoms, adj)) return true;
-  if (!BONDING[el] || q || bonds > BONDING[el]) return false;
+  if (!CHAIN_SENIORITY.includes(el) || q) return false;
+  if (acidCenters && (isPhosphateCenter(atom, atoms, adj) || isSulfurAcidCenter(atom, atoms, adj)))
+    return true;
+  const higher = LAMBDA_ELEMENTS.includes(el) && hasHigherBondingNumber(bondingSymbol(atom, adj, atoms));
+  if (bonds > STANDARD_BONDING_NUMBERS[el] && !higher) return false;
   if (!CHAIN_ENDS.includes(el) && heavy.length < 2) return false;
-  if (el === 'N') return !beside(['N']) && heavy.every(edge => edge.o === 1 || atoms[edge.i].el === 'C');
-  if (heavy.some(edge => edge.o !== 1)) return false;
-  return !(['P', 'B'].includes(el) && beside(['O', 'N', 'S', 'Se', 'Te']));
+  if (el === 'N' && beside(['N'])) return false;
+  // A double bond to another heteroatom makes a group of another class (oxo, imino).
+  if (heavy.some(edge => edge.o !== 1 && ((el !== 'N' && !higher) || atoms[edge.i].el !== 'C'))) return false;
+  return !(ACID_ELEMENTS.includes(el) && beside([...CHALCOGENS, 'N']));
+}
+/* P-73.4: a heteroatom of such a chain that has gained a hydron or an organyl group, cited by "-io"
+   (…-8-tia-…-tetradecan-8-io): a cation with one bond more than its standard number, all single. Those of
+   nitrogen are aminium groups (P-73.1.2). */
+function isChainCation(atom, atoms, adj) {
+  const { el, q } = atoms[atom],
+    bonds = adj[atom].reduce((sum, edge) => sum + edge.o, 0);
+  return (
+    q === 1 &&
+    LAMBDA_ELEMENTS.includes(el) &&
+    adj[atom].every(edge => edge.o === 1) &&
+    heavyEdges(atom, adj, atoms).length > 1 &&
+    bonds + hydrogensOf(atoms[atom], bonds) === STANDARD_BONDING_NUMBERS[el] + 1
+  );
 }
 /* The phosphorus atom of a phosphate, phosphonate or phosphite: single bonds, and one more double bond to a
    chalcogen when it has five (4-hidroxi-4-oxo-3,5-dioxa-4λ⁵-fosfa…). */
 function isPhosphateCenter(atom, atoms, adj) {
-  const heavy = heavyEdges(atom, adj, atoms),
-    double = heavy.filter(edge => edge.o !== 1),
-    symbol = bondingSymbol(atom, adj, atoms);
+  const { double, symbol } = bondsOfCenter(atom, atoms, adj);
   return (
     (symbol === 'P' && !double.length) ||
     (symbol === 'P^5' &&
@@ -62,43 +93,70 @@ function isPhosphateCenter(atom, atoms, adj) {
       CHALCOGENS.includes(atoms[double[0].i].el))
   );
 }
-/* The symbol of an atom of a chain, with the bonding number of phosphorus (P-15.4.3.2.5). */
-export const chainSymbol = (atom, atoms, adj) =>
-  atoms[atom].el === 'P' ? bondingSymbol(atom, adj, atoms) : atoms[atom].el;
-/* P-51.4.1.1: the phosphorus atoms of phosphates count as heterounits unless they are of the parent or
-   of the principal group. General nomenclature may cite them by prefixes (fosfono-oxi), as the names made
-   by `withPhosphatePrefixes` do. */
-let phosphatesInChains = true;
-export const countsPhosphates = () => phosphatesInChains;
-export function withPhosphatePrefixes(makeName) {
-  phosphatesInChains = false;
+/* The sulfur atom of a sulfite or a sulfate, or of its analogues with other chalcogens: two single bonds to
+   chalcogens, the others double, to chalcogens too (3,5,7-trioxo-2,4,6,8-tetraoxa-3λ⁴,5λ⁴,7λ⁴-tritia…, P-67.2.6). */
+function isSulfurAcidCenter(atom, atoms, adj) {
+  const { single, double, symbol } = bondsOfCenter(atom, atoms, adj);
+  return (
+    ['S^4', 'S^6'].includes(symbol) &&
+    !isDisulfiteCenter(atom, { atoms, adj }) &&
+    single.length === 2 &&
+    double.length > 0 &&
+    double.every(edge => edge.o === 2) &&
+    [...single, ...double].every(edge => CHALCOGENS.includes(atoms[edge.i].el))
+  );
+}
+function bondsOfCenter(atom, atoms, adj) {
+  const heavy = heavyEdges(atom, adj, atoms);
+  return {
+    single: heavy.filter(edge => edge.o === 1),
+    double: heavy.filter(edge => edge.o !== 1),
+    symbol: bondingSymbol(atom, adj, atoms)
+  };
+}
+/* The symbol of an atom of a chain, with its bonding number when it is a higher one (P-15.4.3.2.5). */
+export function chainSymbol(atom, atoms, adj) {
+  const symbol = bondingSymbol(atom, adj, atoms);
+  return hasHigherBondingNumber(symbol) ? symbol : atoms[atom].el;
+}
+/* P-51.4.1.1, P-67.2.6: the centers of phosphates, sulfates and the like count as heterounits unless they are
+   of the parent or of the principal group. General nomenclature may cite them by prefixes (fosfono-oxi), as the names made
+   by `withAcidPrefixes` do. */
+let acidCentersInChains = true;
+export const countsAcidCenters = () => acidCentersInChains;
+export function withAcidPrefixes(makeName) {
+  acidCentersInChains = false;
   try {
     return makeName();
   } finally {
-    phosphatesInChains = true;
+    acidCentersInChains = true;
   }
 }
 /* P-51.4.1.1: the heteroatoms of the principal characteristic groups of a structure, which belong to no
    such chain; kept for its atoms (principal-group.js) so that its substituents respect them too. */
 const PRINCIPAL_HETEROATOMS = new WeakMap();
-const WITH_PHOSPHATES = new WeakSet();
-export function setPrincipalHeteroatoms(atoms, heteroatoms, phosphates = false) {
+const WITH_ACID_CENTERS = new WeakSet();
+export function setPrincipalHeteroatoms(atoms, heteroatoms, acidCenters = false) {
   PRINCIPAL_HETEROATOMS.set(atoms, heteroatoms);
-  if (phosphates) WITH_PHOSPHATES.add(atoms);
-  else WITH_PHOSPHATES.delete(atoms);
+  if (acidCenters) WITH_ACID_CENTERS.add(atoms);
+  else WITH_ACID_CENTERS.delete(atoms);
 }
 export const principalHeteroatomsOf = atoms => PRINCIPAL_HETEROATOMS.get(atoms);
 /* A carbon atom with two double bonds to heteroatoms (isocyanates) belongs to a prefix. */
 export const isCumulated = (atom, atoms, adj) =>
   adj[atom].filter(edge => edge.o === 2 && atoms[edge.i].el !== 'C').length > 1;
 /* The chains of a structure named by skeletal replacement, among the atoms `admits` accepts (which
-   must form a forest): [{path, elements}], as long as they can be made. */
-export function replacementChainPaths(atoms, adj, admits) {
+   must form a forest): [{path, elements}], as long as they can be made. `cations` are the charged atoms that the
+   suffix "-io" of the parent can express. */
+export function replacementChainPaths(atoms, adj, admits, cations = []) {
   const reserved = PRINCIPAL_HETEROATOMS.get(atoms),
     inChain = atoms.map((atom, i) =>
       atom.el === 'C'
         ? !atom.q && !isCumulated(i, atoms, adj) && admits(i)
-        : isChainHeteroatom(i, atoms, adj, WITH_PHOSPHATES.has(atoms)) && !reserved?.has(i) && admits(i)
+        : (isChainHeteroatom(i, atoms, adj, WITH_ACID_CENTERS.has(atoms)) ||
+            (cations.includes(i) && isChainCation(i, atoms, adj))) &&
+          !reserved?.has(i) &&
+          admits(i)
     ),
     neighbors = i => adj[i].filter(edge => inChain[edge.i]).map(edge => edge.i),
     found = new Map(),
@@ -131,16 +189,18 @@ export function replacementChainPaths(atoms, adj, admits) {
         // P-51.4.1.4: a heteroatom that cannot end the chain is left to a prefix (oxy, amino).
         const ends = path.flatMap((atom, k) => (CHAIN_ENDS.includes(atoms[atom].el) ? [k] : []));
         path = path.slice(ends[0] ?? 0, (ends.at(-1) ?? -1) + 1);
-        if (path.length > IUPAC_MAX_STEM_LENGTH || !isReplacementChain(path.map(i => atoms[i].el))) continue;
         if (path[0] > path.at(-1)) path.reverse();
-        found.set(path.join(','), { path, elements: path.map(i => chainSymbol(i, atoms, adj)) });
+        const elements = path.map(i => chainSymbol(i, atoms, adj));
+        if (path.length <= IUPAC_MAX_STEM_LENGTH && isReplacementChain(elements))
+          found.set(path.join(','), { path, elements });
       }
     }
   }
   return [...found.values()];
 }
 /* P-44.3, P-44.4.1 (a), (b), P-46.1: the seniority of a chain, lowest first: more heteroatoms, more
-   skeletal atoms, more of each heteroatom in order, more multiple bonds, more double bonds. */
+   skeletal atoms, more of each heteroatom in order, more multiple bonds, more double bonds, more atoms with a
+   nonstandard bonding number, then with the highest one (P-44.4.1.3.1, P-46.1.5). */
 export function replacementChainKey({ path, elements }, adj) {
   const orders = path.slice(1).map((atom, k) => adj[atom].find(edge => edge.i === path[k]).o);
   return [
@@ -148,7 +208,8 @@ export function replacementChainKey({ path, elements }, adj) {
     [-elements.length],
     CHAIN_SENIORITY.map(el => -elements.filter(element => baseElement(element) === el).length),
     [-orders.filter(order => order > 1).length],
-    [-orders.filter(order => order === 2).length]
+    [-orders.filter(order => order === 2).length],
+    ...lambdaSeniority(elements)
   ];
 }
 /* The skeleton of a chain of `size` atoms, as readVonBaeyerSkeletons gives one. */

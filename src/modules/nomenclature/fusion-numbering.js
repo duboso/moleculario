@@ -108,11 +108,16 @@ function shortestCycleThrough(a, b, neighbors) {
    bond to the next (1 on a hexagon; 2 where a smaller ring skips a side, 0 where a larger one
    folds two bonds onto one side, never at a fusion bond), as few changes as possible. Patterns
    that place the fusion bonds alike are given once. */
-function stepPatterns(n, fused) {
+function stepPatterns(n, fused, betweenFusedRings) {
   const changes = Math.abs(n - 6),
     odd = n < 6 ? 2 : 0,
     patterns = new Map();
   if (n < 3 || changes > 3) return [];
+  // P-25.3.2.3.2: a triangle between two rings fused to each other is distorted, its bonds to them on adjacent sides.
+  if (n === 3 && betweenFusedRings) {
+    const steps = [0, 1, 2].map(k => (fused[k] && fused[(k + 1) % 3] ? 1 : fused[k] ? 2 : 3));
+    return [[0, steps[0], steps[0] + steps[1]]];
+  }
   (function choose(from, chosen) {
     if (chosen.length === changes) {
       const steps = Array.from({ length: n }, (_, k) => (chosen.includes(k) ? odd : 1));
@@ -176,7 +181,11 @@ function placements(rings, mirror) {
   const fusedFlags = orders.map(order =>
       order.map((atom, k) => fusedBonds.get(bondKey(atom, order[(k + 1) % order.length])).length > 1)
     ),
-    patterns = orders.map((order, r) => stepPatterns(order.length, fusedFlags[r]));
+    betweenFusedRings = sharedBond.map(shared => {
+      const beside = [...shared.keys()];
+      return beside.length === 2 && sharedBond[beside[0]].has(beside[1]);
+    }),
+    patterns = orders.map((order, r) => stepPatterns(order.length, fusedFlags[r], betweenFusedRings[r]));
   if (patterns.some(list => !list.length)) return [];
   const results = [];
   const directions = new Array(n),
@@ -445,7 +454,7 @@ export function numberFusedSystem(atoms, neighbors, elementOf, { peri = false } 
       fusedPairs.set(owners[1] + ',' + owners[0], key);
     }
   const large = rings.filter(ring => ring.length > MAX_DRAWN_RING),
-    shortened = large.length === 1 ? shortenedTerminalRing(large[0], fusionBonds) : null;
+    shortened = large.length === 1 ? shortenedRing(large[0], fusionBonds) : null;
   if (large.length && !shortened) return numberMacrocycleSystem(atoms, rings, fusion, fusionBonds, elementOf);
   const drawn = shortened ? rings.map(ring => (ring === large[0] ? shortened.ring : ring)) : rings,
     drawnNeighbors = shortened ? shortened.neighbors(neighbors) : neighbors;
@@ -490,22 +499,36 @@ export function numberFusedSystem(atoms, neighbors, elementOf, { peri = false } 
   }
   return best && { rings, ...best, fusionBonds, rowLength: -bestOrientation[0][0] };
 }
-/* A ring larger than those P-25.3.2.3.1 draws, at an end of the system (fused by one bond): its size
-   changes neither the orientation nor where the numbering starts, so it is placed as a hexagon, without
-   the atoms in its middle. {ring (without them), neighbors(of the whole system) → those of the drawn one,
-   restore(peripheral atoms in order) → with them in place}, or null when it is fused by more bonds. */
-function shortenedTerminalRing(ring, fusionBonds) {
-  const shared = fusionBonds.filter(pair => pair.every(atom => ring.includes(atom)));
-  if (shared.length !== 1 || fusionBonds.flat().filter(atom => ring.includes(atom)).length !== 2) return null;
+/* A ring larger than those P-25.3.2.3.1 draws, with the bonds fused to other rings within three consecutive ones: its
+   size changes neither the orientation nor where the numbering starts, so it is placed as a hexagon, without
+   the atoms in the middle of the rest of it. {ring (without them), neighbors(of the whole system) → those of the
+   drawn one, restore(peripheral atoms in order) → with them in place}, or null when it is fused all round. */
+const HEXAGON = 6,
+  MAX_FUSED_SPAN = 3;
+function shortenedRing(ring, fusionBonds) {
   const n = ring.length,
-    [a, b] = shared[0],
-    from = ring.indexOf(a),
-    step = ring[(from + 1) % n] === b ? n - 1 : 1,
-    path = Array.from({ length: n }, (_, k) => ring[(from + k * step) % n]),
-    middle = path.slice(3, n - 3),
-    [before, after] = [path[2], path[n - 3]];
+    isFused = ring.map((atom, k) =>
+      fusionBonds.some(pair => pair.includes(atom) && pair.includes(ring[(k + 1) % n]))
+    ),
+    // The shortest run of bonds with all the fused ones.
+    spans = ring
+      .map((_, start) => ({
+        start,
+        length: n - [...isFused.slice(start), ...isFused.slice(0, start)].reverse().indexOf(true)
+      }))
+      .filter(({ start }) => isFused[start])
+      .sort((a, b) => a.length - b.length),
+    [span] = spans;
+  if (!span || span.length > MAX_FUSED_SPAN) return null;
+  const path = Array.from({ length: n }, (_, k) => ring[(span.start + k) % n]),
+    // The atoms kept: those of the run and, on each side of it, the nearest of the others.
+    others = HEXAGON - span.length - 1,
+    from = span.length + 1 + Math.ceil(others / 2),
+    to = n - Math.floor(others / 2),
+    middle = path.slice(from, to),
+    [before, after] = [path[from - 1], path[to % n]];
   return {
-    ring: [...path.slice(0, 3), ...path.slice(n - 3)],
+    ring: path.filter(atom => !middle.includes(atom)),
     neighbors: whole => atom =>
       atom === before || atom === after
         ? whole(atom).map(other => (middle.includes(other) ? (atom === before ? after : before) : other))

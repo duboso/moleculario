@@ -1,13 +1,25 @@
-import { chainEndPair, heteroChainNamed } from './hetero-chains.js';
+import { GROUP_LETTERS } from './peroxy-groups.js';
+import { chainEndPair, hasLonePlaces, heteroChainNamed, isReversible } from './hetero-chains.js';
 import { baseElement, lambdaOf } from './bonding-numbers.js';
 import {
   MONONUCLEAR_ANION_STEMS,
   MONONUCLEAR_CATION_STEMS,
   MONONUCLEAR_YLIUM_STEMS,
-  mononuclearParentStem
+  mononuclearParentStem,
+  withMultipleBonds,
+  citeComponentBond,
+  CHALCOGENIDE_WORDS
 } from './lexicon.js';
-import { anionName, citeLocant, hydrogenPrefix, parentBase, unsaturatedHydrideBase } from './lexicon.js';
-import { heteromonocycleHydrideName, hydroPrefix } from './heteromonocycles.js';
+import { citeStereodescriptor, enclosingStereodescriptors } from './stereodescriptors.js';
+import {
+  IUPAC_MULTIPLIERS,
+  anionName,
+  citeLocant,
+  hydrogenPrefix,
+  parentBase,
+  unsaturatedHydrideBase
+} from './lexicon.js';
+import { heteromonocycleHydrideName, hydroPrefix, withDehydroPrefixes } from './heteromonocycles.js';
 import { fusedHydrideSpelling } from './fused-rings.js';
 import { ringAssemblyName } from './ring-assemblies.js';
 import { phaneName } from './phanes.js';
@@ -28,12 +40,13 @@ import {
   enclose,
   groupPrefixLocants,
   multipliedPrefix,
-  twoAtomLocantsImplied
+  placementIsImplied
 } from './name-tree.js';
 import { canOmitSuffixLocantForSymmetry, parentIsVertexTransitive, sameLocantSet } from './numbering.js';
 import {
   IUPAC_ACID_SUFFIX_KINDS,
   acidClassWord,
+  groupEnding,
   isLetteredSuffix,
   IUPAC_MAX_MULTIPLIER_COUNT,
   IUPAC_N_SUBSTITUTABLE_SUFFIX_KINDS,
@@ -153,78 +166,141 @@ function citeIsotopesIn(body, suffixStart, { parent, suffix }, prefix) {
     rest = text.slice(hydro.length);
   return (hydro && leading) + hydro + `(${parent})` + (/^\d/.test(rest) ? '-' : '') + rest;
 }
-function renderName(
-  subs,
-  base,
-  kind,
-  suffixLocs,
-  doubles,
-  triples,
-  cyclic = false,
-  aromatic = false,
-  parentLength = 0,
-  nitrogenPrefixes = [],
-  {
-    vowel = 'o',
-    closing = '',
-    positionsEquivalent = true,
-    addedHydrogen = [],
-    prefixLocantsImplied = false,
-    suffixLocantsCited = false,
-    centerLocant = null,
-    nitrogenLocantsImplied = false,
-    suffixPlacesImplied = false,
-    isotopes = null,
-    spans = null
-  } = {}
-) {
-  // P-14.7.2: added hydrogen in parentheses after the suffix locants, 2(1H), 2,4(1H,3H).
-  const citeSuffixLocant = (loc, k, all) =>
-    citeLocant(loc) +
-    (addedHydrogen.length && k === all.length - 1
-      ? '(' + addedHydrogen.map(added => citeLocant(added) + 'H').join(',') + ')'
-      : '');
-  const groups = new Map();
-  for (const { loc, prefix } of subs) {
-    if (!groups.has(prefix)) groups.set(prefix, []);
-    groups.get(prefix).push(loc);
-  }
-  if ([...groups.values()].some(locs => locs.length > IUPAC_MAX_MULTIPLIER_COUNT)) return null;
-  const prefixCount =
-    [...groups.values()].reduce((count, locants) => count + locants.length, 0) + nitrogenPrefixes.length;
-  const nitrogenSuffix = IUPAC_N_SUBSTITUTABLE_SUFFIX_KINDS.includes(kind),
-    parentPositionPrefixes = prefixCount - nitrogenPrefixes.length;
-  // Retained names of chains with their suffix (acetic acid, formamide…), within the substitution
-  // each one admits; an acid halide is named from the acyl group of the acid (acetyl chloride).
-  const retained =
-    !cyclic && !aromatic && !doubles.length && !triples.length && !suffixLocantsCited && !isotopes?.suffix
-      ? retainedChainParent(kind, parentLength, suffixLocs.length || 1)
-      : null;
-  const retainedUsable =
-    retained &&
+const NO_SUFFIX = Object.freeze({ kind: null, locants: [], nitrogenPrefixes: [] });
+/* Whether an isotope descriptor in the parent has a locant. P-82.6.1.1: one cited locant makes the others cited,
+   1-(⁷⁹Br)bromo(2-¹³C)benzeno, (2-¹³C)etan-1-ol. */
+const citesIsotopeLocant = isotopes => /\d-/.test(isotopes?.parent ?? '');
+/* Retained names of chains with their suffix (acetic acid, formamide…), within the substitution each one admits; an
+   acid halide is named from the acyl group of the acid (acetyl chloride). Null for another parent. */
+function retainedChainWithin({ prefixes, suffix, skeleton, isotopes, suffixLocantsCited }) {
+  const { kind, locants, nitrogenPrefixes = [] } = suffix,
+    { length, cyclic, aromatic, doubles, triples } = skeleton;
+  if (cyclic || aromatic || doubles.length || triples.length || suffixLocantsCited || isotopes?.suffix)
+    return null;
+  const retained = retainedChainParent(kind, length, locants.length || 1);
+  return retained &&
     // Propoxide is propan-1-olate.
-    (suffixLocs[0] ?? 1) === 1 &&
+    (locants[0] ?? 1) === 1 &&
     (retained.substitution === 'all' ||
-      (retained.substitution === 'nitrogen' && parentPositionPrefixes === 0) ||
-      prefixCount === 0);
-  // P-14.3.4: locants are omitted on a mononuclear parent and on the one free carbon of a retained
-  // chain (chloroacetic acid), except that with a suffix bearing a substitutable nitrogen the
-  // carbon locant is cited to tell it from N (1-phenylmethanamine, 2-chloroacetamide).
-  // P-14.3.4.5, P-14.3.4.6: and where the substitution of the parent implies them
-  // (heptafluorobutanoic acid, chlorotrioxetane; locant-omission.js).
-  const omitPrefixLocants =
-    // P-82.6.1.1: one cited locant makes the others cited, 1-(⁷⁹Br)bromo(2-¹³C)benzeno.
-    !/\d-/.test(isotopes?.parent ?? '') &&
-    (prefixLocantsImplied ||
-      ((parentLength === 1 || (retainedUsable && retained.substitution === 'all')) &&
-        !cyclic &&
-        !nitrogenSuffix) ||
-      // P-14.3.3: not beside cited suffix locants (1-feniletano-1,2-diol).
-      (prefixCount === 1 &&
-        !nitrogenSuffix &&
-        suffixLocs.length < 2 &&
+      (retained.substitution === 'nitrogen' && !prefixes.length) ||
+      !(prefixes.length + nitrogenPrefixes.length))
+    ? retained
+    : null;
+}
+/* P-14.3.4: locants are omitted on a mononuclear parent and on the one free carbon of a retained
+   chain (chloroacetic acid), except that with a suffix bearing a substitutable nitrogen the
+   carbon locant is cited to tell it from N (1-phenylmethanamine, 2-chloroacetamide).
+   P-14.3.4.5, P-14.3.4.6: and where the substitution of the parent implies them
+   (heptafluorobutanoic acid, chlorotrioxetane; locant-omission.js). */
+function omitsPrefixLocants(name, retained) {
+  const { prefixes, suffix, skeleton, isotopes, positionsEquivalent = true } = name,
+    { kind, locants, nitrogenPrefixes = [] } = suffix,
+    { length, cyclic, doubles, triples } = skeleton,
+    nitrogenSuffix = IUPAC_N_SUBSTITUTABLE_SUFFIX_KINDS.includes(kind);
+  if (citesIsotopeLocant(isotopes)) return false;
+  return (
+    name.prefixLocantsImplied ||
+    ((length === 1 || retained?.substitution === 'all') && !cyclic && !nitrogenSuffix) ||
+    // P-14.3.3: not beside cited suffix locants (1-feniletano-1,2-diol).
+    (prefixes.length + nitrogenPrefixes.length === 1 &&
+      !nitrogenSuffix &&
+      locants.length < 2 &&
+      positionsEquivalent &&
+      parentIsVertexTransitive(length, cyclic, doubles, triples, locants))
+  );
+}
+/* The parent hydride with its suffix: {body, suffixStart}, the place where the suffix begins, with its locants; null
+   when there are too many suffixes. */
+function suffixedHydride(name) {
+  const { prefixes, suffix, skeleton, base, vowel = 'o', closing = '', isotopes } = name,
+    { positionsEquivalent = true, addedHydrogen = [] } = name,
+    { length, cyclic, doubles, triples } = skeleton,
+    { kind } = suffix,
+    form = suffixForm(kind)?.form;
+  // A name that ends in a bracket keeps it after the final vowel, elided or not
+  // (espiro[ciclo-hexano-1,1′-inden]-3′-ol, P-24.5.1).
+  if (!form) {
+    const hydride = base + vowel + closing;
+    return { body: hydride, suffixStart: hydride.length };
+  }
+  const locants = suffix.locants.length ? suffix.locants : [1],
+    ending = IUPAC_SUFFIX_BY_KIND[kind][locants.length];
+  if (!ending) return null;
+  const hydride = base + (suffixNeedsLinkingVowel(ending) ? vowel : '') + closing,
+    joined = () => hydride + (isLetteredSuffix(ending) ? '-' : '') + ending,
+    // P-14.7.2: added hydrogen in parentheses after the suffix locants, 2(1H), 2,4(1H,3H).
+    citeSuffixLocant = (loc, k, all) =>
+      citeLocant(loc) +
+      (addedHydrogen.length && k === all.length - 1
+        ? '(' + addedHydrogen.map(added => citeLocant(added) + 'H').join(',') + ')'
+        : '');
+  let body;
+  if (form === 'chainEnd') {
+    // These suffixes include the chain-end carbon, so on an acyclic chain two of them can
+    // only occupy both ends and need no locants (hexanedioic acid, hexanedial; P-31.1.4.2.4).
+    const terminalPair = !cyclic && locants.length === 2 && length > 1 && sameLocantSet(locants, [1, length]);
+    body =
+      !name.suffixLocantsCited && (locants.length === 1 || terminalPair)
+        ? joined()
+        : linkedSuffix(base, locants, ending, vowel, citeLocant, closing);
+  } else {
+    // P-14.3.4: a lone suffix on a parent whose positions are all equivalent needs no locant,
+    // unless substituent prefixes are also cited (ethanol, benzenethiol; 2-chloroethan-1-ol).
+    // On a mononuclear parent no locant is ever cited (P-14.3.4.1: fenilmetanol).
+    const mononuclear = !cyclic && length === 1;
+    body =
+      mononuclear ||
+      name.suffixPlacesImplied ||
+      suffixFillsKetene(kind, length, cyclic, doubles, locants) ||
+      (!prefixes.length &&
         positionsEquivalent &&
-        parentIsVertexTransitive(parentLength, cyclic, doubles, triples, suffixLocs)));
+        !citesIsotopeLocant(isotopes) &&
+        canOmitSuffixLocantForSymmetry(length, cyclic, doubles, triples, locants))
+        ? joined()
+        : linkedSuffix(base, locants, ending, vowel, citeSuffixLocant, closing);
+  }
+  // Without the hyphen between them.
+  return { body, suffixStart: hydride.length + (body[hydride.length] === '-' ? 1 : 0) };
+}
+/* The retained name of a parent and its suffix, one word: benzoic acid, phenol, aniline…; acetic acid, formamide…
+   (`retainedChain`); null for the others. */
+function retainedWordFor(
+  { suffix, skeleton, base, isotopes, positionsEquivalent = true },
+  retainedChain,
+  body
+) {
+  const { kind, locants } = suffix,
+    { aromatic, doubles, triples, dehydro = [] } = skeleton,
+    benzene =
+      aromatic && !isotopes?.suffix && locants.length === 1 && locants[0] === 1
+        ? IUPAC_RETAINED_BENZENE_PARENTS[kind]
+        : null;
+  // 3,4-didesidrofenol.
+  if (benzene) return withDehydroPrefixes(dehydro, benzene);
+  if (retainedChain) return retainedChain.name;
+  // P-73.2.2.1, P-29.2: a saturated chain or monocycle with the cation at position 1 takes the
+  // contracted form of its substituent group (metílio, propílio, ciclobutílio).
+  if (contractedYlium(kind, locants, base, doubles, triples, aromatic, positionsEquivalent))
+    return base.slice(0, -'an'.length) + IUPAC_SUFFIX_BY_KIND.ylium[1];
+  return RETAINED_YLIUM_CATIONS.get(body) ?? null;
+}
+/* The name without its class word and its stereodescriptors. `name`:
+     prefixes, suffix, isotopes   as in the description
+     skeleton                     {length, cyclic, aromatic, doubles, triples, dehydro}
+     base, vowel, closing         the spelling of the parent hydride, without its final vowel
+     positionsEquivalent          false when the positions of the hydride are told apart by something not in `skeleton`
+     addedHydrogen                the locants of the added hydrogen
+     prefixLocantsImplied, suffixPlacesImplied, nitrogenLocantsImplied   the locants the structure implies
+     suffixLocantsCited           the locants of the suffix are cited even at the ends of a chain
+     centerLocant                 the symbol that is the locant of a mononuclear parent beside N
+   `spans` as in renderSubstitutiveNameParts. */
+function renderName(name, spans = null) {
+  const { prefixes, suffix, isotopes = null, centerLocant = null, nitrogenLocantsImplied = false } = name,
+    { nitrogenPrefixes = [], forms = null } = suffix,
+    groups = groupPrefixLocants(prefixes);
+  if ([...groups.values()].some(locs => locs.length > IUPAC_MAX_MULTIPLIER_COUNT)) return null;
+  const retainedChain = retainedChainWithin(name),
+    omitPrefixLocants = omitsPrefixLocants(name, retainedChain);
   // P-68.3.2.3.1, P-74.2.1.5: beside N, the atom of a mononuclear parent takes its symbol
   // (N-etil-P,P,P-trifenil-λ⁵-fosfanimina).
   if (centerLocant && !omitPrefixLocants)
@@ -239,73 +315,16 @@ function renderName(
     spans
   );
   if (prefix === null) return null;
-  // A name that ends in a bracket keeps it after the final vowel, elided or not
-  // (espiro[ciclo-hexano-1,1′-inden]-3′-ol, P-24.5.1).
-  const hydride = base + vowel + closing,
-    // The length of the hydride in a body that ends with the suffix, without the hyphen between them.
-    hydrideLength = (body, suffix) => {
-      const length = base.length + (suffixNeedsLinkingVowel(suffix) ? vowel.length : 0) + closing.length;
-      return body[length] === '-' ? length + 1 : length;
-    },
-    joined = suffix =>
-      base +
-      (suffixNeedsLinkingVowel(suffix) ? vowel : '') +
-      closing +
-      (isLetteredSuffix(suffix) ? '-' : '') +
-      suffix;
-  let body = hydride,
-    // Where the suffix begins in the body, with its locants; null when the parent and the suffix
-    // are one word (benzoic acid, acetamide).
-    suffixStart = body.length;
-  const retainedBenzene =
-    aromatic && !isotopes?.suffix && suffixLocs.length === 1 && suffixLocs[0] === 1
-      ? IUPAC_RETAINED_BENZENE_PARENTS[kind]
-      : null;
-  const form = suffixForm(kind)?.form;
-  if (form === 'chainEnd') {
-    const loc = suffixLocs.length ? suffixLocs : [1],
-      suffix = IUPAC_SUFFIX_BY_KIND[kind][loc.length];
-    if (!suffix) return null;
-    // These suffixes include the chain-end carbon, so on an acyclic chain two of them can
-    // only occupy both ends and need no locants (hexanedioic acid, hexanedial; P-31.1.4.2.4).
-    const terminalPair =
-      !cyclic && loc.length === 2 && parentLength > 1 && sameLocantSet(loc, [1, parentLength]);
-    body =
-      !suffixLocantsCited && (loc.length === 1 || terminalPair)
-        ? joined(suffix)
-        : linkedSuffix(base, loc, suffix, vowel, citeLocant, closing);
-    suffixStart = hydrideLength(body, suffix);
-  } else if (form) {
-    const loc = suffixLocs.length ? suffixLocs : [1],
-      suffix = IUPAC_SUFFIX_BY_KIND[kind][loc.length];
-    if (!suffix) return null;
-    // P-14.3.4: a lone suffix on a parent whose positions are all equivalent needs no locant,
-    // unless substituent prefixes are also cited (ethanol, benzenethiol; 2-chloroethan-1-ol).
-    // On a mononuclear parent no locant is ever cited (P-14.3.4.1: fenilmetanol).
-    const mononuclear = !cyclic && parentLength === 1;
-    body =
-      mononuclear ||
-      suffixPlacesImplied ||
-      suffixFillsKetene(kind, parentLength, cyclic, doubles, loc) ||
-      (parentPositionPrefixes === 0 &&
-        positionsEquivalent &&
-        // P-82.6.1.1: a cited locant of the parent makes the others cited ((2-¹³C)etan-1-ol).
-        !/\d-/.test(isotopes?.parent ?? '') &&
-        canOmitSuffixLocantForSymmetry(parentLength, cyclic, doubles, triples, loc))
-        ? joined(suffix)
-        : linkedSuffix(base, loc, suffix, vowel, citeSuffixLocant, closing);
-    suffixStart = hydrideLength(body, suffix);
+  const written = suffixedHydride(name);
+  if (!written) return null;
+  const { suffixStart } = written,
+    retainedWord = retainedWordFor(name, retainedChain, written.body);
+  let body = retainedWord ?? written.body;
+  // P-65.1.7, P-66.1.1.4.4: the group formed from the acid, amide or hydrazide (acetil, propanamido).
+  if (forms) {
+    body = groupEnding(body, forms);
+    if (!body) return null;
   }
-  let retainedWord = true;
-  // Retained parents: benzoic acid, phenol, aniline…; acetic acid, formamide…
-  if (retainedBenzene) body = retainedBenzene;
-  else if (retainedUsable) body = retained.name;
-  // P-73.2.2.1, P-29.2: a saturated chain or monocycle with the cation at position 1 takes the
-  // contracted form of its substituent group (metílio, propílio, ciclobutílio).
-  else if (contractedYlium(kind, suffixLocs, base, doubles, triples, aromatic, positionsEquivalent))
-    body = base.slice(0, -'an'.length) + IUPAC_SUFFIX_BY_KIND.ylium[1];
-  else if (RETAINED_YLIUM_CATIONS.has(body)) body = RETAINED_YLIUM_CATIONS.get(body);
-  else retainedWord = false;
   // P-65.1.1.1: oxamic acid, a retained name of the two prefixes and the acid together.
   let included = [];
   if (!isotopes && OXAMIC_NAMES.has(prefix + body)) {
@@ -316,7 +335,7 @@ function renderName(
   // A hydride name that begins with locants (1H-pirrol, 1,3-tiazol) is separated by a hyphen.
   const start = prefix.length + (prefix && beginsWithLocant(body) ? 1 : 0),
     end = start + body.length;
-  if (retainedWord) spans?.push({ part: 'whole', included, start, end });
+  if (retainedWord !== null) spans?.push({ part: 'whole', included, start, end });
   else
     spans?.push(
       { part: 'parent', start, end: start + suffixStart },
@@ -345,11 +364,16 @@ export function renderSubstitutiveNameParts(description) {
 }
 function renderDescription(description, spans = null, ester = null) {
   const body = renderSubstitutiveBody(description, spans),
-    { esterOrganyls = [], esterLocants = false, acidHydrogens = 0, oxide = null } = description.suffix;
+    { esterOrganyls = [], esterLocants = false, acidHydrogens = 0 } = description.suffix,
+    { oxides = [], oxideElement = 'O' } = description.suffix;
   // P-62.5: an amine oxide, its amine followed by the class name with its N locant
   // (N,N-dimetilmetanamina N-óxido).
-  const name = body && oxide ? body + ' ' + citeLocant(oxide) + '-óxido' : body;
-  if (body && oxide) spans?.push({ part: 'oxide', start: body.length + 1, end: name.length });
+  const isOxide = Boolean(body) && oxides.length > 0,
+    multiplier = oxides.length > 1 ? IUPAC_MULTIPLIERS[oxides.length] : '',
+    name = isOxide
+      ? `${body} ${oxides.map(citeLocant).join(',')}-${multiplier}${CHALCOGENIDE_WORDS[oxideElement]}`
+      : body;
+  if (isOxide) spans?.push({ part: 'oxide', start: body.length + 1, end: name.length });
   if (!name || !esterOrganyls.length) return name;
   if (ester) ester.acidName = name;
   return renderEsterName(name, esterOrganyls, esterLocants, acidHydrogens, ester?.organyls);
@@ -363,19 +387,19 @@ function hasOwnLocants(name) {
     return !depth && /[\dN]/.test(letter);
   });
 }
-/* P-14.3.4.4: on a chain of heteroatoms with two equivalent positions the prefix locants are left
-   out when no other isomer has these prefixes (fenilhidrazina, metildissiloxano); on a longer one,
-   when every hydrogen is replaced by the same prefix (P-14.3.4.5: octametiltrissiloxano). */
+/* P-14.3.4.4: on a chain of heteroatoms the prefix locants are left out when no other isomer has these
+   prefixes (fenilhidrazina, metildissiloxano, octametiltrissiloxano, etilideno(metilideno)trifosfoxano). */
 function chainPrefixLocantsImplied(chain, description) {
-  const pair = chainEndPair(chain);
-  return pair
-    ? twoAtomLocantsImplied(
-        pair.map(k => chain.room[k]),
+  return isReversible(chain)
+    ? placementIsImplied(
+        chain.room,
         description.prefixes.map(entry => entry.prefix),
         true
       )
     : prefixLocantsImplied({ ...description, stereo: [] }, samePrefix);
 }
+/* The name of an acid: the letters of its groups, all alike, and its adjective. */
+const ACID_NAME = new RegExp(`^(?:(${GROUP_LETTERS})(?:,\\1)*-)?ácido (.*ico\\)*)$`);
 /* P-65.6.3.2.1: an ester is named as its acid, with the anion name (-ic acid → -ate) followed by
    "de" and the organyl groups as separate words in alphanumerical order, listed with "e", with
    multiplying prefixes and, when they are needed, the locants of the acid groups they are on
@@ -386,7 +410,7 @@ function chainPrefixLocantsImplied(chain, description) {
 function renderEsterName(acidName, organyls, citeLocants, acidHydrogens, spans = null) {
   // P-65.6.3.3.5: the letter of a thioic acid passes to the organyl groups (etanotioato de S-metila,
   // butanobis(tioato) de S,S-dimetila); it is not combined with numerical locants here.
-  const [, letter, acid] = /^(?:(O|S|Se|Te)(?:,\1)*-)?ácido (.*ico\)?)$/.exec(acidName) ?? [];
+  const [, letter, acid] = ACID_NAME.exec(acidName) ?? [];
   if (!acid || (letter && citeLocants)) return null;
   if (acidHydrogens && acid !== 'fosforico' && acid !== 'fosfonico') return null;
   const anion = hydrogenPrefix(acidHydrogens) + anionName(acid),
@@ -411,11 +435,12 @@ function renderEsterName(acidName, organyls, citeLocants, acidHydrogens, spans =
   return name;
 }
 /* Writes what comes before the prefixes of a name, the class word and the stereodescriptors
-   (`cite`: the text of each), moving the spans already recorded past it. */
-function withLeadingWords(name, classWord, stereo, cite, spans) {
-  const opening = classWord + (stereo.length ? '(' : ''),
-    citations = stereo.map(cite),
-    leading = opening + citations.join(',') + (stereo.length ? ')-' : '');
+   (`unlocated`: without their locants), moving the spans already recorded past it. */
+function withLeadingWords(name, classWord, stereo, unlocated, spans) {
+  const [open, close] = stereo.length ? enclosingStereodescriptors(stereo) : ['', ''],
+    opening = classWord + open,
+    citations = stereo.map(item => citeStereodescriptor(item, { unlocated })),
+    leading = opening + citations.join(',') + close;
   if (spans) {
     for (const span of spans) {
       span.start += leading.length;
@@ -430,185 +455,233 @@ function withLeadingWords(name, classWord, stereo, cite, spans) {
   }
   return leading + name;
 }
-function renderSubstitutiveBody(
-  { parent, suffix, prefixes, stereo, attachmentLocants, isotopes = null },
-  spans = null
-) {
-  const { length, cyclic, aromatic, doubles, triples } = parent,
+/* The word before the name of an acid; a group formed from it has none. */
+const classWordOf = ({ kind, locants, forms }) =>
+  IUPAC_ACID_SUFFIX_KINDS.includes(kind) && !forms ? acidClassWord(kind, locants.length) : '';
+/* P-14.3.4.2 (d): the locant of a lone multiple bond is omitted in any dinuclear chain, also
+   substituted (chloroethene, ethenol, ethene-1,2-diyl), and in unsubstituted propene and
+   propyne; P-31.1.3.1: and in an unsubstituted monocycle, where it is 1 (cyclohexene, but
+   3-bromocyclohex-1-ene, P-14.4(e)). */
+function omitsUnsaturationLocant({ parent, suffix, prefixes, isotopes }, freeValences) {
+  const { length, cyclic, doubles, triples } = parent,
+    unsubstituted = !suffix.kind && !prefixes.length && !freeValences;
+  return (
+    doubles.length + triples.length === 1 &&
+    !citesIsotopeLocant(isotopes) &&
+    (cyclic ? unsubstituted : length === 2 || (length === 3 && unsubstituted))
+  );
+}
+/* The spelling of a parent hydride that is not a carbon chain or monocycle: {base, vowel, closing?}; undefined for one
+   that is, null when it has no name. */
+function hydrideSpelling(parent, suffixed) {
+  const { length, doubles, triples } = parent;
+  // A heteromonocycle is named by its own rules (P-22.2, heteromonocycles.js).
+  if (parent.hetero) {
+    const { elements, indicated, mancude } = parent.hetero;
+    return (
+      heteromonocycleHydrideName(
+        elements,
+        elements.map((_, k) => indicated.includes(k + 1)),
+        mancude
+      ) || null
+    );
+  }
+  // A fused system (P-25), with its indicated hydrogen and hydro prefixes.
+  if (parent.fused) {
+    const spelling = fusedHydrideSpelling(parent.fused);
+    return spelling && withMultipleBonds(spelling, doubles, triples, citeComponentBond);
+  }
+  // A von Baeyer system (P-23): skeletal replacement prefixes, stem and unsaturation endings
+  // (P-31.1.4.2.4: 7-oxabiciclo[2.2.1]hept-2-eno).
+  if (parent.system) {
+    const base = unsaturatedHydrideBase(parent.system.stem, doubles, triples, { highestLocant: length });
+    return base ? { base: parent.system.replacement + base, vowel: 'o' } : null;
+  }
+  // A ring assembly (P-28), enclosed in brackets before a suffix.
+  if (parent.assembly) return ringAssemblyName({ ...parent.assembly, doubles, triples }, suffixed) || null;
+  // A phane (P-26), its multiple bonds in its name.
+  return parent.phane ? phaneName(parent.phane, doubles, triples) || null : undefined;
+}
+/* P-73.1.1.1: a mononuclear heteroatom parent (sulfan-, of sulfânio). */
+function mononuclearBase(element, kind) {
+  if (kind === 'ium') return MONONUCLEAR_CATION_STEMS[element];
+  if (kind === 'ylium') return MONONUCLEAR_YLIUM_STEMS[element];
+  return MONONUCLEAR_ANION_STEMS[kind]?.[element] ?? mononuclearParentStem(element);
+}
+/* P-73.5, P-74.1: the charged skeletal atoms are cited first, each suffix with its locants, and the last
+   suffix follows them unelided (piridin-1-io-2-carboxilato, piperazin-4-io-1-ilio). The spelling of a hydride with
+   them; null when one has no multiple. */
+function withSkeletalIons({ base, vowel, closing = '' }, ions = []) {
+  if (!ions.length) return { base, vowel, closing };
+  const spellings = ions.map(ion => IUPAC_SUFFIX_BY_KIND[ion.kind][ion.locants.length]);
+  if (spellings.some(spelling => !spelling)) return null;
+  return {
+    base:
+      base +
+      (suffixNeedsLinkingVowel(spellings[0]) ? vowel : '') +
+      closing +
+      ions.map(({ locants }, k) => `-${locants.map(citeLocant).join(',')}-${spellings[k]}`).join(''),
+    vowel: '',
+    closing: ''
+  };
+}
+/* P-14.3.4.5: one prefix in every place, those of a suffix nitrogen included. */
+const isFullySubstituted = (description, freeValences) =>
+  Boolean(description.suffix.kind) &&
+  !freeValences &&
+  !description.stereo.length &&
+  fullySubstituted(description, samePrefix);
+/* P-68.3.1.2.1, P-21.2: an acyclic parent of heteroatoms, its multiple bond in its name
+   (hidrazina, diazeno, dissilano, dissiloxano); P-14.3.4.4: its prefix locants are left out when no other isomer has
+   these prefixes (fenilhidrazina, difenildiazeno, but 1,1-dimetilhidrazina).
+   P-68.3.1.2.4: a hydrazine bears its suffixes in their attached form, with locants unless
+   they and its positions are all equivalent (ácido hidrazinacarboxílico,
+   N-fenilhidrazinacarboxamida, 2-metilhidrazina-1-carboxamida, hidrazina-1,2-dicarboxamida). */
+function renderHeteroChainName(description, chain, freeValences, spans) {
+  const { suffix, prefixes, stereo, isotopes } = description,
+    { kind } = suffix;
+  if (kind && suffixForm(kind)?.form === 'chainEnd') return null;
+  if (stereo.some(d => !['E', 'Z'].includes(d.kind))) return null;
+  const full = isFullySubstituted(description, freeValences),
+    nitrogenSuffix = IUPAC_N_SUBSTITUTABLE_SUFFIX_KINDS.includes(kind);
+  const name = renderName(
+    {
+      prefixes,
+      suffix: kind ? suffix : NO_SUFFIX,
+      skeleton: {
+        length: chain.elements.length,
+        cyclic: false,
+        aromatic: false,
+        doubles: [],
+        triples: []
+      },
+      isotopes,
+      base: chain.base,
+      vowel: chain.vowel,
+      positionsEquivalent: Boolean(kind) && !freeValences,
+      // P-14.3.4.6, P-68.3.1.3: each atom of diazene has one place (fenildiazenocarbonitrila). P-14.3.4.3,
+      // P-14.3.4.5: a lone suffix on one of two equivalent atoms, without other groups on them (ácido
+      // dissiloxanocarboxílico) or with the same one in every place (pentametil-hidrazínio).
+      suffixPlacesImplied:
+        Boolean(kind) &&
+        (hasLonePlaces(chain) ||
+          (suffix.locants.length === 1 &&
+            !freeValences &&
+            !stereo.length &&
+            !citesIsotopeLocant(isotopes) &&
+            chainEndPair(chain) !== null &&
+            (full || !prefixes.length))),
+      nitrogenLocantsImplied: full && nitrogenSuffix,
+      // P-68.4.3.2: beside several suffixes they are cited (1,2-dimetil-1λ⁴,2λ⁴-dissulfano-1,2-diona).
+      prefixLocantsImplied: freeValences
+        ? false
+        : kind
+          ? // P-66.6.1.1.3: beside the locants of the chain, those of its prefixes (1,4,4-trimetiltetraaz-2-eno-1-carbaldeído).
+            !(/\d/.test(chain.base) && chain.doubles.length) &&
+            ((full && suffix.locants.length === 1) || (hasLonePlaces(chain) && !nitrogenSuffix))
+          : chainPrefixLocantsImplied(chain, description)
+    },
+    spans
+  );
+  // P-93.5.1.4.1, P-14.3.4.2(d): the E/Z descriptor of the one double bond of diazene is cited
+  // without its locant ((Z)-difenildiazeno).
+  const unlocated = !kind && stereo.length <= 1 && chain.doubles.length <= 1;
+  return name && withLeadingWords(name, classWordOf(suffix), stereo, unlocated, spans);
+}
+/* P-67.1.1: an acid of phosphorus as a functional parent, its organyl groups cited as prefixes
+   without locants (ácido fenilfosfônico, ácido (2-cloroetil)fosfônico, ácido dimetilfosfínico). */
+function renderFunctionalParentName({ suffix, prefixes, stereo }, freeValences, spans) {
+  // As the unit of a multiplicative name it has no prefix (etano-1,2-di-ilbis(ácido fosfônico)).
+  if (stereo.length || (freeValences && prefixes.length)) return null;
+  const parentName = suffixForm(suffix.kind).suffix;
+  if (freeValences) return 'ácido ' + parentName;
+  const cited = citeNamePrefixes(groupPrefixLocants(prefixes), [], true, spans);
+  if (cited === null) return null;
+  const acid = cited + parentName;
+  spans?.push({ part: 'whole', start: cited.length, end: acid.length });
+  return withLeadingWords(acid, 'ácido ', [], d => d.kind, spans);
+}
+/* P-14.3.4.3, P-14.3.4.5: whether the suffixes have one possible place: ácido pirazinacarboxílico, benzeno-hexol,
+   difeniletanodiona. `plain`: the parent is a carbon chain or monocycle. */
+function suffixPlacesAreImplied({ parent, suffix, prefixes, stereo, isotopes }, { full, plain, added }) {
+  const { kind, locants, nitrogenPrefixes, skeletalIons } = suffix,
+    { length, cyclic, doubles, triples } = parent;
+  if (!kind || stereo.length || skeletalIons?.length || added.length || citesIsotopeLocant(isotopes))
+    return false;
+  return (
+    suffixFillsPair(kind, locants, parent) ||
+    // P-14.3.4.5: pentafluoroetanol, pentafluorobenzenotiol.
+    (full && plain && canOmitSuffixLocantForSymmetry(length, cyclic, doubles, triples, locants)) ||
+    (!prefixes.length &&
+      !nitrogenPrefixes?.length &&
+      (suffixFillsRing(locants.length, parent, triples) ||
+        (locants.length === 1 && !suffixDoubleBonded(kind) && loneSuffixLocant(parent) !== null)))
+  );
+}
+/* Whether the stereodescriptors of a name take no locants. */
+function omitsDescriptorLocants({ parent, suffix, stereo, attachmentLocants }, name) {
+  const { length, cyclic } = parent,
+    [first] = stereo,
+    hasFreeValences = Boolean(attachmentLocants?.length);
+  // P-91.2, P-14.3.4.1: on a parent of one atom, whose prefixes take no locants, neither does the
+  // descriptor ((R)-metil(propil)silanol).
+  if (length === 1 && !cyclic && !IUPAC_N_SUBSTITUTABLE_SUFFIX_KINDS.includes(suffix.kind)) return true;
+  if (stereo.length !== 1) return false;
+  return (
+    // P-93.5.1.4.1: (E)-cicloocteno, as the locant of its only double bond.
+    (cyclic && 'EZ'.includes(first.kind) && !/\d/.test(name)) ||
+    // P-93.4.1.1: without other locants in the name, the center takes none ((S)-ciclopropil(hidroxi)acetaldeído).
+    (length === 2 && !cyclic && !hasFreeValences && 'RS'.includes(first.kind) && !hasOwnLocants(name))
+  );
+}
+function renderSubstitutiveBody(description, spans = null) {
+  const { parent, suffix, prefixes, stereo, attachmentLocants, isotopes = null } = description,
+    { length, cyclic, aromatic, doubles, triples } = parent,
     { kind } = suffix;
   // A structure with free valences (a unit or the central group of a multiplicative name) is
   // substituted at them: its positions are no longer equivalent (2,2′-oxydi(ethan-1-ol),
   // prop-1-ene-1,3-diyl).
   const freeValences = Boolean(attachmentLocants?.length),
-    // P-14.3.4.5: one prefix in every place, those of a suffix nitrogen included.
-    full =
-      Boolean(kind) &&
-      !freeValences &&
-      !stereo.length &&
-      fullySubstituted({ parent, suffix, prefixes, attachmentLocants, isotopes }, samePrefix);
-  // P-14.3.4.2 (d): the locant of a lone multiple bond is omitted in any dinuclear chain, also
-  // substituted (chloroethene, ethenol, ethene-1,2-diyl), and in unsubstituted propene and
-  // propyne; P-31.1.3.1: and in an unsubstituted monocycle, where it is 1 (cyclohexene, but
-  // 3-bromocyclohex-1-ene, P-14.4(e)).
-  const omitSimpleUnsaturationLocant =
-    doubles.length + triples.length === 1 &&
-    !/\d-/.test(isotopes?.parent ?? '') &&
-    (cyclic
-      ? !kind && prefixes.length === 0 && !freeValences
-      : length === 2 || (length === 3 && !kind && prefixes.length === 0 && !freeValences));
-  // A heteromonocycle is named by its own rules (P-22.2, heteromonocycles.js).
-  const heteroName =
-    parent.hetero &&
-    heteromonocycleHydrideName(
-      parent.hetero.elements,
-      parent.hetero.elements.map((_, k) => parent.hetero.indicated.includes(k + 1)),
-      parent.hetero.mancude
-    );
-  if (parent.hetero && !heteroName) return null;
-  // A fused system (P-25), with its indicated hydrogen and hydro prefixes.
-  const fusedName = parent.fused && fusedHydrideSpelling(parent.fused);
-  if (parent.fused && !fusedName) return null;
-  // A von Baeyer system (P-23): skeletal replacement prefixes, stem and unsaturation endings
-  // (P-31.1.4.2.4: 7-oxabiciclo[2.2.1]hept-2-eno).
-  const systemBase =
-    parent.system && unsaturatedHydrideBase(parent.system.stem, doubles, triples, { highestLocant: length });
-  if (parent.system && !systemBase) return null;
-  const systemName = parent.system && { base: parent.system.replacement + systemBase, vowel: 'o' };
-  // A ring assembly (P-28), enclosed in brackets before a suffix.
-  const assemblyName =
-    parent.assembly && ringAssemblyName({ ...parent.assembly, doubles, triples }, Boolean(kind));
-  if (parent.assembly && !assemblyName) return null;
-  // A phane (P-26), its multiple bonds in its name.
-  const phane = parent.phane && phaneName(parent.phane, doubles, triples);
-  if (parent.phane && !phane) return null;
-  const named = heteroName || fusedName || systemName || assemblyName || phane;
+    named = hydrideSpelling(parent, Boolean(kind));
+  if (named === null) return null;
   // P-31.2.1: hydro prefixes just before the parent name, after the alphabetized prefixes.
-  const hydrogenation = parent.hetero ?? parent.fused ?? parent.assembly ?? parent.phane,
-    hydro = fusedName ? '' : hydroPrefix(parent.hetero?.hydro ?? []);
+  const hydro = hydroPrefix(parent.hetero?.hydro ?? []);
   if (hydro === null) return null;
-  // P-68.3.1.2.1, P-21.2: an acyclic parent of heteroatoms, its multiple bond in its name
-  // (hidrazina, diazeno, dissilano, dissiloxano); P-14.3.4.4: its prefix locants are left out when no other isomer has these prefixes
-  // (fenilhidrazina, difenildiazeno, but 1,1-dimetilhidrazina).
   const chain = parent.heteroChain && heteroChainNamed(parent.heteroChain);
-  if (chain) {
-    // P-93.5.1.4.1, P-14.3.4.2(d): the E/Z descriptor of the one double bond of diazene is cited
-    // without its locant ((Z)-difenildiazeno).
-    // P-68.3.1.2.4: a hydrazine bears its suffixes in their attached form, with locants unless
-    // they and its positions are all equivalent (ácido hidrazinacarboxílico,
-    // N-fenilhidrazinacarboxamida, 2-metilhidrazina-1-carboxamida, hidrazina-1,2-dicarboxamida).
-    if (kind && suffixForm(kind)?.form === 'chainEnd') return null;
-    if (stereo.some(d => !['E', 'Z'].includes(d.kind))) return null;
-    const name = renderName(
-      prefixes,
-      chain.base,
-      kind,
-      kind ? suffix.locants : [],
-      [],
-      [],
-      false,
-      false,
-      chain.elements.length,
-      kind ? suffix.nitrogenPrefixes : [],
-      {
-        spans,
-        isotopes,
-        vowel: chain.vowel,
-        positionsEquivalent: Boolean(kind) && !freeValences,
-        // P-14.3.4.6, P-68.3.1.3: each atom of diazene has one place (fenildiazenocarbonitrila). P-14.3.4.3,
-        // P-14.3.4.5: a lone suffix on one of two equivalent atoms, without other groups on them (ácido
-        // dissiloxanocarboxílico) or with the same one in every place (pentametil-hidrazínio).
-        suffixPlacesImplied:
-          Boolean(kind) &&
-          (chain.bond === 2 ||
-            (suffix.locants.length === 1 &&
-              !freeValences &&
-              !stereo.length &&
-              // P-82.6.1.1: one cited locant makes the others cited.
-              !/\d-/.test(isotopes?.parent ?? '') &&
-              chainEndPair(chain) !== null &&
-              (full || !prefixes.length))),
-        nitrogenLocantsImplied: full && IUPAC_N_SUBSTITUTABLE_SUFFIX_KINDS.includes(kind),
-        // P-68.4.3.2: beside several suffixes they are cited (1,2-dimetil-1λ⁴,2λ⁴-dissulfano-1,2-diona).
-        prefixLocantsImplied: freeValences
-          ? false
-          : kind
-            ? (full && suffix.locants.length === 1) ||
-              (chain.bond === 2 && !IUPAC_N_SUBSTITUTABLE_SUFFIX_KINDS.includes(kind))
-            : chainPrefixLocantsImplied(chain, { parent, suffix, prefixes, attachmentLocants })
-      }
-    );
-    return (
-      name &&
-      withLeadingWords(
-        name,
-        IUPAC_ACID_SUFFIX_KINDS.includes(kind) ? acidClassWord(kind, suffix.locants.length) : '',
-        stereo,
-        d =>
-          (d.loc !== null && (kind || stereo.length > 1 || chain.doubles.length > 1)
-            ? citeLocant(d.loc)
-            : '') + d.kind,
-        spans
-      )
-    );
-  }
-  // P-67.1.1: an acid of phosphorus as a functional parent, its organyl groups cited as prefixes
-  // without locants (ácido fenilfosfônico, ácido (2-cloroetil)fosfônico, ácido dimetilfosfínico).
-  if (parent.mononuclear && suffixForm(kind)?.form === 'functionalParent') {
-    // As the unit of a multiplicative name it has no prefix (etano-1,2-di-ilbis(ácido fosfônico)).
-    if (stereo.length || (freeValences && prefixes.length)) return null;
-    if (freeValences) return 'ácido ' + suffixForm(kind).suffix;
-    const cited = renderName(prefixes, '', null, [], [], [], false, false, 1, [], {
-      spans,
-      vowel: '',
-      prefixLocantsImplied: true
-    });
-    if (cited === null) return null;
-    const acid = cited + suffixForm(kind).suffix;
-    spans?.push({ part: 'whole', start: cited.length, end: acid.length });
-    return withLeadingWords(acid, 'ácido ', [], d => d.kind, spans);
-  }
-  // P-73.1.1.1: a mononuclear heteroatom parent (sulfan-, of sulfânio).
-  const base = parent.mononuclear
-    ? kind === 'ium'
-      ? MONONUCLEAR_CATION_STEMS[parent.mononuclear]
-      : kind === 'ylium'
-        ? MONONUCLEAR_YLIUM_STEMS[parent.mononuclear]
-        : (MONONUCLEAR_ANION_STEMS[kind]?.[parent.mononuclear] ?? mononuclearParentStem(parent.mononuclear))
+  if (chain) return renderHeteroChainName(description, chain, freeValences, spans);
+  if (parent.mononuclear && suffixForm(kind)?.form === 'functionalParent')
+    return renderFunctionalParentName(description, freeValences, spans);
+  const hydride = parent.mononuclear
+    ? mononuclearBase(parent.mononuclear, kind)
     : named
       ? hydro + (hydro && beginsWithLocant(named.base) ? '-' : '') + named.base
-      : parentBase(length, cyclic, aromatic, doubles, triples, omitSimpleUnsaturationLocant);
+      : parentBase(
+          length,
+          cyclic,
+          aromatic,
+          doubles,
+          triples,
+          omitsUnsaturationLocant(description, freeValences)
+        );
+  // P-31.2.4: the prefixes "desidro" in front of the hydro prefixes.
+  const dehydro = parent.dehydro ?? [],
+    base = hydride && withDehydroPrefixes(dehydro, hydride);
   if (!base) return null;
-  // P-73.5, P-74.1: the charged skeletal atoms are cited first, each suffix with its locants, and the last
-  // suffix follows them unelided (piridin-1-io-2-carboxilato, piperazin-4-io-1-ilio).
-  const ions = suffix.skeletalIons ?? [],
-    ionSpellings = ions.map(ion => IUPAC_SUFFIX_BY_KIND[ion.kind][ion.locants.length]);
-  if (ionSpellings.some(spelling => !spelling)) return null;
-  const vowel = named ? named.vowel : 'o',
-    closing = named?.closing ?? '';
-  const ionBase = ions.length
-    ? base +
-      (suffixNeedsLinkingVowel(ionSpellings[0]) ? vowel : '') +
-      closing +
-      ions.map(({ locants }, k) => `-${locants.map(citeLocant).join(',')}-${ionSpellings[k]}`).join('')
-    : base;
+  const spelling = withSkeletalIons(
+    { base, vowel: named ? named.vowel : 'o', closing: named?.closing },
+    suffix.skeletalIons
+  );
+  if (!spelling) return null;
+  const ionic = Boolean(suffix.skeletalIons?.length),
+    full = isFullySubstituted(description, freeValences),
+    addedHydrogen = (parent.hetero ?? parent.fused ?? parent.assembly ?? parent.phane)?.added ?? [];
   const name = renderName(
-    prefixes,
-    ionBase,
-    kind,
-    suffix.locants,
-    doubles,
-    triples,
-    cyclic,
-    aromatic && !parent.assembly,
-    length,
-    suffix.nitrogenPrefixes,
     {
-      spans,
-      isotopes,
-      vowel: ions.length ? '' : vowel,
-      closing: ions.length ? '' : closing,
-      positionsEquivalent: !named && !freeValences && !ions.length,
-      addedHydrogen: hydrogenation?.added ?? [],
+      ...{ prefixes, suffix, isotopes, ...spelling, addedHydrogen },
+      skeleton: { length, cyclic, aromatic: aromatic && !parent.assembly, doubles, triples, dehydro },
+      // One on a suffix nitrogen atom leaves them so: N,N′-…bis(N-etiletanamina).
+      positionsEquivalent:
+        !named && !attachmentLocants?.some(locant => typeof locant !== 'string') && !ionic && !dehydro.length,
       // P-62.3.1.3: the numeral for an atom with its standard bonding number (1-metilfosfanimina).
       centerLocant:
         kind === 'imine' && parent.mononuclear && lambdaOf(parent.mononuclear) !== null
@@ -621,49 +694,29 @@ function renderSubstitutiveBody(
           (!stereo.length &&
             !isotopes &&
             Boolean(ureaPrefixLocants(kind, suffix.nitrogenPrefixes ?? [], samePrefix)))),
-      // P-14.3.4.3, P-14.3.4.5: ácido pirazinacarboxílico, benzeno-hexol, difeniletanodiona.
       suffixPlacesImplied:
-        Boolean(kind) &&
         !freeValences &&
-        !stereo.length &&
-        !ions.length &&
-        !hydrogenation?.added?.length &&
-        !/\d-/.test(isotopes?.parent ?? '') &&
-        (suffixFillsPair(kind, suffix.locants, parent) ||
-          // P-14.3.4.5: pentafluoroetanol, pentafluorobenzenotiol.
-          (full &&
-            !named &&
-            canOmitSuffixLocantForSymmetry(length, cyclic, doubles, triples, suffix.locants)) ||
-          (!prefixes.length &&
-            !suffix.nitrogenPrefixes?.length &&
-            (suffixFillsRing(suffix.locants.length, parent, triples) ||
-              (suffix.locants.length === 1 &&
-                !suffixDoubleBonded(kind) &&
-                loneSuffixLocant(parent) !== null)))),
+        suffixPlacesAreImplied(description, {
+          full,
+          plain: !named && !dehydro.length,
+          added: addedHydrogen
+        }),
       // P-65.1.2.1, P-72.5.3: a chain named by skeletal replacement, or with a charged atom, cites the locants of its
       // suffix (pent-1-in-1-eto-5-oato).
-      suffixLocantsCited: Boolean(parent.system) || ions.length > 0,
+      suffixLocantsCited: Boolean(parent.system) || ionic,
       prefixLocantsImplied: prefixLocantsImplied(
         { parent, suffix, prefixes, stereo, attachmentLocants },
         samePrefix
       )
-    }
+    },
+    spans
   );
   if (!name) return null;
-  // P-91.2, P-14.3.4.1: on a parent of one atom, whose prefixes take no locants, neither does the
-  // descriptor ((R)-metil(propil)silanol).
-  const oneAtom = length === 1 && !cyclic && !IUPAC_N_SUBSTITUTABLE_SUFFIX_KINDS.includes(kind),
-    // P-93.5.1.4.1: (E)-cicloocteno, as the locant of its only double bond.
-    onlyRingDouble = cyclic && stereo.length === 1 && 'EZ'.includes(stereo[0].kind) && !/\d/.test(name),
-    // P-93.4.1.1: without other locants in the name, the center takes none ((S)-ciclopropil(hidroxi)acetaldeído).
-    onlyCenter =
-      length === 2 && !cyclic && stereo.length === 1 && 'RS'.includes(stereo[0].kind) && !hasOwnLocants(name),
-    unlocated = oneAtom || onlyRingDouble || onlyCenter;
   return withLeadingWords(
     name,
-    IUPAC_ACID_SUFFIX_KINDS.includes(kind) ? acidClassWord(kind, suffix.locants.length) : '',
+    classWordOf(suffix),
     stereo,
-    d => (unlocated || d.loc === null ? '' : citeLocant(d.loc)) + d.kind,
+    omitsDescriptorLocants(description, name),
     spans
   );
 }

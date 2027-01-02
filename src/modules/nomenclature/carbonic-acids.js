@@ -1,3 +1,11 @@
+import {
+  compareGroupLetters,
+  estersTakeLetters,
+  isPeroxyPair,
+  lettersOfAcid,
+  peroxyLetters
+} from './peroxy-groups.js';
+import { assignChalcogens, infixedAdjective, readInfixes } from './replacement-infixes.js';
 import { CHALCOGENS } from '../elements.js';
 import {
   addNameAtom,
@@ -7,7 +15,7 @@ import {
   completePrefixStereodescriptors,
   validateNamedGraph
 } from './graph-builder.js';
-import { IUPAC_MULTIPLIERS, anionName, hydrogenPrefix } from './lexicon.js';
+import { anionName, hydrogenPrefix } from './lexicon.js';
 import { functionalName } from './name-composition.js';
 import {
   citeOrganylGroup,
@@ -25,7 +33,8 @@ import { selectPrincipalCharacteristicGroup } from './principal-group.js';
 import { citeNamePrefixes } from './render.js';
 import { describeGroup, describeNitrogenSubstituent } from './substituents.js';
 import { isRingAtom } from './ring-perception.js';
-import { IUPAC_FUNCTIONAL_GROUP_SENIORITY, REPLACEMENT_CHALCOGENS } from './suffixes.js';
+import { REPLACEMENT_CHALCOGENS } from './replacement-chalcogens.js';
+import { classRank } from './suffixes.js';
 import { perceiveCharacteristicGroups } from './characteristic-groups.js';
 import { parsePrefixNames } from './prefixes.js';
 /* P-65.2.1, P-65.2.3, P-65.6.3: carbonic acid, carbamic acid and their analogues, functional parent
@@ -34,58 +43,29 @@ import { parsePrefixNames } from './prefixes.js';
    P-65.2.1.4): carbonocloridotioico, carbonimidotioico, carbamimidotioico; the elements that keep the
    hydrogen, or the organyl groups of the esters, are cited as letters where the infixes do not tell
    them (O-ácido carbamotioico, carbonoditioato de O,S-dimetila). */
-const INFIXES = Object.freeze({
-  F: 'fluorido',
-  Cl: 'clorido',
-  Br: 'bromido',
-  I: 'iodido',
-  azide: 'azido',
-  cyanide: 'cianido',
-  isocyanide: 'isocianido',
-  isocyanate: 'isocianatido',
-  isothiocyanate: 'isotiocianatido',
-  isoselenocyanate: 'isoselenocianatido',
-  isotellurocyanate: 'isotelurocianatido',
-  imino: 'imido',
-  hydrazono: 'hidrazono',
-  peroxy: 'peroxo',
-  ...Object.fromEntries(Object.entries(REPLACEMENT_CHALCOGENS).map(([el, { infix }]) => [el, infix]))
-});
-/* The adjective of an acid from its infixes: the last one takes the ending "-ico". */
-const LAST_INFIX = Object.freeze({
-  peroxo: 'peroxoico',
-  tio: 'tioico',
-  seleno: 'selenoico',
-  teluro: 'teluroico'
-});
-function acidAdjective(stem, infixes) {
-  if (!infixes.length) return stem.slice(0, -1) + 'ico';
-  const counts = new Map();
-  for (const infix of infixes.slice().sort()) counts.set(infix, (counts.get(infix) ?? 0) + 1);
-  const words = [...counts].map(([infix, count]) => (count > 1 ? IUPAC_MULTIPLIERS[count] : '') + infix),
-    last = words.pop(),
-    [lastInfix] = [...counts.keys()].slice(-1);
-  return [
-    ...words,
-    last.slice(0, -lastInfix.length) + (LAST_INFIX[lastInfix] ?? lastInfix.slice(0, -1) + 'ico')
-  ].reduce((name, word) => (/^[aeiou]/.test(word) ? name.slice(0, -1) : name) + word, stem);
-}
+/* P-65.2.1.4: the only infixes in parentheses are those of the peroxy groups. */
+const carbonicAdjective = (stem, keys) => infixedAdjective(stem, keys, 'ico', isMarked),
+  isMarked = key => isPeroxyPair(key) && key !== 'O-O';
 
 /* ---------------------------------------------------------------- structure → name */
 
-/* The adjective of the acid of a center ("carbamico", "carbonoditioico") and whether its letters are
-   cited: when some of its chalcogen atoms are replaced and others not. */
+/* The acid of a center: {adjective ("carbamico", "carbonoditioico"), keys (of its -OH groups and their analogues),
+   atDoubles (the chalcogen atom of its double bond, if any)}. */
 function acidOf({ double, hydroxyls, amino, halogen }) {
-  const chalcogens = [...(double.imino ? [] : [double.element]), ...hydroxyls.map(item => item.element)],
-    replaced = chalcogens.filter(element => element !== 'O');
+  const keys = hydroxyls.map(({ key }) => key),
+    atDoubles = double.imino ? [] : [double.element];
   return {
-    adjective: acidAdjective(amino ? 'carbamo' : 'carbono', [
-      ...(halogen ? [INFIXES[halogen.el]] : []),
-      ...(double.imino ? [double.hydrazono === undefined ? INFIXES.imino : INFIXES.hydrazono] : []),
-      ...hydroxyls.filter(item => item.peroxy).map(() => INFIXES.peroxy),
-      ...replaced.map(element => INFIXES[element])
-    ]),
-    lettered: new Set(chalcogens).size > 1
+    adjective: carbonicAdjective(
+      amino ? 'carbam' : 'carbon',
+      [
+        ...(halogen ? [halogen.el] : []),
+        ...(double.imino ? [double.hydrazono === undefined ? 'imide' : 'hydrazone'] : []),
+        ...keys,
+        ...atDoubles
+      ].filter(key => key !== 'O')
+    ),
+    keys,
+    atDoubles
   };
 }
 /* P-41: the classes senior to these esters that no other name provides, so that the principal group is
@@ -118,16 +98,12 @@ export function nameCarbonicAcid(view, namer, ions = 0) {
       ({ center, hydroxyls }) =>
         hydroxyls.some(({ root }) => root !== null && atoms[root].el === 'N') &&
         !groups.carbonyls.some(group => group.c === center && group.isAmide)
-    ) &&
-      !(
-        IUPAC_FUNCTIONAL_GROUP_SENIORITY.indexOf(kind) < IUPAC_FUNCTIONAL_GROUP_SENIORITY.indexOf('amide') &&
-        kind
-      )
+    ) && !(classRank(kind) < classRank('amide') && kind)
       ? null
       : undefined;
   const chains = groups.polycarbonic;
   if (chains.length) return chains.length === 1 ? namePolycarbonicChain(chains[0], view, namer) : null;
-  if (acids.length > 1 || hasUnnamedSeniorClass(view)) return null;
+  if (acids.length > 1 || (kind !== 'carbonicAcid' && hasUnnamedSeniorClass(view))) return null;
   return nameByCarbonicCenter(acids[0], view, namer, ions)?.name ?? null;
 }
 /* P-45.2.1, P-45.5, P-65.6.3.3.4.2: the name of a compound with several acids of this kind, or their esters, that no
@@ -143,7 +119,7 @@ export function nameSeniorCarbonicAcid(view, namer) {
     carbonic = ofClass.filter(acid => acidOf(acid).adjective === 'carbonico'),
     acids = carbonic.length ? carbonic : ofClass;
   if (groups.carbonicAcids.length < 2 || !CARBONIC_CLASSES.includes(kind)) return null;
-  if (groups.polycarbonic.length || hasUnnamedSeniorClass(view)) return null;
+  if (groups.polycarbonic.length || (kind !== 'carbonicAcid' && hasUnnamedSeniorClass(view))) return null;
   if (new Set(acids.map(acid => acidOf(acid).adjective + freeHydroxyls(acid))).size > 1) return null;
   const names = acids.map(acid => nameByCarbonicCenter(acid, view, namer));
   if (!names.every(Boolean)) return null;
@@ -184,19 +160,16 @@ function nameByCarbonicCenter(acid, view, namer, ions = 0) {
       true
     );
   if (prefixes === null) return null;
-  const { adjective, lettered } = acidOf(acid),
-    organyls = organylsOf(acid.hydroxyls, lettered, view, covered, namer);
+  const { adjective, keys, atDoubles } = acidOf(acid),
+    organyls = organylsOf(acid.hydroxyls, view, covered, namer);
   if (!organyls || heavy.some(atom => !covered.has(atom))) return null;
   if (ions) {
     // Every group is an ester or an anion.
-    if (
-      acid.hydroxyls.filter(item => item.root === null).length !== ions ||
-      acid.hydroxyls.some(item => item.peroxy)
-    )
+    if (acid.hydroxyls.filter(item => item.root === null).length !== ions || keys.some(isPeroxyPair))
       return null;
     if (!organyls.length) return { name: anionName(prefixes + adjective) };
   }
-  const name = esterOrAcidName(prefixes + adjective, acid.hydroxyls, organyls, lettered, ions);
+  const name = esterOrAcidName(prefixes + adjective, { keys, atDoubles }, organyls, ions);
   return name && { name, acid: prefixes + adjective, count: amino.length + imino.length };
 }
 /* P-65.6.3.3.5, P-72.2.2.2.1.1: the anions of the partial esters of these acids, carbonato de metila,
@@ -221,78 +194,71 @@ export function nameCarbonateAnion(structure, viewOf, namer) {
 }
 const isOrganylRoot = (root, adj, atoms) =>
   isEsterRoot(root, atoms, atom => isRingAtom(atom, adj, atoms)) &&
-  !adj[root].some(edge => edge.o >= 2 && atoms[edge.i].el !== 'C');
-/* The organyl groups of the esters: [{prefix, letter}], or null. */
-function organylsOf(hydroxyls, lettered, { adj, atoms }, covered, namer) {
+  (atoms[root].el === 'Bi' || !adj[root].some(edge => edge.o >= 2 && atoms[edge.i].el !== 'C'));
+/* The organyl groups of the esters: [{prefix, key}], or null. */
+function organylsOf(hydroxyls, { adj, atoms }, covered, namer) {
   const organyls = [];
-  for (const { atoms: own, element, root } of hydroxyls) {
+  for (const { atoms: own, key, root } of hydroxyls) {
     if (root === null) continue;
     const from = new Set([own.at(-1)]),
       prefix = describeGroup(root, own.at(-1), from, adj, atoms, namer);
     if (!prefix) return null;
     for (const atom of collectSubstituentAtoms(root, from, adj, atoms)) covered.add(atom);
-    organyls.push({ prefix, letter: lettered ? element : null });
+    organyls.push({ prefix, key });
   }
   return organyls;
 }
-const byLetter = (a, b) => CHALCOGENS.indexOf(a) - CHALCOGENS.indexOf(b);
 /* P-65.6.3.2.1: "ácido …ico", or "…ato de " with the organyl groups in alphanumerical order. */
-function esterOrAcidName(acid, hydroxyls, organyls, lettered, ions) {
+function esterOrAcidName(acid, { keys, atDoubles }, organyls, ions) {
   if (!organyls.length) {
-    const letters = hydroxyls.map(item => item.element).sort(byLetter);
-    return (lettered ? letters.join(',') + '-' : '') + 'ácido ' + acid;
+    const letters = lettersOfAcid(keys, atDoubles);
+    return (letters.length ? letters.map(peroxyLetters).join(',') + '-' : '') + 'ácido ' + acid;
   }
-  const free = hydroxyls.filter(item => item.root === null).length - ions;
+  const free = keys.length - organyls.length - ions,
+    alike = new Set(organyls.map(({ prefix }) => prefix)).size === 1 && organyls.length === keys.length,
+    lettered = estersTakeLetters(keys, atDoubles, alike);
   // Which atom keeps the hydrogen of a partial ester would need a letter: not provided.
   if (free && (lettered || !acid.startsWith('carbon'))) return null;
   const groups = [
-      ...groupPrefixLocants(organyls.map(({ prefix, letter }) => ({ prefix, loc: letter })))
+      ...groupPrefixLocants(organyls.map(({ prefix, key }) => ({ prefix, loc: lettered ? key : null })))
     ].sort(([left], [right]) => comparePrefixes(left, right)),
-    words = groups.map(([prefix, letters]) => {
+    words = groups.map(([prefix, own]) => {
       const word = citeOrganylGroup(
         prefix,
-        letters.map(() => 1),
+        own.map(() => 1),
         false
       );
       if (!word || !lettered) return word;
-      const enclosed = letters.length === 1 && (prefix.compound || /\d/.test(word));
-      return letters.sort(byLetter).join(',') + '-' + (enclosed ? enclose(word) : word);
+      const enclosed = own.length === 1 && (prefix.compound || /\d/.test(word));
+      return (
+        own.sort(compareGroupLetters).map(peroxyLetters).join(',') + '-' + (enclosed ? enclose(word) : word)
+      );
     });
   if (!words.every(Boolean)) return null;
   return hydrogenPrefix(free) + anionName(acid) + ' de ' + words.join(', ').replace(/, (?=[^ ]+$)/, ' e ');
 }
 /* ---------------------------------------------------------------- name → structure */
 
-const infixPattern = Object.values(INFIXES)
-  .map(infix => infix.slice(0, -1))
-  .join('|');
-const ACID_NAME = new RegExp(
-  `^(.*?)-?(hidrogeno)?(?<!di|tri|tetra)(carbon|carbam)(o?(?:(?:di|tri)?(?:${infixPattern})o?i?)*)(?:ico|co)$`
-);
-/* The infixes of an adjective: elements and groups; null when the text is not made of them. */
-function readInfixes(text) {
-  const found = [];
-  let rest = text.replace(/^o/, '');
-  while (rest) {
-    const match = new RegExp(`^(di|tri)?(${infixPattern})(?:oi|o(?!i)|$|(?=i))`).exec(rest);
-    if (!match) return null;
-    const [key] = Object.entries(INFIXES).find(([, infix]) => infix.slice(0, -1) === match[2]);
-    found.push(...Array(match[1] === 'di' ? 2 : match[1] === 'tri' ? 3 : 1).fill(key));
-    rest = rest.slice(match[0].length).replace(/^i$/, '');
-  }
-  return found;
+/* The parts of an adjective: {prefixText, hydrogen, stem, infixes}, or null. */
+function readAdjective(text) {
+  const [, before, stem, tail] =
+    /^(.*)(?<!di|tri|tetra)(carbon|carbam)((?:(?!carbon|carbam).)*?)ico\)?$/.exec(text) ?? [];
+  if (!stem) return null;
+  const infixes = readInfixes(tail, isMarked);
+  // The name is written back so that only one spelling is read.
+  if (!infixes || !text.endsWith(carbonicAdjective(stem, infixes))) return null;
+  const [, prefixText, hydrogen] = /^(.*?)-?(hidrogeno)?$/.exec(before);
+  return { prefixText, hydrogen, stem, infixes };
 }
 /* Name reader: the acids and esters of this family (dimetilcarbâmico, N-metilcarbamimidotioato de
    etila, dicarbonato de di-terc-butila). */
 export function readCarbonicAcid(
-  { s, stereo, nitrogenPrefixes, esterOrganyls, acidLetters, oxide },
+  { s, stereo, nitrogenPrefixes, esterOrganyls, acidLetters, oxides },
   parseName
 ) {
-  const match = ACID_NAME.exec(s);
-  if (!match || stereo.length || oxide) return undefined;
-  const [, prefixText, hydrogen, stem, tail] = match,
-    infixes = readInfixes(tail);
-  if (!infixes) return undefined;
+  const parts = readAdjective(s);
+  if (!parts || stereo.length || oxides.length) return undefined;
+  const { prefixText, hydrogen, stem, infixes } = parts;
   const graph = { atoms: [], bonds: [] },
     free = [];
   if (!buildCenter()) return null;
@@ -306,8 +272,8 @@ export function readCarbonicAcid(
       },
       center = addNameAtom(graph, 'C'),
       halogen = HALIDE_KEYS.find(take),
-      hydrazono = take('hydrazono'),
-      imino = hydrazono || take('imino'),
+      hydrazono = take('hydrazone'),
+      imino = hydrazono || take('imide'),
       nitrogens = [];
     if (halogen) {
       const own = [];
@@ -323,52 +289,32 @@ export function readCarbonicAcid(
       nitrogens.push(addNameAtom(graph, 'N'));
       addNameBond(graph, center, nitrogens[0]);
     }
-    const count = halogen || stem === 'carbam' ? 1 : 2,
-      peroxides = Array.from({ length: count }, () => take('peroxy')).filter(Boolean).length,
-      replaced = infixes.filter(key => REPLACEMENT_CHALCOGENS[key]),
-      places = count + (imino ? 0 : 1);
-    if (replaced.length !== infixes.length || replaced.length > places) return false;
-    const singles = singleElements(replaced, count, places);
-    if (!singles) return false;
-    const left = replaced.slice();
-    for (const element of singles)
-      if (element !== 'O') {
-        const at = left.indexOf(element);
-        if (at < 0) return false;
-        left.splice(at, 1);
-      }
-    if (left.length > (imino ? 0 : 1)) return false;
-    const double = addNameAtom(graph, imino ? 'N' : (left[0] ?? 'O'));
+    const organyls = esterOrganyls.length,
+      places = halogen || stem === 'carbam' ? 1 : 2,
+      told = infixes.every(key => CHALCOGENS.includes(key) || isPeroxyPair(key))
+        ? assignChalcogens(infixes, {
+            ...{ places, doubles: imino ? 0 : 1 },
+            cited: (organyls ? esterOrganyls.map(({ atom }) => atom) : (acidLetters ?? [])).filter(Boolean),
+            ...{ isIon: organyls > 0 && organyls < places && !hydrogen, chargeFirst: true }
+          })
+        : null;
+    if (!told) return false;
+    const double = addNameAtom(graph, imino ? 'N' : told.atDoubles[0]);
     addNameBond(graph, center, double, 2);
     if (hydrazono) {
       nitrogens.push(addNameAtom(graph, 'N'));
       addNameBond(graph, double, nitrogens.at(-1));
     } else if (imino) nitrogens.push(double);
-    singles.forEach((element, k) => {
-      let atom = addNameAtom(graph, element);
-      addNameBond(graph, center, atom);
-      if (k >= count - peroxides) {
-        const terminal = addNameAtom(graph, 'O');
-        addNameBond(graph, atom, terminal);
-        atom = terminal;
+    for (const key of told.bearers) {
+      let bearer = center;
+      for (const element of key.split('-')) {
+        const atom = addNameAtom(graph, element);
+        addNameBond(graph, bearer, atom);
+        bearer = atom;
       }
-      free.push(atom);
-    });
-    return attachPrefixes(nitrogens, imino);
-  }
-  /* The elements of the hydroxy groups, by the letters of the name where the infixes do not tell. */
-  function singleElements(replaced, count, places) {
-    if (!replaced.length) return Array(count).fill('O');
-    if (replaced.length === places && new Set(replaced).size === 1) return Array(count).fill(replaced[0]);
-    const letters = esterOrganyls.length ? esterOrganyls.map(({ atom }) => atom) : (acidLetters ?? []);
-    if (!letters.every(Boolean)) return null;
-    // The anion of a partial ester: the group left has a replaced atom, if there is one.
-    if (letters.length === 1 && count === 2 && esterOrganyls.length) {
-      const left = replaced.slice();
-      if (letters[0] !== 'O') left.splice(left.indexOf(letters[0]), 1);
-      return [letters[0], left[0] ?? 'O'];
+      free.push({ atom: bearer, key });
     }
-    return letters.length === count ? letters.slice() : null;
+    return attachPrefixes(nitrogens, imino);
   }
   function attachPrefixes(nitrogens, imino) {
     const read = prefixText ? parsePrefixNames(prefixText, parseName, true) : [];
@@ -387,13 +333,13 @@ export function readCarbonicAcid(
     if (left < 0 || (hydrogen && !esterOrganyls.length)) return null;
     beginOrganyls(graph);
     for (const { prefix, atom } of esterOrganyls) {
-      const at = free.findIndex(i => !atom || graph.atoms[i].el === atom);
+      const at = free.findIndex(({ key }) => !atom || key === atom);
       if (at < 0) return null;
-      addPrefix(graph, free[at], prefix, parseName);
+      addPrefix(graph, free[at].atom, prefix, parseName);
       free.splice(at, 1);
     }
     // carbonato de metila: the anion of the partial ester.
-    if (left) graph.atoms[free[0]].q = -1;
+    if (left) graph.atoms[free[0].atom].q = -1;
     return functionalName(completePrefixStereodescriptors(validateNamedGraph(graph)));
   }
 }

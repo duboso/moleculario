@@ -9,11 +9,11 @@ import {
   IUPAC_COMPLEX_MULTIPLIERS,
   IUPAC_MULTIPLIERS,
   internalSpelling,
-  protectStereodescriptors,
   acidOfAnion,
   readLocant,
   normalizeEnclosingMarks
 } from './lexicon.js';
+import { protectStereodescriptors } from './stereodescriptors.js';
 import {
   isLongAlkylPrefix,
   MULTIPLIER_COUNTS,
@@ -24,6 +24,7 @@ import {
 } from './prefixes.js';
 import { hasIsotopeToken } from './isotopes.js';
 import { HALIDE_WORDS } from './acyl-halide-groups.js';
+import { GROUP_LETTERS, groupOfLetters } from './peroxy-groups.js';
 import { norm } from '../constants.js';
 /* The longest known spelling of a prefix that `text` has at `at`, or undefined. */
 function prefixSpellingAt(text, at) {
@@ -125,6 +126,11 @@ export const isHalideWord = word => {
     Object.values(HALIDE_WORDS).includes(text)
   );
 };
+/* The letters of the atoms that bear the organyl groups of an ester word: "S-", "O,S-", "OS-". */
+export const ORGANYL_LETTERS = `(?:${GROUP_LETTERS})(?:,(?:${GROUP_LETTERS}))*`;
+// P-65.6.3.3: with the locants of their acid groups, 1-S-metila.
+const LOCATED_LETTER = `(?:\\d+-)?(?:${GROUP_LETTERS})`,
+  LETTERED_WORD = new RegExp(`^(?:(${LOCATED_LETTER}(?:,${LOCATED_LETTER})*)-)?(.*)$`, 'i');
 /* P-65.6.3.2.1, P-65.6.3.3.2: "<anion> de <organyl groups>": {acid, organyls: [{loc, prefix}]},
    the acid name (-ato → -ico) and each organyl group with the locant of its acid group (null when
    not cited); undefined when the name is not an ester's, null when its organyl groups cannot be
@@ -139,15 +145,22 @@ export function readEsterWords(source, parseName) {
   for (const located of match[2].trim().split(/,\s+|\s+e\s+/)) {
     // P-65.6.3.3.5: the atom that bears the group in a thioic ester (S-metila, S,S-dimetila).
     // Different atoms bear them in the esters of carbonoditioic acid and the like (O,S-dimetila).
-    const [, cited, word] = /^(?:((?:Se|Te|O|S)(?:,(?:Se|Te|O|S))*)-)?(.*)$/i.exec(located),
-      bearers = (cited?.split(',') ?? [null]).map(
-        letter => letter && letter[0].toUpperCase() + letter.slice(1).toLowerCase()
-      );
-    for (const letter of bearers) letters.add(letter);
+    const [, cited, word] = LETTERED_WORD.exec(located),
+      bearers = cited?.split(',').map(text => {
+        const [, loc, letter] = /^(?:(\d+)-)?(.+)$/.exec(text);
+        return { loc: loc ? Number(loc) : null, atom: groupOfLetters(letter) };
+      }) ?? [{ loc: null, atom: null }];
+    for (const { atom } of bearers) letters.add(atom);
     const text = internalSpelling(norm(protectStereodescriptors(word))),
       read = readOrganylWord(text, parseName) ?? readOximeWord(match[1], text, parseName);
     if (!read || (cited && bearers.length !== read.length)) return null;
-    organyls.push(...read.map((organyl, k) => ({ ...organyl, atom: bearers[k] ?? null })));
+    organyls.push(
+      ...read.map((organyl, k) => ({
+        ...organyl,
+        loc: organyl.loc ?? bearers[k]?.loc ?? null,
+        atom: bearers[k]?.atom ?? null
+      }))
+    );
   }
   return { acid: acidOfAnion(match[1]), organyls, acidAtom: letters.size === 1 ? [...letters][0] : 'mixed' };
 }

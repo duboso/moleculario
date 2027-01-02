@@ -9,13 +9,23 @@ import {
 } from './cip.js';
 import {
   RING_PREFIX_KINDS,
+  chalcogenRunLength,
   comparePrefixNames,
   comparePrefixes,
-  prefixBondOrder,
-  withoutDescriptors
+  prefixBondOrder
 } from './name-tree.js';
+import { stereodescriptorsOf } from './perception.js';
+import { withoutDescriptors } from './stereodescriptors.js';
 import { hydroDescriptions, hydrogenationSplits } from './heteromonocycles.js';
-import { fusedDoubleBonds, lacksSuffixRoom } from './fused-rings.js';
+import { dehydroLocants } from './parent-description.js';
+import {
+  hasKekuleForm,
+  isEndingBond,
+  lacksSuffixRoom,
+  localizedLocants,
+  saturatedPositions,
+  templateOfStructure
+} from './fused-rings.js';
 import {
   assemblyComponent,
   assemblyNamesBond,
@@ -26,6 +36,7 @@ import { COMPOSITE_LOCANT_BASE, ringSystemBondLocant } from './lexicon.js';
 import { oxygenKind, suffixForm } from './suffixes.js';
 import { compareLocantLists, compareNumberingKeys } from './locants.js';
 import {
+  doubleBondPlace,
   hydrideBondLocant,
   hydrideBonds,
   hydrideLocant,
@@ -156,8 +167,14 @@ export function validNamedParent(parent, n, cyclic, skeletonBonds = null) {
 const isSkeletalPrefix = prefix =>
   ['alkyl', 'mononuclearyl', 'heteroChainyl'].includes(prefix.kind) ||
   RING_PREFIX_KINDS.has(prefix.kind) ||
-  // P-64.3, P-68.3.1.1.1: (amino-oxi)(fenil)metanona, 1-(metildissulfanil)etan-1-ona.
-  /amino[)\]}]*oxi$|di(?:s?sulfan|s?selan|telan)il$/.test(prefix.text ?? '');
+  // P-68.3.1.3.6: bis(diazenil)metanona.
+  (prefix.kind === 'hydrazinyl' && prefix.unit === 'diazen') ||
+  // P-64.3, P-68.3.1.1.1: (amino-oxi)(fenil)metanona, 1-(metildissulfanil)etan-1-ona; of three chalcogen atoms or
+  // more, any (P-68.4.2.4: 1-[(metilperoxi)sulfanil]butan-1-ona).
+  /amino[)\]}]*oxi$|di(?:s?sulfan|s?selan|telan)il$/.test(prefix.text ?? '') ||
+  // P-64.3.2: 1-(metanossulfonil)etan-1-ona, 1-nitroetan-1-ona.
+  /^nitro(?:so)?$|(?:sulf|selen|telur)[io]n[a-z]*il[)\]}]*$/.test(prefix.text ?? '') ||
+  chalcogenRunLength(prefix) > 2;
 export function ketoneLocantsBondedToSkeleton(parent, prefixes, n, cyclic) {
   if (oxygenKind(parent.kind) !== 'ketone' || cyclic) return true;
   const skeletalPrefixesAt = loc =>
@@ -228,6 +245,179 @@ export function canOmitSuffixLocantForSymmetry(n, cyclic, doubles, triples, loca
   return locants.length === 1 && parentIsVertexTransitive(n, cyclic, doubles, triples, []);
 }
 
+const byValue = (a, b) => a - b;
+/* The descriptor that `describe` gives; null for one that is not provided, which is rejected after the choice of the
+   parent. */
+function descriptorOrNull(describe) {
+  try {
+    return describe();
+  } catch (error) {
+    rethrowUnlessRefusal(error);
+    return null;
+  }
+}
+/* The stereodescriptors of the atoms of `path`, of its bonds and of the double bonds that leave it, by locant:
+   [{loc, to?, kind}]. Those of a fragment, whose atoms have no marks, are the ones they have in the whole molecule. */
+function pathStereoDescriptors({ atoms, cipGraph, isFragment }, parent, path) {
+  const hydride = { ...parentHydride(parent), atoms: path },
+    source = isFragment ? stereodescriptorsOf(atoms) : null,
+    descriptors = [],
+    add = (place, describe) => {
+      const kind = descriptorOrNull(describe);
+      if (kind) descriptors.push({ ...place, kind });
+    },
+    at = k => ({ loc: hydrideLocant(hydride, k) }),
+    ofDouble = bond =>
+      source ? source.double(bond.a, bond.b) : cipDoubleDescriptor(cipGraphContext(cipGraph), bond);
+  path.forEach((atom, k) => {
+    if (source) add(at(k), () => source.tetra(atom));
+    else if (atoms[atom].stereo) add(at(k), () => cipTetraDescriptor(cipGraphContext(cipGraph), atom));
+  });
+  for (const [k, j] of hydrideBonds(hydride)) {
+    const bond = cipGraph.bonds.find(
+      edge =>
+        edge.o === 2 &&
+        ((edge.a === path[k] && edge.b === path[j]) || (edge.b === path[k] && edge.a === path[j]))
+    );
+    if (bond)
+      add(doubleBondPlace(hydride, k, j), () => {
+        if (hydride.type === 'phane' || !namesSmallRingDoubles(hydride, k, j)) return ofDouble(bond);
+        return source
+          ? source.inSystem(bond.a, bond.b, path)
+          : ringSystemDoubleDescriptor(cipGraphContext(cipGraph), bond, path);
+      });
+  }
+  for (const { from, bond } of doubleBondsLeaving(cipGraph, path))
+    add(at(path.indexOf(from)), () => ofDouble(bond));
+  return descriptors.sort((a, b) => a.loc - b.loc);
+}
+/* Whether the order of the bond between positions k and j is part of the name of the hydride: that of benzene, of a
+   mancude heteromonocycle or component, of a fused system. The others are cited by the endings -eno and -ino. */
+function hydrideNamesBond({ aromatic, hetero, fused, phane, assembly }, k, j) {
+  if (aromatic || hetero?.mancude) return true;
+  if (fused) return !isEndingBond(fused.template, k, j);
+  if (phane) return phaneNamesBond(phane, k, j);
+  return (
+    Boolean(assembly) &&
+    (!['monocycle', 'system'].includes(assembly.units[0].type) || assemblyNamesBond(assembly, k, j))
+  );
+}
+/* The locants of the multiple bonds that the endings -eno and -ino of a parent numbered by `hydride` cite:
+   {doubles, triples, compound}. P-31.1.4.2.4 (1): a multiple bond between positions that do not follow each other has
+   a compound locant (1(7)); `compound` counts them, as few as possible. */
+export function unsaturationLocants(parent, hydride) {
+  const doubles = [],
+    triples = [],
+    path = hydride.atoms;
+  let compound = 0;
+  for (const [k, j] of hydrideBonds(hydride)) {
+    const order = parent.skeleton.cadj.get(path[k])?.find(edge => edge.i === path[j])?.o ?? 1;
+    if (order === 1 || hydrideNamesBond(parent, k, j)) continue;
+    const loc = hydrideBondLocant(hydride, k, j);
+    (order < 2.75 ? doubles : triples).push(loc);
+    if (loc !== hydrideLocant(hydride, k) && loc !== hydrideLocant(hydride, j)) compound++;
+  }
+  return { doubles: doubles.sort(byValue), triples: triples.sort(byValue), compound };
+}
+/* The prefixes of a parent numbered by `hydride`, with their locants: Map prefix → {numerals, nitrogen}, the numerals
+   on the parent and the superscripts of the nitrogen locants of the suffix groups (N1, N3). `known`: the prefixes by
+   the bond that leads to them, shared by the numberings of the same atoms. */
+function locatedPrefixes({ atoms, adj }, labeler, hydride, known) {
+  const path = hydride.atoms,
+    groups = new Map(),
+    add = (label, kind, loc) => {
+      if (!groups.has(label)) groups.set(label, { numerals: [], nitrogen: [] });
+      groups.get(label)[kind].push(loc);
+    };
+  path.forEach((atom, k) => {
+    for (const e of adj[atom])
+      if (atoms[e.i].el !== 'H' && !path.includes(e.i)) {
+        if (!known.has(e)) {
+          const onNitrogen = labeler.suffixNitrogenPrefixes(atom, e),
+            external = onNitrogen ? null : labeler.externalLabel(atom, e, path);
+          known.set(e, {
+            onNitrogen,
+            label: external && labeler.isDetachablePrefix(atom, external) ? external : null
+          });
+        }
+        const { onNitrogen, label } = known.get(e),
+          locant = hydrideLocant(hydride, k);
+        // N3 comes before N′3, and both before N4.
+        if (onNitrogen)
+          for (const { prefix, primes } of onNitrogen) add(prefix, 'nitrogen', locant + primes / 1000);
+        else if (label) add(label, 'numerals', locant);
+      }
+  });
+  return groups;
+}
+/* The prefixes [{name, numerals, nitrogen}] in the order of their citation, with what the numberings compare of them.
+   P-14.3.5: letter locants are lower than numerals (P-45.2.2: 'N,2' is lower than '2,5'); between numberings of one
+   parent, with as many N locants, the numerals decide, then the superscripts (N4,2-dimethylpentane-2,4-diamine;
+   N1-ethyl-N3-methylpropane-1,3-diamine). */
+function citedInOrder(prefixes) {
+  const names = prefixes.sort((a, b) => comparePrefixNames(a.name, b.name));
+  return {
+    names,
+    locantsOf: kind => names.flatMap(({ [kind]: locants }) => locants).sort(byValue),
+    // P-31.1.4.3.4, P-45.2.3: the locants in the order the prefixes are cited (an N locant,
+    // lower than any numeral, as -1), then the superscripts of the N locants in that order
+    // ('N,2' is lower than '2,N').
+    order: [
+      ...names.flatMap(({ nitrogen, numerals }) => [
+        ...nitrogen.map(() => -1),
+        ...numerals.slice().sort(byValue)
+      ]),
+      ...names.flatMap(({ nitrogen }) => nitrogen.slice().sort(byValue))
+    ],
+    eachName: () =>
+      names.flatMap(({ name, numerals, nitrogen }) => Array(numerals.length + nitrogen.length).fill(name))
+  };
+}
+/* The prefixes as they are spelled, and without their stereodescriptors: those that differ only in their descriptors
+   are alike until the configuration is compared (P-45.6). */
+function prefixCitations(groups) {
+  const spelled = citedInOrder([...groups].map(([{ text }, own]) => ({ name: text, ...own }))),
+    constitution = citedInOrder(
+      Array.from(
+        groupBy(spelled.names, ({ name }) => withoutDescriptors(name)),
+        ([name, alike]) => ({
+          name,
+          numerals: alike.flatMap(({ numerals }) => numerals),
+          nitrogen: alike.flatMap(({ nitrogen }) => nitrogen)
+        })
+      )
+    );
+  return { spelled, constitution };
+}
+/* P-74.1.2, P-73.5.3.2: the locants of the ionic centers of the skeleton before those of the suffix; P-74.1.1:
+   with both in the skeleton, the anionic centers (-ide) first, then the cationic ones (-ium). */
+function suffixCriteria(view, principal, path, locant) {
+  const ionCharge = kind => suffixForm(kind)?.charge ?? 0,
+    suffix = principal.centers
+      .filter(i => path.includes(i))
+      .map(i => locant(path.indexOf(i)))
+      .sort(byValue),
+    ions = (principal.skeletalIons ?? [])
+      .filter(({ atom }) => path.includes(atom))
+      .map(({ kind, atom }) => ({ sign: Math.sign(ionCharge(kind)), loc: locant(path.indexOf(atom)) })),
+    ionLocants = test =>
+      ions
+        .filter(test)
+        .map(({ loc }) => loc)
+        .sort(byValue),
+    ownSign = Math.sign(ionCharge(principal.kind));
+  if (!ions.length) return [suffix];
+  // P-73.6: the suffix stands for a free valence, which comes first (piperazin-4-io-1-il).
+  if (view.input.asSubstituent) return [suffix, ionLocants(() => true)];
+  // P-73.5.2, P-72.5.2: the centers of one sign together, then those of the last suffix.
+  return suffixForm(principal.kind)?.skeletal
+    ? [
+        [...suffix, ...ionLocants(({ sign }) => sign === ownSign)].sort(byValue),
+        suffix,
+        ionLocants(({ sign }) => sign !== ownSign)
+      ]
+    : [ionLocants(() => true), suffix];
+}
 /* P-31.1.4: the numbering of a parent is chosen by comparing, in order, the locants of the
    principal characteristic groups, of the multiple bonds (all, then double bonds), of all
    substituent prefixes together, of the prefix cited first in alphanumerical order, and finally
@@ -238,217 +428,73 @@ export function canOmitSuffixLocantForSymmetry(n, cyclic, doubles, triples, loca
    consistent with the numbering of the parent, right after the principal characteristic groups
    (P-15.3.2.1: 4,4′-oxydi(butan-2-one), 2,2′-oxydi(ethan-1-ol)). */
 export function createOrientationScorer(view, principal, parent, labeler, attachments = []) {
-  const { atoms, adj, cipGraph } = view;
-  const describedDouble = (bond, system = null) => {
-    try {
-      const context = cipGraphContext(cipGraph);
-      return system ? ringSystemDoubleDescriptor(context, bond, system) : cipDoubleDescriptor(context, bond);
-    } catch (error) {
-      rethrowUnlessRefusal(error);
-      return null; // rejected after parent selection
-    }
-  };
-  function pathStereoDescriptors(path) {
-    const hydride = { ...parentHydride(parent), atoms: path },
-      descriptors = [];
-    path.forEach((atomIndex, k) => {
-      if (!atoms[atomIndex].stereo) return;
-      let kind = null;
-      try {
-        kind = cipTetraDescriptor(cipGraphContext(cipGraph), atomIndex);
-      } catch (error) {
-        rethrowUnlessRefusal(error);
-        /* unsupported descriptor is rejected after parent selection */
-      }
-      if (kind) descriptors.push({ loc: hydrideLocant(hydride, k), kind });
-    });
-    for (const [k, j] of hydrideBonds(hydride)) {
-      const bond = cipGraph.bonds.find(
-        edge =>
-          edge.o === 2 &&
-          ((edge.a === path[k] && edge.b === path[j]) || (edge.b === path[k] && edge.a === path[j]))
-      );
-      if (!bond) continue;
-      const kind = describedDouble(
-        bond,
-        hydride.type === 'system' && namesSmallRingDoubles(hydride, k, j) ? path : null
-      );
-      if (kind) descriptors.push({ loc: hydrideLocant(hydride, k), kind });
-    }
-    for (const { from, bond } of doubleBondsLeaving(cipGraph, path)) {
-      const kind = describedDouble(bond);
-      if (kind) descriptors.push({ loc: hydrideLocant(hydride, path.indexOf(from)), kind });
-    }
-    return descriptors.sort((a, b) => a.loc - b.loc);
-  }
-  /* `known`: the prefixes by the bond that leads to them, shared by the numberings of the same atoms. */
+  const { atoms, adj } = view;
   function orientationScore(path, known = new Map()) {
     const hydride = { ...parentHydride(parent), atoms: path },
       locant = k => hydrideLocant(hydride, k),
-      byValue = (a, b) => a - b;
-    const suffix = principal.centers
-        .filter(i => path.includes(i))
-        .map(i => locant(path.indexOf(i)))
-        .sort(byValue),
-      uns = [],
-      doubleUns = [];
-    // P-31.1.4.2.4 (1): in a von Baeyer system, a multiple bond between positions that do not
-    // follow each other has a compound locant (1(7)); as few of them as possible.
-    let compound = 0;
-    // The unsaturation of benzene, of a mancude heteromonocycle and of a fused system is part of
-    // the hydride's name.
-    if (!parent.aromatic && !parent.hetero?.mancude && !parent.fused)
-      for (const [k, j] of hydrideBonds(hydride)) {
-        if (parent.phane && phaneNamesBond(parent.phane, k, j)) continue;
-        if (assemblyNamesBond(parent.assembly, k, j)) continue;
-        const e = parent.skeleton.cadj.get(path[k]).find(x => x.i === path[j]);
-        if (e && e.o > 1) {
-          uns.push(hydrideBondLocant(hydride, k, j));
-          if (e.o < 2.75) doubleUns.push(hydrideBondLocant(hydride, k, j));
-          if (hydride.type === 'system' ? j !== k + 1 : parent.phane && !Number.isInteger(uns.at(-1)))
-            compound++;
-        }
-      }
-    uns.sort(byValue);
-    doubleUns.sort(byValue);
-    // Prefix locants: numerals on the parent, and the superscripts of the nitrogen locants of the
-    // suffix groups (N1, N3). P-14.3.5: letter locants are lower than numerals (P-45.2.2: 'N,2' is lower than
-    // '2,5'); between numberings of one parent, with as many N locants, the numerals decide, then the
-    // superscripts (N4,2-dimethylpentane-2,4-diamine; N1-ethyl-N3-methylpropane-1,3-diamine).
-    const groups = new Map(),
-      add = (label, kind, loc) => {
-        if (!groups.has(label)) groups.set(label, { numerals: [], nitrogen: [] });
-        groups.get(label)[kind].push(loc);
-      };
-    for (let k = 0; k < path.length; k++)
-      for (const e of adj[path[k]])
-        if (atoms[e.i].el !== 'H' && !path.includes(e.i)) {
-          if (!known.has(e)) {
-            const onNitrogen = labeler.suffixNitrogenPrefixes(path[k], e),
-              external = onNitrogen ? null : labeler.externalLabel(path[k], e, path);
-            known.set(e, {
-              onNitrogen,
-              label: external && labeler.isDetachablePrefix(path[k], external) ? external : null
-            });
-          }
-          const { onNitrogen, label } = known.get(e);
-          if (onNitrogen) {
-            // N3 comes before N′3, and both before N4.
-            for (const { prefix, primes } of onNitrogen) add(prefix, 'nitrogen', locant(k) + primes / 1000);
-            continue;
-          }
-          if (label) add(label, 'numerals', locant(k));
-        }
-    const cite = names => ({
-        names,
-        locantsOf: kind => names.flatMap(({ [kind]: locants }) => locants).sort(byValue),
-        // P-31.1.4.3.4, P-45.2.3: the locants in the order the prefixes are cited (an N locant,
-        // lower than any numeral, as -1), then the superscripts of the N locants in that order
-        // ('N,2' is lower than '2,N').
-        order: [
-          ...names.flatMap(({ nitrogen, numerals }) => [
-            ...nitrogen.map(() => -1),
-            ...numerals.slice().sort(byValue)
-          ]),
-          ...names.flatMap(({ nitrogen }) => nitrogen.slice().sort(byValue))
-        ]
-      }),
-      byName = (a, b) => comparePrefixNames(a.name, b.name),
-      spelled = cite([...groups].map(([{ text }, own]) => ({ name: text, ...own })).sort(byName)),
-      // Prefixes that differ only in their descriptors are alike until the configuration is compared (P-45.6).
-      constitution = cite(
-        Array.from(
-          groupBy(spelled.names, ({ name }) => withoutDescriptors(name)),
-          ([name, alike]) => ({
-            name,
-            numerals: alike.flatMap(({ numerals }) => numerals),
-            nitrogen: alike.flatMap(({ nitrogen }) => nitrogen)
-          })
-        ).sort(byName)
-      ),
-      allNitrogenLocants = constitution.locantsOf('nitrogen'),
-      allLocants = [...allNitrogenLocants.map(() => -1), ...constitution.locantsOf('numerals')],
-      namesOf = ({ names }) =>
-        names.flatMap(({ name, numerals, nitrogen }) => Array(numerals.length + nitrogen.length).fill(name));
-    const stereoScore = stereochemicalDescriptorScore(pathStereoDescriptors(path));
+      { doubles, triples, compound } = unsaturationLocants(parent, hydride),
+      multiple = [...doubles, ...triples].sort(byValue),
+      { spelled, constitution } = prefixCitations(locatedPrefixes(view, labeler, hydride, known)),
+      stereoScore = stereochemicalDescriptorScore(pathStereoDescriptors(view, parent, path));
     // A free valence on a suffix nitrogen counts at the parent atom that bears the nitrogen; one
     // on a carbon atom must be on the parent.
     if (attachments.some(i => !path.includes(i) && atoms[i].el === 'C')) return [[Infinity]];
-    const onPath = attachments
-        .map(i => (path.includes(i) ? i : adj[i].find(edge => path.includes(edge.i))?.i))
-        .filter(i => i !== undefined),
-      valences = onPath.map(i => locant(path.indexOf(i))).sort(byValue);
-    // P-74.1.2, P-73.5.3.2: the ionic centers of the skeleton before the suffix locants; P-74.1.1:
-    // with both in the skeleton, the anionic centers (-ide) first, then the cationic ones (-ium).
-    const ionCharge = kind => suffixForm(kind)?.charge ?? 0,
-      ions = (principal.skeletalIons ?? [])
-        .filter(({ atom }) => path.includes(atom))
-        .map(({ kind, atom }) => ({ sign: Math.sign(ionCharge(kind)), loc: locant(path.indexOf(atom)) })),
-      ionLocants = test =>
-        ions
-          .filter(test)
-          .map(({ loc }) => loc)
-          .sort(byValue),
-      ownSign = Math.sign(ionCharge(principal.kind)),
-      ionic = !ions.length
-        ? [suffix]
-        : view.input.asSubstituent
-          ? // P-73.6: the suffix stands for a free valence, which comes first (piperazin-4-io-1-il).
-            [suffix, ionLocants(() => true)]
-          : suffixForm(principal.kind)?.skeletal
-            ? // P-73.5.2, P-72.5.2: the centers of one sign together, then those of the last suffix.
-              [
-                [...suffix, ...ionLocants(({ sign }) => sign === ownSign)].sort(byValue),
-                suffix,
-                ionLocants(({ sign }) => sign !== ownSign)
-              ]
-            : [ionLocants(() => true), suffix],
-      principalAndValences = attachments.length ? [...ionic, valences] : ionic,
+    const hydrogenates = namesHydrogenation(parent),
+      // P-14.4 (b)–(e) for a partially hydrogenated ring, a fused system or a hydrogenated ring
+      // assembly (after its junctions, P-31.2.3.3.5): indicated hydrogen, then the principal groups,
+      // then added hydrogen, then hydro prefixes.
+      hydrogenation = hydrogenates ? ringHydrogenation(view, principal, parent, path) : null;
+    if (hydrogenates && !hydrogenation) return [[Infinity]];
+    const template = parent.fused && templateOfStructure(parent.fused.template, path, atoms);
+    if (parent.fused && !template) return [[Infinity]];
+    const allNitrogenLocants = constitution.locantsOf('nitrogen'),
       // Last, between numberings still tied, the free valences in the order given: the first takes
       // the lower locant (the arms of a composite central group are numbered from the unit side,
       // oxybis(ethane-2,1-diyl), P-15.3).
-      valenceOrder = onPath.map(i => locant(path.indexOf(i)));
-    // The prefixes in order of citation, for chains whose locants are all the same (P-45.5).
-    const withNames = key =>
-      Object.assign(key, { prefixNames: namesOf(constitution), spelledNames: namesOf(spelled) });
-    if (!namesHydrogenation(parent))
-      return withNames([
-        ...principalAndValences,
-        [compound],
-        uns,
-        doubleUns,
-        allLocants,
+      valenceOrder = attachments
+        .map(i => (path.includes(i) ? i : adj[i].find(edge => path.includes(edge.i))?.i))
+        .filter(i => i !== undefined)
+        .map(i => locant(path.indexOf(i))),
+      principalAndValences = [
+        ...suffixCriteria(view, principal, path, locant),
+        ...(attachments.length ? [valenceOrder.slice().sort(byValue)] : [])
+      ],
+      // P-31.2.1: as low as the hydro prefixes and the endings, all together.
+      dehydro = dehydroLocants(path, locant, atoms),
+      ofHydride = !hydrogenation
+        ? [...principalAndValences, [compound], multiple, doubles, dehydro]
+        : [
+            hydrogenation.indicated,
+            ...principalAndValences,
+            hydrogenation.added,
+            ...(parent.phane || parent.fused?.template.endingBonds.length
+              ? [
+                  [compound],
+                  ranked([...hydrogenation.hydro, ...dehydro, ...multiple]),
+                  dehydro,
+                  hydrogenation.hydro,
+                  ranked(doubles)
+                ]
+              : [[...hydrogenation.hydro, ...dehydro].sort(byValue), dehydro])
+          ],
+      key = [
+        ...ofHydride,
+        [...allNitrogenLocants.map(() => -1), ...constitution.locantsOf('numerals')],
         allNitrogenLocants,
         constitution.order,
+        template ? localizedLocants(template) : [],
         stereoScore,
         spelled.order,
         valenceOrder
-      ]);
-    // P-14.4 (b)–(e) for a partially hydrogenated ring, a fused system or a hydrogenated ring
-    // assembly (after its junctions, P-31.2.3.3.5): indicated hydrogen, then the principal groups,
-    // then added hydrogen, then hydro prefixes.
-    const hydrogenation = ringHydrogenation(view, principal, parent, path);
-    if (!hydrogenation) return [[Infinity]];
-    return withNames([
-      hydrogenation.indicated,
-      ...principalAndValences,
-      hydrogenation.added,
-      ...(parent.phane
-        ? [[compound], ranked([...hydrogenation.hydro, ...uns]), hydrogenation.hydro, ranked(doubleUns)]
-        : [hydrogenation.hydro]),
-      allLocants,
-      allNitrogenLocants,
-      constitution.order,
-      stereoScore,
-      spelled.order,
-      valenceOrder
-    ]);
+      ];
+    // The prefixes in order of citation, for chains whose locants are all the same (P-45.5).
+    return Object.assign(key, { prefixNames: constitution.eachName(), spelledNames: spelled.eachName() });
   }
   /* The part of the key that belongs to the parent hydride and its suffix (P-44.4.1), before the
-     prefixes: all but the last members, those of the prefixes and the stereodescriptors. */
+     prefixes: all but the last members, those of the prefixes, the symbol Δ and the stereodescriptors. */
   orientationScore.ofHydride = path => {
     const key = orientationScore(path);
-    return key.length > 6 ? key.slice(0, -6) : key;
+    return key.length > 7 ? key.slice(0, -7) : key;
   };
   return orientationScore;
 }
@@ -488,13 +534,13 @@ export function ringHydrogenation(view, principal, parent, path) {
         : []
     );
   if (parent.fused) {
-    const { template, saturated } = parent.fused;
+    const { template } = parent.fused;
     return (
       hydrogenationSplits(
-        path.flatMap((atom, k) => (saturated.has(atom) ? [locant(k)] : [])),
+        saturatedPositions(parent.fused, path).map(locant),
         exo,
         template.indicatedCount,
-        locants => Boolean(fusedDoubleBonds(template, locants))
+        locants => hasKekuleForm(template, locants)
       )[0] ?? null
     );
   }
@@ -554,7 +600,7 @@ function assemblyHydrogenation(view, principal, parent, path) {
   );
 }
 /* Whether the bond between positions k and j belongs to a mancude amplificant, whose name implies it. */
-export function phaneNamesBond(phane, k, j) {
+function phaneNamesBond(phane, k, j) {
   return phane.places.some(
     ({ start, size, unit }) =>
       unit?.mancude && k >= start && k < start + size && j >= start && j < start + size

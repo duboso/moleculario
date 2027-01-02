@@ -1,6 +1,9 @@
 import { HALIDE_WORDS, halideGroup } from './acyl-halide-groups.js';
 import { hasHeteroMultipleBond, heavyEdges } from './perception.js';
-import { REPLACEMENT_CHALCOGENS } from './suffixes.js';
+import { PEROXY_PAIRS, isLetteredPair, peroxyInfix } from './peroxy-groups.js';
+import { REPLACEMENT_CHALCOGENS } from './replacement-chalcogens.js';
+/* The replacement prefix of a pair of chalcogen atoms: peroxi, ditioperoxi, tioperoxi. */
+const pairPrefix = pair => peroxyInfix(pair).replace(/o$/, 'i');
 /* P-65.2.3: the skeletons of the polycarbonic acids and their derivatives (polycarbonic-acids.js gives
    their names), and the groups that may take the place of each oxygen atom. The links between two carbon
    atoms, with the functional replacement prefix of each: */
@@ -10,8 +13,21 @@ export const LINKS = Object.freeze({
   Se: { atoms: ['Se'], prefix: 'seleno' },
   Te: { atoms: ['Te'], prefix: 'teluro' },
   N: { atoms: ['N'], prefix: 'imido' },
-  OO: { atoms: ['O', 'O'], prefix: 'peroxi' },
-  SS: { atoms: ['S', 'S'], prefix: 'ditioperoxi' }
+  // No name here tells in which order two unlike atoms are.
+  ...Object.fromEntries(
+    PEROXY_PAIRS.filter(pair => !isLetteredPair(pair)).map(pair => [
+      pair,
+      { atoms: pair.split('-'), prefix: pairPrefix(pair) }
+    ])
+  )
+});
+/* The prefix of what bears the hydrogen atom of an acid group: -SH, -O-OH; null for -OH. */
+export const HYDROXYL_PREFIXES = Object.freeze({
+  O: null,
+  ...Object.fromEntries(
+    Object.entries(REPLACEMENT_CHALCOGENS).map(([element, { infix }]) => [element, infix])
+  ),
+  ...Object.fromEntries(PEROXY_PAIRS.map(pair => [pair, pairPrefix(pair)]))
 });
 export const DOUBLES = Object.freeze({
   O: null,
@@ -46,7 +62,7 @@ function isUreaDerivative({ carbons, links, ends }) {
 }
 /* The chains of carbonic carbon atoms of a structure, each {carbons: [{atom, double}], links: [{kind,
    atoms}], ends: [group, group]}: every one with at least two carbon atoms. An end is {kind: 'hydroxy',
-   'amide', 'hydrazide' or a halide, atoms, element, root}. */
+   'amide', 'hydrazide' or a halide, atoms, key (an element or a pair, as in peroxy-groups.js), root}. */
 export function perceivePolycarbonicChains(view, cyclicAtoms) {
   const { atoms, adj, heavy } = view,
     around = atom => heavyEdges(atom, adj, atoms),
@@ -150,10 +166,27 @@ export function perceivePolycarbonicChains(view, cyclicAtoms) {
       return nitrogen.length ? null : { kind: 'amide', atoms: [start], roots: beyond.map(edge => edge.i) };
     }
     if (el !== 'O' && !REPLACEMENT_CHALCOGENS[el]) return null;
-    if (beyond.length > 1 || (beyond.length && atoms[beyond[0].i].el !== 'C')) return null;
-    const root = beyond[0]?.i ?? null;
-    if (root !== null && hasHeteroMultipleBond(root, adj, atoms)) return null;
-    return { kind: 'hydroxy', atoms: [start], element: el, root, roots: [] };
+    if (beyond.length > 1 || cyclicAtoms.has(start)) return null;
+    const second = beyond[0]?.i,
+      isPair =
+        second !== undefined &&
+        (atoms[second].el === 'O' || Boolean(REPLACEMENT_CHALCOGENS[atoms[second].el])) &&
+        !atoms[second].q &&
+        !cyclicAtoms.has(second),
+      [link, ...others] = isPair ? around(second).filter(edge => edge.i !== start) : beyond,
+      root = link?.i ?? null;
+    if (
+      others.length ||
+      (root !== null && (link.o !== 1 || atoms[root].el !== 'C' || hasHeteroMultipleBond(root, adj, atoms)))
+    )
+      return null;
+    return {
+      kind: 'hydroxy',
+      atoms: isPair ? [start, second] : [start],
+      key: isPair ? el + '-' + atoms[second].el : el,
+      root,
+      roots: []
+    };
   }
 }
 /* The class of a chain, by its end groups: 'acid', 'ester', or that of two like groups ('amide',

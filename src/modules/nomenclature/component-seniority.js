@@ -5,13 +5,13 @@ import { baseElement } from './bonding-numbers.js';
 import { rethrowUnlessRefusal } from './errors.js';
 import { comparePrefixNames } from './name-tree.js';
 import { ringHeteroatomKey } from './parent-hydride.js';
-import { createMoleculeView } from './perception.js';
+import { createMoleculeView } from './molecule-view.js';
 import {
   analyzeCharacteristicGroups,
   describeSubstitutiveStructure,
   substitutiveParentAtoms
 } from './substitutive.js';
-import { IUPAC_FUNCTIONAL_GROUP_SENIORITY, suffixForm } from './suffixes.js';
+import { IUPAC_FUNCTIONAL_GROUP_SENIORITY, classRank, suffixForm } from './suffixes.js';
 
 /* P-41, classes 21 to 40: the senior atom of a parent hydride. */
 const SENIOR_ATOMS = [
@@ -30,7 +30,6 @@ const compareNumbers = (left, right) => {
   const at = left.findIndex((value, k) => value !== right[k]);
   return at < 0 ? 0 : left[at] - (right[at] ?? 0);
 };
-const rankOfClass = group => IUPAC_FUNCTIONAL_GROUP_SENIORITY.indexOf(group);
 
 /* A borane, an alumane or a halide of these elements: a neutral atom with three single bonds, none to an atom that
    gives it electrons (boric acid). */
@@ -57,14 +56,14 @@ function seniorityOf({ graph, name }, namer) {
   const view = createMoleculeView(graph),
     analysis = view && refusedAsNull(() => analyzeCharacteristicGroups(view));
   const word = CLASS_WORDS.find(([pattern]) => pattern.test(name))?.[1];
-  if (!analysis) return [word ? rankOfClass(word) : IUPAC_FUNCTIONAL_GROUP_SENIORITY.length];
+  if (!analysis) return [word ? classRank(word) : IUPAC_FUNCTIONAL_GROUP_SENIORITY.length];
   const { principal } = analysis,
     kind = principal.kind && (suffixForm(principal.kind)?.class ?? principal.kind),
-    suffixRank = principal.esters?.length ? rankOfClass('ester') : kind ? rankOfClass(kind) : Infinity,
+    suffixRank = principal.esters?.length ? classRank('ester') : kind ? classRank(kind) : Infinity,
     // An acid of carbon may be read by its class word too.
-    isWordClass = word && !(word === 'phosphoricAcid' && suffixRank >= 0 && suffixRank < rankOfClass(word)),
+    isWordClass = word && !(word === 'phosphoricAcid' && suffixRank >= 0 && suffixRank < classRank(word)),
     // Zwitterions and amine oxides have no place among the suffixes: they come before the acids.
-    rank = isWordClass ? rankOfClass(word) : graph.atoms.some(charge) && principal.oxide ? -1 : suffixRank,
+    rank = isWordClass ? classRank(word) : graph.atoms.some(charge) && principal.oxides ? -1 : suffixRank,
     parent = refusedAsNull(() => substitutiveParentAtoms(view, analysis, namer))?.[0] ?? view.heavy,
     description = refusedAsNull(() => describeSubstitutiveStructure(view, analysis, namer));
   const members = new Set(parent),

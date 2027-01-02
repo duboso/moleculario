@@ -26,13 +26,14 @@ import {
   IUPAC_STEMS,
   bondLocantPositions,
   citeBondLocant,
-  citeLocant,
   hydrogenPrefix,
   internalOrderPieces,
   internalSpelling,
   organylGroupName,
-  restoreStereodescriptors
+  citeComponentBond,
+  componentBondPositions
 } from './lexicon.js';
+import { readWrittenStereodescriptors, restoreStereodescriptors } from './stereodescriptors.js';
 import { isotopeDescriptorsIn } from './isotopes.js';
 import {
   bareHydrideOf,
@@ -83,7 +84,7 @@ function embed(painting, at, inner, copies) {
 /* ---------------------------------------------------------------- prefixes */
 
 const LOCANTS =
-  /(?:^|[-()])((?:n?′*[\d⁰¹²³⁴⁵⁶⁷⁸⁹]*[a-iᵃᵇᶜᵈᵉᶠᵍʰⁱ]?′*|o|s|se|te)(?:,(?:n?′*[\d⁰¹²³⁴⁵⁶⁷⁸⁹]*[a-iᵃᵇᶜᵈᵉᶠᵍʰⁱ]?′*|o|s|se|te))*-)$/;
+  /(?:^|[-()])((?:n?′*[\d⁰¹²³⁴⁵⁶⁷⁸⁹]*[a-nᵃᵇᶜᵈᵉᶠᵍʰⁱʲᵏˡᵐⁿ]?′*|o|s|se|te)(?:,(?:n?′*[\d⁰¹²³⁴⁵⁶⁷⁸⁹]*[a-nᵃᵇᶜᵈᵉᶠᵍʰⁱʲᵏˡᵐⁿ]?′*|o|s|se|te))*-)$/;
 /* The citation of the prefix `entry` in `text` (comparable spelling): its place with the locants,
    multiplying prefix and enclosing marks, {start, end}; null when it is not cited there, or
    undefined when more than one place could be it. The places in `taken` are of other prefixes. */
@@ -193,17 +194,19 @@ function paintPrefix(painting, text, start, end, entry) {
    atoms: the stereocentre, or those of the double bond. Those of a chain contracted into the prefix
    ((2s)-2-metilbutoxi) are cited there too. */
 function descriptorsOf(entry, word) {
-  const cited = /^\(([^()]*)\)-/.exec(word)?.[1].split(','),
+  const cited = readWrittenStereodescriptors(word)?.list.split(','),
     child = entry.children.get(entry.node.group),
     { node, positions, centers } =
       child?.node.stereo?.length && !word.includes(comparable(child.node.text)) ? child : entry,
     stereo = node.centerStereo ? [{ center: true }] : (node.stereo ?? []);
   if (!stereo.length || cited?.length !== stereo.length) return [];
-  return stereo.map(({ loc, kind, center }, k) => {
+  return stereo.map(({ loc, to, kind, center }, k) => {
     const locants =
-      'EZ'.includes(kind) && (node.doubles?.includes(loc) || (node.unit === 'diazen' && loc === 1))
-        ? [loc, loc + 1]
-        : [loc];
+      to !== undefined
+        ? [loc, to]
+        : 'EZ'.includes(kind) && (node.doubles?.includes(loc) || (node.unit === 'diazen' && loc === 1))
+          ? [loc, loc + 1]
+          : [loc];
     return {
       length: cited[k].length,
       atoms: center ? centers : positions.flatMap(atomAt => locants.map(atomAt))
@@ -214,7 +217,7 @@ function descriptorsOf(entry, word) {
    the ring; when that is of several components, it is the whole prefix. */
 function paintRingPrefix(painting, start, end, { node, positions }, ring, own) {
   const written = () => painting.text.slice(start, end);
-  if (node.stereo.length) start += /^\([^()]*\)-|/.exec(written())[0].length;
+  if (node.stereo.length) start += readWrittenStereodescriptors(written())?.text.length ?? 0;
   const ending = ring.components ? /-[^-]*-il(?:ideno)?a?$/.exec(written()) : null;
   if (ending) {
     paint(painting, end - ending[0].length + 1, end, own - 1);
@@ -228,12 +231,13 @@ function paintRingPrefix(painting, start, end, { node, positions }, ring, own) {
 
 // P-22.2.4: a heteromonocycle of more than ten members takes "a" prefixes.
 const MAX_HANTZSCH_RING = 10;
-/* What divides the name of a ring or chain, a parent hydride or a prefix: {hydro, indicated (locants),
+/* What divides the name of a ring or chain, a parent hydride or a prefix: {dehydro, hydro, indicated (locants),
    template, components (of its template, fused-rings.js), replacement (its "a" prefixes), heteroatoms (the
    locants of those of a large heteromonocycle), amplificants (of a phane, P-26: the text of each and the
    locants of its atoms), doubles, triples, stem, length, bonds (how a bond locant is cited, and its atoms)};
    null when nothing does. */
 function dividedHydride({ fused, hetero, assembly, phane, system, doubles = [], triples = [], ...own }) {
+  const { dehydro = [] } = own;
   const { hydro = [], indicated = [] } = fused ?? hetero ?? assembly ?? phane ?? {},
     template = fused ? fusedTemplateNamed(fused.name) : null,
     components = template?.components?.() ?? null;
@@ -254,8 +258,24 @@ function dividedHydride({ fused, hetero, assembly, phane, system, doubles = [], 
         : [],
     cyclic = own.cyclic || own.kind === 'ring',
     stem = system ? '' : (cyclic ? 'ciclo' : '') + IUPAC_STEMS[length],
-    parts = { hydro, indicated, components, replacement, heteroatoms, amplificants, doubles, triples },
-    bonds = phane ? PHANE_BONDS : assembly ? assemblyBonds(assembly) : ownBonds(length);
+    parts = {
+      dehydro,
+      hydro,
+      indicated,
+      components,
+      replacement,
+      heteroatoms,
+      amplificants,
+      doubles,
+      triples
+    },
+    bonds = phane
+      ? PHANE_BONDS
+      : assembly
+        ? assemblyBonds(assembly)
+        : fused
+          ? COMPONENT_BONDS
+          : ownBonds(length);
   return Object.values(parts).some(item => item?.length) ? { ...parts, template, stem, bonds } : null;
 }
 /* How the multiple bonds of a hydride are cited, and the atoms of the one at a locant. */
@@ -271,17 +291,21 @@ const ownBonds = length => ({
       return [atomAt(first), second === null ? atomAt(first) + 1 : atomAt(second)];
     }
   },
+  COMPONENT_BONDS = {
+    cite: citeComponentBond,
+    atoms: (loc, atomAt) => componentBondPositions(loc).map(atomAt)
+  },
   assemblyBonds = assembly => ({
-    cite: citeLocant,
-    atoms: (loc, atomAt) => assemblyBondAtoms(assembly, atomAt(loc))
+    cite: citeComponentBond,
+    atoms: (loc, atomAt) => assemblyBondAtoms(assembly, loc, atomAt)
   });
 /* Paints the name of a ring at [start, end): its hydro prefixes and indicated hydrogen, each with the
-   atoms that bear them (P-31.1.4), then its heteroatoms named by "a" prefixes (P-15.4), its double and
+   atoms that bear them (P-31.1.4, "desidro" first: P-31.2.1), then its heteroatoms named by "a" prefixes (P-15.4), its double and
    triple bonds, or the bridges and the components of a ring system named from others, the atoms two
    components share in both. What is not divided is of the part `own`. `rings` gives the atom of a locant in
    each copy of the ring. */
 function paintHydride(painting, start, end, divided, rings, own) {
-  const { hydro, indicated, template, components } = divided;
+  const { dehydro, hydro, indicated, template, components } = divided;
   const name = painting.text,
     at = locants => rings.flatMap(atomAt => locants.map(atomAt)).filter(atom => atom >= 0),
     hydrogenated = (pattern, locants) => {
@@ -292,6 +316,7 @@ function paintHydride(painting, start, end, divided, rings, own) {
       // The hyphen that joins two parts belongs to neither.
       if (cited[0].length > cited[1].length) painting.owner[start++] = -1;
     };
+  hydrogenated(/^((?:\d[^-]*-)?[a-z]+desidro)-?/, dehydro);
   hydrogenated(/^((?:\d[^-]*-)?[a-z]+hidro)-?/, hydro);
   hydrogenated(/^(\d[^-]*h)-/, indicated);
   paint(painting, start, end, own);
@@ -371,14 +396,14 @@ function paintUnsaturation(painting, start, end, { doubles, triples, stem, bonds
 /* ---------------------------------------------------------------- substitutive names */
 
 /* The atoms of a stereodescriptor: the stereocentre, or the two atoms of the double bond. */
-function descriptorAtoms(g, { loc, kind }) {
+function descriptorAtoms(g, { loc, to, kind }) {
   const at = parentAtomAt(g, loc);
   if (at < 0) return [];
   if (!'EZ'.includes(kind)) return [at];
   const others = g.bonds.flatMap(({ a, b, o }) =>
       o === 2 && (a === at || b === at) ? [a === at ? b : a] : []
     ),
-    next = parentAtomAt(g, loc + 1);
+    next = parentAtomAt(g, to ?? loc + 1);
   if (!others.length) return [];
   return [at, others.includes(next) ? next : others.at(-1)];
 }
@@ -390,19 +415,19 @@ function paintBareHydride(graph, hydride, text) {
       graph.atoms.map((_, i) => i)
     ),
     atomAt = loc => (loc - 1) % hydride.length,
-    cited = hydride.stereo.length ? /^\(([^()]*)\)-/.exec(text) : null;
+    cited = hydride.stereo.length ? readWrittenStereodescriptors(text) : null;
   let from = 1;
-  cited?.[1].split(',').forEach((item, k) => {
-    const { loc, kind } = hydride.stereo[k];
+  cited?.list.split(',').forEach((item, k) => {
+    const { loc, to, kind } = hydride.stereo[k];
     paint(
       painting,
       from,
       from + item.length,
-      addPart(painting, ('EZ'.includes(kind) ? [loc, loc + 1] : [loc]).map(atomAt))
+      addPart(painting, ('EZ'.includes(kind) ? [loc, to ?? loc + 1] : [loc]).map(atomAt))
     );
     from += item.length + 1;
   });
-  paintHydride(painting, cited?.[0].length ?? 0, text.length, dividedHydride(hydride), [atomAt], own);
+  paintHydride(painting, cited?.text.length ?? 0, text.length, dividedHydride(hydride), [atomAt], own);
   return painting;
 }
 /* Paints the parent hydride at [start, end) of the name, its charged atoms apart (P-74.1.1). */
@@ -560,6 +585,7 @@ function paintFunctional(graph, classes, text) {
   const cited = citedInside({ children: prefixes }, text.slice(start, end)),
     inside = cited.flatMap(({ entry }) => entry.atoms),
     acid = addPart(painting, []);
+  painting.acid = acid;
   paint(painting, classes.length ? start : 0, end, acid);
   for (const { entry, start: from, end: to } of cited) {
     paintPrefix(painting, text, start + from, start + to, entry);
@@ -812,9 +838,10 @@ function paintPieces(pieces, text) {
     // The ending of an organyl word (etano-1,2-di-ila).
     if (/^a\)*$/.test(text.slice(from)) && painting.owner[from - 1] >= 0)
       painting.owner[from] = painting.owner[from - 1];
-    // "ácido" before the locants of a multiplicative name (ácido 4,4′-oxidibenzoico).
+    // "ácido" before the locants of a multiplicative name (ácido 4,4′-oxidibenzoico); that of an adduct is of
+    // its first component.
     const acidWord = ACID_WORD.exec(text)?.[0];
-    if (inner.acid >= 0 && acidWord && at >= acidWord.length)
+    if (inner.acid >= 0 && acidWord && at >= acidWord.length && painting.owner[0] < 0)
       paint(painting, 0, acidWord.length - 1, inner.acid + first);
   }
   return painting;

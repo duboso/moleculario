@@ -70,7 +70,7 @@ export function parseAcylPrefixName(name, parseName) {
   const stereo = locatedStereodescriptors(graph).map(({ kind, center, bond }) =>
     bond ? { kind, bond: bond.map(atom => map.get(atom)) } : { kind, center: map.get(center) }
   );
-  return { graph: sub, nitrogen: map.get(carbonyl), stereo };
+  return { graph: sub, nitrogen: map.get(carbonyl), stereo, compound: graph };
 }
 function parseRingCationylFragment(name, parseName) {
   let graph = null;
@@ -168,7 +168,8 @@ export function parseAcyloxyPrefixName(name, parseName) {
       ]
     ),
     nitrogen: oxygen,
-    stereo: acyl.stereo
+    stereo: acyl.stereo,
+    acyl
   };
 }
 /* P-66.1.1.4.4: "<amide name minus a>o" (propanamido) read through the amide it comes from. */
@@ -210,7 +211,9 @@ export function parseAcylaminoPrefixName(name, parseName) {
   // With another amide group in a prefix ("2-acetamidoacetamido"), that of the suffix.
   const [nitrogen, other] =
     nitrogens.length > 1 ? nitrogens.filter(atom => suffixAtoms(graph, 'N').includes(atom)) : nitrogens;
-  return nitrogen !== undefined && other === undefined ? { graph: readAs(graph, text), nitrogen } : null;
+  return nitrogen !== undefined && other === undefined
+    ? { graph: readAs(graph, text), nitrogen, compound: graph }
+    : null;
 }
 /* P-66.3.2.3: an acylhydrazido prefix, its hydrazide with the free valence on N′, which has no
    other substituent (acetohidrazido, N-etilacetohidrazido): {graph, nitrogen} or null. */
@@ -244,6 +247,6 @@ function parseAcylhydrazidoPrefixName(text, parseName) {
   );
   // The two of hydrazinecarbohydrazide are equivalent.
   return nitrogens.length === 1 || text === 'hidrazinacarbohidrazido'
-    ? { graph: readAs(graph, text), nitrogen: nitrogens[0] }
+    ? { graph: readAs(graph, text), nitrogen: nitrogens[0], compound: graph }
     : null;
 }

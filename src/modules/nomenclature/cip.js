@@ -207,7 +207,7 @@ export function doubleBondsLeaving(g, members) {
 const MAX_DEPENDENT_UNITS = 8;
 const isTetrahedral = kind => ['R', 'S', 'r', 's'].includes(kind);
 /* Applies the stereodescriptors of a name to the structure it built: `descriptors` are those of the
-   parent, by locant ({loc, kind}; a lone one may omit its locant), `located` those already tied to
+   parent, by locant ({loc, to?, kind}; a lone one may omit its locant), `located` those already tied to
    atoms, such as the descriptors inside substituent prefixes (P-93.5): {kind, center} for R/S,
    {kind, bond: [a, b]} for E/Z. The configuration is set by every descriptor together, since
    E/Z marks on shared single bonds constrain each other. */
@@ -266,6 +266,8 @@ export function applyIUPACStereo(g, descriptors, n, cyclic, located = []) {
       throw new NomenclatureError('Locante estereoquímico fora da cadeia: ' + d.loc + '.');
     const where = 'no locante ' + d.loc;
     if (isTetrahedral(d.kind)) return { kind: d.kind, center: d.loc - 1, where };
+    // P-93.5.2.3: a compound locant names both atoms.
+    if (d.to !== undefined) return { kind: d.kind, bond: [d.loc - 1, d.to - 1], where };
     const from = d.loc - 1,
       next = d.loc === n && cyclic ? 0 : d.loc,
       leaving = g.bonds.find(b => b.o === 2 && ((b.a === from && b.b >= n) || (b.b === from && b.a >= n))),
@@ -461,6 +463,9 @@ function applyStereodescriptors(g, items) {
         : 'Os descritores estereoquímicos não são compatíveis entre si.'
     );
   }
+  // P-93.5.1.4.1: a small ring already fixes its double bonds. Their directions, on single bonds shared with other
+  // double bonds, would give those a configuration that the name does not state.
+  for (const item of items.filter(({ double }) => double && isCisInSmallRing(context, double))) set(item, 0);
   return g;
 }
 /* A configuration of a double bond as a relation between two of its single bonds, whose directions

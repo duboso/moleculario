@@ -4,31 +4,43 @@ import {
   IUPAC_MULTIPLIERS,
   LOCANT_PATTERN,
   normalizeEnclosingMarks,
-  readLocant
+  readLocant,
+  componentBondLocant
 } from './lexicon.js';
 import {
-  LAMBDA_PATTERN,
+  SKELETAL_MARK_PATTERN,
   baseElement,
   bondingNumberOf,
+  deltaMark,
   hasLambda,
   lambdaLocants,
   lambdaMark,
-  markedElement
+  markedElement,
+  readSkeletalMark,
+  ringFormsOfDoubledSuffixes
 } from './bonding-numbers.js';
+import { bondShiftParts, hasLonePairOf, pairKey, ringSystemOf } from './bond-shift.js';
+import {
+  citedLocalizedBonds,
+  citeLocalizedBonds,
+  LOCALIZED_BONDS_PATTERN,
+  readLocalizedBonds
+} from './localized-bonds.js';
 import { compareNumberingKeys, beginsWithLocant } from './locants.js';
 import {
   HANTZSCH_PREFIXES,
   heteromonocycleComponentName,
   hydroPrefix,
-  readHydroLocants
+  MAX_HANTZSCH_SIZE,
+  componentNumberings,
+  heteromonocycleHydrideName,
+  readHeteromonocycles,
+  readHydroLocants,
+  subsetsOf
 } from './heteromonocycles.js';
 import { bicyclicFusionName, readBicyclicFusionName } from './fusion-names.js';
-import {
-  inPolycyclicFusionScope,
-  polycyclicFusionName,
-  readPolycyclicFusionName,
-  retainedPrefix
-} from './polycyclic-fusion.js';
+import { inPolycyclicFusionScope, polycyclicFusionName, retainedPrefix } from './polycyclic-fusion.js';
+import { readPolycyclicFusionName } from './polycyclic-fusion-reader.js';
 import { fusedSystemRings, numberFusedSystem } from './fusion-numbering.js';
 import {
   fromRings,
@@ -39,7 +51,7 @@ import {
 import { kekuleOrders, maximumMatchingSize, perfectMatching, takesRingDoubleBond } from './ring-matching.js';
 import { bridgedSkeleton, chooseBridgedFusion, readBridgePrefixes } from './bridged-fusion.js';
 import { replacementKey, replacementPrefix, replacementReadings } from './ring-system-hydrides.js';
-import { chooseSpiroSystem, readSpiroSystems } from './spiro-components.js';
+import { chooseSpiroSystem, readSpiroSystems } from './spiro-systems.js';
 /* Fused ring systems as parent hydrides (P-25): each is a template with a fixed numbering
    (P-25.3.3), its atoms in locant order, its bonds, and the elements of its positions. The
    numberings a structure admits are the isomorphisms between the ring system and the template,
@@ -48,8 +60,8 @@ import { chooseSpiroSystem, readSpiroSystems } from './spiro-components.js';
    prefixes (P-31.2, P-14.7), from the maximum matching of the atoms able to take a double bond
    (ring-matching.js). A bridged fused system (P-25.4, bridged-fusion.js) is a template too: the
    fused system's positions, then those of the bridge atoms, whose bonds are fixed by the bridge
-   names and take no part in the hydrogenation. A monospiro system with a polycyclic component
-   (P-24.3, P-24.5, spiro-components.js) is one as well: its components' positions, those of a
+   names and take no part in the hydrogenation. A spiro system with a polycyclic component
+   (P-24.3 – P-24.8, spiro-systems.js) is one as well: its components' positions, those of a
    component named as saturated fixed, the name ending in a bracket after the final vowel
    (espiro[ciclo-hexano-1,1′-inden]-3′-ol). Depends on no naming operation: the parent
    hydride, the generator and the reader all use it. */
@@ -276,12 +288,20 @@ function templateShape(template) {
   return SHAPES.get(template);
 }
 
+/* A name without the final vowel that is elided before an ending: {base, vowel}. */
+function nameStem(name) {
+  const vowel = /[ao]$/.test(name) ? name.slice(-1) : '';
+  return { base: name.slice(0, name.length - vowel.length), vowel };
+}
 /* A template: {name, base, vowel, size, locants (numeric: the peripheral positions in ring order,
    peripheralCount of them, then the interior ones, then the bridge atoms), elements, bonds (pairs
    of positions), neighbors, matchable (per position, the bonds a ring double bond may be on), able
-   (positions able to take a double bond), indicatedCount, fixedPositions (the atoms of chain
+   (positions able to take a double bond), cumulated (Map position → number of double bonds, of the atoms with
+   more than one, P-25.7.2), localized (the pairs of positions whose double bonds its symbol Δ cites, P-25.7.1.2),
+   indicatedCount, fixedPositions (the atoms of chain
    bridges) and fixedBonds ([a, b, order]: the bonds of chain bridges and those that join a bridge
-   to the fused system, P-25.4), unsaturated (the atoms of polyvalent bridges joined by a double
+   to the fused system, P-25.4), endingBonds ([a, b]: those of the components of a spiro system named as
+   saturated, whose multiple bonds are cited by the endings -eno and -ino, P-31.1.5.2.1), unsaturated (the atoms of polyvalent bridges joined by a double
    bond to the fused system, metheno: always with a ring double bond, never with hydrogen added
    by name, P-25.4.2.2), components (null for a name that is not made of others, or a function that gives
    what each part of the name names: [{spans: [[start, end]…] in `name`, positions}]; two components
@@ -293,12 +313,10 @@ function fusedTemplate(name, periphery, fusion, interior = '', components = null
     },
     peripheral = periphery.split(' ').map(position),
     positions = [...peripheral, ...(interior ? interior.split(' ').map(position) : [])],
-    indexOf = text => positions.findIndex(item => item.locant === readLocant(text)),
-    vowel = /[ao]$/.test(name) ? name.slice(-1) : '';
+    indexOf = text => positions.findIndex(item => item.locant === readLocant(text));
   return templateOf({
     name,
-    base: name.slice(0, name.length - vowel.length),
-    vowel,
+    ...nameStem(name),
     locants: positions.map(item => item.locant),
     elements: positions.map(item => item.element),
     bonds: [
@@ -309,8 +327,35 @@ function fusedTemplate(name, periphery, fusion, interior = '', components = null
     components
   });
 }
+/* Whether some bonds of a template are apart from its hydrogenation: it is not simply a fused system. */
+export const keepsBondOrders = template => template.fixedBonds.length + template.endingBonds.length > 0;
+/* Whether the multiple bond between positions k and j of a template is cited by an ending. */
+export const isEndingBond = ({ endingBonds }, k, j) =>
+  endingBonds.some(([a, b]) => (a === k && b === j) || (a === j && b === k));
+/* The double bonds of a template with the multiple bonds of its endings, {doubles, triples}: a function that gives
+   the order of the bond between two positions; null when an ending cites no bond of a saturated component. */
+export function templateBondOrders(template, ringDoubles, { doubles = [], triples = [], dehydro = [] }) {
+  const orders = new Map(ringDoubles.map(pair => [bondKey(pair), 2])),
+    cited = new Map([...doubles.map(loc => [loc, 2]), ...triples.map(loc => [loc, 3])]);
+  for (const pair of template.endingBonds) {
+    const loc = componentBondLocant(...pair.map(k => template.locants[k]));
+    if (cited.has(loc)) orders.set(bondKey(pair), cited.get(loc));
+    cited.delete(loc);
+  }
+  // P-31.2.4: the triple bonds named by "desidro", between its atoms.
+  const dehydrogenated = perfectMatching(
+    dehydro.map(loc => template.locants.indexOf(loc)),
+    k => template.neighbors[k] ?? []
+  );
+  if (!dehydrogenated) return null;
+  for (const pair of dehydrogenated) orders.set(bondKey(pair), 3);
+  return cited.size ? null : (a, b) => orders.get(bondKey([a, b])) ?? 1;
+}
+function bondKey([a, b]) {
+  return Math.min(a, b) + ',' + Math.max(a, b);
+}
 /* The template of a skeleton {name, base, vowel, locants, elements, bonds, peripheralCount,
-   fixedPositions, fixedBonds}: the atoms able to take a double bond are those of the fused system
+   fixedPositions, fixedBonds, endingBonds}: the atoms able to take a double bond are those of the fused system
    that can with all their ring bonds, bridges included (P-25.4.3.4.1: the double bonds are
    assigned after the bridges). */
 function templateOf({
@@ -323,20 +368,25 @@ function templateOf({
   peripheralCount,
   fixedPositions = [],
   fixedBonds = [],
+  endingBonds = [],
   unsaturated = [],
   closing = '',
-  components = null
+  components = null,
+  bridged = false,
+  otherLocants = new Map(),
+  cumulated = new Map(),
+  localized = []
 }) {
   const neighbors = locants.map(() => []),
     // The bonds a ring double bond may be on: those of the fused system and of ring bridges, each
     // hydrogenated apart (P-25.7.1.1); the bonds of chain bridges and those that join a bridge to
-    // the fused system keep their order.
+    // the fused system keep their order, and those of saturated components have endings.
     matchable = locants.map(() => []),
-    fixed = new Set(fixedBonds.map(([a, b]) => Math.min(a, b) + ',' + Math.max(a, b)));
+    fixed = new Set([...fixedBonds, ...endingBonds].map(bondKey));
   for (const [a, b] of bonds) {
     neighbors[a].push(b);
     neighbors[b].push(a);
-    if (!fixed.has(Math.min(a, b) + ',' + Math.max(a, b))) {
+    if (!fixed.has(bondKey([a, b]))) {
       matchable[a].push(b);
       matchable[b].push(a);
     }
@@ -356,90 +406,231 @@ function templateOf({
     neighbors,
     matchable,
     able,
-    indicatedCount: able.length - 2 * maximumMatchingSize(able, k => matchable[k]),
+    cumulated,
+    localized,
+    indicatedCount: cumulated.size
+      ? fewestSaturated(able, k => matchable[k], cumulated)
+      : able.length - 2 * maximumMatchingSize(able, k => matchable[k]),
     fixedPositions,
     fixedBonds,
+    endingBonds,
     unsaturated,
     closing,
-    components
+    components,
+    bridged,
+    otherLocants
   });
+}
+/* P-25.7.2: the fewest of the atoms `able` to take a double bond that have none when those `cumulated` have theirs;
+   Infinity when they cannot. */
+function fewestSaturated(able, neighbors, cumulated) {
+  const single = able.filter(k => !cumulated.has(k));
+  return (
+    single
+      .map((_, count) => count)
+      .concat(single.length)
+      .find(count =>
+        subsetsOf(single, count).some(saturated =>
+          perfectMatching(
+            able.filter(k => !saturated.includes(k)),
+            neighbors,
+            k => cumulated.get(k) ?? 1
+          )
+        )
+      ) ?? Infinity
+  );
 }
 /* Templates of bridged fused systems (P-25.4), by name. */
 const BRIDGED_TEMPLATES = new Map();
 function bridgedTemplate(skeleton) {
-  if (!BRIDGED_TEMPLATES.has(skeleton.name)) BRIDGED_TEMPLATES.set(skeleton.name, templateOf(skeleton));
+  if (!BRIDGED_TEMPLATES.has(skeleton.name))
+    BRIDGED_TEMPLATES.set(skeleton.name, templateOf({ ...skeleton, bridged: true }));
   return BRIDGED_TEMPLATES.get(skeleton.name);
 }
 
-/* Templates of monospiro systems with a polycyclic component (P-24.3, P-24.5), by name. */
+/* Templates of spiro systems with a polycyclic component (P-24.3 – P-24.8), by name. */
 const SPIRO_TEMPLATES = new Map();
 function spiroTemplate(skeleton) {
   if (!SPIRO_TEMPLATES.has(skeleton.name)) SPIRO_TEMPLATES.set(skeleton.name, templateOf(skeleton));
   return SPIRO_TEMPLATES.get(skeleton.name);
 }
-/* P-14.1.3, P-25.6: the template of a fused parent hydride with nonstandard bonding numbers: `elements` are
-   the symbols of its positions. The marks follow the heteroatom locants that begin the name
-   (1λ⁴,5-benzoditiepina), or stand before it with their own (5λ⁵-quinolizina). */
-const LAMBDA_TEMPLATES = new Map();
-function lambdaTemplate(template, elements) {
-  const heteroatoms = elements.flatMap((symbol, k) => (symbol === 'C' ? [] : [k])),
+/* P-14.1.3, P-25.6, P-25.7.2: the template of a fused parent hydride with nonstandard bonding numbers, `elements`
+   being the symbols of its positions, or with contiguous double bonds at the positions of `cumulated`. The marks
+   follow the heteroatom locants that begin the name (1λ⁴,5-benzoditiepina), or stand before it with their own
+   (5λ⁵-quinolizina, 8δ²-benzo[9]anuleno). */
+const MARKED_TEMPLATES = new Map();
+const isMarkedName = name => /[λδΔ]/.test(name);
+function markedTemplate(template, elements, cumulated) {
+  const markOf = k => lambdaMark(elements[k]) + deltaMark(cumulated.get(k)),
+    heteroatoms = elements.flatMap((symbol, k) => (symbol === 'C' ? [] : [k])),
     lead = /^(\d+(?:,\d+)*)-(?!\()/.exec(template.base),
     led = lead?.[1].split(',').map(item => template.locants.indexOf(readLocant(item))),
     own =
       led &&
-      !template.fixedBonds.length &&
+      !keepsBondOrders(template) &&
       led.length === heteroatoms.length &&
       led.every(k => heteroatoms.includes(k)),
-    cite = k => citeLocant(template.locants[k]) + lambdaMark(elements[k]),
-    marked = heteroatoms
-      .filter(k => lambdaMark(elements[k]))
+    cite = k => citeLocant(template.locants[k]) + markOf(k),
+    marked = elements
+      .flatMap((_, k) => (markOf(k) ? [k] : []))
       .sort((a, b) => template.locants[a] - template.locants[b]),
-    // P-24.8.2: with two identical components the mark follows the locant of the spiro atom
+    // P-24.8.2, P-24.8.3: with identical components the mark follows the locant of the spiro atom
     // (2λ⁴,2′-espirobi[[1,3,2]benzodioxatiol]).
-    spiro = marked.length === 1 && /^(\d+)(?=,\d+′-espirobi)/.exec(template.base),
+    spiro = marked.length === 1 && /^(\d+)(?=,\d+′-espirobi|,\d+′,\d+′′-espiroter)/.exec(template.base),
     onSpiro = spiro && +spiro[1] === template.locants[marked[0]],
-    base = onSpiro
+    // The marks without a locant in the name.
+    ahead = onSpiro ? [] : own ? marked.filter(k => !led.includes(k)) : marked,
+    aheadText = ahead.length ? ahead.map(cite).join(',') + '-' : '',
+    marksLead = own && led.some(markOf),
+    within = onSpiro
       ? cite(marked[0]) + template.base.slice(spiro[1].length)
-      : own
+      : marksLead
         ? led.map(cite).join(',') + template.base.slice(lead[1].length)
-        : marked.map(cite).join(',') + '-' + template.base,
+        : template.base,
+    base = aheadText + within,
     name = base + template.vowel;
-  if (!LAMBDA_TEMPLATES.has(name))
-    LAMBDA_TEMPLATES.set(
+  if (!MARKED_TEMPLATES.has(name))
+    MARKED_TEMPLATES.set(
       name,
       templateOf({
         ...template,
         name,
         base,
         elements: [...elements],
-        components: template.components && (() => lambdaComponents(template, base, own || onSpiro, marked))
+        cumulated,
+        components: template.components && (() => markedComponents(template, within, aheadText, ahead))
       })
     );
-  return LAMBDA_TEMPLATES.get(name);
+  return MARKED_TEMPLATES.get(name);
 }
-/* The components of a name with the marks of the λ-convention, from those of `template`, without them: the
-   marks are on the locants that begin the name (`within`), or before it, a part of their own. */
-function lambdaComponents(template, base, within, marked) {
-  const added = base.length - template.base.length,
+/* P-25.7.1.2: the template with the double bonds `bonds`, pairs of locants, cited by the symbol Δ before its name; the
+   same one without them, null when it has no such bond. */
+export function localizedTemplate(template, bonds) {
+  if (!bonds.length) return template;
+  const pairs = bonds.map(pair => pair.map(locant => template.locants.indexOf(locant)));
+  if (pairs.some(([a, b]) => a < 0 || !template.matchable[a].includes(b))) return null;
+  const prefix = citeLocalizedBonds(bonds) + '-',
+    name = prefix + template.name;
+  if (!MARKED_TEMPLATES.has(name))
+    MARKED_TEMPLATES.set(
+      name,
+      templateOf({
+        ...template,
+        name,
+        base: prefix + template.base,
+        localized: pairs,
+        components:
+          template.components &&
+          (() => [
+            { spans: [[0, prefix.length - 1]], positions: [...new Set(pairs.flat())] },
+            ...template.components().map(({ spans, positions }) => ({
+              spans: spans.map(span => span.map(index => index + prefix.length)),
+              positions
+            }))
+          ])
+      })
+    );
+  return MARKED_TEMPLATES.get(name);
+}
+/* The components of a name with marks, from those of `template`, without them: the marks are on the locants that
+   begin the name (`within`, the name from there on), or before it (`aheadText`, of the positions `ahead`), a part
+   of their own. */
+function markedComponents(template, within, aheadText, ahead) {
+  const added = within.length - template.base.length,
     components = template.components().map(({ spans, positions }) => ({
-      spans: spans.map(([start, end]) => [within && !start ? 0 : start + added, end + added]),
+      spans: spans.map(([start, end]) =>
+        [start && start + added, end + added].map(index => index + aheadText.length)
+      ),
       positions
     }));
-  return within ? components : [{ spans: [[0, added - 1]], positions: marked }, ...components];
+  return ahead.length
+    ? [{ spans: [[0, aheadText.length - 1]], positions: ahead }, ...components]
+    : components;
 }
-/* A match of a ring system by its elements alone with the bonding numbers of its atoms: of its
-   numberings, those that give the lowest locants to the highest ones (P-22.2.7.2). */
-function withBondingNumbers(match, elementOf) {
+/* A match of a ring system by its elements alone with the bonding numbers of its atoms and their contiguous double
+   bonds (`doublesAt(atom)`): of its numberings, those that give the lowest locants to the highest bonding numbers
+   (P-22.2.7.2), then to the atoms with the most double bonds. */
+function withMarks(match, elementOf, doublesAt) {
   const { template, numberings } = match,
+    cumulatedIn = path =>
+      new Map(path.flatMap((atom, k) => (doublesAt(atom) > 1 ? [[k, doublesAt(atom)]] : []))),
     keyed = numberings.map(path => ({
       path,
-      key: lambdaLocants(path.map(elementOf), k => template.locants[k])
+      key: [
+        ...lambdaLocants(path.map(elementOf), k => template.locants[k]),
+        ...cumulationLocants(cumulatedIn(path), template.locants)
+      ]
     })),
     best = keyed.reduce((low, item) => (compareNumberingKeys(item.key, low.key) < 0 ? item : low)).key,
     chosen = keyed.filter(({ key }) => !compareNumberingKeys(key, best)).map(({ path }) => path);
-  return { ...match, template: lambdaTemplate(template, chosen[0].map(elementOf)), numberings: chosen };
+  return {
+    ...match,
+    template: markedTemplate(template, chosen[0].map(elementOf), cumulatedIn(chosen[0])),
+    numberings: chosen
+  };
 }
-/* P-24.3, P-24.5: a ring system named as a monospiro system with a polycyclic component:
+/* The locants of the atoms with contiguous double bonds, those with the most first (δ-convention, rule De-3). */
+function cumulationLocants(cumulated, locants) {
+  const locantsOf = count =>
+    [...cumulated].flatMap(([k, own]) => (own === count ? [locants[k]] : [])).sort((a, b) => a - b);
+  return [3, 2].map(locantsOf);
+}
+// The most double bonds an atom has: those of a λ⁶ or λ⁷ one.
+const MAX_CONTIGUOUS = 3;
+/* A mancude heteromonocycle as a template, {template, numberings}, or null: for those with marks of their double
+   bonds (isMarkedHeteromonocycle). */
+function matchMonocycle(systemAtoms, ringEdges, elementOf) {
+  const atoms = [...systemAtoms];
+  const ring = [atoms[0]];
+  while (ring.length < atoms.length)
+    ring.push(ringEdges(ring.at(-1)).find(edge => edge.i !== ring.at(-2) && !ring.includes(edge.i)).i);
+  const numberings = componentNumberings(ring.map(elementOf)).map(order => order.map(p => ring[p])),
+    template = monocycleTemplate(numberings[0].map(elementOf));
+  return template && { template, numberings };
+}
+/* Whether the atoms `ring` of a monocycle have a Hantzsch–Widman name with a mark of their double bonds, which is that
+   of a template: contiguous ones (P-25.7.2, 1λ⁴δ²-tiofeno) or localized ones (P-25.7.1.2, 2-metil-Δ¹-azocina). */
+export const isMarkedHeteromonocycle = (ring, ringEdges, atoms) =>
+  ring.length <= MAX_HANTZSCH_SIZE &&
+  ring.some(atom => atoms[atom].el !== 'C') &&
+  ring.some(atom => atoms[atom].localized || ringEdges(atom).every(edge => edge.o === 2));
+/* The template of a ring system numbered by `path` with the symbol Δ the structure needs, or null when no bond gives
+   it. */
+export function templateOfStructure(template, path, atoms) {
+  const needed = new Set(path.flatMap(atom => atoms[atom].localized ?? [])),
+    bonds = citedLocalizedBonds([...needed], path, atom => template.locants[path.indexOf(atom)]);
+  return bonds && localizedTemplate(template, bonds);
+}
+/* The locants of the bonds that the symbol Δ of a template cites. */
+export const localizedLocants = ({ localized, locants }) => localized.flat().map(k => locants[k]);
+/* Whether a template is that of a heteromonocycle without marks of its double bonds, read by heteromonocycles.js. */
+const isPlainMonocycle = ({ size, bonds, cumulated, localized }) =>
+  bonds.length === size && !cumulated.size && !localized.length;
+const MONOCYCLE_TEMPLATES = new Map();
+/* The template of a mancude heteromonocycle, its elements in the order of the locants, or null. */
+function monocycleTemplate(elements) {
+  const named = heteromonocycleHydrideName(
+    elements,
+    elements.map(() => false),
+    true
+  );
+  if (!named) return null;
+  const name = named.base + named.vowel;
+  if (!MONOCYCLE_TEMPLATES.has(name))
+    MONOCYCLE_TEMPLATES.set(
+      name,
+      templateOf({
+        name,
+        ...named,
+        locants: elements.map((_, k) => k + 1),
+        elements,
+        bonds: elements.map((_, k) => [k, (k + 1) % elements.length]),
+        peripheralCount: elements.length
+      })
+    );
+  return MONOCYCLE_TEMPLATES.get(name);
+}
+/* P-24.3 – P-24.8: a ring system named as a spiro system with a polycyclic component:
    {template, numberings}, or null. */
 function matchSpiroTemplate(systemAtoms, ringEdges, elementOf) {
   const chosen = chooseSpiroSystem(
@@ -494,9 +685,14 @@ function matchReplacedTemplate(systemAtoms, ringNeighbors, elementOf) {
   )
     return null;
   const [hydrocarbon] = matchFusedTemplates(atoms, ringNeighbors, () => 'C');
-  if (!hydrocarbon) return null;
-  const { template, numberings } = hydrocarbon,
-    keyed = numberings.map(path => ({ path, key: replacementKey(path.map(elementOf), template.locants) })),
+  return hydrocarbon ? withReplacements(hydrocarbon, elementOf) : null;
+}
+/* A hydrocarbon {template, numberings} with the heteroatoms of the structure as replacements, at the lowest locants. */
+function withReplacements({ template, numberings }, elementOf) {
+  const keyed = numberings.map(path => ({
+      path,
+      key: replacementKey(path.map(elementOf), template.locants)
+    })),
     best = keyed.reduce((low, item) => (compareNumberingKeys(item.key, low.key) < 0 ? item : low)).key,
     chosen = keyed.filter(({ key }) => !compareNumberingKeys(key, best)).map(({ path }) => path),
     replaced = replacedTemplate(template, chosen[0].map(elementOf));
@@ -504,9 +700,10 @@ function matchReplacedTemplate(systemAtoms, ringNeighbors, elementOf) {
 }
 const REPLACED_TEMPLATES = new Map();
 function replacedTemplate(template, elements) {
-  const prefix = replacementPrefix(elements, template.locants);
-  if (!prefix) return null;
-  const name = prefix + template.name;
+  const cited = replacementPrefix(elements, template.locants);
+  if (!cited) return null;
+  const prefix = cited + (beginsWithLocant(template.name) ? '-' : ''),
+    name = prefix + template.name;
   if (!REPLACED_TEMPLATES.has(name))
     REPLACED_TEMPLATES.set(
       name,
@@ -521,7 +718,8 @@ function replacedTemplate(template, elements) {
   return REPLACED_TEMPLATES.get(name);
 }
 /* The template of the "a" prefixes `reading` (replacementReadings) before the name of the hydrocarbon
-   `template`: only as that ring system is named, or null. */
+   `template`: only as that ring system is named, or null. Any bridged hydrocarbon takes them (P-25.5.1.2), but not on
+   an atom with more bonds than the element has. */
 function readReplaced(template, reading) {
   const elements = [...template.elements];
   if (!reading.atoms.length || elements.some(element => element !== 'C')) return null;
@@ -529,6 +727,14 @@ function readReplaced(template, reading) {
     const k = template.locants.indexOf(locant);
     if (k < 0 || elements[k] !== 'C' || hasLambda([element])) return null;
     elements[k] = element;
+  }
+  if (template.bridged) {
+    const bondsOf = k =>
+      template.neighbors[k].length +
+      template.fixedBonds.reduce((sum, [a, b, order]) => sum + (a === k || b === k ? order - 1 : 0), 0);
+    return elements.every((element, k) => element === 'C' || bondsOf(k) <= bondingNumberOf(element))
+      ? replacedTemplate(template, elements)
+      : null;
   }
   const positions = template.locants.map((_, k) => k),
     neighbors = k => template.neighbors[k],
@@ -589,7 +795,8 @@ function matchBridgedTemplate(systemAtoms, ringEdges, elementOf) {
     ),
     numberings = [];
   let edges = null;
-  for (const image of templateIsomorphisms(template, [...systemAtoms], ringNeighbors, elementOf)) {
+  const symbolOf = skeleton.replaced ? () => 'C' : elementOf;
+  for (const image of templateIsomorphisms(template, [...systemAtoms], ringNeighbors, symbolOf)) {
     const position = new Map(image.map((atom, k) => [atom, k])),
       orderAt = (a, b) => {
         const [p, q] = [position.get(a), position.get(b)];
@@ -601,7 +808,10 @@ function matchBridgedTemplate(systemAtoms, ringEdges, elementOf) {
     numberings.push(image);
     edges ??= atom => ringEdges(atom).map(edge => ({ ...edge, o: orders(atom, edge.i) }));
   }
-  return numberings.length ? { template, numberings, edges } : null;
+  if (!numberings.length) return null;
+  return skeleton.replaced
+    ? { ...withReplacements({ template, numberings }, elementOf), edges }
+    : { template, numberings, edges };
 }
 /* What bridged-fusion.js needs of the fused systems. */
 const BRIDGE_CONTEXT = Object.freeze({
@@ -642,34 +852,59 @@ export function perceiveFusedSystem(systemAtoms, ringEdges, elementOf) {
 const PERCEIVED = new Map(),
   MAX_PERCEIVED = 200;
 function perceiveSystem(systemAtoms, ringEdges, symbolOf) {
-  const marked = hasLambda([...systemAtoms].map(symbolOf)),
-    elementOf = marked ? atom => baseElement(symbolOf(atom)) : symbolOf;
-  const matches = matchFusedTemplates(systemAtoms, atom => ringEdges(atom).map(edge => edge.i), elementOf),
-    [match, ...others] = matches.length
-      ? matches
-      : [
-          matchReplacedTemplate(systemAtoms, atom => ringEdges(atom).map(edge => edge.i), elementOf) ??
-            matchBridgedTemplate(systemAtoms, ringEdges, elementOf) ??
-            matchSpiroTemplate(systemAtoms, ringEdges, elementOf)
-        ];
-  if (!match || others.length) return null;
-  const numbered = marked ? withBondingNumbers(match, symbolOf) : match;
-  return fusedSaturation(systemAtoms, match.edges ?? ringEdges, numbered);
+  const elementOf = hasLambda([...systemAtoms].map(symbolOf))
+      ? atom => baseElement(symbolOf(atom))
+      : symbolOf,
+    isMonocycle = [...systemAtoms].every(atom => ringEdges(atom).length === 2),
+    match = (isMonocycle ? matchMonocycle : matchRingSystem)(systemAtoms, ringEdges, elementOf);
+  if (!match) return null;
+  const edgesOf = match.edges ?? ringEdges,
+    doublesAt = atom => hydrogenationDoubles(match, atom, edgesOf(atom)),
+    marked = [...systemAtoms].some(atom => symbolOf(atom) !== elementOf(atom) || doublesAt(atom) > 1);
+  return fusedSaturation(systemAtoms, edgesOf, marked ? withMarks(match, symbolOf, doublesAt) : match);
+}
+/* The one match of a system of two or more rings, {template, numberings}, or null. */
+function matchRingSystem(systemAtoms, ringEdges, elementOf) {
+  const neighborsOf = atom => ringEdges(atom).map(edge => edge.i),
+    matches = matchFusedTemplates(systemAtoms, neighborsOf, elementOf);
+  if (matches.length) return matches.length === 1 ? matches[0] : null;
+  return (
+    matchReplacedTemplate(systemAtoms, neighborsOf, elementOf) ??
+    matchBridgedTemplate(systemAtoms, ringEdges, elementOf) ??
+    matchSpiroTemplate(systemAtoms, ringEdges, elementOf)
+  );
+}
+/* The number of double bonds of an atom in the ring system of `match` that its hydrogenation counts: not those cited
+   by endings, nor those of the bridges. */
+function hydrogenationDoubles({ template, numberings }, atom, edges) {
+  const [path] = numberings,
+    position = path.indexOf(atom);
+  if (template.fixedPositions.includes(position)) return 0;
+  return edges.filter(edge => edge.o === 2 && !isEndingBond(template, position, path.indexOf(edge.i))).length;
 }
 /* The saturation of a ring system matched to a template: {template, numberings, saturated,
-   doubles}, or null when its ring bonds are not those of the template's mancude or hydrogenated
-   forms. */
+   doubles, triples (the numbers of ring double and triple bonds)}, or null when its ring bonds are not those of the
+   template's mancude or hydrogenated forms. Those cited by endings may be of any order. */
 function fusedSaturation(systemAtoms, ringEdges, { template, numberings }) {
   const positionOf = new Map(numberings[0].map((atom, k) => [atom, k])),
+    endingBonds = new Set(template.endingBonds.map(bondKey)),
     saturated = new Set();
-  let doubles = 0;
+  let doubles = 0,
+    triples = 0;
   for (const atom of systemAtoms) {
-    const edges = ringEdges(atom),
-      ringDoubles = edges.filter(edge => edge.o === 2).length,
-      position = positionOf.get(atom);
-    if (edges.some(edge => edge.o !== 1 && edge.o !== 2) || ringDoubles > 1) return null;
-    doubles += ringDoubles;
-    if (template.fixedPositions.includes(position)) continue;
+    const position = positionOf.get(atom),
+      all = ringEdges(atom),
+      edges = all.filter(edge => !endingBonds.has(bondKey([position, positionOf.get(edge.i)]))),
+      ringDoubles = edges.filter(edge => edge.o === 2).length;
+    if (edges.some(edge => edge.o !== 1 && edge.o !== 2)) return null;
+    if (ringDoubles > (template.cumulated.get(position) ?? 1)) return null;
+    doubles += all.filter(edge => edge.o === 2).length;
+    triples += all.filter(edge => edge.o === 3).length;
+    if (template.fixedPositions.includes(position)) {
+      // Another numbering may have it in the fused system, and one of this in the bridge.
+      if (!ringDoubles) saturated.add(atom);
+      continue;
+    }
     const able = template.able.includes(position),
       // A double bond to a chain bridge is not one of the ring system.
       fusedDoubles = edges.filter(
@@ -679,11 +914,18 @@ function fusedSaturation(systemAtoms, ringEdges, { template, numberings }) {
     if (!ringDoubles && template.unsaturated.includes(position)) return null;
     if (able && !ringDoubles) saturated.add(atom);
   }
-  return { template, numberings, saturated, doubles: doubles / 2 };
+  return { template, numberings, saturated, doubles: doubles / 2, triples: triples / 2 };
 }
 
 /* ---------------------------------------------------------------- hydrogenation */
 
+/* The positions of a fused system numbered by `path` that could take a ring double bond and have none: those of the
+   bridges, which depend on the numbering, are not among them. */
+export const saturatedPositions = ({ template, saturated }, path) =>
+  template.able.filter(k => saturated.has(path[k]) && !template.fixedPositions.includes(k));
+/* Whether no position of a fused system has a ring double bond. */
+export const isSaturatedFusion = (fused, path) =>
+  saturatedPositions(fused, path).length === fused.template.able.length;
 /* Whether the template, with indicated hydrogen at `indicated` (locants), has a mancude form. */
 function fusedAdmitsIndicated(template, indicated) {
   if (
@@ -692,13 +934,51 @@ function fusedAdmitsIndicated(template, indicated) {
     indicated.some(loc => template.unsaturated.includes(template.locants.indexOf(loc)))
   )
     return false;
-  return Boolean(fusedDoubleBonds(template, indicated));
+  return hasKekuleForm(template, indicated);
 }
-/* The double bonds (pairs of positions) of one Kekulé form of the template with the atoms at
+/* The double bonds (pairs of positions) of a Kekulé form of the template with the atoms at
    `saturatedLocants` left without a ring double bond, or null when there is none. The bonds of
    bridges are fixed: their double bonds are always there, and a bridge atom (with a double-bonded
-   suffix, 11-ona) changes nothing. */
+   suffix, 11-ona) changes nothing. Of bond-shift isomers, the form is of the one its symbol Δ tells, or
+   of that with the most Kekulé forms. */
 export function fusedDoubleBonds(template, saturatedLocants) {
+  const matching = templateMatching(template, saturatedLocants),
+    shifted = matching && inBondShiftClass(template, matching);
+  return (
+    shifted && [
+      ...shifted,
+      ...template.fixedBonds.filter(([, , order]) => order === 2).map(([a, b]) => [a, b])
+    ]
+  );
+}
+/* Whether the template has a Kekulé form with those atoms saturated. */
+export const hasKekuleForm = (template, saturatedLocants) =>
+  templateMatching(template, saturatedLocants) !== null;
+/* The double bonds `matching` of a template moved to the class of Kekulé forms its name denotes, or null when it denotes
+   none. */
+function inBondShiftClass(template, matching) {
+  const doubled = new Set(matching.map(pair => pairKey(...pair))),
+    cited = template.localized.map(pair => pairKey(...pair)),
+    parts = bondShiftParts(
+      ringSystemOf(
+        template.bonds.filter(([a, b]) => template.matchable[a].includes(b)),
+        (a, b) => doubled.has(pairKey(a, b)),
+        k => hasLonePairOf(template.elements[k])
+      )
+    );
+  for (const { pairs, classes } of parts) {
+    const own = new Set(pairs.map(pair => pairKey(...pair))),
+      citedHere = cited.filter(key => own.has(key)),
+      matches = classes.flat().filter(form => citedHere.every(key => form.has(key))),
+      [form] = matches;
+    if (!form) return null;
+    for (const key of own) doubled.delete(key);
+    for (const key of form) doubled.add(key);
+  }
+  if (!cited.every(key => doubled.has(key))) return null;
+  return template.bonds.filter(pair => doubled.has(pairKey(...pair)));
+}
+function templateMatching(template, saturatedLocants) {
   const saturated = new Set(
     saturatedLocants
       .map(loc => template.locants.indexOf(loc))
@@ -706,18 +986,15 @@ export function fusedDoubleBonds(template, saturatedLocants) {
   );
   if (
     saturated.has(-1) ||
-    [...saturated].some(k => !template.able.includes(k) || template.unsaturated.includes(k))
+    [...saturated].some(
+      k => !template.able.includes(k) || template.unsaturated.includes(k) || template.cumulated.has(k)
+    )
   )
     return null;
-  const matching = perfectMatching(
+  return perfectMatching(
     template.able.filter(k => !saturated.has(k)),
-    k => template.matchable[k]
-  );
-  return (
-    matching && [
-      ...matching,
-      ...template.fixedBonds.filter(([, , order]) => order === 2).map(([a, b]) => [a, b])
-    ]
+    k => template.matchable[k],
+    k => template.cumulated.get(k) ?? 1
   );
 }
 
@@ -745,6 +1022,12 @@ export function fusedHydrideSpelling({ name, indicated, hydro, saturated }) {
     closing: named.closing
   };
 }
+/* The position of a locant read, −1 when it is none: that of an atom, or another locant of a spiro atom (that of
+   espiro[indol-3,2′-oxolano], cited as 2′, is often written as 3). */
+export function templatePosition({ locants, otherLocants }, locant) {
+  const position = locants.indexOf(locant);
+  return position < 0 ? (otherLocants.get(locant) ?? -1) : position;
+}
 /* Templates of systematic fusion names (fusion-names.js), by name. */
 const SYSTEMATIC_TEMPLATES = new Map();
 function systematicTemplate({ name, periphery, fusion, interior, components }) {
@@ -762,7 +1045,7 @@ export function fusedTemplateNamed(name) {
   if (SYSTEMATIC_TEMPLATES.has(name)) return SYSTEMATIC_TEMPLATES.get(name);
   if (BRIDGED_TEMPLATES.has(name)) return BRIDGED_TEMPLATES.get(name);
   if (SPIRO_TEMPLATES.has(name)) return SPIRO_TEMPLATES.get(name);
-  if (name.includes('λ')) return LAMBDA_TEMPLATES.get(name) ?? null;
+  if (isMarkedName(name)) return MARKED_TEMPLATES.get(name) ?? null;
   if (REPLACED_TEMPLATES.has(name)) return REPLACED_TEMPLATES.get(name);
   const named = readBicyclicFusionName(name) ?? readPolycyclicFusionName(name, RETAINED_CONTEXT);
   return named ? systematicTemplate(named) : readBridgedTemplate(name);
@@ -785,7 +1068,7 @@ const preferredReading = (best, other) =>
   best && best.unsaturated.length <= other.unsaturated.length ? best : other;
 /* The skeleton of a fused system (not itself bridged) with bridges, or null when it is not one. */
 function bridgeFused(fused, bridges) {
-  if (!fused || fused.fixedBonds.length) return null;
+  if (!fused || keepsBondOrders(fused)) return null;
   return bridgedSkeleton(fused, bridges);
 }
 /* Whether an atom has more ring bonds than its bonding number (P-14.1): only a name with its λ may
@@ -803,7 +1086,7 @@ const RETAINED_CONTEXT = Object.freeze({
 });
 /* The prefixes of a fusion name, each [locants]stem[descriptor] (P-25.3.1.3), one after another. */
 const FUSION_PREFIX_CHAIN =
-    /(?:(?:\[\d+(?:,\d+)*\])?[a-z]+\[[^[\]]+\]|(?:bis|tris|tetrakis)\([^()]+\)\[[^[\]]+\])+/g,
+    /(?:(?:\[\d+(?:,\d+)*\])?(?:-?a?s-)?[a-z]+\[[^[\]]+\]|(?:bis|tris|tetrakis)\([^()]+\)\[[^[\]]+\])+/g,
   // The longest base component, with its heteroatom locants ([1,2,4]triazino, [12]anuleno), unless it is
   // a ring of more than ten members ([1,4,7,10,13,16]hexaoxaciclooctadecina).
   MAX_BASE_LENGTH = 30,
@@ -824,8 +1107,9 @@ function systematicNamesIn(text) {
       // benzo[1,2-c:3,4-c′]bis([1,2,5]oxadiazol)), which has no final vowel to elide.
       for (const vowel of base.endsWith(')') ? [''] : ['', 'a', 'o']) {
         const template = /[a-z)]$/.test(base) && fusedTemplateNamed(base + vowel);
-        if (template && template.base === base && !isNamedParent(template))
-          found.push({ at: start, template });
+        // The text may be another name of the system (pirrolo[3,4-f]isoindol): its stem is what counts.
+        if (template && nameStem(base + vowel).base === base && !isNamedParent(template))
+          found.push({ at: start, end, template });
       }
     };
   for (const match of text.matchAll(/(?<![\d,])\d+(?:,\d+)*-benz/g))
@@ -876,25 +1160,37 @@ const LONGER_STEMS = new Map(
 );
 // Indicated hydrogen before a name: 1h-, 2h,6h-, 3a²h- (internal spelling).
 const INDICATED_BEFORE = new RegExp(`(?:((?:${LOCANT_PATTERN}h,)*${LOCANT_PATTERN}h)-)?$`);
-const MARKS = new RegExp(LAMBDA_PATTERN, 'g');
-/* A text without the marks of the λ-convention: {text, marks (Map index, in the text left, of the
-   place each mark followed → mark), sourceIndex(index in the text left)}. */
+const MARKS = new RegExp(`(${LOCALIZED_BONDS_PATTERN})|${SKELETAL_MARK_PATTERN}`, 'g');
+/* A text without the marks of the λ- and δ-conventions and the symbols Δ: {text, marks (Map index, in the text left, of
+   the place each mark followed → mark), symbols (that of each symbol, with its hyphen → symbol), sourceIndex(index in
+   the text left)}. */
 function withoutMarks(source) {
-  const marks = new Map();
+  const marks = new Map(),
+    symbols = new Map();
   let text = '',
     last = 0;
   for (const match of source.matchAll(MARKS)) {
     text += source.slice(last, match.index);
-    marks.set(text.length, match[0]);
+    (match[1] ? symbols : marks).set(text.length, match[0]);
     last = match.index + match[0].length;
   }
   text += source.slice(last);
   const sourceIndex = index =>
-    index + [...marks].reduce((sum, [at, mark]) => sum + (at < index ? mark.length : 0), 0);
-  return { text, marks, sourceIndex };
+    index + [...symbols, ...marks].reduce((sum, [at, mark]) => sum + (at < index ? mark.length : 0), 0);
+  return { text, marks, symbols, sourceIndex };
+}
+/* P-25.7.1.2: the template of a name from `start` to `end` with the symbol Δ that stands before it, if any; null when
+   there is one elsewhere in the name, or for bonds the template does not have. */
+function withSymbol(template, symbols, start, end) {
+  if ([...symbols.keys()].some(at => at > start && at < end)) return null;
+  return symbols.has(start) ? localizedTemplate(template, readLocalizedBonds(symbols.get(start))) : template;
 }
 // The locants just before a name: 5- in 5λ⁵-quinolizina, whose mark is taken out.
 const LOCANTS_BEFORE = new RegExp(`(?:^|[^\\d′])((?:(?:${LOCANT_PATTERN}),)*(?:${LOCANT_PATTERN}))-$`);
+/* Whether position `k`, with the element `symbol`, has room for `count` double bonds in the ring system. */
+const admitsDoubleBonds = ({ neighbors, fixedPositions }, k, symbol, count) =>
+  !fixedPositions.includes(k) &&
+  count <= Math.min(MAX_CONTIGUOUS, neighbors[k].length, bondingNumberOf(symbol) - neighbors[k].length);
 /* The template of a name that begins at `from` with the marks on its own leading locants, or on
    those before it (5λ⁵-quinolizina): {start, template}, or null when they do not fit it. */
 function readMarks(text, marks, from, template) {
@@ -909,17 +1205,22 @@ function readMarks(text, marks, from, template) {
     },
     inName = own ? locantsFrom(own[1], from).filter(item => item.mark) : [],
     ahead = lead ? locantsFrom(lead[1], from - 1 - lead[1].length) : [],
-    items = inName.length ? inName : ahead;
-  if (!items.length || items.some(item => !item.mark)) return { start: from, template };
-  const elements = template.elements.slice();
-  for (const { locant, mark } of items) {
-    const k = template.locants.indexOf(locant);
-    if (k < 0 || elements[k] === 'C') return null;
-    elements[k] = markedElement(elements[k], mark);
+    allAhead = ahead.length > 0 && ahead.every(item => item.mark),
+    elements = template.elements.slice(),
+    cumulated = new Map();
+  for (const { locant, mark } of [...inName, ...(allAhead ? ahead : [])]) {
+    const k = templatePosition(template, locant),
+      { lambda, delta } = readSkeletalMark(mark);
+    if (k < 0 || (lambda && elements[k] === 'C')) return null;
+    elements[k] = markedElement(elements[k], lambda);
+    if (delta > 1) {
+      if (!admitsDoubleBonds(template, k, elements[k], delta)) return null;
+      cumulated.set(k, delta);
+    }
   }
   return {
-    start: inName.length ? from : from - 1 - lead[1].length,
-    template: hasLambda(elements) ? lambdaTemplate(template, elements) : template
+    start: allAhead ? from - 1 - lead[1].length : from,
+    template: hasLambda(elements) || cumulated.size ? markedTemplate(template, elements, cumulated) : template
   };
 }
 /* Every way to read a fused parent hydride in `text` (internal spelling): [{at, end, hydride}] as
@@ -928,7 +1229,7 @@ function readMarks(text, marks, from, template) {
    hydrogen, a system that needs it takes the lowest locants possible (indeno is read as
    1H-indeno). */
 export const readFusedHydrides = rememberByText(source => {
-  const { text, marks, sourceIndex } = withoutMarks(source),
+  const { text, marks, symbols, sourceIndex } = withoutMarks(source),
     readings = [],
     places = [];
   for (const { base, template } of NAMED_STEMS)
@@ -937,13 +1238,15 @@ export const readFusedHydrides = rememberByText(source => {
       const end = at + base.length;
       if (LONGER_STEMS.get(base).some(longer => text.endsWith(longer, end))) continue;
       const found = template();
-      if (found) places.push({ at, template: found });
+      if (found) places.push({ at, end, template: found });
     }
   const read = (from, end, unmarked) => {
     const marked = marks.size ? readMarks(text, marks, from, unmarked) : { start: from, template: unmarked };
     if (!marked || isOverbonded(marked.template)) return;
-    const { start, template } = marked,
-      before = INDICATED_BEFORE.exec(text.slice(0, start)),
+    const { start } = marked,
+      template = withSymbol(marked.template, symbols, start, end);
+    if (!template || isPlainMonocycle(template)) return;
+    const before = INDICATED_BEFORE.exec(text.slice(0, start)),
       given = before[1] ? before[1].split(',').map(item => readLocant(item.slice(0, -1))) : null;
     let indicated = null;
     if (given) indicated = fusedAdmitsIndicated(template, given) ? given : null;
@@ -959,25 +1262,30 @@ export const readFusedHydrides = rememberByText(source => {
         namedSaturation: true,
         finalVowel: template.vowel,
         closing: normalizeEnclosingMarks(template.closing),
+        takesEndings: template.endingBonds.length > 0,
         positionsEquivalent: false,
         fused: { name: template.name, indicated }
       }
     });
   };
-  const found = [...places, ...systematicNamesIn(text)];
-  // P-25.5.1: "a" prefixes before the name of a hydrocarbon.
-  for (const { at, template } of found.slice())
-    for (const reading of replacementReadings(text.slice(0, at))) {
+  const found = [...places, ...systematicNamesIn(text), ...markedMonocyclesIn(text, marks, symbols)];
+  // P-25.5.1: "a" prefixes before the name of a hydrocarbon that begins at `at`.
+  const replacedBefore = (at, template) => {
+    const hyphen = at && beginsWithLocant(template.name) && text[at - 1] === '-' ? 1 : 0;
+    return replacementReadings(text.slice(0, at - hyphen)).flatMap(reading => {
       const replaced = readReplaced(template, reading);
-      if (replaced) found.push({ at: at - reading.text.length, template: replaced });
-    }
-  // P-24.3, P-24.5: monospiro systems with a polycyclic component; the stem ends before the final
-  // vowel of the last component, the closing bracket after it.
+      return replaced ? [{ at: at - hyphen - reading.text.length, template: replaced }] : [];
+    });
+  };
+  for (const { at, end, template } of found.slice())
+    found.push(...replacedBefore(at, template).map(replaced => ({ ...replaced, end })));
+  // P-24.3 – P-24.8: spiro systems with a polycyclic component; the stem ends before the final
+  // vowel of the last component, the closing brackets after it.
   for (const { at, skeleton } of readSpiroSystems(text, BRIDGE_CONTEXT, normalizeEnclosingMarks)) {
     const template = spiroTemplate(skeleton);
     read(at, at + normalizeEnclosingMarks(template.base).length, template);
   }
-  for (const { at, template } of found) read(at, at + template.base.length, template);
+  for (const { at, end, template } of found) read(at, end, template);
   // P-25.4: bridge prefixes before the name of a fused system (9,10-etanoantraceno,
   // 10,5-[2,3]furanobenzo[g]quinolina), the indicated hydrogen before them all
   // (9H-9,10-etanoacridina, P-25.7.1.3.3). They begin with a locant, at the start or after a hyphen
@@ -992,67 +1300,104 @@ export const readFusedHydrides = rememberByText(source => {
           ...found.filter(place => place.at === at && isNamedParent(place.template)),
           ...systematicNamesIn(text.slice(at))
             .filter(place => place.at === 0)
-            .map(place => ({ at, template: place.template }))
+            .map(place => ({ at, end: at + place.end, template: place.template }))
         ];
-      for (const { template } of named) {
+      for (const { end: last, template } of named) {
         const skeleton = bridgeFused(template, bridges);
         if (!skeleton) continue;
-        const last = at + template.base.length,
-          key = skeleton.name + ' ' + last;
+        const key = skeleton.name + ' ' + last;
         skeletons.set(key, { last, skeleton: preferredReading(skeletons.get(key)?.skeleton, skeleton) });
       }
     }
-    for (const { last, skeleton } of skeletons.values()) read(start, last, bridgedTemplate(skeleton));
+    for (const { last, skeleton } of skeletons.values()) {
+      const template = bridgedTemplate(skeleton);
+      read(start, last, template);
+      for (const { at, template: replaced } of replacedBefore(start, template)) read(at, last, replaced);
+    }
   }
   return readings;
 });
+/* The mancude heteromonocycles in `text`, which are templates only with marks of their double bonds. The locants
+   just before a name may be those of its heteroatoms (1λ⁴δ²,2,5-tiadiazol) or of the marks alone (3δ²-oxocina). */
+function markedMonocyclesIn(text, marks, symbols) {
+  if (!symbols.size && ![...marks.values()].some(mark => readSkeletalMark(mark).delta > 1)) return [];
+  const markedAhead = text.replace(/\d+(?:,\d+)*(?=-)/g, (list, index) =>
+    list.split(',').every((item, n, items) => marks.has(index + items.slice(0, n + 1).join(',').length))
+      ? '#'.repeat(list.length)
+      : list
+  );
+  return [...new Set([text, markedAhead])].flatMap(source =>
+    readHeteromonocycles(source).flatMap(({ at, end, entry, elements }) => {
+      const template = entry.mancude && monocycleTemplate(elements);
+      return template ? [{ at, end, template }] : [];
+    })
+  );
+}
 /* P-58.2.2: whether position `k` of a mancude parent cannot bear a suffix without added hydrogen: a fusion
    atom, unless its bonding number leaves room for it (5λ⁵-quinolizin-5-ílio). */
 export function lacksSuffixRoom({ neighbors, elements, able }, k) {
   const count = neighbors[k]?.length ?? 0;
   return able.includes(k) && count > 2 && count + 2 > (bondingNumberOf(elements[k]) ?? 0);
 }
-/* P-25, P-31.2: the double bonds of a fused parent read with its hydro prefixes (`hydro`, a match
-   of HYDRO_PREFIXES), added hydrogen and suffix or free valence (`suffixLocants`, double-bonded
-   or not): one Kekulé form with every other atom able to take a double bond saturated. Returns
-   the hydride with fused.doubles, or null. */
-export function readFusedHydrogenation(hydride, suffixLocants, doubleBonded, hydro, added) {
+/* P-25, P-31.2: the forms of a fused parent read with its hydro prefixes (`hydro`, a match of HYDRO_PREFIXES), the
+   locants of its prefixes "desidro" (`dehydro`), added hydrogen and suffix or free valence (`suffixLocants`,
+   double-bonded or not), as hydrides with fused.doubles: every other atom able to take a double bond has one. There is
+   more than one form only when a λ atom bears a double-bonded suffix, and none when the name fits no structure. */
+export function readFusedHydrogenations(
+  hydride,
+  suffixLocants,
+  doubleBonded,
+  { hydro = null, dehydro = [] },
+  added
+) {
   const template = fusedTemplateNamed(hydride.fused.name),
     { indicated } = hydride.fused,
-    // Suffix atoms without a ring double bond: a double-bonded suffix (-one), and any suffix on a
-    // fusion atom (naphthalene-4a(2H)-carboxylic acid, P-58.2.2).
-    suffixed = suffixLocants.filter(
-      loc =>
-        doubleBonded ||
-        lacksSuffixRoom(template, template.locants.indexOf(loc)) ||
-        // quinoline-1(2H)-carboxylic acid: the nitrogen atom has no hydrogen of its own.
-        (added.length > 0 &&
-          template.elements[template.locants.indexOf(loc)] === 'N' &&
-          !indicated.includes(loc) &&
-          !hydro?.[1]?.split(',').some(item => readLocant(item) === loc))
-    ),
+    at = loc => template.locants.indexOf(loc),
     unlocated = hydro && !hydro[1],
-    // Hydro prefixes without locants saturate every position left (decahydronaphthalene,
-    // hexahydro-1H-isoindole-1,3(2H)-dione).
-    hydroLocants = hydro
-      ? readHydroLocants(
-          hydro,
-          unlocated
-            ? template.able
-                .filter(k => !template.unsaturated.includes(k))
-                .map(k => template.locants[k])
-                .filter(loc => !indicated.includes(loc) && !added.includes(loc) && !suffixed.includes(loc))
-            : null
+    // The form in which the suffix atoms `suffixed` have no ring double bond.
+    formWithout = suffixed => {
+      // Hydro prefixes without locants saturate every position left (decahydronaphthalene,
+      // hexahydro-1H-isoindole-1,3(2H)-dione).
+      const left =
+          unlocated &&
+          template.able
+            .filter(k => !template.unsaturated.includes(k))
+            .map(k => template.locants[k])
+            .filter(loc => ![indicated, added, suffixed, dehydro].some(list => list.includes(loc))),
+        hydroLocants = hydro ? readHydroLocants(hydro, left || null) : [],
+        doubles =
+          hydroLocants &&
+          fusedDoubleBonds(template, [...indicated, ...hydroLocants, ...dehydro, ...added, ...suffixed]);
+      return doubles
+        ? {
+            ...hydride,
+            fused: { ...hydride.fused, doubles, hydro: hydroLocants, added, saturated: Boolean(unlocated) }
+          }
+        : null;
+    };
+  if (doubleBonded)
+    // An atom of another reading of the name has no place here.
+    return suffixLocants.every(loc => at(loc) >= 0)
+      ? ringFormsOfDoubledSuffixes(
+          suffixLocants,
+          loc => ({ element: template.elements[at(loc)], bonds: template.neighbors[at(loc)]?.length ?? 0 }),
+          formWithout
         )
       : [];
-  if (!hydroLocants) return null;
-  const doubles = fusedDoubleBonds(template, [...indicated, ...hydroLocants, ...added, ...suffixed]);
-  return (
-    doubles && {
-      ...hydride,
-      fused: { ...hydride.fused, doubles, hydro: hydroLocants, added, saturated: Boolean(unlocated) }
-    }
+  // Any suffix on a fusion atom (naphthalene-4a(2H)-carboxylic acid, P-58.2.2), and that of a nitrogen atom with no
+  // hydrogen of its own (quinoline-1(2H)-carboxylic acid).
+  const hydroAtoms = hydro?.[1]?.split(',').map(item => readLocant(item)) ?? [];
+  const form = formWithout(
+    suffixLocants.filter(
+      loc =>
+        at(loc) >= 0 &&
+        (lacksSuffixRoom(template, at(loc)) ||
+          (added.length > 0 &&
+            template.elements[at(loc)] === 'N' &&
+            ![...indicated, ...hydroAtoms].includes(loc)))
+    )
   );
+  return form ? [form] : [];
 }
 /* The indicated hydrogen of lowest locants a template admits ([] when it needs none). */
 function lowestIndicated(template) {

@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.14.6
+
+### Nomes
+
+- Mais nomes na forma preferida da IUPAC e mais classes com nome:
+  - duplas seguidas e duplas localizadas em anéis, pelas convenções δ e Δ: `2λ⁴δ²-tieno[3,4-c]tiofeno`, `1,6-dimetil-Δ¹-heptaleno`;
+  - anéis fundidos, com pontes, espiros e ciclofanos que antes saíam com nomes de policiclos (`pentaciclo[…]`) ou ficavam sem nome;
+  - átomos com λ em cadeias;
+  - ácidos difosfônicos e outros ácidos com vários centros: `ácido 1-benzil-3-etildifosfônico`;
+  - fosforotioatos, tioperoxoatos, ácidos azonosos e azínicos, e ânions de amidas desenhados com a carga no O (`…carboximidato`).
+- Dissulfetos de acila têm nome de éster: `etano(ditioperoxoato) de metila`, antes `1-(metildissulfanil)etan-1-ona`.
+- Os tri-haletos de nitrogênio têm o nome sistemático do Blue Book, com o de uso como nome comum: `amida dicloro-hipoclorosa` (tricloreto de nitrogênio).
+- Alguns nomes dependiam da ordem em que os átomos foram desenhados ou davam o número menor ao grupo errado: `N⁴-hidroxi-N¹-metilbutanodiamida` agora é `N¹-hidroxi-N⁴-metilbutanodiamida`.
+- R, S, E, Z e os locantes com letras sobrescritas aparecem em itálico em mais nomes.
+
+### Editor
+
+- O `R` de um SMILES copiado do app volta como R ao ser colado na busca. Antes, aparecia como um asterisco.
+- A dorzolamida entrou na busca.
+
+### Textos
+
+- README com a imagem de um nome sistemático longo e outros exemplos de nomes.
+- "Sobre o app" com as fontes da convenção δ e da regra que diz quando as duplas de um anel ficam localizadas.
+
 ## 0.14.5
 
 ### Visualizador 3D

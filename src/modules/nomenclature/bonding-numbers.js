@@ -35,6 +35,8 @@ export const METAL_BONDS = Object.freeze({
   ...{ Be: 2, Mg: 2, Ca: 2, Sr: 2, Ba: 2, Zn: 2, Cd: 2, Hg: 2 },
   ...{ Al: 3, Ga: 3, In: 3, Tl: 3 }
 });
+/* The elements that have parent hydrides of a higher bonding number than the standard one (P-21.1.1.2, P-22.2.7). */
+export const LAMBDA_ELEMENTS = Object.freeze(['S', 'Se', 'Te', 'P', 'As', 'Sb', 'Bi']);
 const MARK = '^';
 export const lambdaElement = (element, bonds) => element + MARK + bonds;
 /* The element of a symbol, with or without a bonding number. */
@@ -48,6 +50,24 @@ export const lambdaOf = symbol => {
   return at < 0 ? null : Number(symbol.slice(at + 1));
 };
 export const bondingNumberOf = symbol => lambdaOf(symbol) ?? STANDARD_BONDING_NUMBERS[symbol] ?? null;
+/* Whether an atom with `bonds` skeletal bonds still takes a double one in its ring beside `groups` double-bonded
+   suffixes: the sulfur of 4,5-di-hidro-3H-1λ⁶,2-tiazol-1-ona, and never a carbon atom. */
+const keepsRingDouble = (symbol, bonds, groups) => bondingNumberOf(symbol) > bonds + 2 * groups;
+/* The ring forms of a mancude parent with double-bonded suffixes at `locants`, those with fewer ring double bonds
+   first. `atomAt(loc)` gives {element, bonds} of a position; `formWithout(locants)`, the form in which those positions
+   have no ring double bond, or null. The name does not say whether a λ atom keeps its own (1-metil-1λ⁶,2-tiazin-1-ona)
+   or not (1-hidroxi-4-metil-1λ⁵,4λ⁵-benzodifosfinina-1,4-diona): the prefixes that fit tell. */
+export function ringFormsOfDoubledSuffixes(locants, atomAt, formWithout) {
+  const mayKeep = [...new Set(locants)].filter(loc => {
+      const { element, bonds } = atomAt(loc);
+      return keepsRingDouble(element, bonds, locants.filter(other => other === loc).length);
+    }),
+    kept = mayKeep.reduce((sets, loc) => [...sets, ...sets.map(set => [...set, loc])], [[]]);
+  return kept
+    .sort((a, b) => a.length - b.length)
+    .map(set => formWithout(locants.filter(loc => !set.includes(loc))))
+    .filter(Boolean);
+}
 const SUPERSCRIPTS = '⁰¹²³⁴⁵⁶⁷⁸⁹';
 /* The mark of a symbol in a name, "λ⁴", or '' for the standard bonding number. */
 export const lambdaMark = symbol => {
@@ -56,9 +76,21 @@ export const lambdaMark = symbol => {
 };
 /* A mark as it may stand in a name, for regular expressions. */
 export const LAMBDA_PATTERN = '(?:λ[0-9⁰¹²³⁴⁵⁶⁷⁸⁹])';
+/* P-25.7.2: the mark of an atom with `count` double bonds in its mancude ring system, "δ²", cited after that of its
+   bonding number; '' for one or none. */
+export const deltaMark = count => (count > 1 ? 'δ' + SUPERSCRIPTS[count] : '');
+const DELTA_PATTERN = '(?:δ[0-9⁰¹²³⁴⁵⁶⁷⁸⁹])';
+/* What may follow the locant of a skeletal atom: either mark, or both (2λ⁴δ²). */
+export const SKELETAL_MARK_PATTERN = `(?:${LAMBDA_PATTERN}${DELTA_PATTERN}?|${DELTA_PATTERN})`;
+/* The marks in that order: {lambda, delta}, the written mark of the bonding number, or '', and the number of double
+   bonds, or null. */
+export function readSkeletalMark(text) {
+  const [, lambda = '', delta] = new RegExp(`^(${LAMBDA_PATTERN})?(${DELTA_PATTERN})?$`).exec(text);
+  return { lambda, delta: delta ? readMarkNumber(delta) : null };
+}
 /* The bonding number of a written mark ("λ⁴"), or null when there is none. */
-export function readLambda(mark) {
-  if (!mark) return null;
+export const readLambda = mark => (mark ? readMarkNumber(mark) : null);
+function readMarkNumber(mark) {
   const digit = mark.at(-1);
   return /\d/.test(digit) ? Number(digit) : SUPERSCRIPTS.indexOf(digit);
 }
@@ -69,13 +101,28 @@ export function markedElement(element, mark) {
     ? element
     : lambdaElement(element, bonds);
 }
-/* P-22.2.7.2, P-44.4.1.3.2: the positions (locants) of the atoms with nonstandard bonding
-   numbers, those of the highest number first: criteria of a numbering key. */
+/* P-14.4 (h), P-44.4.1.3.2, P-46.1.10: the positions (locants) of the atoms with nonstandard bonding
+   numbers, all together, then those of the highest number first: criteria of a numbering key. */
 export function lambdaLocants(elements, locantAt = k => k + 1) {
-  const numbers = elements.map(lambdaOf);
-  return [6, 5, 4, 3, 2, 1, 7].map(bonds =>
-    numbers.flatMap((number, k) => (number === bonds ? [locantAt(k)] : [])).sort((a, b) => a - b)
-  );
+  const numbers = elements.map(lambdaOf),
+    locantsOf = admits =>
+      numbers.flatMap((number, k) => (admits(number) ? [locantAt(k)] : [])).sort((a, b) => a - b);
+  return [
+    locantsOf(number => number !== null),
+    ...[7, 6, 5, 4, 3, 2, 1].map(bonds => locantsOf(number => number === bonds))
+  ];
+}
+/* P-44.4.1.3.1, P-46.1.5: the atoms with nonstandard bonding numbers of a parent, more of them first,
+   then more of the highest number: criteria of a seniority key. */
+export function lambdaSeniority(elements) {
+  const numbers = elements.map(lambdaOf).filter(number => number !== null);
+  return [[-numbers.length], numbers.map(number => -number).sort((a, b) => a - b)];
+}
+/* Whether a symbol has a bonding number higher than the standard one by pairs of bonds: a lower one, or one
+   more bond, is that of a radical (P-71). */
+export function hasHigherBondingNumber(symbol) {
+  const excess = bondingNumberOf(symbol) - STANDARD_BONDING_NUMBERS[baseElement(symbol)];
+  return excess > 0 && excess % 2 === 0;
 }
 export const hasLambda = elements => elements.some(element => element.includes(MARK));
 /* The symbol of an acyclic atom, whose element a working view does not mark: the element, or the

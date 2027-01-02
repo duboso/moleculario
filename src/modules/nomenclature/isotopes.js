@@ -29,7 +29,7 @@ const inDigits = (number, digits) => String(number).replace(/\d/g, digit => digi
     text.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹₀₁₂₃₄₅₆₇₈₉]/g, letter =>
       String(Math.max(SUPERSCRIPTS.indexOf(letter), SUBSCRIPTS.indexOf(letter)))
     );
-const LOCANT = `(?:\\d+[a-i]?|N|O)`,
+const LOCANT = `(?:\\d+[a-n]?|N|O)`,
   ITEM = `(?:${LOCANT}(?:,${LOCANT})*-)?(?:[${SUPERSCRIPTS}]+|\\^\\d+)[A-Z][a-z]?[\\d${SUBSCRIPTS}]*`,
   DESCRIPTOR = new RegExp(`\\((${ITEM}(?:,${ITEM})*)\\)`, 'g');
 /* The descriptors of a name in any letter case, as in the spelling name-parts.js compares. */
@@ -354,9 +354,10 @@ function ownAtoms(graph, atoms) {
 }
 /* Whether a parent hydride without a suffix is a chain of two atoms or a monocycle whose atoms are equivalent. */
 function hasEquivalentAtoms({ parent, suffix }) {
-  const { length, cyclic, doubles, triples, aromatic } = parent;
+  const { length, cyclic, doubles, triples, aromatic, dehydro } = parent;
   return (
     !suffix.kind &&
+    !dehydro?.length &&
     length > 1 &&
     !['hetero', 'fused', 'system', 'assembly', 'phane', 'mononuclear'].some(field => parent[field]) &&
     (!parent.heteroChain || length === 2) &&
@@ -528,7 +529,8 @@ export function readIsotopicName(name, parseName) {
   return null;
 }
 /* A configuration that only the isotopes make is given to the structure that has them. */
-const LEADING_DESCRIPTORS = /^((?:[áa]cido )?)\(((?:\d+[a-i]?[RSEZrs])(?:,\d+[a-i]?[RSEZrs])*)\)-/;
+// Without compound locants, which are refused here.
+const LEADING_DESCRIPTORS = /^((?:[áa]cido )?)\(((?:\d+[a-n]?[RSEZrs])(?:,\d+[a-n]?[RSEZrs])*)\)-/;
 function attempt(read) {
   try {
     return read();
@@ -571,7 +573,7 @@ function addOwnUnits(graph, text, own, units) {
       ...description,
       prefixes: [],
       stereo: [],
-      suffix: { ...description.suffix, nitrogenPrefixes: [], esterOrganyls: [], oxide: null }
+      suffix: { ...description.suffix, nitrogenPrefixes: [], esterOrganyls: [], oxides: [] }
     },
     bare = renderSubstitutiveNameParts(plainDescription);
   if (!bare) return false;

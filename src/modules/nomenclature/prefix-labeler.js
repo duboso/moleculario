@@ -7,6 +7,7 @@ import {
   cationicPrefix,
   isMononuclearyl,
   describeMononuclearylGroup,
+  describeNitrogenOxideGroup,
   describeChalcogenPair,
   describeRingSubstituent,
   describeAlkyl,
@@ -21,10 +22,9 @@ import {
   ylideneaminoPrefix,
   oxalicPrefix,
   isOxoacidAcyl,
-  nameFragmentOf,
+  compoundOfFragment,
   describeSubstitutedAcylamino,
   describeNitrogenChainGroup,
-  ACID_FORMERS,
   describeSulfurGroup,
   CHALCOGENYL_ENDINGS,
   describeNitrogenSubstituent
@@ -48,7 +48,6 @@ import {
   isDiazoGroup,
   isNitrosoGroup,
   isocyanatePrefixName,
-  isAciNitroGroup,
   isNitroOrNitroso,
   isNitroGroup,
   isAmidoCarbon,
@@ -61,14 +60,15 @@ import {
   heavyEdges
 } from './perception.js';
 import { isRingAtom } from './ring-perception.js';
-import { REPLACEMENT_CHALCOGENS, oxygenKind, suffixForm, chalcogenOfKind } from './suffixes.js';
+import { REPLACEMENT_CHALCOGENS } from './replacement-chalcogens.js';
+import { oxygenKind, suffixForm, chalcogenOfKind } from './suffixes.js';
 import { extractAcidFragment, extractSubstructure } from './functional-class.js';
 import {
-  acylaminoPrefixFromAmideName,
-  acylhydrazidoPrefixFromHydrazideName,
+  acylaminoPrefixOf,
+  acylhydrazidoPrefixOf,
   isHydrazonamido,
   isImidohydrazido
-} from './acyl-names.js';
+} from './acyl-prefixes.js';
 /* Names the substituent prefixes attached to the parent of a substitutive name: for each bond from
    a parent atom to a non-parent atom, externalLabel gives the prefix that describes everything on
    that side (P-29, P-6x), or null when it cannot be named. isDetachablePrefix tells whether a
@@ -106,6 +106,8 @@ function externalLabel(labeling, c, e, path) {
   if (anionic) return simplePrefix(anionic.name);
   // P-61.9: isocyano, -N⁺≡C⁻.
   if (e.o === 1 && isIsocyanoGroup(e.i, c, adj, atoms)) return simplePrefix('isociano');
+  const oxide = describeNitrogenOxideGroup(e.i, c, new Set(path), adj, atoms, namer);
+  if (oxide !== undefined) return oxide;
   // P-73.6: a cationic group (azanioil, trimetilfosfanioil), named from its cation.
   if (atom.q === 1 && !parent.sideRingCore?.includes(e.i)) {
     const cation = cationicPrefix(e.i, e, new Set(path), adj, atoms, namer);
@@ -126,8 +128,8 @@ function externalLabel(labeling, c, e, path) {
         x.i !== c &&
         CHALCOGENS.includes(atoms[x.i].el) &&
         (atoms[x.i].el + el !== 'OO' ||
-          // Three oxygen atoms or more (trioxidanil).
-          adj[x.i].some(y => y.i !== e.i && atoms[y.i].el === 'O'))
+          // Three chalcogen atoms or more (trioxidanil, (metilsulfanil)peroxi).
+          adj[x.i].some(y => y.i !== e.i && CHALCOGENS.includes(atoms[y.i].el)))
     )
       ? describeChalcogenPair(e.i, c, new Set(path), adj, atoms, namer)
       : undefined;
@@ -256,7 +258,6 @@ function nitrogenLabel(labeling, c, e, path) {
   // P-61.4, P-61.7: azido, -N=N⁺=N⁻ (or -N⁻-N⁺≡N), and nitroso, -N=O.
   if (e.o === 1 && isAzidoGroup(e.i, c, adj, atoms)) return simplePrefix('azido');
   if (isDiazoGroup(e.i, c, adj, atoms)) return simplePrefix('diazo');
-  if (isAciNitroGroup(e.i, c, adj, atoms)) return simplePrefix('hidroxi(oxo)-λ⁵-azanilideno');
   if (e.o === 1 && isNitrosoGroup(e.i, c, adj, atoms)) return simplePrefix('nitroso');
   // P-61.8: isocianato, isotiocianato, isosselenocianato.
   const isocyanate = e.o === 1 && isocyanatePrefixName(e.i, c, adj, atoms);
@@ -311,7 +312,7 @@ function nitrogenLabel(labeling, c, e, path) {
         (x.i === c ||
           atoms[x.i].el === 'C' ||
           nitrogens.includes(x) ||
-          (isMononuclearyl(x.i, adj, atoms) && !['P', 'As', 'Sb'].includes(atoms[x.i].el)) ||
+          isMononuclearyl(x.i, adj, atoms) ||
           isNitrogenChalcogenGroup(x.i, e.i, adj, atoms) ||
           isOxoacidAcyl(x.i, e.i, adj, atoms) ||
           isNitroOrNitroso(x.i, e.i, adj, atoms) ||
@@ -339,10 +340,10 @@ function acylamidoLabel(labeling, c, e, path, acylN) {
   if (atom.q === 0 && e.o === 1 && ns.length === 2 && parentN?.o === 1 && acylN?.o === 1) {
     const side = new Set(collectConnectedAtoms(acylN.i, new Set([e.i]), adj, atoms));
     if (side.has(c) || path.some(i => side.has(i))) return null;
-    // The acyl side is fixed by the nitrogen and its acyl carbon, so its amide is named once.
+    // The acyl side is fixed by the nitrogen and its acyl carbon, so its amide is described once.
     return amidoPrefix(labeling, e.i + '>' + acylN.i, () => {
       const fragment = extractAcidFragment(input, idx, side, acylN.i, e.i, 'N');
-      return acylaminoPrefixFromAmideName(nameFragmentOf(fragment, side, atoms, namer, acylN.i));
+      return acylaminoPrefixOf(compoundOfFragment(fragment, side, atoms, namer, acylN.i));
     });
   }
   // P-66.1.1.4.4: with another substituent on its nitrogen, the N-substituted amide's name
@@ -434,7 +435,8 @@ function hydrazinylLabel(labeling, c, e, path) {
   if (
     atoms[c].el === 'C' &&
     multiple.length &&
-    (principalCenters.has(c) ||
+    // P-68.3.1.3.6: bis(diazenil)metanona.
+    ((principalCenters.has(c) && !(oxygenKind(principal.kind) === 'ketone' && unit === 'diazen')) ||
       e.o !== 1 ||
       multiple.some(
         x =>
@@ -501,7 +503,7 @@ function acylhydrazidoLabel(labeling, first, c, path) {
   if (side.includes(c) || side.some(atom => path.includes(atom) || principalCenters.has(atom))) return null;
   return amidoPrefix(labeling, first + '>' + c, () => {
     const fragment = extractSubstructure(input, idx, new Set(side));
-    return acylhydrazidoPrefixFromHydrazideName(nameFragmentOf(fragment, side, atoms, namer));
+    return acylhydrazidoPrefixOf(compoundOfFragment(fragment, side, atoms, namer));
   });
 }
 /* The hydrazinyl or diazenyl group, by `unit`, of the edge `e` and its second nitrogen atom, with the prefixes on
@@ -573,7 +575,7 @@ function sulfurLabel(labeling, c, e, path) {
         x.o === 1 &&
         (x.i === c ||
           atoms[x.i].el === 'C' ||
-          (isMononuclearyl(x.i, adj, atoms) && !ACID_FORMERS.includes(atoms[x.i].el)) ||
+          isMononuclearyl(x.i, adj, atoms) ||
           isAminoNitrogen(x.i, e.i, adj, atoms))
     );
   const [inorganic] = ns.filter(x => x.i !== c && x.o === 1);
@@ -615,15 +617,16 @@ function selaneLabel({ view: { atoms, adj }, namer }, c, e, path) {
     CHALCOGENYL_ENDINGS[el]
   );
 }
-/* The prefixes on the nitrogen of a suffix group that parent atom c reaches through edge e
-     (P-62.2.4.1.2, P-66.1.1.3.1): an amine nitrogen bonded to c, or the nitrogen of an amide whose
-     carbonyl carbon is c. [prefix] (empty for an unsubstituted group) or null when e does not
-     lead to such a nitrogen; a substituent that cannot be named is left out. */
+/* The prefixes on the nitrogen atoms of a suffix group that parent atom c reaches through edge e (P-62.2.4.1.2,
+   P-66.1.1.3.1), [{prefix, primes}], empty for an unsubstituted group: an amine or imine nitrogen atom bonded to c,
+   those of the amide, hydrazide or amidine whose carbon atom is c or is attached to it, and of the amide of a sulfur
+   acid. Null when e does not lead to such a group; a substituent that cannot be named is left out. */
 function suffixNitrogenPrefixes({ view: { atoms, adj }, groups, principal, namer, amineNitrogens }, c, e) {
-  const { carbonyls, hydrazides } = groups;
+  const { carbonyls, hydrazides, imines, nitrogenAnalogues, oxoacidGroups } = groups;
   // The bond from the parent to the suffix group: to the nitrogen of a group whose carbon atom is
   // in the parent, or to the carbon atom of an attached one (carboxamida, carbo-hidrazida).
-  const kind = oxygenKind(suffixForm(principal.kind)?.class ?? principal.kind),
+  const suffixClass = suffixForm(principal.kind)?.class ?? principal.kind,
+    kind = oxygenKind(suffixClass),
     attached = (principal.attachedGroups ?? []).some(group => group.carbon === e.i && group.attachment === c),
     center = attached ? e.i : c,
     named = (nitrogen, roots, primes = 0) =>
@@ -637,23 +640,53 @@ function suffixNitrogenPrefixes({ view: { atoms, adj }, groups, principal, namer
       ...amineNitrogens.get(e.i).others
     ]);
   if (!attached && !principal.centers.includes(c)) return null;
+  if (principal.kind === 'imine') {
+    const imine = imines.find(group => group.c === c && group.n === e.i);
+    return imine ? named(imine.n, imine.nSubRoots) : null;
+  }
   if (kind === 'hydrazide') {
     const group = hydrazides.find(item => item.carbonyl === center);
-    if (!group || (!attached && group.nitrogen !== e.i)) return null;
-    return [
-      ...named(group.nitrogen, group.proximalNSubRoots),
-      ...named(group.terminalNitrogen, group.terminalNSubRoots, 1)
-    ];
+    if (group) {
+      if (!attached && group.nitrogen !== e.i) return null;
+      return [
+        ...named(group.nitrogen, group.proximalNSubRoots),
+        ...named(group.terminalNitrogen, group.terminalNSubRoots, 1)
+      ];
+    }
   }
   if (kind === 'amide') {
     const nitrogen = carbonyls.find(group => group.c === center && group.isAmide)?.nSingle[0];
-    if (nitrogen === undefined || (!attached && nitrogen !== e.i)) return null;
-    return named(
-      nitrogen,
-      adj[nitrogen].filter(edge => edge.i !== center && atoms[edge.i].el === 'C').map(edge => edge.i)
-    );
+    if (nitrogen !== undefined) {
+      if (!attached && nitrogen !== e.i) return null;
+      return named(
+        nitrogen,
+        adj[nitrogen].filter(edge => edge.i !== center && atoms[edge.i].el !== 'H').map(edge => edge.i)
+      );
+    }
   }
-  return null;
+  const analogue = nitrogenAnalogues.find(group => group.kind === suffixClass && group.center === center);
+  if (analogue) {
+    // All of them at one bond: the last nitrogen atom of a hydrazide is not bonded to the carbon atom.
+    const bonded = attached
+      ? [e.i]
+      : analogue.nitrogens.filter(nitrogen => adj[c].some(edge => edge.i === nitrogen));
+    if (!bonded.includes(e.i)) return null;
+    return bonded[0] !== e.i
+      ? []
+      : analogue.nitrogens.flatMap((nitrogen, primes) =>
+          named(
+            nitrogen,
+            analogue.nSubRoots[primes].map(root => root.i),
+            primes
+          )
+        );
+  }
+  const oxoacid = oxoacidGroups.find(
+    group => group.kind === principal.kind && group.center === c && group.atoms.includes(e.i)
+  );
+  return oxoacid?.nitrogens.length
+    ? oxoacid.nitrogens.flatMap((nitrogen, primes) => named(nitrogen, oxoacid.nSubRoots[primes], primes))
+    : null;
 }
 /* Whether the prefix `label` on the parent atom `c` is one, and not a part of the suffix group there. */
 function isDetachablePrefix(principal, c, label) {
